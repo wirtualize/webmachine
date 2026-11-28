@@ -3,6 +3,7 @@ import { Terminal } from "@xterm/xterm";
 import "@xterm/xterm/css/xterm.css";
 import { VERSION, WebMachine, boot as bootMachine, type BootProgress, type MachineDisplayMode, type MachineState } from "@wirtualize/webmachine";
 import { BTN_LEFT, BTN_MIDDLE, BTN_RIGHT, MemoryFs, createAudioOut, domCodeToLinux } from "unkernel";
+import { WebGpuPresenter } from "./present-webgpu";
 import "./style.css";
 
 const params = new URLSearchParams(location.search);
@@ -43,8 +44,10 @@ const displayModeEl = $<HTMLSpanElement>("#display-mode");
 const ttyView = $<HTMLDivElement>("#view-tty");
 const displayView = $<HTMLDivElement>("#view-display");
 const canvas = $<HTMLCanvasElement>("#display-canvas");
+const webgpuCanvas = $<HTMLCanvasElement>("#display-canvas-webgpu");
 const fpsEl = $<HTMLSpanElement>("#display-fps");
 const canvasContext = canvas.getContext("2d", { alpha: false });
+const webgpuRequested = params.get("webgpu") === "1" || params.get("webgpu") === "auto";
 const audio = createAudioOut({ holdSeconds: 10 });
 /** Host-side folder mounted at /mnt/work in the guest over 9p. */
 const workFs = new MemoryFs();
@@ -260,6 +263,431 @@ let displayRaf: number | undefined;
 let displayFrames = 0;
 let fpsWindowStart = 0;
 
+type DisplayBackend = "2d" | "webgpu";
+type PresenterState = "off" | "starting" | "ready" | "active" | "failed";
+let presenter: WebGpuPresenter | undefined;
+let presenterState: PresenterState = webgpuRequested ? "starting" : "off";
+let presenterReason: string | undefined = webgpuRequested ? "not started" : "disabled (?webgpu=0)";
+let presenterGenerating = false;
+let displayBackend: DisplayBackend = "2d";
+let lastPresentError: string | undefined;
+let frameBuffer: Uint8ClampedArray | undefined;
+let lastFrameBytes: Uint8Array | Uint8ClampedArray | undefined;
+let frameViewMisses = 0;
+let webgpuVisible = false;
+
+function show2dCanvas(): void {
+	if (!webgpuVisible) return;
+	webgpuVisible = false;
+	webgpuCanvas.hidden = true;
+	canvas.hidden = false;
+}
+
+function showWebGpuCanvas(): void {
+	if (webgpuVisible) return;
+	webgpuVisible = true;
+	canvas.hidden = true;
+	webgpuCanvas.hidden = false;
+	webgpuCanvas.focus();
+}
+
+function activeCanvas(): HTMLCanvasElement {
+	return webgpuVisible ? webgpuCanvas : canvas;
+}
+
+function fallBackTo2d(reason: string): void {
+	lastPresentError = reason;
+	presenterReason = reason;
+	presenterState = "failed";
+	displayBackend = "2d";
+	const old = presenter;
+	presenter = undefined;
+	try {
+		old?.destroy();
+	} catch {
+		// The device may already be gone.
+	}
+	show2dCanvas();
+	// Draw one 2D frame before hiding the WebGPU canvas so the switch never
+	// leaves a blank surface.
+	const current = machine;
+	if (current) drawFrame2d(current, performance.now());
+	console.warn(`[webmachine] WebGPU display unavailable: ${reason}; using 2D canvas`);
+}
+
+async function startPresenter(): Promise<void> {
+	if (!webgpuRequested || presenter || presenterGenerating) return;
+	const current = machine;
+	if (!current || current.state !== "running") return;
+	if (current.spec.worker) {
+		fallBackTo2d("worker mode has no in-thread framebuffer view");
+		return;
+	}
+	if (!navigator.gpu) {
+		fallBackTo2d("navigator.gpu is unavailable");
+		return;
+	}
+	presenterGenerating = true;
+	presenterState = "starting";
+	const startedGeneration = generation;
+	let created: WebGpuPresenter | null = null;
+	try {
+		created = await WebGpuPresenter.create(webgpuCanvas, {
+			onLost: (reason) => {
+				if (presenter) fallBackTo2d(`WebGPU device lost: ${reason}`);
+			},
+		});
+	} catch (error) {
+		fallBackTo2d(`WebGPU presenter failed: ${error instanceof Error ? error.message : String(error)}`);
+		return;
+	} finally {
+		presenterGenerating = false;
+	}
+	if (startedGeneration !== generation) {
+		created?.destroy();
+		return;
+	}
+	if (!created) {
+		fallBackTo2d("no WebGPU adapter or device");
+		return;
+	}
+	if ((presenterState as PresenterState) === "failed") {
+		created.destroy();
+		return;
+	}
+	presenter = created;
+	presenterState = "ready";
+	presenterReason = "awaiting first frame";
+}
+
+function drawFrame2d(current: WebMachine, now: number, reuse = true): boolean {
+	if (!canvasContext) return false;
+	// Reuse the RGBA buffer and only wrap it in an ImageData descriptor each
+	// frame; this is the measured 2D fallback, unchanged in output.
+	const frame = current.frame(reuse ? frameBuffer : undefined);
+	if (!frame || frame.width <= 0 || frame.height <= 0) return false;
+	if (reuse) frameBuffer = frame.data;
+	lastFrameBytes = frame.data;
+	if (canvas.width !== frame.width || canvas.height !== frame.height) {
+		canvas.width = frame.width;
+		canvas.height = frame.height;
+	}
+	try {
+		canvasContext.putImageData(
+			new ImageData(frame.data as Uint8ClampedArray<ArrayBuffer>, frame.width, frame.height),
+			0,
+			0,
+		);
+	} catch {
+		// A frame torn down mid-copy is not fatal; the next one arrives.
+	}
+	displayFrames++;
+	return true;
+}
+
+/** Measure one frame of the active presentation path; used by the benchmark. */
+function presentOneFrame(current: WebMachine): boolean {
+	if (presenter) {
+		const view = current.frameView();
+		if (!view) {
+			frameViewMisses++;
+			// A view can disappear when a scanout takes over or the guest
+			// closes fb0. A transient miss keeps the last presented frame; a
+			// persistent one must not hide a working 2D path.
+			if (frameViewMisses > 120) fallBackTo2d("machine.frameView() is no longer available");
+			return false;
+		}
+		frameViewMisses = 0;
+		try {
+			presenter.present(view);
+			if (presenterState !== "active") {
+				presenterState = "active";
+				presenterReason = undefined;
+				displayBackend = "webgpu";
+				showWebGpuCanvas();
+			}
+			displayFrames++;
+			return true;
+		} catch (error) {
+			fallBackTo2d(`present failed: ${error instanceof Error ? error.message : String(error)}`);
+			return drawFrame2d(current, performance.now());
+		}
+	}
+	return drawFrame2d(current, performance.now());
+}
+
+interface DisplayVerification {
+	ok: boolean;
+	reason?: string;
+	width?: number;
+	height?: number;
+	stride?: number;
+	/** Largest absolute difference in any one channel, 0 = byte-exact. */
+	maxChannelDiff?: number;
+	channelsDifferent?: number;
+	pixelsDifferent?: number;
+	/** Distinct RGB triples sampled from the readback (proves non-blank). */
+	sampledColors?: number;
+	/** Pixels whose readback alpha is 0; the guest X byte must not leak. */
+	transparentPixels?: number;
+	backend?: DisplayBackend;
+	adapter?: { vendor?: string; architecture?: string; device?: string; fallback: boolean };
+	modeSeq?: number;
+}
+
+/** Verify the WebGPU path against the SDK's RGBA reference of the same frame. */
+async function verifyWebGpu(): Promise<DisplayVerification> {
+	const current = machine;
+	if (!current) return { ok: false, reason: "no machine" };
+	if (!presenter) return { ok: false, reason: presenterReason ?? "WebGPU presenter is not active" };
+	const view = current.frameView();
+	if (!view) return { ok: false, reason: "machine.frameView() returned null" };
+	try {
+		// Present first: copy the same view to the page swapchain, then keep an
+		// RGBA reference of the very same guest memory for comparison.
+		presenter.present(view);
+		const reference = current.frame();
+		if (!reference) return { ok: false, reason: "machine.frame() returned null" };
+		const readback = await presenter.verify(view);
+		if (readback.width !== reference.width || readback.height !== reference.height) {
+			return { ok: false, reason: `size mismatch ${readback.width}x${readback.height} vs ${reference.width}x${reference.height}` };
+		}
+		const expected = reference.data;
+		const actual = readback.data;
+		let maxChannelDiff = 0;
+		let channelsDifferent = 0;
+		let pixelsDifferent = 0;
+		let transparentPixels = 0;
+		for (let index = 0; index < expected.length; index += 4) {
+			let pixelDiffers = false;
+			for (let channel = 0; channel < 4; channel++) {
+				const diff = Math.abs(expected[index + channel]! - actual[index + channel]!);
+				if (diff > maxChannelDiff) maxChannelDiff = diff;
+				if (diff !== 0) {
+					channelsDifferent++;
+					pixelDiffers = true;
+				}
+			}
+			if (pixelDiffers) pixelsDifferent++;
+			if (actual[index + 3] === 0) transparentPixels++;
+		}
+		const colors = new Set<number>();
+		for (let index = 0; index < actual.length; index += 4 * 1021) {
+			colors.add((actual[index]! << 16) | (actual[index + 1]! << 8) | actual[index + 2]!);
+		}
+		return {
+			ok: true,
+			width: view.width,
+			height: view.height,
+			stride: view.stride,
+			maxChannelDiff,
+			channelsDifferent,
+			pixelsDifferent,
+			sampledColors: colors.size,
+			transparentPixels,
+			backend: displayBackend,
+			adapter: presenter.adapter,
+			modeSeq: view.modeSeq,
+		};
+	} catch (error) {
+		return { ok: false, reason: error instanceof Error ? error.message : String(error) };
+	}
+}
+
+interface DisplayBenchResult {
+	path: DisplayBackend;
+	variant?: "alloc" | "reuse" | "offscreen";
+	frames: number;
+	medianMs: number;
+	p95Ms: number;
+	maxMs: number;
+	fps: number;
+	distinctHashes: number;
+	startedBackend: DisplayBackend;
+	/** Presenter-internal CPU averages, WebGPU only. */
+	uploadMsAvg?: number;
+	drawMsAvg?: number;
+}
+
+/** Run `frames` rAF turns of the active presentation path and time the work. */
+async function benchDisplay(frames: number, variant: "alloc" | "reuse" | "offscreen" = "reuse"): Promise<DisplayBenchResult> {
+	const current = machine;
+	if (!current) throw new Error("no machine");
+	stopDisplayLoop();
+	const startedBackend = displayBackend;
+	const statsBefore = presenter ? { ...presenter.stats } : undefined;
+	const samples: number[] = [];
+	let lastHash = -1;
+	let distinctHashes = 0;
+	let firstNow = 0;
+	let lastNow = 0;
+	let completed = 0;
+	let offscreenUploadMs = 0;
+	let offscreenDrawMs = 0;
+	const deadline = performance.now() + Math.max(30_000, frames * 100);
+	await new Promise<void>((resolve, reject) => {
+		const tick = (now: number): void => {
+			if (now > deadline) {
+				reject(new Error(`benchmark timed out after ${completed}/${frames} frames`));
+				return;
+			}
+			if (completed === 0) firstNow = now;
+			lastNow = now;
+			const before = performance.now();
+			const view = presenter ? current.frameView() : undefined;
+			if (view) lastFrameBytes = view.data;
+			const ok =
+				view && variant === "offscreen"
+					? presentOffscreenFrom(view)
+					: view
+						? presentOneFrameFrom(view)
+						: drawFrame2d(current, now, variant !== "alloc");
+			const after = performance.now();
+			if (ok) {
+				samples.push(after - before);
+				const bytes = view ? view.data : lastFrameBytes;
+				if (bytes) {
+					let hash = 2166136261;
+					for (let index = 0; index < bytes.length; index += 4093) {
+						hash = Math.imul(hash ^ bytes[index]!, 16777619);
+					}
+					hash >>>= 0;
+					if (hash !== lastHash) {
+						distinctHashes++;
+						lastHash = hash;
+					}
+				}
+				completed++;
+			}
+			if (completed < frames) requestAnimationFrame(tick);
+			else resolve();
+		};
+		requestAnimationFrame(tick);
+	});
+	displayFrames = 0;
+	fpsWindowStart = performance.now();
+	displayRaf = requestAnimationFrame(renderDisplay);
+	const sorted = samples.slice().sort((a, b) => a - b);
+	const pick = (q: number): number => sorted[Math.min(sorted.length - 1, Math.floor(sorted.length * q))] ?? 0;
+	const statsAfter = presenter ? presenter.stats : undefined;
+	return {
+		path: displayBackend,
+		variant: presenter ? (variant === "offscreen" ? "offscreen" : undefined) : variant,
+		frames: completed,
+		medianMs: pick(0.5),
+		p95Ms: pick(0.95),
+		maxMs: sorted[sorted.length - 1] ?? 0,
+		fps: lastNow > firstNow ? ((completed - 1) * 1000) / (lastNow - firstNow) : 0,
+		distinctHashes,
+		startedBackend,
+		...(statsBefore && statsAfter
+			? variant === "offscreen"
+				? {
+						uploadMsAvg: offscreenUploadMs / Math.max(1, completed),
+						drawMsAvg: offscreenDrawMs / Math.max(1, completed),
+					}
+				: {
+						uploadMsAvg: (statsAfter.uploadMs - statsBefore.uploadMs) / Math.max(1, statsAfter.frames - statsBefore.frames),
+						drawMsAvg: (statsAfter.drawMs - statsBefore.drawMs) / Math.max(1, statsAfter.frames - statsBefore.frames),
+					}
+			: {}),
+	};
+
+	function presentOffscreenFrom(view: NonNullable<ReturnType<WebMachine["frameView"]>>): boolean {
+		try {
+			const timing = presenter!.renderOffscreen(view);
+			offscreenUploadMs += timing.uploadMs;
+			offscreenDrawMs += timing.drawMs;
+			displayFrames++;
+			return true;
+		} catch (error) {
+			fallBackTo2d(`offscreen render failed: ${error instanceof Error ? error.message : String(error)}`);
+			return false;
+		}
+	}
+
+	function presentOneFrameFrom(view: NonNullable<ReturnType<WebMachine["frameView"]>>): boolean {
+		try {
+			presenter!.present(view);
+			if (presenterState !== "active") {
+				presenterState = "active";
+				presenterReason = undefined;
+				displayBackend = "webgpu";
+				showWebGpuCanvas();
+			}
+			displayFrames++;
+			return true;
+		} catch (error) {
+			fallBackTo2d(`present failed: ${error instanceof Error ? error.message : String(error)}`);
+			return drawFrame2d(current!, performance.now());
+		}
+	}
+}
+
+/**
+ * Draw one 2D frame and compare the canvas to the exact RGBA buffer that was
+ * passed to `putImageData`. Reading the canvas in a separate task would race
+ * the live rAF loop and compare two different guest frames.
+ */
+function verify2d(): Record<string, unknown> {
+	const current = machine;
+	if (!current || !canvasContext) return { ok: false, reason: "no machine or 2D context" };
+	stopDisplayLoop();
+	const drew = drawFrame2d(current, performance.now());
+	if (!drew || !frameBuffer) return { ok: false, reason: "no frame" };
+	const pixels = canvasContext.getImageData(0, 0, canvas.width, canvas.height).data;
+	const reference = frameBuffer;
+	if (pixels.length !== reference.length) return { ok: false, reason: "canvas size mismatch" };
+	let maxChannelDiff = 0;
+	let channelsDifferent = 0;
+	for (let index = 0; index < reference.length; index++) {
+		const diff = Math.abs(reference[index]! - pixels[index]!);
+		if (diff > maxChannelDiff) maxChannelDiff = diff;
+		if (diff) channelsDifferent++;
+	}
+	const colors = new Set<number>();
+	for (let index = 0; index < pixels.length; index += 4 * 1021) {
+		colors.add((pixels[index]! << 16) | (pixels[index + 1]! << 8) | pixels[index + 2]!);
+	}
+	displayFrames = 0;
+	fpsWindowStart = performance.now();
+	displayRaf = requestAnimationFrame(renderDisplay);
+	return {
+		ok: true,
+		width: canvas.width,
+		height: canvas.height,
+		maxChannelDiff,
+		channelsDifferent,
+		sampledColors: colors.size,
+		frameView: Boolean(current.frameView()),
+	};
+}
+
+function displayInfo(): Record<string, unknown> {	return {
+		requested: webgpuRequested,
+		backend: displayBackend,
+		state: presenterState,
+		reason: presenterReason,
+		lastPresentError,
+		active: presenter?.active ?? false,
+		format: presenter?.format,
+		adapter: presenter?.adapter,
+		stats: presenter ? { ...presenter.stats } : undefined,
+		swapchainCopy: presenter?.swapchainCopy,
+		canvas: {
+			"2d": { width: canvas.width, height: canvas.height, hidden: canvas.hidden },
+			webgpu: { width: webgpuCanvas.width, height: webgpuCanvas.height, hidden: webgpuCanvas.hidden },
+		},
+	};
+}
+
+/** Force the device-loss path so the fallback can be tested for real. */
+function loseWebGpuDevice(): boolean {
+	if (!presenter) return false;
+	presenter.gpuDevice.destroy();
+	return true;
+}
+
 function stopDisplayLoop(): void {
 	if (displayRaf !== undefined) cancelAnimationFrame(displayRaf);
 	displayRaf = undefined;
@@ -277,7 +705,7 @@ function setTab(tab: "tty" | "display"): void {
 		fpsWindowStart = performance.now();
 		displayFrames = 0;
 		displayRaf = requestAnimationFrame(renderDisplay);
-		canvas.focus();
+		activeCanvas().focus();
 	} else {
 		stopDisplayLoop();
 		machine?.input?.releaseAll();
@@ -288,23 +716,7 @@ function setTab(tab: "tty" | "display"): void {
 function renderDisplay(now: number): void {
 	displayRaf = undefined;
 	if (activeTab !== "display" || !machine) return;
-	const frame = machine.frame();
-	if (frame && canvasContext && frame.width > 0 && frame.height > 0) {
-		if (canvas.width !== frame.width || canvas.height !== frame.height) {
-			canvas.width = frame.width;
-			canvas.height = frame.height;
-		}
-		try {
-			canvasContext.putImageData(
-				new ImageData(frame.data as Uint8ClampedArray<ArrayBuffer>, frame.width, frame.height),
-				0,
-				0,
-			);
-		} catch {
-			// A frame torn down mid-copy is not fatal; the next one arrives.
-		}
-		displayFrames++;
-	}
+	presentOneFrame(machine);
 	if (now - fpsWindowStart >= 500) {
 		fpsEl.textContent = `${Math.round((displayFrames * 1000) / (now - fpsWindowStart))} fps`;
 		displayFrames = 0;
@@ -323,10 +735,22 @@ function onDisplayMode(mode: MachineDisplayMode | null): void {
 	displayTab.hidden = false;
 	displayModeEl.textContent = `${mode.width}×${mode.height}`;
 	setTab("display");
+	if (webgpuRequested) void startPresenter();
 }
 
 function resetDisplay(): void {
 	stopDisplayLoop();
+	const old = presenter;
+	presenter = undefined;
+	presenterState = webgpuRequested ? "starting" : "off";
+	presenterReason = webgpuRequested ? "not started" : "disabled (?webgpu=0)";
+	displayBackend = "2d";
+	try {
+		old?.destroy();
+	} catch {
+		// Already gone.
+	}
+	show2dCanvas();
 	displayTab.hidden = true;
 	displayModeEl.textContent = "";
 	demoBtn.hidden = true;
@@ -337,6 +761,8 @@ function resetDisplay(): void {
 	displayTab.setAttribute("aria-selected", "false");
 	canvas.width = 0;
 	canvas.height = 0;
+	webgpuCanvas.width = 0;
+	webgpuCanvas.height = 0;
 	fpsEl.textContent = "0 fps";
 }
 
@@ -543,7 +969,7 @@ function attachMachine(created: WebMachine): void {
 
 	setState(created.state);
 	hideBootProgress();
-	if (activeTab === "display") canvas.focus();
+	if (activeTab === "display") activeCanvas().focus();
 	else terminal.focus();
 	terminal.scrollToBottom();
 
@@ -551,7 +977,19 @@ function attachMachine(created: WebMachine): void {
 	if (persistence.notice) toast(`persistence unavailable: ${persistence.notice}`);
 	updateStats();
 
-	window.__webmachine = { machine: created, WebMachine, version: VERSION, workFs };
+	window.__webmachine = {
+		machine: created,
+		WebMachine,
+		version: VERSION,
+		workFs,
+		display: {
+			info: displayInfo,
+			verify: verifyWebGpu,
+			verify2d,
+			bench: benchDisplay,
+			loseDevice: loseWebGpuDevice,
+		},
+	};
 }
 
 function restoreSpec() {
@@ -787,50 +1225,55 @@ window.addEventListener("keydown", (event) => forwardKey(event, true));
 window.addEventListener("keyup", (event) => forwardKey(event, false));
 window.addEventListener("blur", () => machine?.input?.releaseAll());
 
-canvas.addEventListener("pointermove", (event) => {
-	const input = machine?.input;
-	if (!input || activeTab !== "display") return;
-	if (input.tabletOpen) {
-		const rect = canvas.getBoundingClientRect();
-		input.moveTo((event.clientX - rect.left) / rect.width, (event.clientY - rect.top) / rect.height);
-	} else {
-		input.move(event.movementX, event.movementY);
-	}
-});
-
-canvas.addEventListener("pointerdown", (event) => {
-	const input = machine?.input;
-	if (!input) return;
-	canvas.focus();
-	canvas.setPointerCapture(event.pointerId);
-	const button = event.button === 2 ? BTN_RIGHT : event.button === 1 ? BTN_MIDDLE : BTN_LEFT;
-	if (input.tabletOpen) input.tabletButton(button, true);
-	else input.button(button, true);
-	event.preventDefault();
-});
-
-canvas.addEventListener("pointerup", (event) => {
-	const input = machine?.input;
-	if (!input) return;
-	const button = event.button === 2 ? BTN_RIGHT : event.button === 1 ? BTN_MIDDLE : BTN_LEFT;
-	if (input.tabletOpen) input.tabletButton(button, false);
-	else input.button(button, false);
-});
-
-canvas.addEventListener(
-	"wheel",
-	(event) => {
+function bindCanvasInput(element: HTMLCanvasElement): void {
+	element.addEventListener("pointermove", (event) => {
 		const input = machine?.input;
-		if (!input) return;
-		event.preventDefault();
-		const clicks = Math.sign(-event.deltaY);
-		if (input.tabletOpen) input.tabletWheel(clicks);
-		else input.wheel(clicks);
-	},
-	{ passive: false },
-);
+		if (!input || activeTab !== "display" || element.hidden) return;
+		if (input.tabletOpen) {
+			const rect = element.getBoundingClientRect();
+			input.moveTo((event.clientX - rect.left) / rect.width, (event.clientY - rect.top) / rect.height);
+		} else {
+			input.move(event.movementX, event.movementY);
+		}
+	});
 
-canvas.addEventListener("contextmenu", (event) => event.preventDefault());
+	element.addEventListener("pointerdown", (event) => {
+		const input = machine?.input;
+		if (!input || element.hidden) return;
+		element.focus();
+		element.setPointerCapture(event.pointerId);
+		const button = event.button === 2 ? BTN_RIGHT : event.button === 1 ? BTN_MIDDLE : BTN_LEFT;
+		if (input.tabletOpen) input.tabletButton(button, true);
+		else input.button(button, true);
+		event.preventDefault();
+	});
+
+	element.addEventListener("pointerup", (event) => {
+		const input = machine?.input;
+		if (!input || element.hidden) return;
+		const button = event.button === 2 ? BTN_RIGHT : event.button === 1 ? BTN_MIDDLE : BTN_LEFT;
+		if (input.tabletOpen) input.tabletButton(button, false);
+		else input.button(button, false);
+	});
+
+	element.addEventListener(
+		"wheel",
+		(event) => {
+			const input = machine?.input;
+			if (!input || element.hidden) return;
+			event.preventDefault();
+			const clicks = Math.sign(-event.deltaY);
+			if (input.tabletOpen) input.tabletWheel(clicks);
+			else input.wheel(clicks);
+		},
+		{ passive: false },
+	);
+
+	element.addEventListener("contextmenu", (event) => event.preventDefault());
+}
+
+bindCanvasInput(canvas);
+bindCanvasInput(webgpuCanvas);
 resetBtn.addEventListener("click", async () => {
 	resetBtn.disabled = true;
 	try {

@@ -8,6 +8,13 @@ declare global {
 			WebMachine: typeof WebMachine;
 			version: string;
 			workFs: MemoryFs;
+			display: {
+				info(): Record<string, unknown>;
+				verify(): Promise<unknown>;
+				verify2d(): Record<string, unknown>;
+				bench(frames: number, variant?: "alloc" | "reuse" | "offscreen"): Promise<unknown>;
+				loseDevice(): boolean;
+			};
 		};
 		__wmTimings?: {
 			bootStart?: number;

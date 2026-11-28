@@ -1,0 +1,116 @@
+{
+  "schema": "wm-display-bench/1",
+  "generatedAt": "2026-11-28T12:25:46.518Z",
+  "git": {
+    "branch": "feat/webgpu-present",
+    "commit": "0f26bf2a3afeb52ddf27b273af729a339b2774e7",
+    "dirty": true
+  },
+  "host": {
+    "cpu": "11th Gen Intel(R) Core(TM) i5-11400F @ 2.60GHz",
+    "threads": 6,
+    "memoryMiB": 15408,
+    "platform": "linux",
+    "node": "v24.22.2"
+  },
+  "browser": "159.0.8154.6",
+  "flags": [
+    "--enable-unsafe-webgpu",
+    "--use-angle=swiftshader",
+    "--enable-unsafe-swiftshader",
+    "--use-vulkan=swiftshader",
+    "--enable-features=Vulkan"
+  ],
+  "adapter": {
+    "vendor": "google",
+    "architecture": "swiftshader",
+    "fallback": false
+  },
+  "adapterNote": "SwiftShader via launch flags: software rasterisation, not GPU performance",
+  "config": {
+    "width": 640,
+    "height": 480,
+    "frames": 600,
+    "mode": "both"
+  },
+  "results": {
+    "2d-reuse": {
+      "path": "2d",
+      "variant": "reuse",
+      "frames": 600,
+      "medianMs": 0.9800000190734863,
+      "p95Ms": 4.179999947547913,
+      "maxMs": 11.844999969005585,
+      "fps": 59.90239609584384,
+      "distinctHashes": 90,
+      "startedBackend": "2d"
+    },
+    "2d-alloc": {
+      "path": "2d",
+      "variant": "alloc",
+      "frames": 600,
+      "medianMs": 1.4150000214576721,
+      "p95Ms": 5.009999990463257,
+      "maxMs": 10.644999980926514,
+      "fps": 59.902396095843834,
+      "distinctHashes": 94,
+      "startedBackend": "2d"
+    },
+    "webgpu": {
+      "path": "webgpu",
+      "frames": 600,
+      "medianMs": 0.6299999952316284,
+      "p95Ms": 1.76500004529953,
+      "maxMs": 3.615000009536743,
+      "fps": 59.902396095843834,
+      "distinctHashes": 91,
+      "startedBackend": "webgpu",
+      "uploadMsAvg": 0.49252500116825104,
+      "drawMsAvg": 0.2929749979575475
+    },
+    "webgpu-offscreen": {
+      "path": "webgpu",
+      "variant": "offscreen",
+      "frames": 600,
+      "medianMs": 0.6899999976158142,
+      "p95Ms": 1.8199999928474426,
+      "maxMs": 5.275000035762787,
+      "fps": 60.00239408550691,
+      "distinctHashes": 95,
+      "startedBackend": "webgpu",
+      "uploadMsAvg": 0.49383333285649617,
+      "drawMsAvg": 0.32512499968210856
+    }
+  },
+  "verification": {
+    "2d": {
+      "ok": true,
+      "width": 640,
+      "height": 480,
+      "maxChannelDiff": 0,
+      "channelsDifferent": 0,
+      "sampledColors": 104,
+      "frameView": true
+    },
+    "webgpu": {
+      "ok": true,
+      "width": 640,
+      "height": 480,
+      "stride": 2560,
+      "maxChannelDiff": 0,
+      "channelsDifferent": 0,
+      "pixelsDifferent": 0,
+      "sampledColors": 104,
+      "transparentPixels": 0,
+      "backend": "webgpu",
+      "adapter": {
+        "vendor": "google",
+        "architecture": "swiftshader",
+        "fallback": false
+      },
+      "modeSeq": 1
+    }
+  },
+  "notes": [],
+  "pass": true
+}

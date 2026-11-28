@@ -19,6 +19,9 @@ the tests cover.
 | Programmatic `exec`, console replay, stats | Node + browser tests |
 | Persistent disk across full reload | Playwright “persists guest files across a page reload” |
 | Framebuffer + evdev input, real 60 fps guest game | Playwright “runs a graphical guest program on the framebuffer” |
+| WebGPU framebuffer presentation (`?webgpu=1`) | Playwright “presents the guest framebuffer and matches the 2D reference byte for byte” (`maxChannelDiff` 0, offscreen readback) |
+| 2D fallback: no `navigator.gpu`, no adapter, runtime device loss | Playwright WebGPU display tests (3 fallback cases, canvas non-blank) |
+| Low-copy `machine.frameView()` | Node test “frameView lends the guest framebuffer without a copy” |
 | Kernel in a Web Worker on a cross-origin isolated page | Playwright “runs the kernel in a worker…” |
 | Symmetric multiprocessing, 2 CPUs | Playwright “boots a symmetric multiprocessing machine” (`nproc` = 2, `stats().cpus` = 2) |
 | Guest audio through Web Audio | Playwright checks `glimmer` opened the PCM (22 050 Hz, stereo) and played |
@@ -55,6 +58,24 @@ fresh pages (`tests/bench/boot.mjs`, 20 000-iteration shell loop):
 | v64 SDK: `exec("uname", ["-m"])` | 0.41–0.86 s | — |
 | v64 x86_64 SDK: boot → serial shell | 69.1–77.0 s (shared host, four runs) | — |
 | v64 x86_64 SDK: `exec(uname -m)` / arithmetic | 0.43–0.86 s / 0.10–0.26 s | — |
+
+Display presentation, `glimmer` at 640×480, 600 frames per path, Chromium 159
+with SwiftShader (`pnpm bench:display`, six runs on 2026-11-28). Median is CPU
+work inside one frame. Software adapter: these are not GPU-throughput numbers.
+
+| Path | Median of six run medians | Range | maxChannelDiff |
+| --- | ---: | ---: | ---: |
+| 2D, allocating `machine.frame()` each frame | 1.190 | 1.160–1.415 | 0 |
+| 2D, reusing `frame(out)` (app default) | 0.823 | 0.800–0.980 | 0 |
+| WebGPU page canvas (`frameView` + `writeTexture` + draw) | **0.808** | 0.630–1.245 | 0 |
+| WebGPU offscreen target (no swapchain) | 0.748 | 0.665–0.890 | 0 |
+
+WebGPU removes the allocation and swizzle and is ~32% faster than the
+allocating 2D path. Against the buffer-reusing 2D path it is within run-to-run
+noise on SwiftShader (the page-canvas swapchain dominates); one run reproduced
+the research's 0.63 ms but the median is 0.81 ms. See
+`docs/webgpu-display.md` and
+`bench/results/2026-11-28T12-32-20Z-display-webgpu.json`.
 
 JIT gives 1.49× on the single-CPU workload. Two guest CPUs run two shell loops
 1.35× faster than one CPU runs them serially; this is a process-level
@@ -102,6 +123,9 @@ yet behind the shared `Machine` contract. See `packages/v64/README.md`,
   disk reset, live status bar.
 - Framebuffer view with automatic tab switching, 60 fps canvas rendering,
   keyboard/mouse/wheel forwarding, and a one-click `glimmer` demo.
+- Optional WebGPU framebuffer presenter (`?webgpu=1`): `frameView()` uploads
+  the guest's native XRGB8888 bytes with `writeTexture` and one full-screen
+  draw; 2D canvas fallback on no adapter, unsupported canvas or device loss.
 - Web Audio sink (`createAudioOut`), autoplay gesture handling, live audio
   state in the status bar; `glimmer` plays through it.
 - Opt-in guest networking through a Wisp WebSocket relay, with Linux DHCP and
@@ -140,7 +164,8 @@ yet behind the shared `Machine` contract. See `packages/v64/README.md`,
   bundled test relay is development-only and must not be exposed publicly.
 - Audio playback is implemented but only verified for one guest program;
   capture/microphone and multi-stream mixing are not supported. The display
-  path is a 2D framebuffer, not WebGPU or virgl yet.
+  path is a 2D framebuffer with an optional WebGPU presenter; there is no
+  guest OpenGL/Vulkan acceleration, and worker/SMP mode still uses 2D.
 - Shared-folder root files persist in IndexedDB across reloads; subdirectories,
   symlinks and worker/SMP mounts are not supported yet.
 - SMP is verified with 2 CPUs and the release SMP kernel; more CPUs are

@@ -28,6 +28,7 @@ import type {
 	Subprocess,
 	SupportReport,
 } from "unkernel";
+import { frameViewOf, type FrameView } from "./frame-view.js";
 import type {
 	BackendId,
 	BootOptions,
@@ -199,6 +200,7 @@ export class WebMachine {
 	private readonly exitListeners = new Set<Listener<"exit">>();
 	private readonly outputListeners = new Set<(bytes: Uint8Array, text: string) => void>();
 	private displayModeValue: MachineDisplayMode | null = null;
+	private displaySeqValue = 0;
 	private inputStateValue: MachineInputState = { keyboard: false, mouse: false, tablet: false };
 	private inputHandle: MachineInput | undefined;
 	private handle: KernelHandle | undefined;
@@ -319,6 +321,19 @@ export class WebMachine {
 		return frame ? toFrame(frame) : null;
 	}
 
+	/**
+	 * A borrowed view of the guest's native XRGB8888 framebuffer, without a
+	 * copy or CPU swizzle, or null when there is nothing to show or no
+	 * in-thread view exists.
+	 *
+	 * The view is valid only until the kernel runs again: upload or read it in
+	 * the same synchronous turn. Worker mode returns null because frames cross
+	 * the thread boundary by message; call `frame()` there instead.
+	 */
+	frameView(): FrameView | null {
+		return frameViewOf(this.handle, this.displaySeqValue);
+	}
+
 	/** Wait for a fresh frame (a round trip in worker mode). */
 	async readFrame(out?: Uint8ClampedArray): Promise<MachineFrame | null> {
 		const frame = await this.handle?.readFrame(out);
@@ -398,7 +413,10 @@ export class WebMachine {
 			const handle = await createKernel(kernelOptions as CreateKernelOptions);
 			this.handle = handle;
 			this.inputHandle = handle.evdev ? makeInput(handle.evdev) : undefined;
-			if (handle.display?.mode) this.displayModeValue = toDisplayMode(handle.display.mode);
+			if (handle.display?.mode) {
+				this.displayModeValue = toDisplayMode(handle.display.mode);
+				this.displaySeqValue++;
+			}
 			if (this.persistenceStatus.enabled) await this.verifyPersistence();
 			// `output` replays everything since boot (last 1 MiB) and then goes
 			// live, so attaching after createKernel resolves loses nothing.
@@ -412,6 +430,7 @@ export class WebMachine {
 				this.inputHandle = undefined;
 				this.outputReader = undefined;
 				this.displayModeValue = null;
+				this.displaySeqValue++;
 				this.inputStateValue = { keyboard: false, mouse: false, tablet: false };
 				for (const listener of this.listeners.display) listener(null);
 				this.setState("stopped");
@@ -561,6 +580,7 @@ export class WebMachine {
 			...(this.restoreSnapshot ? { restore: this.restoreSnapshot } : {}),
 			onDisplay: (mode) => {
 				this.displayModeValue = mode ? toDisplayMode(mode) : null;
+				this.displaySeqValue++;
 				for (const listener of this.listeners.display) listener(this.displayModeValue);
 			},
 			onInput: (state) => {
