@@ -34,6 +34,8 @@
     "test:v64-demo": "playwright test tests/browser/v64-demo.spec.ts",
     "test:wine": "node experiments/wine/run.mjs",
     "test:fex": "node experiments/fex/run.mjs",
+    "test:wine32": "node experiments/wine32/run.mjs",
+    "probe:wine32-fex-swap": "node experiments/wine32/probe-fex-swap.mjs",
     "clean": "rm -rf packages/*/dist apps/*/dist"
   },
   "devDependencies": {

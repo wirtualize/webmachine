@@ -49,6 +49,7 @@ the tests cover.
 | x86-64 Wine 10.0 under Box64 in the same guest | same report: `X64-42` 5/5, median 42.3 s (first 6.7 s), 83.7× native |
 | Wine packages and the x64 prefix survive a guest reboot | same report: data-disk overlay, `dpkg-query` after reboot, `X64-42` in 39.0 s |
 | FEX/Hangover ARM64EC x86-64 Wine startup vs Box64 | **passed**: 8 GiB disk, Hangover 11.16/FEX `X64-42` 5/5 median **66 ms** vs Box64 42.3 s (~641× faster); `experiments/fex/results/2026-11-28T15-00-06Z-fex-hangover.json` |
+| 32-bit i386 PE under Hangover (WoW64) | **passed via Box64**: `X86-32` 5/5 median **634 ms** (16.7× native), 8 GiB disk, stock prefix loads `wowbox64.dll`; FEX selection blocked (hardcoded loader; forced DLL crashes `c0000005`); `experiments/wine32/results/2026-11-28T15-23-43Z-wine32.json` |
 
 ### Measurements
 
@@ -187,6 +188,32 @@ This is a 3 KiB console PE: no GUI, D3D, audio, input, 32-bit PE or real
 application. Prefix/install costs remain (95 s / 338 s), and the guest needs an
 8 GiB disk. Evidence: `experiments/fex/results/2026-11-28T15-00-06Z-fex-hangover.json`,
 `experiments/fex/README.md`, ADR-0005.
+
+### 32-bit Windows gate (passed via Box64; FEX blocked, 2026-11-28)
+
+`pnpm test:wine32 --fresh --disk 8` adds a 3 KiB i386 PE (`PE machine 0x014c`)
+to the Hangover 11.16 gate. The first run installed the same 293 MB tarball in
+322.7 s, created the prefix in 94.4 s (2.5 GiB, disk 2.7 GiB of 8 GiB) and
+measured: native `ARM-42` median **38 ms** (36–41), x86-64 `X64-42` median
+**62 ms** (61–80), and i386 `X86-32` median **634 ms** (625–658) — 5/5, exit 0,
+**16.7× native**. A second `--reuse` run reproduced 38 / 62 / 634 ms. The
+fixture prints `X86-32`; reboot on the same disk ran it in 1283 ms.
+
+`WINEDEBUG=+loaddll` shows `wowbox64.dll` and the `WowBox64 arm64 v0.4.4`
+banner for the 32-bit fixture. **FEX was not exercised for i386:** the prefix
+key `HKLM\Software\Microsoft\Wow64\x86` says `xtajit.dll`, and writing
+`libwow64fex.dll` there (verified by `reg query`) still loads `wowbox64.dll`.
+`wow64.dll` contains the literal `wowbox64.dll`. The optional
+`pnpm probe:wine32-fex-swap` substitutes the shipped FEX DLL for that name; it
+prints `starting FEX (Hangover 11.16) based libwow64fex.dll` and then dies with
+`Unhandled exception code c0000005` at `0x7bdee673`, exit 5. The original DLL is
+restored and hash-verified.
+
+So 32-bit Windows startup under Hangover is measured and fast via Box64, but
+this release's 32-bit FEX path is unusable; do not claim it. No GUI, D3D,
+audio, installer or real application was exercised. Evidence:
+`experiments/wine32/results/2026-11-28T15-23-43Z-wine32.json`,
+`...15-25-33Z-fex-swap.json`, `experiments/wine32/README.md`.
 
 ### Experimental x86-64 spike and SDK MVP (verified; not in `packages/core`)
 
@@ -367,9 +394,11 @@ guest kernel, not VGA text readback without OCR.
   Headed compositor and hardware-GPU validation remain.
 - Next implementation (in priority order):
   1. `.wmi` signatures (browser-side container loading is implemented).
-  2. Hangover/ARM64EC/FEX is adopted (ADR-0005); next is a byte-checked
-     wined3d D3D9 sample through guest virgl/WebGL2. D3D11/DXVK only after a
-     Vulkan 1.3 capability check.
+  2. Hangover/ARM64EC/FEX is adopted (ADR-0005) and a real i386 PE now runs
+     at 634 ms median via `wowbox64.dll`; 32-bit FEX is blocked in 11.16
+     (hardcoded loader, forced DLL `c0000005`). Next is a byte-checked wined3d
+     D3D9 sample through guest virgl/WebGL2, and a 32-bit installer/app probe
+     under `wowbox64.dll`. D3D11/DXVK only after a Vulkan 1.3 capability check.
   3. First-run cost: a prebuilt Hangover/Wine image or persistent 8 GiB disk
      so prefix/install time is not paid each session.
   4. Headed/hardware WebGPU validation, damage tracking, 720p+ presentation.
@@ -397,6 +426,8 @@ guest kernel, not VGA text readback without OCR.
   and Box64 evidence are in the tree.
 - `feat/fex-wine`: merged into `main`; worktree removed. Hangover/ARM64EC
   harness and the 8 GiB measured result are in `experiments/fex/`; ADR-0005.
+- `feat/wine32`: active worktree; 32-bit Hangover gate in
+  `experiments/wine32/` with i386 fixture, Box64 timing and the FEX blocker.
 
 ## Blockers
 
@@ -416,6 +447,7 @@ pnpm setup                              # optional Alpine image
 pnpm setup:debian                       # optional Debian image (GL/Wine gates)
 pnpm test:browser
 pnpm test:wine                          # ~10 min first run; needs network
+pnpm test:wine32 --fresh --disk 8       # 32-bit Hangover gate (~10 min)
 pnpm bench
 ```
 

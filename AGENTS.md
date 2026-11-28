@@ -55,6 +55,7 @@ pnpm test:v64-sdk   # x86-64 SDK proof (about 60-90 s boot)
 pnpm test:v64-demo  # /v64.html browser lab proof (needs staged assets)
 pnpm test:gl        # optional Debian guest OpenGL/virgl gate (~1.3 min + network)
 pnpm test:wine      # Debian Wine smoke gate (native arm64 + Box64 x86-64, ~12 min)
+pnpm test:wine32    # 32-bit Hangover gate (i386 PE via wowbox64, ~10 min; --disk 8)
 pnpm bench          # browser benchmark; writes bench/results/*.json
 pnpm bench:smp      # parallel speedup on two guest CPUs
 pnpm bench:display  # 2D vs WebGPU presentation, byte-verified

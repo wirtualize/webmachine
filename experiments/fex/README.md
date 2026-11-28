@@ -65,8 +65,9 @@ harness grows the sparse file and runs `resize2fs /dev/wdb` in the guest.
 
 ## Limits
 
-- One 3 KiB x86-64 console PE; no GUI, D3D, audio, input, 32-bit PE or real
-  application.
+- One 3 KiB x86-64 console PE; no GUI, D3D, audio, input or real application.
+  The 32-bit PE follow-up is `experiments/wine32/` (Box64 WoW64 works; FEX is
+  blocked in 11.16).
 - Prefix creation is still 95 s and the install is ~5.6 min; only steady-state
   startup is fast. A prebuilt/persistent image would remove that first-run cost.
 - The guest disk must be ≥8 GiB; this is outside the default browser data-disk
