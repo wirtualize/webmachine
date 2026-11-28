@@ -27,7 +27,8 @@ interactive, persistent and programmable.
 - [x] Framebuffer demo (`/dev/fb0`), keyboard/mouse forwarding, and a real
   graphical guest program (`glimmer`, 60 fps).
 - [ ] Networking in the demo (Wisp), with an explicit opt-in.
-- [ ] Snapshot/restore in the UI, with size/time measurements.
+- [x] Snapshot/restore API with measured sizes/times (same session).
+- [ ] Snapshot/restore in the UI, including persistent-disk identity.
 - [ ] Package the SDK and CLI; document embedding and hosting headers.
 - [ ] Test on Firefox and Safari (JSPI availability varies).
 - [ ] Publish an architecture diagram and a 2-minute demo recording.
@@ -37,7 +38,7 @@ Next immediate work: network opt-in, framebuffer panel, snapshots, Firefox.
 ## Phase 2 — Runtime infrastructure
 
 - Backend/device interfaces informed by a second backend (likely x86).
-- Multiple concurrent machines, resource limits and isolation.
+- Multiple concurrent machines, resource limits and isolation; SMP backend.
 - Portable `.wmi` machine images with manifests and checksums.
 - Snapshots, restore and migration between tabs/devices.
 - Observability: structured logs, counters, profile export, error taxonomy.

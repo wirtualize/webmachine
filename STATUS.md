@@ -19,6 +19,8 @@ the tests cover.
 | Programmatic `exec`, console replay, stats | Node + browser tests |
 | Persistent disk across full reload | Playwright “persists guest files across a page reload” |
 | Framebuffer + evdev input, real 60 fps guest game | Playwright “runs a graphical guest program on the framebuffer” |
+| Kernel in a Web Worker on a cross-origin isolated page | Playwright “runs the kernel in a worker…” |
+| Snapshot and restore (same session, no persistent disk) | Node test “snapshots and restores a machine” (134 MB in 13 ms; restore 52 ms) |
 | JIT vs interpreter | `bench/results/*.json` |
 | Support detection and clear boot failure | `checkSupport()` gate in `WebMachine.start()` |
 
@@ -43,7 +45,7 @@ host-specific; the harness checks the computed result and fails otherwise.
   demo, `@wirtualize/webmachine-cli` (`wm`).
 - Unkernel backend pinned to `0.2.0-261127-3b71fa5`.
 - Lifecycle, states, events, output buffering, clean shutdown, `exec`,
-  `spawn`, `sync`, `stats`, `snapshot` passthrough.
+  `spawn`, `sync`, `stats`, and in-session `snapshot` / `WebMachine.restore`.
 - IndexedDB data disk with bundled template; reset-disk action.
 - Vite demo with cross-origin isolation, Alpine auto-detection, restart and
   disk reset, live status bar.
@@ -57,7 +59,10 @@ host-specific; the harness checks the computed result and fails otherwise.
 - Only the aarch64 Unkernel backend. No x86, Windows, GPU or games yet.
 - No networking or audio in the demo UI (SDK has hooks); the display path is
   a 2D framebuffer, not WebGPU or virgl yet.
-- Worker/SMP mode is upstream-experimental and not exercised by our tests.
+- Worker mode is verified for a single CPU; SMP (`cpus > 1`) and the SMP
+  kernel bundle are not integrated or tested.
+- Snapshots are same-session only, are not surfaced in the UI, and cannot be
+  combined with the persistent disk yet (disk identity must match).
 - Boot time measured only in Chromium; Firefox/Safari untested.
 - Snapshot/restore is available in the SDK but not surfaced or tested in the
   browser demo.

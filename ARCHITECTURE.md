@@ -100,6 +100,11 @@ when a second backend or a Rust/WASM device implementation requires it.
   counters, flush/sync semantics. `sync()` waits for disk flushes.
 - Verified: a file written in Alpine survives a full page reload (Playwright
   test `persists guest files across a page reload`).
+- Snapshot/restore: `snapshot({ stop: true })` copies guest memory and device
+  state (134 MB in ~13 ms for a 128 MiB machine; restore ~52 ms), and
+  `WebMachine.restore()` resumes it in the same session. With a persistent
+  disk the disk identity must match, which the current spec-built disk path
+  cannot yet guarantee; restore therefore rejects `persistence` for now.
 - **Planned**: OPFS-backed images, export/import of `.wmi` images, checksums,
   snapshot/restore in the UI, disk size management.
 

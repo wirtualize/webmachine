@@ -162,6 +162,7 @@ export class WebMachine {
 	});
 	private readonly decoder = new TextDecoder();
 	private outputReader: ReadableStreamDefaultReader<Uint8Array> | undefined;
+	private restoreSnapshot: KernelSnapshot | undefined;
 
 	private constructor(spec: MachineSpec) {
 		this.spec = {
@@ -191,6 +192,25 @@ export class WebMachine {
 	/** Boot a machine. Rejects if the browser cannot run the backend. */
 	static async boot(spec: MachineSpec = {}, options: BootOptions = {}): Promise<WebMachine> {
 		const machine = new WebMachine(spec);
+		await machine.start(options);
+		return machine;
+	}
+
+	/**
+	 * Resume a snapshot taken by `snapshot()` in this session. The same kernel
+	 * build and device configuration are required; persistent disks cannot be
+	 * restored through this API yet (their identity must match the snapshot).
+	 */
+	static async restore(
+		snapshot: KernelSnapshot,
+		spec: MachineSpec = {},
+		options: BootOptions = {},
+	): Promise<WebMachine> {
+		if (spec.persistence) {
+			throw new Error("restore with persistence is not supported yet; boot without it or reattach the same disk");
+		}
+		const machine = new WebMachine({ ...spec, persistence: false });
+		machine.restoreSnapshot = snapshot;
 		await machine.start(options);
 		return machine;
 	}
@@ -446,6 +466,7 @@ export class WebMachine {
 			memoryMiB: clampMemory(this.spec.memoryMiB),
 			memoryFallbackMiB: this.spec.memoryFallbackMiB,
 			display: this.spec.display,
+			...(this.restoreSnapshot ? { restore: this.restoreSnapshot } : {}),
 			onDisplay: (mode) => {
 				this.displayModeValue = mode ? toDisplayMode(mode) : null;
 				for (const listener of this.listeners.display) listener(this.displayModeValue);

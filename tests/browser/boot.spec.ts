@@ -86,6 +86,20 @@ test("boots a distribution and runs its userspace", async ({ page }) => {
 		.toMatch(/alpine|localhost/i);
 });
 
+test("runs the kernel in a worker on a cross-origin isolated page", async ({ page }) => {
+	await page.goto("/?distro=none&persist=0&worker=1");
+	await waitForRunning(page);
+
+	const result = await page.evaluate(async () => {
+		const isolated = globalThis.crossOriginIsolated;
+		const exec = await window.__webmachine!.machine.exec("sh", ["-c", "echo WORKER-$((6*7)); uname -m"]);
+		return { isolated, exec };
+	});
+	expect(result.isolated).toBe(true);
+	expect(result.exec.stdout).toContain("WORKER-42");
+	expect(result.exec.stdout).toContain("aarch64");
+});
+
 test("runs a graphical guest program on the framebuffer", async ({ page }) => {
 	test.skip(!existsSync(alpineImage), "Alpine image absent; run `pnpm setup`");
 	const pageErrors: string[] = [];

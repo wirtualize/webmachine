@@ -47,6 +47,25 @@ test("shares an interactive console and keeps history", async (t) => {
 	assert.ok(seen.length > 0);
 });
 
+test("snapshots and restores a machine", async (t) => {
+	const original = await WebMachine.boot({ memoryMiB: 128, display: false });
+	t.after(async () => {
+		await original.stop().catch(() => undefined);
+	});
+	await original.exec("sh", ["-c", "echo snapshot-marker > /tmp/wm-snapshot"]);
+	const snapshot = await original.snapshot({ stop: true });
+	await original.exited;
+	assert.equal(original.state, "stopped");
+
+	const restored = await WebMachine.restore(snapshot, { display: false });
+	t.after(async () => {
+		await restored.stop().catch(() => undefined);
+	});
+	assert.equal(restored.state, "running");
+	const result = await restored.exec("cat", ["/tmp/wm-snapshot"]);
+	assert.equal(result.stdout.trim(), "snapshot-marker");
+});
+
 test("rejects invalid memory sizes", async () => {
 	await assert.rejects(() => WebMachine.boot({ memoryMiB: 8 }), /memoryMiB/);
 });
