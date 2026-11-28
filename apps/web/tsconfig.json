@@ -4,7 +4,8 @@
     "noEmit": true,
     "types": ["vite/client"],
     "paths": {
-      "@wirtualize/webmachine": ["../../packages/core/src/index.ts"]
+      "@wirtualize/webmachine": ["../../packages/core/src/index.ts"],
+      "@wirtualize/webmachine-v64": ["../../packages/v64/src/index.ts"]
     }
   },
   "include": ["src/**/*.ts", "vite.config.ts"]

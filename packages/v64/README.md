@@ -9,7 +9,8 @@ runs commands inside Alpine, reads the guest's own exit statuses and captures
 the live VGA canvas.
 
 Status: Stage 1 SDK MVP, 2026-11-28. It is not integrated into
-`@wirtualize/webmachine` or the demo app yet.
+`@wirtualize/webmachine` or the shared `Machine` contract. A separate browser
+lab page, `/v64.html`, uses the package directly.
 
 ## API
 
@@ -229,11 +230,13 @@ before the cache is used.
   agent, does not carry binary I/O, and cannot survive a command that consumes
   its own stdin.
 - **Keyboard helpers are pass-through only.** `typeText`/`sendScancodes` call
-  v64's PS/2 controller; the gate does not prove guest keyboard input.
+  v64's PS/2 controller. The SDK gate does not prove guest keyboard input; the
+  `/v64.html` demo gate additionally proves delivery to the guest's
+  `/dev/input/event0` for six mapped keys.
 - **No Windows, DOS, 32-bit guest or graphical-desktop test.** The only gate is
   Alpine 3.24 x86_64 long mode, text VGA, serial shell.
-- **Not integrated** into `packages/core`, the demo app or the `Machine`
-  contract. This package is the Stage 1 backend MVP.
+- **Not integrated** into `packages/core` or the shared `Machine` contract. The
+  separate `/v64.html` lab page uses this package directly.
 - **Not a security review.** v64 is a young fork with one visible maintainer;
   one commit and one ISO are pinned. Untrusted images are a large device-model
   attack surface.

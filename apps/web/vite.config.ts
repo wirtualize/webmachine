@@ -21,10 +21,20 @@ export default defineConfig({
 	resolve: {
 		alias: {
 			"@wirtualize/webmachine": fileURLToPath(new URL("../../packages/core/src/index.ts", import.meta.url)),
+			"@wirtualize/webmachine-v64": fileURLToPath(new URL("../../packages/v64/src/index.ts", import.meta.url)),
 		},
 	},
 	build: {
 		target: "es2022",
+		rollupOptions: {
+			// Two pages: the aarch64 Unkernel demo at / and the separate
+			// full-system x86-64 v64 lab at /v64.html. They share the public
+			// directory but not the runtime.
+			input: {
+				main: fileURLToPath(new URL("./index.html", import.meta.url)),
+				v64: fileURLToPath(new URL("./v64.html", import.meta.url)),
+			},
+		},
 	},
 	optimizeDeps: {
 		// unkernel resolves its wasm with `new URL(..., import.meta.url)`;
