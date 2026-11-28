@@ -1,0 +1,78 @@
+{
+  "secure": true,
+  "gpu": true,
+  "adapter": {
+    "info": {
+      "vendor": "intel",
+      "architecture": "gen-9",
+      "device": "",
+      "description": ""
+    },
+    "features": [
+      "depth32float-stencil8",
+      "rg11b10ufloat-renderable",
+      "bgra8unorm-storage",
+      "texture-formats-tier1",
+      "chromium-experimental-multi-draw-indirect",
+      "texture-compression-bc",
+      "dual-source-blending",
+      "core-features-and-limits",
+      "chromium-experimental-sampling-resource-table",
+      "chromium-experimental-timestamp-query-inside-passes",
+      "float32-filterable",
+      "indirect-first-instance",
+      "texture-compression-astc-sliced-3d",
+      "float32-blendable",
+      "atomic-vec2u-min-max",
+      "texture-compression-unaligned",
+      "texture-compression-astc",
+      "texture-compression-etc2",
+      "depth-clip-control",
+      "texture-compression-bc-sliced-3d",
+      "clip-distances",
+      "timestamp-query",
+      "texture-formats-tier2",
+      "shader-f16",
+      "primitive-index",
+      "texture-component-swizzle"
+    ],
+    "limits": {
+      "maxTextureDimension2D": 16384,
+      "maxBufferSize": 4294967292,
+      "maxStorageBufferBindingSize": 4294967292,
+      "maxColorAttachmentBytesPerSample": 128
+    }
+  },
+  "device": {
+    "features": [
+      "core-features-and-limits"
+    ],
+    "maxTextureDimension2D": 8192
+  },
+  "preferredCanvasFormat": "rgba8unorm",
+  "presentation": {
+    "pageCanvas": {
+      "ok": true,
+      "format": "rgba8unorm"
+    },
+    "offscreenCanvas": {
+      "ok": true,
+      "format": "rgba8unorm"
+    }
+  },
+  "browser": "159.0.8154.6",
+  "flags": [
+    "--enable-unsafe-webgpu",
+    "--enable-features=Vulkan",
+    "--use-angle=vulkan"
+  ],
+  "pageErrors": [],
+  "verification": {
+    "width": 16,
+    "height": 16,
+    "maxChannelDiff": 0,
+    "channelsDifferent": 0,
+    "bytesPerRow": 256
+  },
+  "exitCode": 0
+}

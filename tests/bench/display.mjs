@@ -19,8 +19,10 @@
  * must equal machine.frame() with maxChannelDiff 0. No timing is hardcoded and
  * a failed verification exits nonzero.
  *
- * On this host the adapter is SwiftShader (software): these numbers measure
- * CPU upload/validation and software rasterisation, not GPU throughput.
+ * By default the adapter is SwiftShader (software): the numbers then measure
+ * CPU upload/validation and software rasterisation, not GPU throughput. Set
+ * WM_WEBGPU_ARGS to the hardware flags (and VK_ICD_FILENAMES when the host has
+ * no system Vulkan ICD) to measure a real GPU; report.adapter says which.
  */
 import { execFileSync, spawn } from "node:child_process";
 import { existsSync } from "node:fs";
@@ -31,13 +33,19 @@ import { fileURLToPath } from "node:url";
 import { chromium } from "@playwright/test";
 
 // Keep in sync with tests/browser/webgpu-flags.ts and scripts/probe-webgpu.mjs.
-const WEBGPU_ARGS = [
-	"--enable-unsafe-webgpu",
-	"--use-angle=swiftshader",
-	"--enable-unsafe-swiftshader",
-	"--use-vulkan=swiftshader",
-	"--enable-features=Vulkan",
-];
+// Software by default; set WM_WEBGPU_ARGS (comma-separated) for a real GPU.
+const WEBGPU_ARGS = process.env.WM_WEBGPU_ARGS
+	? process.env.WM_WEBGPU_ARGS.split(",")
+			.map((flag) => flag.trim())
+			.filter(Boolean)
+	: [
+			"--enable-unsafe-webgpu",
+			"--use-angle=swiftshader",
+			"--enable-unsafe-swiftshader",
+			"--use-vulkan=swiftshader",
+			"--enable-features=Vulkan",
+		];
+const SOFTWARE_ADAPTER = WEBGPU_ARGS.includes("--use-vulkan=swiftshader");
 
 const root = dirname(dirname(dirname(fileURLToPath(import.meta.url))));
 const args = process.argv.slice(2);
@@ -200,7 +208,9 @@ try {
 		browser: browserVersion,
 		flags: WEBGPU_ARGS,
 		adapter,
-		adapterNote: "SwiftShader via launch flags: software rasterisation, not GPU performance",
+		adapterNote: SOFTWARE_ADAPTER
+			? "SwiftShader via launch flags: software rasterisation, not GPU performance"
+			: "hardware adapter; launch flags in report.flags (no SwiftShader)",
 		config: { width: 640, height: 480, frames, mode: requestedMode },
 		results,
 		verification,
@@ -219,7 +229,10 @@ try {
 	console.log("");
 	console.log(`frames   ${frames} at 640x480`);
 	console.log(`browser  ${browserVersion}`);
-	console.log(`adapter  ${adapter?.vendor ?? "?"}/${adapter?.device ?? adapter?.architecture ?? "?"} (software: SwiftShader)`);
+	console.log(
+		`adapter  ${adapter?.vendor ?? "?"}/${adapter?.device ?? adapter?.architecture ?? "?"} ` +
+			`(${SOFTWARE_ADAPTER ? "software: SwiftShader" : "hardware"})`,
+	);
 	console.log(`flags    ${WEBGPU_ARGS.join(" ")}`);
 	console.log("");
 	console.log("path        median ms   p95 ms   max ms     fps   maxChannelDiff");

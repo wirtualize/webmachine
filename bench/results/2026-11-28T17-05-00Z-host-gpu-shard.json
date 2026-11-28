@@ -1,0 +1,399 @@
+{
+  "schema": "wm-gpu-evidence/1",
+  "generatedAt": "2026-11-28T17:03:03+00:00",
+  "git": {
+    "branch": "feat/gpu-shard",
+    "baseCommit": "055390a26f7f3383eb047aafa69a815cfad5f6eb"
+  },
+  "host": {
+    "name": "shard",
+    "platform": "linux",
+    "kernel": "7.0.0-44-generic",
+    "cpu": "Intel(R) Core(TM) i5-8365U CPU @ 1.60GHz",
+    "memoryMiB": 23264,
+    "lspci": "00:02.0 VGA compatible controller [0300]: Intel Corporation WhiskeyLake-U GT2 [UHD Graphics 620] [8086:3ea0] (rev 02)\n\tSubsystem: Lenovo Device [17aa:2279]\n\tKernel driver in use: i915\n\tKernel modules: i915",
+    "driNodes": [
+      "/dev/dri/card1 (root:video 660)",
+      "/dev/dri/renderD128 (root:render 660)"
+    ],
+    "note": "The agent user is not in render/video by default; render-node access was granted with `usermod -aG render,video agent` (approved escalation) and each command ran under `sg render -c`."
+  },
+  "vulkan": {
+    "systemIcds": "none: /usr/share/vulkan/icd.d absent and /etc/vulkan/icd.d empty (only libvulkan1 loader installed)",
+    "icdUsed": "mesa-vulkan-drivers 26.0.8-1ubuntu0.3 .deb extracted (not installed) to /tmp/opencode/mesa-vk/root; VK_ICD_FILENAMES=/tmp/opencode/mesa-vk/root/usr/share/vulkan/icd.d/intel_icd.json",
+    "vulkaninfo": "'DISPLAY' environment variable not set... skipping surface info\n==========\nVULKANINFO\n==========\n\nVulkan Instance Version: 1.4.341\n\n\nInstance Extensions: count = 25\n-------------------------------\nVK_EXT_acquire_drm_display             : extension revision 1\nVK_EXT_acquire_xlib_display            : extension revision 1\nVK_EXT_debug_report                    : extension revision 10\nVK_EXT_debug_utils                     : extension revision 2\nVK_EXT_direct_mode_display             : extension revision 1\nVK_EXT_display_surface_counter         : extension revision 1\nVK_EXT_headless_surface                : extension revision 1\nVK_EXT_surface_maintenance1            : extension revision 1\nVK_EXT_swapchain_colorspace            : extension revision 5\nVK_KHR_device_group_creation           : extension revision 1\nVK_KHR_display                         : extension revision 23\nVK_KHR_external_fence_capabilities     : extension revision 1\nVK_KHR_external_memory_capabilities    : extension revision 1\nVK_KHR_external_semaphore_capabilities : extension revision 1\nVK_KHR_get_display_properties2         : extension revision 1\nVK_KHR_get_physical_device_properties2 : extension revision 2\nVK_KHR_get_surface_capabilities2       : extension revision 1\nVK_KHR_portability_enumeration         : extension revision 1\nVK_KHR_surface                         : extension revision 25\nVK_KHR_surface_maintenance1            : extension revision 1\nVK_KHR_surface_protected_capabilities  : extension revision 1\nVK_KHR_wayland_surface                 : extension revision 6\nVK_KHR_xcb_surface                     : extension revision 6\nVK_KHR_xlib_surface                    : extension revision 6\nVK_LUNARG_direct_driver_loading        : extension revision 1\n\nInstance Layers:\n----------------\n\nDevices:\n========\nGPU0:\n\tapiVersion         = 1.4.335\n\tdriverVersion      = 26.0.8\n\tvendorID           = 0x8086\n\tdeviceID           = 0x3ea0\n\tdeviceType         = PHYSICAL_DEVICE_TYPE_INTEGRATED_GPU\n\tdeviceName         = Intel(R) UHD Graphics 620 (WHL GT2)\n\tdriverID           = DRIVER_ID_INTEL_OPEN_SOURCE_MESA\n\tdriverName         = Intel open-source Mesa driver\n\tdriverInfo         = Mesa 26.0.8-1ubuntu0.3\n\tconformanceVersion = 1.4.0.0\n\tdeviceUUID         = 8680a03e-0200-0000-0002-000000000000\n\tdriverUUID         = d813f844-3e23-d162-63e1-632a14fbedd2"
+  },
+  "gl": {
+    "eglinfo": "libEGL warning: failed to open /dev/dri/card1: Permission denied\n\nlibEGL warning: failed to open /dev/dri/card1: Permission denied\n\nlibEGL warning: failed to open /dev/dri/card1: Permission denied\n\nGBM platform:\neglinfo: eglInitialize failed\n\nWayland platform:\neglinfo: eglInitialize failed\n\nX11 platform:\neglinfo: eglInitialize failed\n\nSurfaceless platform:\nEGL API version: 1.5\nEGL vendor string: Mesa Project\nEGL version string: 1.5\nEGL client APIs: OpenGL OpenGL_ES \nOpenGL core profile vendor: Intel\nOpenGL core profile renderer: Mesa Intel(R) UHD Graphics 620 (WHL GT2)\nOpenGL core profile version: 4.6 (Core Profile) Mesa 26.0.8-1ubuntu0.3\nOpenGL core profile shading language version: 4.60\nOpenGL compatibility profile vendor: Intel\nOpenGL compatibility profile renderer: Mesa Intel(R) UHD Graphics 620 (WHL GT2)\nOpenGL compatibility profile version: 4.6 (Compatibility Profile) Mesa 26.0.8-1ubuntu0.3\nOpenGL compatibility profile shading language version: 4.60\nOpenGL ES profile vendor: Intel\nOpenGL ES profile renderer: Mesa Intel(R) UHD Graphics 620 (WHL GT2)\nOpenGL ES profile version: OpenGL ES 3.2 Mesa 26.0.8-1ubuntu0.3\nOpenGL ES profile shading language version: OpenGL ES GLSL ES 3.20\n\nDevice platform:\nDevice #0:\n\nPlatform Device platform:\nEGL API version: 1.5\nEGL vendor string: Mesa Project\nEGL version string: 1.5\nEGL client APIs: OpenGL OpenGL_ES \nOpenGL core profile vendor: Intel\nOpenGL core profile renderer: Mesa Intel(R) UHD Graphics 620 (WHL GT2)\nOpenGL core profile version: 4.6 (Core Profile) Mesa 26.0.8-1ubuntu0.3\nOpenGL core profile shading language version: 4.60\nOpenGL compatibility profile vendor: Intel\nOpenGL compatibility profile renderer: Mesa Intel(R) UHD Graphics 620 (WHL GT2)\nOpenGL compatibility profile version: 4.6 (Compatibility Profile) Mesa 26.0.8-1ubuntu0.3\nOpenGL compatibility profile shading language version: 4.60\nOpenGL ES profile vendor: Intel\nOpenGL ES profile renderer: Mesa Intel(R) UHD Graphics 620 (WHL GT2)\nOpenGL ES profile version: OpenGL ES 3.2 Mesa 26.0.8-1ubuntu0.3\nOpenGL ES profile shading language version: OpenGL ES GLSL ES 3.20\n\nDevice #1:\n\nPlatform Device platform:\nEGL API version: 1.5\nEGL vendor string: Mesa Project\nEGL version string: 1.5\nEGL client APIs: OpenGL OpenGL_ES \nOpenGL core profile vendor: Mesa\nOpenGL core profile renderer: llvmpipe (LLVM 21.1.8, 256 bits)\nOpenGL core profile version: 4.5 (Core Profile) Mesa 26.0.8-1ubuntu0.3\nOpenGL core profile shading language version: 4.50\nOpenGL compatibility profile vendor: Mesa\nOpenGL compatibility profile renderer: llvmpipe (LLVM 21.1.8, 256 bits)\nOpenGL compatibility profile version: 4.5 (Compatibility Profile) Mesa 26.0.8-1ubuntu0.3\nOpenGL compatibility profile shading language version: 4.50\nOpenGL ES profile vendor: Mesa\nOpenGL ES profile renderer: llvmpipe (LLVM 21.1.8, 256 bits)\nOpenGL ES profile version: OpenGL ES 3.2 Mesa 26.0.8-1ubuntu0.3\nOpenGL ES profile shading language version: OpenGL ES GLSL ES 3.20",
+    "note": "eglinfo was run surfaceless against the render node; /dev/dri/card1 is not readable without the video group in the same process."
+  },
+  "chromium": {
+    "version": "159.0.8154.6",
+    "defaultSoftwareFlags": [
+      "--enable-unsafe-webgpu",
+      "--use-angle=swiftshader",
+      "--enable-unsafe-swiftshader",
+      "--use-vulkan=swiftshader",
+      "--enable-features=Vulkan"
+    ],
+    "hardwareFlags": [
+      "--enable-unsafe-webgpu",
+      "--enable-features=Vulkan",
+      "--use-angle=vulkan"
+    ],
+    "hardwareEnv": [
+      "VK_ICD_FILENAMES=<intel_icd.json>",
+      "LD_LIBRARY_PATH=/tmp/opencode/mesa-vk/root/usr/lib/x86_64-linux-gnu",
+      "WM_WEBGPU_ARGS=<hardwareFlags>"
+    ],
+    "hardwareNotes": "Both --enable-features=Vulkan and --use-angle=vulkan are required: with only --enable-features=Vulkan (or none), Dawn falls back to Chromium's bundled SwiftShader. A native Vulkan ICD must be visible via VK_ICD_FILENAMES."
+  },
+  "adapter": {
+    "headless": {
+      "info": {
+        "vendor": "intel",
+        "architecture": "gen-9",
+        "device": "",
+        "description": ""
+      },
+      "features": [
+        "depth32float-stencil8",
+        "rg11b10ufloat-renderable",
+        "bgra8unorm-storage",
+        "texture-formats-tier1",
+        "chromium-experimental-multi-draw-indirect",
+        "texture-compression-bc",
+        "dual-source-blending",
+        "core-features-and-limits",
+        "chromium-experimental-sampling-resource-table",
+        "chromium-experimental-timestamp-query-inside-passes",
+        "float32-filterable",
+        "indirect-first-instance",
+        "texture-compression-astc-sliced-3d",
+        "float32-blendable",
+        "atomic-vec2u-min-max",
+        "texture-compression-unaligned",
+        "texture-compression-astc",
+        "texture-compression-etc2",
+        "depth-clip-control",
+        "texture-compression-bc-sliced-3d",
+        "clip-distances",
+        "timestamp-query",
+        "texture-formats-tier2",
+        "shader-f16",
+        "primitive-index",
+        "texture-component-swizzle"
+      ],
+      "limits": {
+        "maxTextureDimension2D": 16384,
+        "maxBufferSize": 4294967292,
+        "maxStorageBufferBindingSize": 4294967292,
+        "maxColorAttachmentBytesPerSample": 128
+      }
+    },
+    "headed": {
+      "info": {
+        "vendor": "intel",
+        "architecture": "gen-9",
+        "device": "",
+        "description": ""
+      },
+      "features": [
+        "depth32float-stencil8",
+        "rg11b10ufloat-renderable",
+        "texture-formats-tier1",
+        "bgra8unorm-storage",
+        "chromium-experimental-multi-draw-indirect",
+        "texture-compression-bc",
+        "dual-source-blending",
+        "chromium-experimental-sampling-resource-table",
+        "core-features-and-limits",
+        "chromium-experimental-timestamp-query-inside-passes",
+        "float32-filterable",
+        "indirect-first-instance",
+        "texture-compression-astc-sliced-3d",
+        "float32-blendable",
+        "atomic-vec2u-min-max",
+        "texture-compression-unaligned",
+        "texture-compression-astc",
+        "texture-compression-etc2",
+        "depth-clip-control",
+        "texture-compression-bc-sliced-3d",
+        "texture-formats-tier2",
+        "timestamp-query",
+        "clip-distances",
+        "shader-f16",
+        "primitive-index",
+        "texture-component-swizzle"
+      ],
+      "limits": {
+        "maxTextureDimension2D": 16384,
+        "maxBufferSize": 4294967292,
+        "maxStorageBufferBindingSize": 4294967292,
+        "maxColorAttachmentBytesPerSample": 128
+      }
+    },
+    "guestGlWebGL": "ANGLE (Intel, Vulkan 1.4.335 (Intel(R) UHD Graphics 620 (WHL GT2) (0x00003EA0)), Intel open-source Mesa driver)"
+  },
+  "probe": {
+    "headless": {
+      "presentation": {
+        "pageCanvas": {
+          "ok": true,
+          "format": "rgba8unorm"
+        },
+        "offscreenCanvas": {
+          "ok": true,
+          "format": "rgba8unorm"
+        }
+      },
+      "verification": {
+        "width": 16,
+        "height": 16,
+        "maxChannelDiff": 0,
+        "channelsDifferent": 0,
+        "bytesPerRow": 256
+      },
+      "exitCode": 0,
+      "pageErrors": []
+    },
+    "headed": {
+      "presentation": {
+        "pageCanvas": {
+          "ok": true,
+          "format": "rgba8unorm"
+        },
+        "offscreenCanvas": {
+          "ok": true,
+          "format": "rgba8unorm"
+        }
+      },
+      "verification": {
+        "width": 16,
+        "height": 16,
+        "maxChannelDiff": 0,
+        "channelsDifferent": 0,
+        "bytesPerRow": 256
+      },
+      "exitCode": 0,
+      "pageErrors": []
+    }
+  },
+  "displayBench": {
+    "headless": {
+      "file": "2026-11-28T17-02-55Z-display-webgpu.json",
+      "results": {
+        "2d-reuse": {
+          "path": "2d",
+          "variant": "reuse",
+          "frames": 600,
+          "medianMs": 3.0800000429153442,
+          "p95Ms": 4.819999992847443,
+          "maxMs": 5.174999952316284,
+          "fps": 60.00239408550692,
+          "distinctHashes": 92,
+          "startedBackend": "2d"
+        },
+        "2d-alloc": {
+          "path": "2d",
+          "variant": "alloc",
+          "frames": 600,
+          "medianMs": 3.909999966621399,
+          "p95Ms": 5.800000011920929,
+          "maxMs": 7.745000004768372,
+          "fps": 60.00242413800357,
+          "distinctHashes": 95,
+          "startedBackend": "2d"
+        },
+        "webgpu": {
+          "path": "webgpu",
+          "frames": 600,
+          "medianMs": 2.1600000262260437,
+          "p95Ms": 2.7549999952316284,
+          "maxMs": 3.23499995470047,
+          "fps": 60.00239408550692,
+          "distinctHashes": 92,
+          "startedBackend": "webgpu",
+          "uploadMsAvg": 1.9180416663487752,
+          "drawMsAvg": 0.20160833309094112
+        },
+        "webgpu-offscreen": {
+          "path": "webgpu",
+          "variant": "offscreen",
+          "frames": 600,
+          "medianMs": 2.1050000190734863,
+          "p95Ms": 2.324999988079071,
+          "maxMs": 3.634999990463257,
+          "fps": 60.00239408550691,
+          "distinctHashes": 95,
+          "startedBackend": "webgpu",
+          "uploadMsAvg": 1.8676833335558574,
+          "drawMsAvg": 0.1572333334883054
+        }
+      },
+      "verification": {
+        "2d": {
+          "ok": true,
+          "width": 640,
+          "height": 480,
+          "maxChannelDiff": 0,
+          "channelsDifferent": 0,
+          "sampledColors": 104,
+          "frameView": true
+        },
+        "webgpu": {
+          "ok": true,
+          "width": 640,
+          "height": 480,
+          "stride": 2560,
+          "maxChannelDiff": 0,
+          "channelsDifferent": 0,
+          "pixelsDifferent": 0,
+          "sampledColors": 104,
+          "transparentPixels": 0,
+          "backend": "webgpu",
+          "adapter": {
+            "vendor": "intel",
+            "architecture": "gen-9",
+            "fallback": false
+          },
+          "modeSeq": 1
+        }
+      },
+      "pass": true
+    },
+    "headed": {
+      "file": "2026-11-28T16-58-53Z-display-webgpu-headed.json",
+      "results": {
+        "2d-reuse": {
+          "path": "2d",
+          "variant": "reuse",
+          "frames": 600,
+          "medianMs": 1.3350000381469727,
+          "p95Ms": 1.8899999856948853,
+          "maxMs": 3.7100000381469727,
+          "fps": 59.54546629368738,
+          "distinctHashes": 93,
+          "startedBackend": "2d"
+        },
+        "2d-alloc": {
+          "path": "2d",
+          "variant": "alloc",
+          "frames": 600,
+          "medianMs": 1.7800000309944153,
+          "p95Ms": 2.85999995470047,
+          "maxMs": 8.449999988079071,
+          "fps": 59.74213141772864,
+          "distinctHashes": 94,
+          "startedBackend": "2d"
+        },
+        "webgpu": {
+          "path": "webgpu",
+          "frames": 600,
+          "medianMs": 0.8949999809265137,
+          "p95Ms": 1.4100000262260437,
+          "maxMs": 1.6700000166893005,
+          "fps": 59.99545276534967,
+          "distinctHashes": 91,
+          "startedBackend": "webgpu",
+          "uploadMsAvg": 0.847100000878175,
+          "drawMsAvg": 0.10135833203792571
+        },
+        "webgpu-offscreen": {
+          "path": "webgpu",
+          "variant": "offscreen",
+          "frames": 600,
+          "medianMs": 1.100000023841858,
+          "p95Ms": 1.5450000166893005,
+          "maxMs": 2.60999995470047,
+          "fps": 61.638355727402065,
+          "distinctHashes": 92,
+          "startedBackend": "webgpu",
+          "uploadMsAvg": 1.0323499993483225,
+          "drawMsAvg": 0.08182499905427297
+        }
+      },
+      "verification": {
+        "2d": {
+          "ok": true,
+          "width": 640,
+          "height": 480,
+          "maxChannelDiff": 0,
+          "channelsDifferent": 0,
+          "sampledColors": 104,
+          "frameView": true
+        },
+        "webgpu": {
+          "ok": true,
+          "width": 640,
+          "height": 480,
+          "stride": 2560,
+          "maxChannelDiff": 0,
+          "channelsDifferent": 0,
+          "pixelsDifferent": 0,
+          "sampledColors": 104,
+          "transparentPixels": 0,
+          "backend": "webgpu",
+          "adapter": {
+            "vendor": "intel",
+            "architecture": "gen-9",
+            "fallback": false
+          },
+          "modeSeq": 1
+        }
+      },
+      "pass": true
+    },
+    "softwareBaseline": {
+      "files": [
+        "2026-11-28T12-25-46Z-display-webgpu.json",
+        "2026-11-28T12-32-20Z-display-webgpu.json"
+      ],
+      "adapter": "google/swiftshader",
+      "note": "SwiftShader medians are lower for this workload because the timed region is CPU upload+submit, which an in-process software driver completes without a hardware queue round trip."
+    }
+  },
+  "tests": {
+    "test:webgpu:default": {
+      "result": "6 passed",
+      "adapter": "google/swiftshader"
+    },
+    "test:webgpu:hardware": {
+      "result": "6 passed",
+      "adapter": "intel/gen-9 fallback=false",
+      "command": "WM_WEBGPU_ARGS=--enable-unsafe-webgpu,--enable-features=Vulkan,--use-angle=vulkan pnpm test:webgpu"
+    },
+    "test:gl:hardware": {
+      "result": "1 passed",
+      "renderer": "virglrenderer (wasm) on WebGL 2.0 (OpenGL ES 3.0 Chromium)",
+      "webgl": "ANGLE (Intel, Vulkan 1.4.335 (Intel(R) UHD Graphics 620 (WHL GT2) (0x00003EA0)), Intel open-source Mesa driver)",
+      "guestEglinfo": "OpenGL ES profile renderer: virgl (host virglrenderer) / OpenGL ES 3.0 Mesa",
+      "frameReadback": {
+        "nonzero": 4096,
+        "left": [
+          229,
+          51,
+          51
+        ],
+        "right": [
+          51,
+          229,
+          76
+        ]
+      },
+      "timingsMs": {
+        "boot": 1122,
+        "aptUpdateInstall": 105476,
+        "eglinfo": 939,
+        "renderLoad": 215
+      },
+      "note": "Ran the guest-gl.spec.ts test unchanged through a temporary /tmp config that only replaces launch flags; the in-repo chromium-gl project keeps default (software) flags."
+    }
+  },
+  "blockers": [
+    "No system Vulkan ICD: hardware WebGPU needs mesa-vulkan-drivers (ANV) present; it was extracted to /tmp rather than installed (no root package install).",
+    "agent lacked /dev/dri access (0660 root:render|video); fixed by an approved usermod, applied per-command with `sg render -c`.",
+    "No display server by default: headed runs used an ephemeral `gui` Wayland session.",
+    "Headless hardware page-canvas presentation only works with --use-angle=vulkan; without it the canvas errors with 'A valid external Instance reference no longer exists' on SwiftShader fallback."
+  ]
+}
