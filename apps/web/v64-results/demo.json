@@ -1,0 +1,131 @@
+{
+  "schema": 1,
+  "gate": "passed",
+  "failure": null,
+  "started_at": "2026-11-28T13:21:08.519Z",
+  "finished_at": "2026-11-28T13:22:28.942Z",
+  "page": "/v64.html",
+  "viewport": "1440x900",
+  "browser": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/159.0.8154.6 Safari/537.36",
+  "measurements": {
+    "page_start_to_running_ms": 70991,
+    "sdk_boot_ms": 70727.11499994993,
+    "emulator_load_ms": 120.25,
+    "start_to_login_ms": 70302.5,
+    "login_to_shell_ms": 424.60999995470047,
+    "uname_duration_ms": 544.5649999976158,
+    "uname_wall_ms": 558,
+    "arithmetic_duration_ms": 133.71999996900558,
+    "arithmetic_wall_ms": 147,
+    "ui_command_wall_ms": 131,
+    "serial_bytes": 4446,
+    "exec_calls": 4
+  },
+  "proof": {
+    "uname_m": "x86_64",
+    "arithmetic": "X86-42",
+    "ui_serial": "UI-42",
+    "canvas": {
+      "width": 1024,
+      "height": 768,
+      "lit": 29199,
+      "colours": 4
+    },
+    "iso": {
+      "url": "/v64/alpine.iso",
+      "size": 69206016,
+      "sha256": "6cd1a38ae05cf96a5d0cbb2ddd6c630834babfeca1ecc5d1f05ec0b06b886102",
+      "name": "alpine-virt-3.24.0-x86_64.iso"
+    }
+  },
+  "capabilities": {
+    "backend": "v64",
+    "guestArch": "x86_64",
+    "execution": "full-system-emulation",
+    "smp": false,
+    "cpus": 1,
+    "display": [
+      "text-vga"
+    ],
+    "persistence": [],
+    "network": [],
+    "audio": false,
+    "snapshots": false,
+    "pty": false,
+    "exec": true,
+    "runtimeResize": false
+  },
+  "range": {
+    "iso_requests": 656,
+    "status_206": 656,
+    "status_200": 0,
+    "bytes_206": 51628032,
+    "content_ranges": [
+      "bytes 34816-36863/69206016",
+      "bytes 110592-112639/69206016",
+      "bytes 1587200-1589247/69206016",
+      "bytes 1589248-1619967/69206016",
+      "bytes 1619968-1630207/69206016",
+      "bytes 32768-34815/69206016",
+      "bytes 40960-43007/69206016",
+      "bytes 43008-45055/69206016",
+      "bytes 63488-65535/69206016",
+      "bytes 69632-71679/69206016",
+      "bytes 48484352-48500735/69206016",
+      "bytes 48500736-48566271/69206016",
+      "bytes 48566272-48596991/69206016",
+      "bytes 48596992-48601087/69206016",
+      "bytes 48820224-48822271/69206016",
+      "bytes 55214080-55279615/69206016",
+      "bytes 55279616-55345151/69206016",
+      "bytes 55345152-55410687/69206016",
+      "bytes 55410688-55476223/69206016",
+      "bytes 55476224-55541759/69206016"
+    ]
+  },
+  "keyboard": {
+    "attempted": true,
+    "verified": true,
+    "method": "guest /dev/input/event0",
+    "device": "/dev/input/event0",
+    "expected": [
+      {
+        "name": "a",
+        "code": 30
+      },
+      {
+        "name": "1",
+        "code": 2
+      },
+      {
+        "name": "Enter",
+        "code": 28
+      },
+      {
+        "name": "Backspace",
+        "code": 14
+      },
+      {
+        "name": "ArrowLeft",
+        "code": 105
+      },
+      {
+        "name": "Escape",
+        "code": 1
+      }
+    ],
+    "observed_pressed_codes": [
+      30,
+      2,
+      28,
+      14,
+      105,
+      1
+    ],
+    "event_count": 12,
+    "exit_code": 0,
+    "input_wait_ms": 113,
+    "input_listing": "event0  event1  event2  mice    mouse0  mouse1"
+  },
+  "page_errors": []
+}
