@@ -349,6 +349,16 @@ export class V64Machine {
 			this.stateValue = "running";
 			this.progress("running", this.shellReady ? "serial shell ready" : "login prompt reached (autoLogin off)");
 		} catch (error) {
+			// A failed boot must not leave a half-started emulator running:
+			// the static boot() helper throws away the instance, so nobody
+			// else can stop it.
+			const emulator = this.emulator;
+			this.emulator = null;
+			this.shellReady = false;
+			if (emulator) {
+				await emulator.stop().catch(() => undefined);
+				await emulator.destroy().catch(() => undefined);
+			}
 			this.fail(error);
 			throw error;
 		}
@@ -366,8 +376,8 @@ export class V64Machine {
 		const emulator = this.emulator;
 		try {
 			if (emulator) {
-				await emulator.stop();
-				await emulator.destroy();
+				await emulator.stop().catch(() => undefined);
+				await emulator.destroy().catch(() => undefined);
 			}
 		} finally {
 			this.emulator = null;
