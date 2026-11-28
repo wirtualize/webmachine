@@ -1,0 +1,265 @@
+# @wirtualize/webmachine-v64
+
+Experimental full-system x86-64 backend for Wirtualize WebMachine. It boots a
+real Alpine Linux x86_64 live ISO in the browser through the pinned
+[v64](https://github.com/speedyHKjournalist/v64) emulator and exposes the
+package's own lifecycle, serial console, serial-shell `exec`, VGA text canvas
+and stats. Nothing here is a mock: the proof boots SeaBIOS and the guest kernel,
+runs commands inside Alpine, reads the guest's own exit statuses and captures
+the live VGA canvas.
+
+Status: Stage 1 SDK MVP, 2026-11-28. It is not integrated into
+`@wirtualize/webmachine` or the demo app yet.
+
+## API
+
+```ts
+import { V64Machine } from "@wirtualize/webmachine-v64";
+
+const machine = await V64Machine.boot({
+  // Omit `iso` to use the experiment's cached /meta.json + /image/alpine.iso.
+  iso: { url: "/image/alpine.iso", size: 69_206_016 },
+  memoryMiB: 512,          // default 512
+  cpus: 1,                 // only 1 in this MVP; other values throw
+  display: { width: 1024, height: 768 },
+});
+
+machine.onOutput((chunk) => process.stdout.write(chunk));
+machine.write("echo CONSOLE-$((6*7))\n");
+
+const uname = await machine.exec("uname", ["-m"]);
+// uname.stdout.trim() === "x86_64", uname.exitCode === 0
+
+const arithmetic = await machine.exec("sh", ["-c", "echo X86-$((6*7))"]);
+// arithmetic.stdout.trim() === "X86-42"
+
+const failed = await machine.exec("sh", ["-c", "exit 7"]);
+// failed.exitCode === 7
+
+console.log(machine.stats().boot.bootMs, machine.getSerial().length);
+const png = machine.screenshot();       // data:image/png;base64,...
+await machine.stop();
+```
+
+The constructor is public too:
+
+```ts
+const machine = new V64Machine({ memoryMiB: 512 });
+await machine.start();
+```
+
+Lifecycle: `state` is `created → booting → running → stopping → stopped |
+failed`; `booted` is true only while running; `stopped` covers a clean stop or
+a failure; `start()` and `stop()` are idempotent only where documented.
+`V64Machine.boot(spec)` is the convenience form.
+
+| Method / property | Meaning |
+| --- | --- |
+| `onOutput(listener)` | Future serial chunks; returns an unsubscribe function |
+| `write(data)` | Write to the guest's first serial port |
+| `getSerial()` / `consoleText()` | Bounded 256 KiB replay buffer |
+| `exec(file, args, {timeoutMs})` | Serial-shell command with marker framing |
+| `stats()` | State, uptime, boot timings, serial/exec counters, ISO, canvas size |
+| `canvasStats()` | Width, height, lit pixels and colour count of the live VGA canvas |
+| `screenshot()` / `frame()` | PNG data URL / copied RGBA frame |
+| `typeText()` / `sendScancodes()` | Raw pass-through to v64's PS/2 keyboard (not in the gate) |
+| `capabilities` | Honest static capability report |
+
+### `exec` is honest, with limits
+
+There is no guest agent in this MVP. `exec` types one ordinary shell line on the
+serial console:
+
+```sh
+printf '\n__WM_BEGIN_<token>__\n'
+( <quoted argv> ) 2>&1
+__wm_status=$?
+printf '\n__WM_END_<token>__:%s\n' "$__wm_status"
+```
+
+It waits for the end marker, parses the status, rejects on timeout or emulator
+failure, and serialises concurrent calls so two commands cannot interleave.
+Tokens are random and must be alone on a line, so the echoed command cannot be
+mistaken for output. Consequences:
+
+- stderr is merged into `stdout` (`2>&1`); there is no separate stderr stream;
+- there is no stdin, PTY, signal or binary-output API;
+- a command that waits for input will hit the timeout; on timeout the SDK sends
+  Ctrl-C best-effort, but a command that ignores it can still affect later
+  calls;
+- output larger than 4 MiB in one call is rejected;
+- the guest must have a shell prompt (`autoLogin: true`, default `root`);
+- one `V64Machine` instance boots once. `stop()` is final for that instance;
+  create a new one to boot again. This prevents a stale replay buffer from
+  looking like a fresh login.
+
+The default login prompt is `localhost login:` and the default shell prompt is
+`localhost:~#`, matching the Alpine virt ISO. Pass `loginPrompt`, `shellPrompt`,
+`loginUser` or `autoLogin: false` for another image.
+
+### Capabilities
+
+```json
+{
+  "backend": "v64",
+  "guestArch": "x86_64",
+  "execution": "full-system-emulation",
+  "smp": false,
+  "cpus": 1,
+  "display": ["text-vga"],
+  "persistence": [],
+  "network": [],
+  "audio": false,
+  "snapshots": false,
+  "pty": false,
+  "exec": true,
+  "runtimeResize": false
+}
+```
+
+## Run the proof
+
+Prerequisites: Node >= 24, pnpm, Chromium for Playwright, and a built/cached v64
+tree. If `experiments/v64/.cache/` is absent, `pnpm setup:v64` clones the pinned
+commit, builds the release Wasm/bundle and downloads + SHA-256 checks the ISO
+(Rust `wasm32-unknown-unknown`, make, cc and Java are required). If the cache is
+present, `-- --no-iso` only validates and records it.
+
+```sh
+pnpm install
+pnpm setup:v64 -- --no-iso     # or: pnpm setup:v64
+pnpm build
+pnpm test:v64-sdk
+```
+
+`pnpm test:v64-sdk` runs `packages/v64/test/x86-sdk.mjs`: a headless Chromium
+Playwright proof against the package's harness and server. It writes:
+
+| Path | Contents |
+| --- | --- |
+| `packages/v64/results/latest.json` | gate, proof values, timings, capabilities, artifact hashes, serial tail |
+| `packages/v64/results/canvas.png` | raw 1024×768 VGA canvas |
+| `packages/v64/results/screenshot.png` | full page |
+| `packages/v64/results/serial.txt` | complete serial transcript |
+
+The gate fails if `uname -m` is not exactly `x86_64`, if
+`echo X86-$((6*7))` is not exactly `X86-42`, if `exit 7` is not parsed as 7, if
+the console API does not see a live command result, if the canvas is blank, if
+the ISO is not Range-streamed, if the page reports an error, or if the measured
+SDK boot exceeds the declared budget.
+
+### Boot budget and timeouts
+
+| Variable | Default | Purpose |
+| --- | ---: | --- |
+| `V64_BOOT_BUDGET_MS` | 180 000 | Hard assertion on SDK boot (start → shell prompt) |
+| `V64_BOOT_TIMEOUT_MS` | 300 000 | Emulator load and boot-to-login timeout |
+| `V64_COMMAND_TIMEOUT_MS` | 120 000 | Default per-`exec` timeout |
+| page timeout | budget + 60 000 | Playwright wait for `window.machine.state === "running"` |
+
+The spike measured 52.2–52.4 s from emulator start to login on an idle host.
+The SDK proof measured **69.1 s and 75.9 s** in two runs on the same shared
+development host (Chromium 159.0.8154.6), so the 180 s budget is deliberately
+generous rather than a claim that boot is always sub-minute. CI needs a declared
+machine class and this budget; do not read the 52 s spike as a guarantee.
+
+### Manual harness
+
+```sh
+pnpm build
+node packages/v64/harness/server.mjs
+# open the printed http://127.0.0.1:<port>/
+# or /?boot=0 and call window.startV64() from the console
+```
+
+The package server reuses `experiments/v64/server.mjs`, which serves the pinned
+build, BIOS, `/meta.json` and the ISO with HTTP Range support. `pnpm build` must
+have produced `packages/v64/dist/` first.
+
+## Measured run (2026-11-28)
+
+Committed evidence: `packages/v64/results/latest.json`.
+
+| Metric | Result |
+| --- | ---: |
+| SDK boot (emulator start → serial shell ready) | **69.1 s / 75.9 s** (two runs) |
+| Page load → running | 69.3 s / 76.1 s |
+| v64 load (construct → `emulator-loaded`) | 0.13–0.22 s |
+| Start → login prompt | 68.6–75.4 s |
+| Login prompt → shell prompt | 0.54–0.83 s |
+| `exec("uname", ["-m"])` | 0.77–0.86 s, exit 0, `x86_64` |
+| `exec("sh", ["-c", "echo X86-$((6*7))"])` | 0.13–0.26 s, exit 0, `X86-42` |
+| `exec("sh", ["-c", "exit 7"])` | 0.12 s, exit 7 |
+| VGA canvas | 1024×768, 29 199 lit pixels, 4 colours |
+| ISO streaming | 656 HTTP `206` responses, 51 628 032 bytes, 0 whole-file fetches |
+
+Boot is SeaBIOS + the Alpine kernel + initramfs + userspace. It is not
+comparable to Unkernel's ~0.13 s unikernel boot. Host load changes the number;
+the proof asserts the declared budget, not a fixed duration.
+
+## Pinned artifacts
+
+`experiments/v64/.cache/` is gitignored. `pnpm setup:v64` checks out and builds
+the exact commit and verifies the ISO digest.
+
+| Artifact | Size | SHA-256 |
+| --- | ---: | --- |
+| `build/v86.wasm` | 2 941 336 | `1325eeb2807a710de3397a5963a54482fdaef8446eb61f9e68845ada0bb7284d` |
+| `build/libv86.js` | 957 632 | `e92ecd48c2fd7e4dcfb179864a285dca057193c8e24d46b4ea39cad8066ab2b0` |
+| `build/v86-bochs-vga.js` | 44 376 | `ce8415006ca38dc53bd807323fc01fcfc47e9d3c31b7aad3934636e4408d1984` |
+| `bios/seabios.bin` | 131 072 | `73e3f359102e3a9982c35fce98eb7cd08f18303ac7f1ba6ebfbe6cdc1c244d98` |
+| `bios/vgabios.bin` | 36 352 | `a4bc0d80cc3ca028c73dafa8fee396b8d054ce87ebd8abfbd31b06b437607880` |
+| `alpine-virt-3.24.0-x86_64.iso` | 69 206 016 | `6cd1a38ae05cf96a5d0cbb2ddd6c630834babfeca1ecc5d1f05ec0b06b886102` |
+
+v64 commit: `bc033e209fe7add85f6f66a0b29d8c23ea896eeb`.
+The ISO digest is recorded in `/meta.json` and `stats().iso`; the SDK does not
+re-hash the streamed 66 MiB image at every boot. The setup script verifies it
+before the cache is used.
+
+## Limits (honest)
+
+- **One guest CPU.** v64 supports more, but SMP, workers and SharedArrayBuffer
+  are not wired into this MVP.
+- **Text-mode VGA only.** The `bochs_vga` adapter draws the Alpine console. No
+  X server, Wayland, framebuffer app, GPU, WebGPU or audio. `runtimeResize` is
+  false; the canvas can be scaled with CSS but the guest video mode is fixed.
+- **No persistence, network, snapshot/restore or PTY.** The ISO is a read-only
+  live image and every boot starts fresh.
+- **`exec` is the serial shell**, with the limits above. It is not a guest
+  agent, does not carry binary I/O, and cannot survive a command that consumes
+  its own stdin.
+- **Keyboard helpers are pass-through only.** `typeText`/`sendScancodes` call
+  v64's PS/2 controller; the gate does not prove guest keyboard input.
+- **No Windows, DOS, 32-bit guest or graphical-desktop test.** The only gate is
+  Alpine 3.24 x86_64 long mode, text VGA, serial shell.
+- **Not integrated** into `packages/core`, the demo app or the `Machine`
+  contract. This package is the Stage 1 backend MVP.
+- **Not a security review.** v64 is a young fork with one visible maintainer;
+  one commit and one ISO are pinned. Untrusted images are a large device-model
+  attack surface.
+- Boot cost is 69–76 s on the shared development host in this run. That is
+  full-system emulation, not a Unkernel-style boot.
+
+## Tests
+
+```sh
+pnpm --filter @wirtualize/webmachine-v64 test   # 18 pure unit tests, no VM
+pnpm test:v64-sdk                              # real Alpine proof, ~70-90 s
+```
+
+Unit tests cover shell quoting, marker generation, command framing, output and
+exit-status parsing, chunk/boundary handling, CRLF normalisation, the bounded
+replay buffer, capability reporting and spec validation. They do not need a
+browser or a VM. The browser proof is the only compatibility claim.
+
+## Licences and provenance
+
+- v64: BSD-2-Clause, copyright the v86/v64 contributors. It is downloaded and
+  built from the pinned commit; its source, Wasm and browser bundle are not
+  committed.
+- SeaBIOS / SeaVGABIOS: LGPLv3, from the v64 `bios/` tree; not committed.
+- Alpine Linux 3.24.0 virt x86_64 ISO: downloaded from the official mirror and
+  SHA-256 verified; not redistributed here. Alpine's package licences apply.
+- The adapter, SDK, harness, server wrapper and tests in this package are
+  WebMachine code (MIT).
+- See `THIRD_PARTY_NOTICES.md` in the repository root.

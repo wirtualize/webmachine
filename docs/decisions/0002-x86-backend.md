@@ -1,8 +1,10 @@
 # ADR-0002: v64 as the planned x86 / x86-64 full-system backend
 
-- Status: accepted for Stage 1 (boot spike verified; SDK integration pending)
+- Status: accepted for Stage 1 (boot spike verified; Stage 1 SDK MVP implemented
+  in `packages/v64/` on `feat/v64-sdk`, not yet integrated into the shared
+  `Machine` contract)
 - Date: 2026-11-28
-- Evidence: `docs/research/x86-strategy.md`
+- Evidence: `docs/research/x86-strategy.md`, `docs/research/v64-spike.md`
 
 ## Context
 
@@ -63,8 +65,17 @@ must share one honest capability model.
 
 ## Immediate next step
 
-Stage 1 MVP: a `v64` adapter and a browser page that boots Alpine x86_64 from
+Stage 1 MVP: ~~a `v64` adapter and a browser page that boots Alpine x86_64 from
 a downloaded ISO, exposes serial console + canvas, and passes the x86 boot
-test. Do not touch the Unkernel path except for shared lifecycle code. Stage 0
-evidence is already in the research report; a fresh independent boot is still
-required before claiming support in `STATUS.md`.
+test~~ **done** — `packages/v64/` (`@wirtualize/webmachine-v64`) on branch
+`feat/v64-sdk`: `V64Machine` lifecycle, serial console with replay, honest
+serial-shell `exec` with parsed exit statuses, stats, PNG/canvas access, a
+harness reusing the pinned spike server, a Playwright proof
+(`pnpm test:v64-sdk`) and committed evidence under `packages/v64/results/`.
+
+What remains before this becomes the `backend: "v64"` of the shared contract:
+move the adapter behind `packages/core`'s `Machine` API without weakening the
+Unkernel path; image manifest/checksum policy and a hosting story beyond the
+experiment server; a second, non-Alpine image test; SMP/worker mode; and
+snapshot/persistence work. Do not touch the Unkernel path except for shared
+lifecycle code.

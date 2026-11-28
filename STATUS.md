@@ -28,6 +28,7 @@ the tests cover.
 | Snapshot and restore (same session, no persistent disk) | Node test “snapshots and restores a machine” (134 MB in 13 ms; restore 52 ms) |
 | JIT vs interpreter | `bench/results/*.json` |
 | Support detection and clear boot failure | `checkSupport()` gate in `WebMachine.start()` |
+| v64 x86-64 SDK backend boots Alpine and execs through `V64Machine` | `pnpm test:v64-sdk`; `packages/v64/results/latest.json` |
 
 ### Measurements
 
@@ -45,6 +46,8 @@ fresh pages (`tests/bench/boot.mjs`, 20 000-iteration shell loop):
 | 2× 20k shell loops, 2 CPUs parallel | 2263 ms | 1.35× (68% of ideal) |
 | v64 x86_64 spike: emulator start → login | 52.2–52.4 s | — |
 | v64 x86_64 spike: 20k shell loop | 1.84–1.86 s | — |
+| v64 x86_64 SDK: boot → serial shell | 69.1–75.9 s (shared host) | — |
+| v64 x86_64 SDK: `exec(uname -m)` / arithmetic | 0.77–0.86 s / 0.13–0.26 s | — |
 
 JIT gives 1.49× on the single-CPU workload. Two guest CPUs run two shell loops
 1.35× faster than one CPU runs them serially; this is a process-level
@@ -53,7 +56,7 @@ takes 1777 ms, i.e. SMP boots and worker transport have a cost. These numbers
 are workload- and host-specific; both harnesses verify computed results and
 fail otherwise.
 
-### Experimental x86-64 spike (verified, not integrated)
+### Experimental x86-64 spike and SDK MVP (verified; not in `packages/core`)
 
 `experiments/v64/` boots the pinned v64 (`bc033e2`) release build with the
 official Alpine 3.24.0 virt x86_64 ISO in headless Chromium. The gate passed on
@@ -61,9 +64,23 @@ official Alpine 3.24.0 virt x86_64 ISO in headless Chromium. The gate passed on
 `LONG_BIT` = 64, `/proc/cpuinfo` has `lm`, `$((6*7))` = 42, the expected
 SHA-256 matched, the VGA text canvas had ~40k lit pixels, and the ISO was
 streamed with 656 HTTP `206` responses (0 whole-file fetches). Measured login
-52.2–52.4 s after emulator start and 20k shell loop 1.84–1.86 s. This is a
-one-core, text-mode experiment, not a backend: there is no SDK integration,
-snapshot, persistence, networking, graphical desktop or Windows claim. See
+52.2–52.4 s after emulator start and 20k shell loop 1.84–1.86 s.
+
+`packages/v64/` (`@wirtualize/webmachine-v64`, branch `feat/v64-sdk`) now wraps
+that spike in a real SDK package: `V64Machine.boot/start/stop`, a 256 KiB serial
+replay buffer, `onOutput`/`write`, serial-shell `exec` with random begin/end
+markers and parsed exit statuses, `stats()`, canvas PNG/frame access, and honest
+capabilities. Its Playwright proof (`pnpm test:v64-sdk`) booted the same ISO on
+2026-11-28, returned exactly `x86_64` from `exec("uname", ["-m"])` and `X86-42`
+from `exec("sh", ["-c", "echo X86-$((6*7))"])`, parsed `exit 7`, observed a
+guest-computed console marker, measured a 1024×768 VGA canvas with 29 199 lit
+pixels and 4 colours, and streamed the ISO with 656 `206` responses. SDK boot
+was 69.1–75.9 s on the shared host; the 52 s spike number is not a guarantee.
+Evidence: `packages/v64/results/`.
+
+Limits: one guest CPU, text-mode VGA only, read-only live ISO, no persistence,
+network, audio, snapshot, PTY, graphical desktop or Windows/DOS claim. It is not
+yet behind the shared `Machine` contract. See `packages/v64/README.md`,
 `docs/research/v64-spike.md` and `experiments/v64/README.md`.
 
 ## Implemented
@@ -87,12 +104,18 @@ snapshot, persistence, networking, graphical desktop or Windows claim. See
   explicit notice. Persistence status is verified against the actual store.
 - SMP: a `cpus` option, SMP-kernel asset detection, worker-mode requirement
   enforced, and a 2-CPU browser test.
+- Experimental `@wirtualize/webmachine-v64`: full-system x86-64 boot, serial
+  console/replay, honest serial-shell `exec`, stats, VGA PNG/frame access,
+  harness/server reuse and a Playwright proof. Not in `packages/core`.
 - Playwright browser tests, Node integration tests, benchmark harness.
-- Governance docs and ADR-0001.
+- Governance docs, ADR-0001 and ADR-0002.
 
 ## Known limitations
 
-- Only the aarch64 Unkernel backend. No x86, Windows, GPU or games yet.
+- The production backend is still only aarch64 Unkernel. The x86-64 v64
+  backend is a separate Stage 1 MVP: one CPU, text-mode VGA, read-only live ISO,
+  serial-shell `exec` (no stdin/PTY, stderr merged), no persistence, network,
+  audio, snapshot or graphical desktop. No Windows/DOS support is claimed.
 - Networking requires an external Wisp relay and has Wisp's limits: no
   half-close, placeholder DNS addresses, no IPv6/UDP/inbound connections. The
   bundled test relay is development-only and must not be exposed publicly.
@@ -120,13 +143,16 @@ snapshot, persistence, networking, graphical desktop or Windows claim. See
 - Both research tracks are complete and committed:
   `docs/research/unkernel.md`, `docs/research/x86-strategy.md`, and ADR-0002.
 - Next implementation (in priority order):
-  1. v64 x86-64 SDK backend MVP on a new worktree: `backend: "v64"`, serial
-     `exec`, canvas input, stats, snapshot/disk tests; the boot spike is
-     already merged. See ADR-0002.
-  2. Snapshot/restore in the UI, including persistent-disk identity.
-  3. `.wmi` portable image manifest + `wm image` tooling.
-  4. Firefox/Safari validation on a host with the required libraries.
-  5. Parallel SMP benchmark (2 CPUs) rather than the current single-thread loop.
+  1. ~~v64 x86-64 SDK backend MVP~~ **done** on `feat/v64-sdk`:
+     `packages/v64/` boots Alpine x86_64 and passes `pnpm test:v64-sdk`.
+     The proof and evidence are committed; it is not yet in `packages/core`.
+  2. Move the v64 adapter behind the shared `Machine` contract without
+     weakening Unkernel; add an image manifest/checksum policy and a second
+     non-Alpine image test. See ADR-0002.
+  3. Snapshot/restore in the UI, including persistent-disk identity.
+  4. `.wmi` portable image manifest + `wm image` tooling.
+  5. Firefox/Safari validation on a host with the required libraries.
+  6. Parallel SMP benchmark (2 CPUs) rather than the current single-thread loop.
 
 ## Branches and worktrees
 
@@ -134,6 +160,8 @@ snapshot, persistence, networking, graphical desktop or Windows claim. See
 - `feat/v64-backend`: merged into `main` at `0525265` after an independent
   rerun; its worktree was removed. The experiment remains in
   `experiments/v64/`.
+- `feat/v64-sdk`: the `packages/v64` SDK MVP and its proof. Not merged; no
+  `packages/core` or app changes.
 
 ## Blockers
 

@@ -56,6 +56,18 @@ await machine.shutdown();
 The same SDK runs in Node 24+ and browsers with JSPI (Chrome/Edge 137+,
 Firefox 153+, Safari 27+).
 
+An experimental full-system x86-64 backend lives in
+`packages/v64` (`@wirtualize/webmachine-v64`). It boots a real Alpine x86_64
+live ISO through v64 and exposes lifecycle, serial console/`exec`, stats and VGA
+canvas access. It is one CPU, text-mode VGA, no persistence/network/snapshot,
+and is not yet integrated into `packages/core`:
+
+```sh
+pnpm setup:v64 -- --no-iso   # reuse the verified spike cache
+pnpm build
+pnpm test:v64-sdk            # real Alpine boot + SDK proof, ~70-90 s
+```
+
 A `wm` CLI drives the same runtime from a terminal:
 
 ```bash
@@ -77,7 +89,7 @@ behind the same contract.
 
 | Layer | Today | Next |
 | --- | --- | --- |
-| CPU | wasm kernel + aarch64 JIT | x86-64 via v86 / direct translation |
+| CPU | wasm kernel + aarch64 JIT | x86-64 via v64 (SDK MVP) / direct translation |
 | Memory | wasm linear memory + SAB | snapshots, shared arenas |
 | Storage | IndexedDB data disk | OPFS-backed images, `.wmi` |
 | Display | ANSI terminal + `/dev/fb0` canvas | WebGPU / virgl |
@@ -92,6 +104,7 @@ Read [ARCHITECTURE.md](ARCHITECTURE.md), [ROADMAP.md](ROADMAP.md) and
 ```bash
 pnpm test           # SDK integration: boot, exec, console (Node)
 pnpm test:browser   # Playwright: Chromium boot, Alpine, persistence
+pnpm test:v64-sdk   # experimental x86-64 backend proof (Alpine, serial exec, VGA)
 pnpm bench          # fresh-page boot and CPU benchmark
 pnpm bench:smp      # parallel speedup on one vs two guest CPUs
 ```

@@ -50,10 +50,12 @@ fetched, carry Debian's respective licenses.
 | @mercuryworkshop/wisp-js | 0.5.3 | LGPL-3.0-or-later | development/test Wisp relay only; not bundled |
 | pnpm | 12.x | MIT | package manager |
 
-## v64 x86-64 experiment (not vendored)
+## v64 x86-64 experiment and SDK MVP (not vendored)
 
-`experiments/v64/` downloads and builds v64 at a pinned commit; its source,
-Wasm, browser bundle and BIOS are **not committed** (`.cache/` is ignored):
+`experiments/v64/` and `packages/v64/` download and build v64 at a pinned
+commit; its source, Wasm, browser bundle and BIOS are **not committed**
+(`experiments/v64/.cache/` is ignored). The adapter, SDK, harness, server
+wrapper and tests are WebMachine code (MIT):
 
 - v64: https://github.com/speedyHKjournalist/v64, BSD-2-Clause, copyright the
   v86/v64 contributors. The spike harness and server are WebMachine code.
