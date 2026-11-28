@@ -281,7 +281,9 @@ guest kernel, not VGA text readback without OCR.
   3. `.wmi` signatures and browser-side container loading.
   4. Headed/hardware WebGPU validation, damage tracking, 720p+ presentation.
   5. Streaming/compressed snapshots; worker/SMP and custom-kernel disks.
-  6. Firefox/Safari validation and broader v64 image coverage.
+  6. Wine smoke gate in the Unkernel Debian guest (native aarch64, then
+     x86-64 under Box64); see `docs/research/wine.md`.
+  7. Firefox/Safari validation and broader v64 image coverage.
 
 ## Branches and worktrees
 
