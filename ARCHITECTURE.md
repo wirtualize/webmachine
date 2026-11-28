@@ -204,9 +204,8 @@ when a second backend or a Rust/WASM device implementation requires it.
 
 - ADR-0001: Unkernel as the initial execution backend.
 - ADR-0002: v64 as the planned x86/x86-64 full-system backend.
-- ADR-0003: SDK-owned persistent data disks and identity-checked snapshots.
-- ADR-0003: persistent-disk snapshots keep the CowDisk in the SDK; restore
-  requires a matching store identity and write generation.
+- ADR-0003: SDK-owned persistent data disks and identity-checked snapshots;
+  restore requires a matching store identity and write generation.
 - ADR-0004: guest OpenGL is opt-in (`gl`, `?gl=1`) through Unkernel's
   GPL-2.0-or-later virglrenderer module; renderer status in `machine.gl`,
   readback only, separate optional gate.

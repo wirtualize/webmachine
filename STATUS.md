@@ -279,7 +279,7 @@ guest kernel, not VGA text readback without OCR.
 
 - Research tracks complete: `docs/research/unkernel.md`,
   `docs/research/x86-strategy.md`, `docs/research/webgpu.md`,
-  `docs/research/wine.md`, ADR-0001/0002/0003.
+  `docs/research/wine.md`, ADR-0001/0002/0003/0004.
 - x86-64 browser lab merged and verified: `/v64.html` boots Alpine, serial
   exec and evdev keyboard delivery; assets are staged locally and gitignored.
 - Persistent-disk snapshots merged: SDK-held CowDisk, in-session and reload
