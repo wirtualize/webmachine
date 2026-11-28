@@ -236,7 +236,7 @@ export class WebMachine {
 			userExecution: "emulated-jit",
 			smp: true,
 			persistence: ["data-disk"],
-			graphics: ["framebuffer", "virgl"],
+			graphics: ["framebuffer"],
 			network: ["wisp", "direct"],
 			audio: true,
 			snapshots: true,
