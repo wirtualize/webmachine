@@ -13,6 +13,9 @@ test("wm info reports the backend and support", async () => {
 	const info = JSON.parse(stdout);
 	assert.equal(info.name, "Wirtualize WebMachine");
 	assert.equal(info.backend, "unkernel");
+	assert.equal(info.backends[0].id, "unkernel");
+	assert.equal(info.backends[1].id, "v64");
+	assert.equal(info.backends[1].guestArch, "x86_64");
 	assert.equal(info.support.ok, true);
 });
 

@@ -136,6 +136,16 @@ async function info(): Promise<void> {
 				guestArch: "aarch64",
 				kernelExecution: "compiled-wasm",
 				userExecution: "emulated-jit",
+				backends: [
+					{ id: "unkernel", status: "default", guestArch: "aarch64", execution: "compiled-wasm + aarch64 JIT" },
+					{
+						id: "v64",
+						status: "experimental-browser-only",
+						guestArch: "x86_64",
+						execution: "full-system emulation",
+						package: "@wirtualize/webmachine-v64",
+					},
+				],
 				support,
 			},
 			null,
