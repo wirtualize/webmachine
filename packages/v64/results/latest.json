@@ -1,0 +1,225 @@
+{
+  "schema": 1,
+  "proof": "v64-sdk-alpine-x86_64",
+  "started_at": "2026-11-28T12:15:12.312Z",
+  "finished_at": "2026-11-28T12:16:30.369Z",
+  "gate": "passed",
+  "failure": null,
+  "budget": {
+    "boot_timeout_ms": 300000,
+    "boot_budget_ms": 180000,
+    "command_timeout_ms": 120000,
+    "page_timeout_ms": 360000
+  },
+  "proof_values": {
+    "uname_m": "x86_64",
+    "arithmetic_6x7": "X86-42",
+    "exit_status": 7,
+    "console": {
+      "chunks": 58,
+      "has_marker": true,
+      "replay_chars": 1299
+    },
+    "canvas": {
+      "width": 1024,
+      "height": 768,
+      "lit": 29199,
+      "colours": 4
+    },
+    "frame": {
+      "width": 1024,
+      "height": 768,
+      "bytes": 3145728
+    },
+    "serial": {
+      "chars": 1299,
+      "login_prompt": true,
+      "x86_64": true,
+      "x86_42": true,
+      "console_marker": true
+    },
+    "iso_range": {
+      "range_requests": 656,
+      "range_status_206": 656,
+      "full_iso_requests": 0,
+      "iso_bytes_sent": 51628032
+    },
+    "stop": {
+      "state": "stopped",
+      "booted": false,
+      "stopped": true,
+      "uptime_ms": 77172.57499998808
+    },
+    "page_errors": [],
+    "console_errors": []
+  },
+  "measurements": {
+    "page_boot_wall_ms": 76153,
+    "sdk_boot_ms": 75901.64500004053,
+    "load_ms": 249.51499998569489,
+    "start_to_login_ms": 75076.48000001907,
+    "login_to_shell_ms": 825.1549999713898,
+    "exec_uname_ms": 767.4150000214577,
+    "exec_arith_ms": 145.06999999284744,
+    "exec_exit_ms": 115.67999994754791,
+    "canvas": {
+      "width": 1024,
+      "height": 768,
+      "lit": 29199,
+      "colours": 4
+    }
+  },
+  "machine": {
+    "state": "running",
+    "booted": true,
+    "stopped": false,
+    "capabilities": {
+      "backend": "v64",
+      "guestArch": "x86_64",
+      "execution": "full-system-emulation",
+      "smp": false,
+      "cpus": 1,
+      "display": [
+        "text-vga"
+      ],
+      "persistence": [],
+      "network": [],
+      "audio": false,
+      "snapshots": false,
+      "pty": false,
+      "exec": true,
+      "runtimeResize": false
+    },
+    "stats": {
+      "backend": "v64",
+      "state": "running",
+      "guestArch": "x86_64",
+      "memoryMiB": 512,
+      "cpus": 1,
+      "smp": false,
+      "uptimeMs": 75942.47000002861,
+      "boot": {
+        "loadMs": 249.51499998569489,
+        "startToLoginMs": 75076.48000001907,
+        "loginToShellMs": 825.1549999713898,
+        "bootMs": 75901.64500004053
+      },
+      "serial": {
+        "bytes": 499,
+        "bufferedChars": 499
+      },
+      "exec": {
+        "calls": 0,
+        "failures": 0,
+        "lastDurationMs": null
+      },
+      "iso": {
+        "url": "/image/alpine.iso",
+        "size": 69206016,
+        "sha256": "6cd1a38ae05cf96a5d0cbb2ddd6c630834babfeca1ecc5d1f05ec0b06b886102",
+        "name": "alpine-virt-3.24.0-x86_64.iso"
+      },
+      "display": {
+        "mode": "text-vga",
+        "canvasWidth": 1024,
+        "canvasHeight": 768
+      }
+    },
+    "final_stats": {
+      "backend": "v64",
+      "state": "running",
+      "guestArch": "x86_64",
+      "memoryMiB": 512,
+      "cpus": 1,
+      "smp": false,
+      "uptimeMs": 77163.42000001669,
+      "boot": {
+        "loadMs": 249.51499998569489,
+        "startToLoginMs": 75076.48000001907,
+        "loginToShellMs": 825.1549999713898,
+        "bootMs": 75901.64500004053
+      },
+      "serial": {
+        "bytes": 1299,
+        "bufferedChars": 1299
+      },
+      "exec": {
+        "calls": 3,
+        "failures": 0,
+        "lastDurationMs": 115.67999994754791
+      },
+      "iso": {
+        "url": "/image/alpine.iso",
+        "size": 69206016,
+        "sha256": "6cd1a38ae05cf96a5d0cbb2ddd6c630834babfeca1ecc5d1f05ec0b06b886102",
+        "name": "alpine-virt-3.24.0-x86_64.iso"
+      },
+      "display": {
+        "mode": "text-vga",
+        "canvasWidth": 1024,
+        "canvasHeight": 768
+      }
+    }
+  },
+  "artifacts": {
+    "v64": {
+      "repo": "https://github.com/speedyHKjournalist/v64.git",
+      "commit": "bc033e209fe7add85f6f66a0b29d8c23ea896eeb",
+      "license": "BSD-2-Clause",
+      "source": "experiments/v64/.cache/v64"
+    },
+    "iso": {
+      "name": "alpine-virt-3.24.0-x86_64.iso",
+      "url": "https://dl-cdn.alpinelinux.org/alpine/v3.24/releases/x86_64/alpine-virt-3.24.0-x86_64.iso",
+      "size": 69206016,
+      "sha256": "6cd1a38ae05cf96a5d0cbb2ddd6c630834babfeca1ecc5d1f05ec0b06b886102"
+    },
+    "artifacts": {
+      "build/v86.wasm": {
+        "size": 2941336,
+        "sha256": "1325eeb2807a710de3397a5963a54482fdaef8446eb61f9e68845ada0bb7284d"
+      },
+      "build/v86-bochs-vga.js": {
+        "size": 44376,
+        "sha256": "ce8415006ca38dc53bd807323fc01fcfc47e9d3c31b7aad3934636e4408d1984"
+      },
+      "build/libv86.js": {
+        "size": 957632,
+        "sha256": "e92ecd48c2fd7e4dcfb179864a285dca057193c8e24d46b4ea39cad8066ab2b0"
+      }
+    },
+    "bios": {
+      "bios/seabios.bin": {
+        "size": 131072,
+        "sha256": "73e3f359102e3a9982c35fce98eb7cd08f18303ac7f1ba6ebfbe6cdc1c244d98"
+      },
+      "bios/vgabios.bin": {
+        "size": 36352,
+        "sha256": "a4bc0d80cc3ca028c73dafa8fee396b8d054ce87ebd8abfbd31b06b437607880"
+      }
+    },
+    "host": {
+      "platform": "linux",
+      "arch": "x64",
+      "node": "v24.22.2",
+      "cpu": "11th Gen Intel(R) Core(TM) i5-11400F @ 2.60GHz",
+      "cpus": 6,
+      "memory_kib": 15777804,
+      "date": "2026-11-28T12:08:40.321Z"
+    },
+    "built_at": "2026-11-28T12:08:40.321Z"
+  },
+  "browser": {
+    "version": "159.0.8154.6",
+    "user_agent": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/159.0.8154.6 Safari/537.36"
+  },
+  "screenshots": {
+    "page": "packages/v64/results/screenshot.png",
+    "canvas": "packages/v64/results/canvas.png",
+    "serial_log": "packages/v64/results/serial.txt"
+  },
+  "serial_bytes": 1299,
+  "serial_tail": "\r\nISOLINUX 6.04 6.04-pre1  Copyright (C) 1994-2015 H. Peter Anvin et al\r\nboot: \r\n\r\r\nWelcome to Alpine Linux 3.24\r\n\rKernel 6.18.35-0-virt on x86_64 (/dev/ttyS0)\r\n\r\r\n\rlocalhost login: root\r\nWelcome to Alpine!\r\n\r\nThe Alpine Wiki contains a large amount of how-to guides and general\r\ninformation about administrating Alpine systems.\r\nSee <https://wiki.alpinelinux.org/>.\r\n\r\nYou can setup the system with the command: setup-alpine\r\n\r\nYou may change this message by editing /etc/motd.\r\n\r\nlocalhost:~# \u001b[6nprintf '\\n__WM_BEGIN_WM1a203ca742407a25__\\n'; ( uname -m ) 2>&1; __\r\r\nwm_status=$?; printf '\\n__WM_END_WM1a203ca742407a25__:%s\\n' \"$__wm_status\"\r\n\r\n__WM_BEGIN_WM1a203ca742407a25__\r\nx86_64\r\n\r\n__WM_END_WM1a203ca742407a25__:0\r\nlocalhost:~# \u001b[6nprintf '\\n__WM_BEGIN_WM7ba6786c46dc36de__\\n'; ( sh -c 'echo X86-$((\r\r\n6*7))' ) 2>&1; __wm_status=$?; printf '\\n__WM_END_WM7ba6786c46dc36de__:%s\\n' \"$_\r\r\n_wm_status\"\r\n\r\n__WM_BEGIN_WM7ba6786c46dc36de__\r\nX86-42\r\n\r\n__WM_END_WM7ba6786c46dc36de__:0\r\nlocalhost:~# \u001b[6nprintf '\\n__WM_BEGIN_WM65818a40fcdc5dc5__\\n'; ( sh -c 'exit 7' ) 2>\r\r\n&1; __wm_status=$?; printf '\\n__WM_END_WM65818a40fcdc5dc5__:%s\\n' \"$__wm_status\"\r\r\n\r\n__WM_BEGIN_WM65818a40fcdc5dc5__\r\n\r\n__WM_END_WM65818a40fcdc5dc5__:7\r\nlocalhost:~# \u001b[6necho WM_CONSOLE-$((6*7))\r\nWM_CONSOLE-42\r\nlocalhost:~# \u001b[6n",
+  "page_errors": [],
+  "console_errors": []
+}

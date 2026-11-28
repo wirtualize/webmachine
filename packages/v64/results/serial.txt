@@ -1,0 +1,42 @@
+
+ISOLINUX 6.04 6.04-pre1  Copyright (C) 1994-2015 H. Peter Anvin et al
+boot: 
+
+Welcome to Alpine Linux 3.24
+Kernel 6.18.35-0-virt on x86_64 (/dev/ttyS0)
+
+localhost login: root
+Welcome to Alpine!
+
+The Alpine Wiki contains a large amount of how-to guides and general
+information about administrating Alpine systems.
+See <https://wiki.alpinelinux.org/>.
+
+You can setup the system with the command: setup-alpine
+
+You may change this message by editing /etc/motd.
+
+localhost:~# [6nprintf '\n__WM_BEGIN_WM1a203ca742407a25__\n'; ( uname -m ) 2>&1; __
+wm_status=$?; printf '\n__WM_END_WM1a203ca742407a25__:%s\n' "$__wm_status"
+
+__WM_BEGIN_WM1a203ca742407a25__
+x86_64
+
+__WM_END_WM1a203ca742407a25__:0
+localhost:~# [6nprintf '\n__WM_BEGIN_WM7ba6786c46dc36de__\n'; ( sh -c 'echo X86-$((
+6*7))' ) 2>&1; __wm_status=$?; printf '\n__WM_END_WM7ba6786c46dc36de__:%s\n' "$_
+_wm_status"
+
+__WM_BEGIN_WM7ba6786c46dc36de__
+X86-42
+
+__WM_END_WM7ba6786c46dc36de__:0
+localhost:~# [6nprintf '\n__WM_BEGIN_WM65818a40fcdc5dc5__\n'; ( sh -c 'exit 7' ) 2>
+&1; __wm_status=$?; printf '\n__WM_END_WM65818a40fcdc5dc5__:%s\n' "$__wm_status"
+
+__WM_BEGIN_WM65818a40fcdc5dc5__
+
+__WM_END_WM65818a40fcdc5dc5__:7
+localhost:~# [6necho WM_CONSOLE-$((6*7))
+WM_CONSOLE-42
+localhost:~# [6n

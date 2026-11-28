@@ -81,12 +81,13 @@ function common_headers(response)
     response.setHeader("Cache-Control", "no-store");
 }
 
-export async function start_server({ port = 0, host = "127.0.0.1" } = {})
+export async function start_server({ port = 0, host = "127.0.0.1", harnessDir = ROOT, sdkDir = null } = {})
 {
     const artifacts = read_artifacts();
     if(!artifacts) throw new Error("missing " + ARTIFACTS + ": run `pnpm setup:v64` first");
     const iso = iso_path(artifacts);
     if(!fs.existsSync(iso)) throw new Error("missing Alpine ISO " + iso + ": run `pnpm setup:v64`");
+    const sdk_root = sdkDir ? path.resolve(sdkDir) : null;
 
     const iso_size = fs.statSync(iso).size;
     if(iso_size !== artifacts.iso.size) throw new Error(`ISO size changed: ${iso_size} != ${artifacts.iso.size}`);
@@ -109,7 +110,7 @@ export async function start_server({ port = 0, host = "127.0.0.1" } = {})
 
         if(url.pathname === "/" || url.pathname === "/index.html")
         {
-            const body = fs.readFileSync(path.join(ROOT, "harness.html"));
+            const body = fs.readFileSync(path.join(harnessDir, "harness.html"));
             response.setHeader("Content-Type", MIME[".html"]);
             response.setHeader("Content-Length", body.length);
             response.end(request.method === "HEAD" ? undefined : body);
@@ -118,7 +119,27 @@ export async function start_server({ port = 0, host = "127.0.0.1" } = {})
 
         if(url.pathname === "/harness.js")
         {
-            return send_file(request, response, path.join(ROOT, "harness.js"), MIME[".js"]);
+            return send_file(request, response, path.join(harnessDir, "harness.js"), MIME[".js"]);
+        }
+
+        if(sdk_root && url.pathname.startsWith("/sdk/"))
+        {
+            // SDK modules built by `pnpm build`. Keep the mapping inside the
+            // directory: no traversal into the rest of the checkout.
+            const file = path.resolve(sdk_root, url.pathname.slice("/sdk/".length));
+            if(file !== sdk_root && !file.startsWith(sdk_root + path.sep))
+            {
+                response.statusCode = 404;
+                response.end("not found\n");
+                return;
+            }
+            if(!fs.existsSync(file) || !fs.statSync(file).isFile())
+            {
+                response.statusCode = 404;
+                response.end("missing SDK module " + url.pathname + "\nrun `pnpm build`\n");
+                return;
+            }
+            return send_file(request, response, file, MIME[path.extname(file)] || MIME[".bin"]);
         }
 
         if(url.pathname === "/meta.json")
