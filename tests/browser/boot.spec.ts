@@ -16,6 +16,7 @@ declare global {
 				displayMode?: { width: number; height: number } | null;
 				sound?: { state: { open: boolean; playing: boolean; format: { rate: number; channels: number } }; playing: boolean } | null;
 				persistence: { enabled: boolean; notice?: string };
+				workFs?: { list(path?: string): string[]; readText(path: string): string; readFile(path: string): Uint8Array };
 			};
 		};
 	}
@@ -201,6 +202,29 @@ test("runs a graphical guest program on the framebuffer", async ({ page }) => {
 	expect(sound?.state.open).toBe(true);
 	expect(sound?.state.format.rate).toBeGreaterThanOrEqual(8000);
 	await expect(page.locator("#status-audio")).toHaveText(/playing|open/);
+});
+
+test("shares files between host and guest over 9p", async ({ page }) => {
+	await page.goto("/?distro=none&persist=0");
+	await waitForRunning(page);
+
+	await page.getByRole("button", { name: "shared files" }).click();
+	await page.setInputFiles("#file-input", {
+		name: "upload.txt",
+		mimeType: "text/plain",
+		buffer: Buffer.from("from-host\n"),
+	});
+
+	await expect.poll(() => page.evaluate(() => window.__webmachine!.workFs!.list("/"))).toContain("upload.txt");
+	const uploaded = await page.evaluate(() => window.__webmachine!.machine.exec("cat", ["/mnt/work/upload.txt"]));
+	expect(uploaded.stdout).toBe("from-host\n");
+
+	const guestWrite = await page.evaluate(() =>
+		window.__webmachine!.machine.exec("sh", ["-c", "echo from-guest > /mnt/work/out.txt"]),
+	);
+	expect(guestWrite.exitCode).toBe(0);
+	const downloaded = await page.evaluate(() => window.__webmachine!.workFs!.readText("/out.txt"));
+	expect(downloaded.trim()).toBe("from-guest");
 });
 
 test("suspends and resumes a machine in memory", async ({ page }) => {

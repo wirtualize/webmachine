@@ -83,7 +83,7 @@ Measured on the development host (Chromium 159, 256 MiB): SDK boot
 | Console | wasm host callbacks, ANSI stream | implemented |
 | Terminal sessions | vsock + `kwtty`, pty or pipes | implemented |
 | Disk | `kwblk` virtio-like block device; IndexedDB overlay | implemented |
-| Filesystem sharing | 9p over vsock (`mounts`) | available in SDK, not surfaced in UI |
+| Filesystem sharing | 9p over vsock (`mounts`); demo `/mnt/work` | implemented (in-memory, inline mode) |
 | Network | `kwnet` via direct host sockets (Node) or Wisp proxy; DHCP/DNS in the guest | implemented, opt-in |
 | Framebuffer | `/dev/fb0` (`kwfb`), RGBA frames, canvas at 60 fps | implemented |
 | Input | evdev keyboard/mouse/tablet, forwarded from the canvas | implemented |

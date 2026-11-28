@@ -27,6 +27,7 @@ the tests cover.
 | One tab owns the persistent disk | Playwright “keeps the persistent disk to one tab” |
 | Portable `.wmi` machine definitions | 8 CLI tests: create/inspect, tamper rejection, path traversal, sidecar copy, real boot |
 | UI suspend/resume (in-memory snapshot) | Playwright “suspends and resumes a machine in memory” (guest file survives) |
+| Host↔guest shared folder over 9p | Playwright “shares files between host and guest over 9p” (both directions) |
 | Snapshot and restore (same session, no persistent disk) | Node test “snapshots and restores a machine” (134 MB in 13 ms; restore 52 ms) |
 | JIT vs interpreter | `bench/results/*.json` |
 | Support detection and clear boot failure | `checkSupport()` gate in `WebMachine.start()` |
@@ -95,6 +96,8 @@ snapshot, persistence, networking, graphical desktop or Windows claim. See
   hash tampering, path traversal, sidecar copies and a real base-shell boot.
 - Demo suspend/resume: snapshot to memory, verified state transition, resuming
   the same guest with its files intact.
+- Shared folder: a MemoryFs is mounted at `/mnt/work` over 9p; the demo can
+  upload host files, list/download guest files, and sees guest writes live.
 - Playwright browser tests, Node integration tests, benchmark harness.
 - Governance docs and ADR-0001.
 
@@ -107,6 +110,8 @@ snapshot, persistence, networking, graphical desktop or Windows claim. See
 - Audio playback is implemented but only verified for one guest program;
   capture/microphone and multi-stream mixing are not supported. The display
   path is a 2D framebuffer, not WebGPU or virgl yet.
+- The shared folder is in-memory only (lost on reload) and unavailable in
+  worker/SMP mode, where mounts cannot cross the thread boundary yet.
 - SMP is verified with 2 CPUs and the release SMP kernel; more CPUs are
   untested. The measured parallel speedup is 1.35× (68% of ideal) on two
   shell loops; SMP adds boot time and worker transport overhead.

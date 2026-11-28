@@ -57,6 +57,7 @@
 							</button>
 						</div>
 						<div class="frame-actions">
+							<button type="button" id="btn-files" class="btn btn-quiet">shared files</button>
 							<button type="button" id="btn-demo" class="btn btn-accent" hidden>run glimmer</button>
 							<button type="button" id="btn-suspend" class="btn" hidden>suspend</button>
 							<button type="button" id="btn-restart" class="btn">restart</button>
@@ -85,6 +86,20 @@
 							</div>
 						</div>
 					</div>
+
+					<aside class="files-panel" id="files-panel" hidden>
+						<header>
+							<span>shared folder</span>
+							<code>/mnt/work</code>
+							<button type="button" id="files-close" class="files-close" aria-label="Close shared files">×</button>
+						</header>
+						<ul id="files-list" class="files-list"></ul>
+						<footer>
+							<button type="button" id="files-upload" class="btn">upload</button>
+							<input type="file" id="file-input" multiple hidden />
+							<span id="files-empty" class="files-empty">no files</span>
+						</footer>
+					</aside>
 
 					<div class="boot-error" id="boot-error" hidden>
 						<p class="boot-error-title">machine failed to start</p>

@@ -507,6 +507,125 @@ body {
 	background: var(--line-strong);
 }
 
+/* ---------- shared files ---------- */
+
+.files-panel {
+	position: absolute;
+	top: 46px;
+	right: 12px;
+	z-index: 6;
+	width: min(360px, calc(100% - 24px));
+	max-height: calc(100% - 60px);
+	display: flex;
+	flex-direction: column;
+	border: 1px solid var(--line-strong);
+	background: rgba(7, 11, 8, 0.98);
+	box-shadow: 0 20px 60px rgba(0, 0, 0, 0.6);
+}
+
+.files-panel[hidden] {
+	display: none;
+}
+
+.files-panel header {
+	display: flex;
+	align-items: center;
+	gap: 8px;
+	padding: 9px 10px;
+	border-bottom: 1px solid var(--line);
+	color: var(--muted);
+	font-size: 10px;
+	letter-spacing: 0.1em;
+	text-transform: uppercase;
+}
+
+.files-panel header code {
+	color: var(--accent);
+	text-transform: none;
+	letter-spacing: 0;
+	font-size: 10px;
+}
+
+.files-close {
+	margin-left: auto;
+	border: 0;
+	background: transparent;
+	color: var(--dim);
+	font-size: 16px;
+	line-height: 1;
+	cursor: pointer;
+}
+
+.files-close:hover {
+	color: var(--text);
+}
+
+.files-list {
+	flex: 1;
+	min-height: 48px;
+	max-height: 320px;
+	overflow: auto;
+	margin: 0;
+	padding: 4px;
+	list-style: none;
+}
+
+.files-list li {
+	display: flex;
+	align-items: center;
+	gap: 8px;
+	padding: 6px 7px;
+	font-size: 11px;
+	color: var(--muted);
+}
+
+.files-list li:hover {
+	background: var(--accent-soft);
+}
+
+.files-list .file-name {
+	flex: 1;
+	min-width: 0;
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+	color: var(--text);
+}
+
+.files-list .file-size {
+	color: var(--dim);
+	font-size: 9.5px;
+	font-variant-numeric: tabular-nums;
+}
+
+.files-list .file-download {
+	border: 1px solid var(--line);
+	background: transparent;
+	color: var(--muted);
+	font: inherit;
+	font-size: 9.5px;
+	padding: 2px 6px;
+	cursor: pointer;
+}
+
+.files-list .file-download:hover {
+	border-color: var(--accent);
+	color: var(--accent);
+}
+
+.files-panel footer {
+	display: flex;
+	align-items: center;
+	gap: 10px;
+	padding: 8px 10px;
+	border-top: 1px solid var(--line);
+}
+
+.files-empty {
+	color: var(--dim);
+	font-size: 10px;
+}
+
 /* ---------- boot error ---------- */
 
 .boot-error {

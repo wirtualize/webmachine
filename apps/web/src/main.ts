@@ -2,7 +2,7 @@ import { FitAddon } from "@xterm/addon-fit";
 import { Terminal } from "@xterm/xterm";
 import "@xterm/xterm/css/xterm.css";
 import { VERSION, WebMachine, boot as bootMachine, type BootProgress, type MachineDisplayMode, type MachineState } from "@wirtualize/webmachine";
-import { BTN_LEFT, BTN_MIDDLE, BTN_RIGHT, createAudioOut, domCodeToLinux, type KernelSnapshot } from "unkernel";
+import { BTN_LEFT, BTN_MIDDLE, BTN_RIGHT, MemoryFs, createAudioOut, domCodeToLinux, type KernelSnapshot } from "unkernel";
 import "./style.css";
 
 const params = new URLSearchParams(location.search);
@@ -29,6 +29,13 @@ const resetBtn = $<HTMLButtonElement>("#btn-reset");
 const retryBtn = $<HTMLButtonElement>("#btn-retry");
 const demoBtn = $<HTMLButtonElement>("#btn-demo");
 const suspendBtn = $<HTMLButtonElement>("#btn-suspend");
+const filesBtn = $<HTMLButtonElement>("#btn-files");
+const filesPanel = $<HTMLElement>("#files-panel");
+const filesList = $<HTMLUListElement>("#files-list");
+const filesEmpty = $<HTMLSpanElement>("#files-empty");
+const filesUpload = $<HTMLButtonElement>("#files-upload");
+const filesClose = $<HTMLButtonElement>("#files-close");
+const fileInput = $<HTMLInputElement>("#file-input");
 const ttyTab = $<HTMLButtonElement>("#tab-tty");
 const displayTab = $<HTMLButtonElement>("#tab-display");
 const displayModeEl = $<HTMLSpanElement>("#display-mode");
@@ -38,6 +45,8 @@ const canvas = $<HTMLCanvasElement>("#display-canvas");
 const fpsEl = $<HTMLSpanElement>("#display-fps");
 const canvasContext = canvas.getContext("2d", { alpha: false });
 const audio = createAudioOut({ holdSeconds: 10 });
+/** Host-side folder mounted at /mnt/work in the guest over 9p. */
+const workFs = new MemoryFs();
 
 const terminal = new Terminal({
 	cursorBlink: true,
@@ -264,6 +273,50 @@ async function resolveSmpKernel(): Promise<string | undefined> {
 	}
 }
 
+function formatBytes(bytes: number): string {
+	if (bytes < 1024) return `${bytes} B`;
+	if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KiB`;
+	return `${(bytes / (1024 * 1024)).toFixed(1)} MiB`;
+}
+
+function refreshFiles(): void {
+	filesList.replaceChildren();
+	const names = workFs.list("/").sort();
+	filesEmpty.hidden = names.length > 0;
+	for (const name of names) {
+		const stat = workFs.stat(`/${name}`);
+		if (!stat || stat.type === "dir") continue;
+		const row = document.createElement("li");
+		const label = document.createElement("span");
+		label.className = "file-name";
+		label.textContent = name;
+		label.title = name;
+		const size = document.createElement("span");
+		size.className = "file-size";
+		size.textContent = formatBytes(stat.size ?? 0);
+		const download = document.createElement("button");
+		download.type = "button";
+		download.className = "file-download";
+		download.textContent = "download";
+		download.addEventListener("click", () => {
+			const bytes = workFs.readFile(`/${name}`);
+			const url = URL.createObjectURL(new Blob([bytes as Uint8Array<ArrayBuffer>]));
+			const anchor = document.createElement("a");
+			anchor.href = url;
+			anchor.download = name;
+			anchor.click();
+			window.setTimeout(() => URL.revokeObjectURL(url), 10_000);
+		});
+		row.append(label, size, download);
+		filesList.append(row);
+	}
+}
+
+function toggleFiles(open = filesPanel.hidden): void {
+	filesPanel.hidden = !open;
+	if (open) refreshFiles();
+}
+
 function updateStats(): void {
 	if (!machine || machine.state !== "running") return;
 	$("#status-mem").textContent = `${machine.memoryMiB} MiB`;
@@ -307,6 +360,8 @@ function attachMachine(created: WebMachine): void {
 	});
 
 	demoBtn.hidden = !created.kernel.distro;
+	filesBtn.hidden = created.spec.worker;
+	if (created.spec.worker) toggleFiles(false);
 	if (created.displayMode) onDisplayMode(created.displayMode);
 
 	const suspendable =
@@ -328,7 +383,7 @@ function attachMachine(created: WebMachine): void {
 	if (persistence.notice) toast(`persistence unavailable: ${persistence.notice}`);
 	updateStats();
 
-	window.__webmachine = { machine: created, WebMachine, version: VERSION };
+	window.__webmachine = { machine: created, WebMachine, version: VERSION, workFs };
 }
 
 async function toggleSuspend(): Promise<void> {
@@ -370,6 +425,7 @@ async function resumeMachine(): Promise<void> {
 			display: params.get("display") === "0" ? false : { width: 640, height: 480 },
 			sound: params.get("sound") === "0" ? false : audio,
 			network: "none",
+			mounts: { "/mnt/work": workFs },
 			...(currentDistroUrl ? { distroUrl: currentDistroUrl } : {}),
 		});
 		suspendedSnapshot = undefined;
@@ -424,14 +480,16 @@ async function start(): Promise<void> {
 		}
 		const source = distroUrl ? distroUrl.split("/").pop() ?? "distro" : "base shell (busybox)";
 		sourceEl.textContent = cpus > 1 ? `${source} · ${cpus} cpu` : source;
+		const workerMode = params.get("worker") === "1" || cpus > 1;
 		const created = await bootMachine(
 			{
 				memoryMiB: Number.isFinite(memoryMiB) ? memoryMiB : 256,
 				network: wispUrl ? "wisp" : "none",
 				...(wispUrl ? { wispUrl } : {}),
 				jit: params.get("jit") !== "0",
-				worker: params.get("worker") === "1" || cpus > 1,
+				worker: workerMode,
 				cpus,
+				...(workerMode ? {} : { mounts: { "/mnt/work": workFs } }),
 				...(kernelUrl ? { kernelUrl } : {}),
 				distroUrl,
 				persistence: params.get("persist") !== "0",
@@ -483,6 +541,18 @@ resizeObserver.observe(terminalEl);
 restartBtn.addEventListener("click", () => void start());
 retryBtn.addEventListener("click", () => void start());
 suspendBtn.addEventListener("click", () => void toggleSuspend());
+filesBtn.addEventListener("click", () => toggleFiles());
+filesClose.addEventListener("click", () => toggleFiles(false));
+filesUpload.addEventListener("click", () => fileInput.click());
+fileInput.addEventListener("change", async () => {
+	const files = [...(fileInput.files ?? [])];
+	for (const file of files) {
+		workFs.writeFile(`/${file.name}`, new Uint8Array(await file.arrayBuffer()));
+	}
+	fileInput.value = "";
+	refreshFiles();
+	if (files.length > 0) toast(`uploaded ${files.length} file${files.length === 1 ? "" : "s"} to /mnt/work`);
+});
 demoBtn.addEventListener("click", () => {
 	if (!machine) return;
 	audio.resume();
