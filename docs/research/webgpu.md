@@ -29,8 +29,8 @@ Companion documents: `ARCHITECTURE.md`, `ROADMAP.md` (Phase 3),
    `/dev/dri/card0` is `bochs-drm`. Headless Chromium 159 exposes *no adapter*
    until `--enable-unsafe-webgpu` is passed, and then it is SwiftShader
    (software). Every WebGPU number in this report is therefore a software
-   number, useful as an upper bound on CPU cost and as a floor on what a real
-   GPU will do. **[measured]**
+   number: an upper bound on CPU-side cost and a pessimistic baseline for a real
+   GPU. **[measured]**
 3. **WebGPU compute, textures, buffer mapping and shader compilation work
    headlessly here; page-canvas presentation does not.** With
    `--enable-unsafe-webgpu`, configuring a page canvas and calling
@@ -186,6 +186,11 @@ Chromium 159 headless, Linux VM, no hardware GPU:
 | `copyTextureToBuffer` of a page swapchain texture | n/a | works (green pixel) |
 | `timestamp-query` in device features | n/a | yes when requested |
 | `getPreferredCanvasFormat()` | n/a | `rgba8unorm` on this host (not `bgra8unorm`) |
+
+Requesting every adapter feature and every adapter limit (the pattern Unkernel’s
+Vulkan host uses) also succeeded here (`allFeaturesDevice: ok`,
+`allLimitsDevice: ok`); on an adapter that lacks a feature, that pattern fails
+and must be replaced by “request what you use”, as v64’s `webgpu_host.js` does.
 
 Shader compile / pipeline / mapping:
 
@@ -413,7 +418,7 @@ Rules: the view is only valid while the kernel is suspended (same rule Unkernel
 documents for `pixels()`), so the presenter must upload inside the same rAF turn
 and must not retain it. It cannot tell whether the guest changed a pixel, so the
 inline path uploads every frame; damage tracking belongs to the worker ring
-(§3.6.3). In worker mode with a `SharedArrayBuffer` the view is over the shared
+(below). In worker mode with a `SharedArrayBuffer` the view is over the shared
 heap; without one, fall back to `frame()`.
 
 Immediate one-line win meanwhile: `machine.frame(reused)` in `renderDisplay` —
@@ -551,12 +556,14 @@ struct Header { seq: u32, write: u32, read: u32, width: u32, height: u32,
 
 **[docs]**/**[code]** Unkernel ships virglrenderer **1.3.0** compiled with
 Emscripten to `virgl.wasm` (487 KB) plus `virgl.mjs`, drawing on one
-`OffscreenCanvas.getContext("webgl2")` context. Guest Mesa’s `virpipe` driver
-speaks vtest protocol 3 to the bridge; the guest gets a virtio-gpu device with
-3D when `gpu: true`, and `vm.gl.gpu.drawFrame(ctx)` draws the scanout’s latest
-frame with `ctx.drawImage(bitmap, 0, 0)` — i.e. a WebGL2→`ImageBitmap`→2D canvas
-blit, **no readback** per frame. `frame()` reads the texture back through the
-renderer (`gpu.read`) and is documented “for screenshots, not every frame”.
+`OffscreenCanvas.getContext("webgl2")` context. The guest’s Mesa virgl/virpipe
+driver is bridged by `kwbox vtest` over vsock to a page-side vtest server
+(protocol version 3, virglrenderer 1.3.0’s dialect); the guest gets a virtio-gpu
+device with 3D when `gpu: true`, and `vm.gl.gpu.drawFrame(ctx)` draws the
+scanout’s latest frame with `ctx.drawImage(bitmap, 0, 0)` — i.e. a
+WebGL2→`ImageBitmap`→2D canvas blit, **no readback** per frame. `frame()` reads
+the texture back through the renderer (`gpu.read`) and is documented “for
+screenshots, not every frame”.
 
 Measured locally, WebGL2 works in headless Chromium and on this host reports
 ANGLE/SwiftShader with `MAX_TEXTURE_SIZE = 8192`, and
@@ -606,11 +613,13 @@ not a plan:
 
 - `graphics_adapter: "vmware_svga"` (PCI `15AD:0405`) and `"virtio_gpu"`
   (`1AF4:1050`) as plugins; the 3D work runs on WebGPU via `libv86-webgpu.js`.
-- Frozen “levels” per adapter (`vgpu9`, `gb9`, `dx10`, `dx10.1`, `dx11`,
-  `dx11-full`; `virgl`, `virgl43`, `virgl43-hostmem`, `venus`, `gfxstream`), so
-  a guest sees a consistent device across browsers and snapshots.
+- Frozen “levels” per adapter (3D levels include `vgpu9`, `gb9`, `dx10`,
+  `dx10.1`, `dx11`, `dx11-full`; `virgl`, `virgl43`, `virgl43-hostmem`,
+  `venus`, `gfxstream`), so a guest sees a consistent device across browsers and
+  snapshots.
 - Windows 8.1 x64: VMware Tools 13.1.5 WDDM driver → D3D9 (3DMark06), D3D10/10.1/11
-  up to FL11_0 with 4×/8× MSAA implemented as **supersampling**, DWM composition.
+  up to FL11_0 with 4×/8× MSAA implemented as **supersampling**, DWM composition
+  (upstream claim; not reproduced here, and see the D3D review below).
 - Linux x86_64: `vmwgfx` + Mesa svga → GL 4.3/GLES 3.1; virtio-gpu virgl → GL
   4.3/GLES 3.1; Venus → Vulkan 1.1.
 - `webgpu_host.js` owns one device and one canvas for D3D9, DDraw and GL, asks

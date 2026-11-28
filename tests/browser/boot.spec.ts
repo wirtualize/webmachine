@@ -227,6 +227,23 @@ test("shares files between host and guest over 9p", async ({ page }) => {
 	expect(downloaded.trim()).toBe("from-guest");
 });
 
+test("persists the shared folder across a reload", async ({ page }) => {
+	await page.goto("/?distro=none&persist=0");
+	await waitForRunning(page);
+	await page.getByRole("button", { name: "shared files" }).click();
+	await page.setInputFiles("#file-input", {
+		name: "workspace.txt",
+		mimeType: "text/plain",
+		buffer: Buffer.from("workspace-persisted\n"),
+	});
+	await expect.poll(() => page.evaluate(() => window.__webmachine!.workFs!.list("/"))).toContain("workspace.txt");
+
+	await page.reload();
+	await waitForRunning(page);
+	const content = await page.evaluate(() => window.__webmachine!.machine.exec("cat", ["/mnt/work/workspace.txt"]));
+	expect(content.stdout).toBe("workspace-persisted\n");
+});
+
 test("suspends and resumes a machine in memory", async ({ page }) => {
 	await page.goto("/?distro=none&persist=0&mem=128");
 	await waitForRunning(page);

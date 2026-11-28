@@ -100,7 +100,8 @@ snapshot, persistence, networking, graphical desktop or Windows claim. See
 - Demo suspend/resume: snapshot to memory, verified state transition, resuming
   the same guest with its files intact.
 - Shared folder: a MemoryFs is mounted at `/mnt/work` over 9p; the demo can
-  upload host files, list/download guest files, and sees guest writes live.
+  upload host files, list/download guest files, sees guest writes live, and
+  persists root files in IndexedDB across reloads.
 - Playwright browser tests, Node integration tests, benchmark harness.
 - Governance docs and ADR-0001.
 
@@ -113,8 +114,8 @@ snapshot, persistence, networking, graphical desktop or Windows claim. See
 - Audio playback is implemented but only verified for one guest program;
   capture/microphone and multi-stream mixing are not supported. The display
   path is a 2D framebuffer, not WebGPU or virgl yet.
-- The shared folder is in-memory only (lost on reload) and unavailable in
-  worker/SMP mode, where mounts cannot cross the thread boundary yet.
+- Shared-folder root files persist in IndexedDB across reloads; subdirectories,
+  symlinks and worker/SMP mounts are not supported yet.
 - SMP is verified with 2 CPUs and the release SMP kernel; more CPUs are
   untested. The measured parallel speedup is 1.35× (68% of ideal) on two
   shell loops; SMP adds boot time and worker transport overhead.
@@ -135,8 +136,14 @@ snapshot, persistence, networking, graphical desktop or Windows claim. See
 
 ## Active work
 
-- Both research tracks are complete and committed:
-  `docs/research/unkernel.md`, `docs/research/x86-strategy.md`, and ADR-0002.
+- Research tracks complete: `docs/research/unkernel.md`,
+  `docs/research/x86-strategy.md`, `docs/research/webgpu.md`, ADR-0001/0002.
+- WebGPU findings: this host has no hardware adapter; headless page-canvas
+  presentation is broken even with SwiftShader, but compute/textures/readback
+  and OffscreenCanvas work. The current 2D path is 1.24 ms/frame at 640×480;
+  direct `writeTexture` + draw measured 0.63 ms with byte-exact output. Next:
+  implement `frameView()` + `WebGpuPresenter` with a 2D fallback and a
+  deterministic SwiftShader test.
 - Next implementation (in priority order):
   1. v64 x86-64 SDK backend MVP on a new worktree: `backend: "v64"`, serial
      `exec`, canvas input, stats, snapshot/disk tests; the boot spike is

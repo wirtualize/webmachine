@@ -31,7 +31,8 @@ interactive, persistent and programmable.
 - [x] Snapshot/restore API with measured sizes/times (same session).
 - [x] UI suspend/resume for in-memory machines, verified with a guest file.
 - [x] Host↔guest shared folder over 9p (upload/list/download, both directions).
-- [ ] Persist shared-folder contents (IndexedDB/OPFS); mounts in worker mode.
+- [x] Persist shared-folder root files in IndexedDB across reloads.
+- [ ] Shared-folder subdirectories/OPFS and mounts in worker mode.
 - [ ] Snapshot with persistent-disk identity; streaming/compressed snapshots.
 - [ ] Package the SDK and CLI; document embedding and hosting headers.
 - [x] SMP machine with 2 CPUs (SMP kernel bundle + workers); measured
@@ -59,7 +60,12 @@ snapshots, browser-side image loading, Firefox/Safari validation.
 
 ## Phase 3 — Hardware acceleration
 
-- `/dev/fb0` path for 2D and a WebGPU compositor.
+- [x] WebGPU capability, presentation-cost and guest-graphics research
+  (`docs/research/webgpu.md`): no hardware adapter on this host; 2D path
+  1.24 ms/frame vs 0.63 ms direct upload in a measured prototype.
+- [ ] `frameView()` + `WebGpuPresenter` with 2D fallback, byte-exact readback
+  test and 600-frame benchmark; deterministic SwiftShader CI path.
+- [ ] `/dev/fb0` path for 2D and a WebGPU compositor (covered by the above).
 - virgl/WebGL2 path for OpenGL guests; measure versus software.
 - Evaluate Vulkan→WebGPU (wgpu/Naga, vkd3d-proton) with real workloads.
 - Zero-copy frame transport via SharedArrayBuffer; shader/pipeline caches.

@@ -48,6 +48,85 @@ const audio = createAudioOut({ holdSeconds: 10 });
 /** Host-side folder mounted at /mnt/work in the guest over 9p. */
 const workFs = new MemoryFs();
 
+const WORKSPACE_DB = "webmachine-workspace";
+const WORKSPACE_STORE = "files";
+let workspaceDb: Promise<IDBDatabase | undefined> | undefined;
+let workspaceLoading = true;
+
+function openWorkspaceDb(): Promise<IDBDatabase | undefined> {
+	if (workspaceDb) return workspaceDb;
+	workspaceDb = new Promise((resolve) => {
+		if (typeof indexedDB === "undefined") return resolve(undefined);
+		const request = indexedDB.open(WORKSPACE_DB, 1);
+		request.onupgradeneeded = () => {
+			if (!request.result.objectStoreNames.contains(WORKSPACE_STORE)) {
+				request.result.createObjectStore(WORKSPACE_STORE);
+			}
+		};
+		request.onsuccess = () => resolve(request.result);
+		request.onerror = () => resolve(undefined);
+	});
+	return workspaceDb;
+}
+
+function workspaceKey(path: string): string {
+	return path.replace(/^\/+/, "");
+}
+
+async function saveWorkspaceFile(path: string): Promise<void> {
+	if (workspaceLoading) return;
+	const name = workspaceKey(path);
+	if (!name || name.includes("/")) return;
+	const database = await openWorkspaceDb();
+	if (!database) return;
+	try {
+		const bytes = workFs.readFile(`/${name}`);
+		const tx = database.transaction(WORKSPACE_STORE, "readwrite");
+		tx.objectStore(WORKSPACE_STORE).put(bytes, name);
+	} catch {
+		// A file removed between the event and the read is already handled by remove.
+	}
+}
+
+async function removeWorkspaceFile(path: string): Promise<void> {
+	if (workspaceLoading) return;
+	const name = workspaceKey(path);
+	const database = await openWorkspaceDb();
+	if (!database) return;
+	database.transaction(WORKSPACE_STORE, "readwrite").objectStore(WORKSPACE_STORE).delete(name);
+}
+
+async function loadWorkspace(): Promise<void> {
+	const database = await openWorkspaceDb();
+	if (!database) {
+		workspaceLoading = false;
+		return;
+	}
+	await new Promise<void>((resolve) => {
+		const request = database.transaction(WORKSPACE_STORE, "readonly").objectStore(WORKSPACE_STORE).openCursor();
+		request.onsuccess = () => {
+			const cursor = request.result;
+			if (!cursor) return resolve();
+			if (typeof cursor.key === "string" && cursor.value instanceof Uint8Array) {
+				workFs.writeFile(`/${cursor.key}`, cursor.value);
+			}
+			cursor.continue();
+		};
+		request.onerror = () => resolve();
+	});
+	workspaceLoading = false;
+	workFs.onChange((change) => {
+		if (change.type === "remove") void removeWorkspaceFile(change.path);
+		else if (change.type === "rename") {
+			void removeWorkspaceFile(change.path);
+			if (change.to) void saveWorkspaceFile(change.to);
+		} else if (change.type !== "mkdir" && change.type !== "symlink") {
+			void saveWorkspaceFile(change.path);
+		}
+	});
+	refreshFiles();
+}
+
 const terminal = new Terminal({
 	cursorBlink: true,
 	cursorStyle: "bar",
@@ -547,7 +626,11 @@ filesUpload.addEventListener("click", () => fileInput.click());
 fileInput.addEventListener("change", async () => {
 	const files = [...(fileInput.files ?? [])];
 	for (const file of files) {
-		workFs.writeFile(`/${file.name}`, new Uint8Array(await file.arrayBuffer()));
+		const path = `/${file.name}`;
+		workFs.writeFile(path, new Uint8Array(await file.arrayBuffer()));
+		// MemoryFs.onChange reports guest changes, not host writes, so persist
+		// an upload explicitly.
+		await saveWorkspaceFile(path);
 	}
 	fileInput.value = "";
 	refreshFiles();
@@ -639,4 +722,4 @@ window.addEventListener("pagehide", () => {
 });
 
 setState("booting");
-void start();
+void loadWorkspace().finally(() => void start());

@@ -83,7 +83,7 @@ Measured on the development host (Chromium 159, 256 MiB): SDK boot
 | Console | wasm host callbacks, ANSI stream | implemented |
 | Terminal sessions | vsock + `kwtty`, pty or pipes | implemented |
 | Disk | `kwblk` virtio-like block device; IndexedDB overlay | implemented |
-| Filesystem sharing | 9p over vsock (`mounts`); demo `/mnt/work` | implemented (in-memory, inline mode) |
+| Filesystem sharing | 9p over vsock (`mounts`); demo `/mnt/work`, root files in IndexedDB | implemented (inline mode) |
 | Network | `kwnet` via direct host sockets (Node) or Wisp proxy; DHCP/DNS in the guest | implemented, opt-in |
 | Framebuffer | `/dev/fb0` (`kwfb`), RGBA frames, canvas at 60 fps | implemented |
 | Input | evdev keyboard/mouse/tablet, forwarded from the canvas | implemented |
@@ -157,8 +157,12 @@ when a second backend or a Rust/WASM device implementation requires it.
 - **Binaries**: FEX/Box64 are host-native translators; compiling them to wasm
   is constrained by signals, JIT and address space. Direct x86→wasm translation
   is preferred where measured viable.
-- **GPU**: design around WebGPU, not physical GPU emulation. Start with
-  `/dev/fb0` for 2D; evaluate virgl/WebGL2 today and Vulkan→WGSL later.
+- **GPU**: design around WebGPU, not physical GPU emulation. The current 2D
+  canvas path costs 1.24 ms/frame at 640×480; a measured prototype using
+  `writeTexture` from the frame bytes and a fullscreen draw costs 0.63 ms with
+  byte-exact output. Plan: `frameView()` + `WebGpuPresenter` with a 2D fallback,
+  then guest OpenGL via virgl/WebGL2 and only later Vulkan→WGSL. See
+  `docs/research/webgpu.md`.
 - **Images**: a `.wmi` container with a manifest, kernel, initramfs, disk
   layers, device config and checksums.
 
