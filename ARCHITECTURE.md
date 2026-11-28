@@ -29,7 +29,9 @@ The first backend, `unkernel`, is deliberately not a full-system PC emulator:
 Key property: the kernel is compiled code. Syscalls, page faults, `fork`,
 ext4, TCP/IP and 9p execute natively in wasm. Only userspace instructions are
 translated (aarch64 → wasm, with a JIT tier for hot code). This gives Linux's
-own semantics and sub-second boot without emulating a PC.
+own semantics and sub-second boot without emulating a PC. The UP kernel is the
+default; an SMP release bundle with `cpus: 2` and worker mode is verified, each
+CPU running in its own worker over shared memory.
 
 `packages/core` wraps the pinned `unkernel` SDK. It owns:
 
@@ -122,7 +124,7 @@ when a second backend or a Rust/WASM device implementation requires it.
 | No signals | Guest signals are modeled by the kernel/emulator, not host signals. |
 | No arbitrary TCP | Networking goes through host-mediated Wisp or direct (Node) backends. |
 | Storage quota / eviction | Persistence reports failures; never silently claims durability. |
-| One kernel per thread | SMP/worker mode is opt-in and experimental. |
+| One kernel per thread | Worker mode is opt-in; SMP (`cpus > 1`) requires the SMP kernel bundle, worker mode and cross-origin isolation. |
 
 ## 6. Security model
 

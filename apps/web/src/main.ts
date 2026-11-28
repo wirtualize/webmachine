@@ -244,6 +244,19 @@ async function resolveDistro(): Promise<string | undefined> {
 	}
 }
 
+async function resolveSmpKernel(): Promise<string | undefined> {
+	const candidate = "/kernels/unkernel-smp.wasm";
+	try {
+		const response = await fetch(candidate, { method: "HEAD" });
+		if (!response.ok) return undefined;
+		const length = Number(response.headers.get("content-length") ?? "0");
+		if (length > 0 && length < 1_000_000) return undefined;
+		return candidate;
+	} catch {
+		return undefined;
+	}
+}
+
 function updateStats(): void {
 	if (!machine || machine.state !== "running") return;
 	$("#status-mem").textContent = `${machine.memoryMiB} MiB`;
@@ -252,6 +265,7 @@ function updateStats(): void {
 	if (stats) {
 		const jit = stats.jit;
 		$("#status-jit").textContent = jit.enabled ? `${jit.compiled} fn` : "off";
+		$("#status-cpus").textContent = String(stats.cpus);
 	}
 	const persistence = machine.persistence;
 	$("#status-disk").textContent = persistence.enabled ? "indexeddb" : "none";
@@ -285,17 +299,29 @@ async function start(): Promise<void> {
 		if (gen !== generation) return;
 
 		const distroUrl = await resolveDistro();
-		sourceEl.textContent = distroUrl ? distroUrl.split("/").pop() ?? "distro" : "base shell (busybox)";
-
 		const memoryMiB = Number(params.get("mem") ?? 256);
 		const wispUrl = params.get("wisp") ?? undefined;
+		const requestedCpus = Number(params.get("cpus") ?? 1);
+		let cpus = Number.isInteger(requestedCpus) && requestedCpus > 1 ? Math.min(requestedCpus, 8) : 1;
+		let kernelUrl: string | undefined;
+		if (cpus > 1) {
+			kernelUrl = await resolveSmpKernel();
+			if (!kernelUrl) {
+				cpus = 1;
+				toast("SMP kernel missing; run `pnpm setup:smp`. Booting with one CPU.");
+			}
+		}
+		const source = distroUrl ? distroUrl.split("/").pop() ?? "distro" : "base shell (busybox)";
+		sourceEl.textContent = cpus > 1 ? `${source} · ${cpus} cpu` : source;
 		const created = await bootMachine(
 			{
 				memoryMiB: Number.isFinite(memoryMiB) ? memoryMiB : 256,
 				network: wispUrl ? "wisp" : "none",
 				...(wispUrl ? { wispUrl } : {}),
 				jit: params.get("jit") !== "0",
-				worker: params.get("worker") === "1",
+				worker: params.get("worker") === "1" || cpus > 1,
+				cpus,
+				...(kernelUrl ? { kernelUrl } : {}),
 				distroUrl,
 				persistence: params.get("persist") !== "0",
 				display: params.get("display") === "0" ? false : { width: 640, height: 480 },

@@ -42,6 +42,10 @@ jobs:
         continue-on-error: true
         run: pnpm setup
 
+      - name: Fetch SMP kernel
+        continue-on-error: true
+        run: pnpm setup:smp
+
       - name: Browser integration tests
         run: pnpm test:browser
 

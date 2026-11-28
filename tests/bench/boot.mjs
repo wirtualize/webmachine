@@ -26,6 +26,7 @@ const option = (name, fallback) => {
 const runs = Number(option("runs", 3));
 const mem = Number(option("mem", 256));
 const jit = option("jit", "1") !== "0";
+const cpus = Number(option("cpus", 1));
 const requestedDistro = option("distro", "auto");
 const port = 4174;
 const baseURL = `http://127.0.0.1:${port}`;
@@ -78,6 +79,7 @@ try {
 	const query = new URLSearchParams({
 		mem: String(mem),
 		jit: jit ? "1" : "0",
+		cpus: String(cpus),
 		persist: "0",
 		distro: distro ?? "none",
 	});
@@ -146,7 +148,7 @@ const report = {
 		arch: process.arch,
 		node: process.version,
 	},
-	config: { runs, memoryMiB: mem, jit, distro: distro ?? "base-shell", loop: LOOP },
+	config: { runs, memoryMiB: mem, jit, cpus, distro: distro ?? "base-shell", loop: LOOP },
 	results,
 	summary: {
 		medianBootMs: median(results.map((result) => result.bootMs)),
@@ -159,10 +161,10 @@ const report = {
 const dir = join(root, "bench/results");
 await mkdir(dir, { recursive: true });
 const stamp = report.timestamp.replaceAll(":", "-").replace(/\.\d+Z$/, "Z");
-const file = join(dir, `${stamp}-${jit ? "jit" : "interp"}-${distro ? "alpine" : "base"}.json`);
+const file = join(dir, `${stamp}-${jit ? "jit" : "interp"}-${cpus}cpu-${distro ? "alpine" : "base"}.json`);
 await writeFile(file, JSON.stringify(report, null, "\t") + "\n");
 
-console.log(`\nWebMachine benchmark — ${jit ? "JIT" : "interpreter"} — ${distro ? "Alpine" : "base shell"}`);
+console.log(`\nWebMachine benchmark — ${jit ? "JIT" : "interpreter"} — ${cpus} CPU — ${distro ? "Alpine" : "base shell"}`);
 for (const result of results) {
 	console.log(
 		`  run ${result.run}: boot ${result.bootMs?.toFixed(0)} ms · page→running ${result.wallToRunningMs} ms · ${result.loop} iters ${result.execMs.toFixed(1)} ms · ${result.memoryMiB} MiB`,

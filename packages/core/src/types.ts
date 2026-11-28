@@ -49,8 +49,12 @@ export interface MachineSpec {
 	display?: boolean | { width: number; height: number };
 	/** Enable the aarch64 -> wasm JIT for hot guest code. Default true. */
 	jit?: boolean;
-	/** Run the kernel off the page's main thread. Experimental in unkernel. */
+	/** Run the kernel off the page's main thread. */
 	worker?: boolean;
+	/** CPUs to boot. Values above 1 need an SMP kernel bundle and worker mode in browsers. */
+	cpus?: number;
+	/** Kernel wasm URL/bytes override (e.g. the SMP bundle). Default: bundled kernel. */
+	kernelUrl?: string;
 	/**
 	 * URL of a distro image (erofs/ext4) served with HTTP Range support.
 	 * Without one, the bundled base shell boots (busybox + kw tools).

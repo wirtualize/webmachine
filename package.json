@@ -19,6 +19,7 @@
     "bench": "node tests/bench/boot.mjs",
     "wisp": "wisp-js-server -P 6001 -L NONE",
     "setup": "node scripts/fetch-distro.mjs",
+    "setup:smp": "node scripts/fetch-smp.mjs",
     "clean": "rm -rf packages/*/dist apps/*/dist"
   },
   "devDependencies": {

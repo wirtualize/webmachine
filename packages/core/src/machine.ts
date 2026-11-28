@@ -232,7 +232,7 @@ export class WebMachine {
 			guestArch: "aarch64",
 			kernelExecution: "compiled-wasm",
 			userExecution: "emulated-jit",
-			smp: false,
+			smp: true,
 			persistence: ["data-disk"],
 			graphics: ["framebuffer", "virgl"],
 			network: ["wisp", "direct"],
@@ -524,9 +524,18 @@ export class WebMachine {
 		disks: Array<DiskSpec | unknown>,
 		options: BootOptions,
 	): Partial<CreateKernelOptions> & { worker?: boolean } {
-		const kernel: Partial<CreateKernelOptions> & { worker?: boolean } = {
+		const cpus = this.spec.cpus ?? 1;
+		if (!Number.isInteger(cpus) || cpus < 1 || cpus > 16) {
+			throw new RangeError(`cpus must be an integer between 1 and 16, got ${this.spec.cpus}`);
+		}
+		if (cpus > 1 && isBrowser() && !this.spec.worker) {
+			throw new Error("cpus > 1 requires worker: true (the browser page thread cannot block on another CPU)");
+		}
+		const kernel: Partial<CreateKernelOptions> & { worker?: boolean; cpus?: number } = {
 			jit: this.spec.jit,
 			worker: this.spec.worker,
+			...(cpus > 1 ? { cpus } : {}),
+			...(this.spec.kernelUrl ? { kernel: this.spec.kernelUrl } : {}),
 			memoryMiB: clampMemory(this.spec.memoryMiB),
 			memoryFallbackMiB: this.spec.memoryFallbackMiB,
 			display: this.spec.display,

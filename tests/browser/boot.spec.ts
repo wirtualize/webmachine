@@ -22,6 +22,7 @@ declare global {
 }
 
 const alpineImage = "apps/web/public/distros/alpine.erofs";
+const smpKernel = "apps/web/public/kernels/unkernel-smp.wasm";
 
 async function waitForRunning(page: import("@playwright/test").Page): Promise<void> {
 	await page.waitForFunction(() => window.__webmachine?.machine?.state === "running", undefined, { timeout: 120_000 });
@@ -125,6 +126,21 @@ test("keeps the persistent disk to one tab", async ({ page }) => {
 	} finally {
 		await second.close();
 	}
+});
+
+test("boots a symmetric multiprocessing machine", async ({ page }) => {
+	test.skip(!existsSync(smpKernel), "SMP kernel absent; run `pnpm setup:smp`");
+	test.skip(!existsSync(alpineImage), "Alpine image absent; run `pnpm setup`");
+
+	await page.goto("/?persist=0&cpus=2");
+	await waitForRunning(page);
+
+	const result = await page.evaluate(async () => ({
+		nproc: (await window.__webmachine!.machine.exec("nproc")).stdout.trim(),
+		cpus: window.__webmachine!.machine.stats()?.cpus,
+	}));
+	expect(result.nproc).toBe("2");
+	expect(result.cpus).toBe(2);
 });
 
 test("runs the kernel in a worker on a cross-origin isolated page", async ({ page }) => {
