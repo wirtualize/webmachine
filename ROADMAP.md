@@ -59,8 +59,10 @@ Next immediate work: network opt-in, framebuffer panel, snapshots, Firefox.
 
 Research complete; decision in ADR-0002.
 
-- [ ] Stage 1: v64 full-system backend MVP (Alpine x86_64, serial console,
-  canvas, `uname -m` + checksum test, declared boot budget).
+- [x] Stage 1a: v64 boot spike (pinned release build, Alpine x86_64, serial
+  proof, VGA canvas, 52 s boot, 1.84 s 20k loop); `pnpm test:v64`.
+- [ ] Stage 1b: v64 SDK backend MVP (`backend: "v64"`, serial `exec`, canvas
+  input, stats, snapshot/disk tests, declared boot budget).
 - [ ] Stage 2: legacy 32-bit Windows/DOS images with documented recipes.
 - [ ] box64 inside Unkernel for x86-64 Linux user binaries, measured against
   the v64 path before investing further.

@@ -1,6 +1,6 @@
 # ADR-0002: v64 as the planned x86 / x86-64 full-system backend
 
-- Status: proposed (research complete, not yet integrated)
+- Status: accepted for Stage 1 (boot spike verified; SDK integration pending)
 - Date: 2026-11-28
 - Evidence: `docs/research/x86-strategy.md`
 

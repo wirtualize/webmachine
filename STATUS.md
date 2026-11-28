@@ -43,6 +43,8 @@ fresh pages (`tests/bench/boot.mjs`, 20 000-iteration shell loop):
 | SMP 2-CPU boot (SMP kernel, worker) | 155 ms | — |
 | 2× 20k shell loops, 1 CPU serial | 3064 ms | — |
 | 2× 20k shell loops, 2 CPUs parallel | 2263 ms | 1.35× (68% of ideal) |
+| v64 x86_64 spike: emulator start → login | 52.2–52.4 s | — |
+| v64 x86_64 spike: 20k shell loop | 1.84–1.86 s | — |
 
 JIT gives 1.49× on the single-CPU workload. Two guest CPUs run two shell loops
 1.35× faster than one CPU runs them serially; this is a process-level
@@ -51,17 +53,18 @@ takes 1777 ms, i.e. SMP boots and worker transport have a cost. These numbers
 are workload- and host-specific; both harnesses verify computed results and
 fail otherwise.
 
-### Experimental x86-64 spike (not integrated)
+### Experimental x86-64 spike (verified, not integrated)
 
 `experiments/v64/` boots the pinned v64 (`bc033e2`) release build with the
 official Alpine 3.24.0 virt x86_64 ISO in headless Chromium. The gate passed on
-2026-11-28: `uname -m` = `x86_64`, `LONG_BIT` = 64, `/proc/cpuinfo` has `lm`,
-`$((6*7))` = 42, the expected SHA-256 matched, the VGA text canvas had 38 393
-lit pixels, and the ISO was streamed with 656 HTTP `206` responses. Measured
-login 52.2 s after emulator start and 20k shell loop 1.86 s. This is a one-core,
-text-mode experiment, not a backend: there is no SDK integration, snapshot,
-persistence, networking, graphical desktop or Windows claim. See
-`docs/research/v64-spike.md`.
+2026-11-28 and was independently rerun on merge: `uname -m` = `x86_64`,
+`LONG_BIT` = 64, `/proc/cpuinfo` has `lm`, `$((6*7))` = 42, the expected
+SHA-256 matched, the VGA text canvas had ~40k lit pixels, and the ISO was
+streamed with 656 HTTP `206` responses (0 whole-file fetches). Measured login
+52.2–52.4 s after emulator start and 20k shell loop 1.84–1.86 s. This is a
+one-core, text-mode experiment, not a backend: there is no SDK integration,
+snapshot, persistence, networking, graphical desktop or Windows claim. See
+`docs/research/v64-spike.md` and `experiments/v64/README.md`.
 
 ## Implemented
 

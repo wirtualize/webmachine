@@ -145,8 +145,10 @@ when a second backend or a Rust/WASM device implementation requires it.
 
 - **Full-system x86**: v64 (a v86 fork with long mode, BSD-2-Clause) as the
   planned second backend behind the same SDK, with v86_64 as fallback and
-  upstream v86 for 32-bit images. Measured: Alpine x86_64 boot 42–68 s, 20k
-  shell loop 1.5 s. See `docs/research/x86-strategy.md` and ADR-0002.
+  upstream v86 for 32-bit images. A pinned-release spike now boots Alpine
+  x86_64 in this repository (`experiments/v64/`, 52 s login, 1.84 s 20k shell
+  loop, serial + VGA proof); SDK integration remains. See
+  `docs/research/x86-strategy.md` and ADR-0002.
 - **Binaries**: FEX/Box64 are host-native translators; compiling them to wasm
   is constrained by signals, JIT and address space. Direct x86→wasm translation
   is preferred where measured viable.
