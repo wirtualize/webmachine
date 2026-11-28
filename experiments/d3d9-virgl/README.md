@@ -143,9 +143,10 @@ problem, not a rendering difference. Each run is ~1.8 s after the guest is
 booted. Evidence:
 `results/2026-11-28T18-20-46Z-d3d9-virgl.json`,
 `results/2026-11-28T18-21-31Z-d3d9-virgl.json` and
-`results/2026-11-28T18-22-15Z-d3d9-virgl.json` (3/3, same hash). The older
-`18-11`/`18-15` reports are kept as the blocked sRGB state before the second
-override.
+`results/2026-11-28T18-22-15Z-d3d9-virgl.json` (3/3, same hash). A cold run
+from an empty browser profile also passed (`18-46-40Z`): 255 s Wine install,
+27 s prefix, 2.4 s sample, 326 s total. The older `18-11`/`18-15` reports are
+kept as the blocked sRGB state before the second override.
 
 ## What was not measured
 
