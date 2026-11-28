@@ -60,6 +60,19 @@ test("image create copies a distro from elsewhere into the image directory", asy
 	assert.equal(await readFile(join(outputDir, "alpine.erofs"), "utf8"), "portable-layer");
 	const inspected = JSON.parse((await wm(["image", "inspect", out])).stdout);
 	assert.equal(inspected.ok, true);
+
+	// A different source with the same basename must not overwrite the layer.
+	const otherSource = join(dir, "other", "alpine.erofs");
+	await mkdir(dirname(otherSource), { recursive: true });
+	await writeFile(otherSource, "different-layer");
+	await assert.rejects(
+		() => wm(["image", "create", "--distro", otherSource, "--out", join(outputDir, "other.wmi")]),
+		(error: { code?: number; stderr?: string }) => {
+			assert.equal(error.code, 2);
+			assert.match(error.stderr ?? "", /refusing to overwrite/);
+			return true;
+		},
+	);
 });
 
 test("image inspect rejects a tampered layer", async (t) => {

@@ -269,18 +269,29 @@ async function imageCreate(parsed: Parsed): Promise<number> {
 		}
 		const outputDir = dirname(resolve(output));
 		const source = resolve(distro);
+		const sourceHash = await sha256File(source);
 		// A .wmi references its layers by relative path. If the source is not
-		// already beside the manifest, copy it into a sidecar layer.
+		// already beside the manifest, copy it into a sidecar layer, but never
+		// overwrite different bytes in an existing image directory.
 		const layerPath = join(outputDir, basename(distro));
 		if (source !== layerPath) {
 			await mkdir(outputDir, { recursive: true });
-			await copyFile(source, layerPath);
+			const existing = await stat(layerPath).catch(() => undefined);
+			if (existing?.isFile()) {
+				const existingHash = await sha256File(layerPath);
+				if (existingHash !== sourceHash) {
+					console.error(`wm: refusing to overwrite ${layerPath} with different contents`);
+					return 2;
+				}
+			} else {
+				await copyFile(source, layerPath);
+			}
 		}
 		layers.push({
 			role: "distro",
 			path: relative(outputDir, layerPath),
 			size: info.size,
-			sha256: await sha256File(layerPath),
+			sha256: sourceHash,
 			description: basename(distro),
 		});
 	}
