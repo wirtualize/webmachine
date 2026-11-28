@@ -120,8 +120,9 @@ snapshot, persistence, networking, graphical desktop or Windows claim. See
 - Both research tracks are complete and committed:
   `docs/research/unkernel.md`, `docs/research/x86-strategy.md`, and ADR-0002.
 - Next implementation (in priority order):
-  1. v64 x86-64 full-system spike → adapter (separate worktree/branch) with a
-     real Alpine x86_64 boot gate; see ADR-0002.
+  1. v64 x86-64 SDK backend MVP on a new worktree: `backend: "v64"`, serial
+     `exec`, canvas input, stats, snapshot/disk tests; the boot spike is
+     already merged. See ADR-0002.
   2. Snapshot/restore in the UI, including persistent-disk identity.
   3. `.wmi` portable image manifest + `wm image` tooling.
   4. Firefox/Safari validation on a host with the required libraries.
