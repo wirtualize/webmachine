@@ -51,10 +51,12 @@ Artifacts examined:
 3. **The only route that runs Wine/Proton components is Unkernel Linux +
    Wine.** Native aarch64 Wine runs ARM64 PE programs; x86 and x86-64 Windows
    programs need FEX/Hangover (best ARM64-native shape) or x86-64 Wine under
-   Box64 (easiest to try). No end-to-end Wine measurement exists in this
-   repository. Box64's measured cost inside Unkernel (2.3× on compute,
-   25–40× on process startup) makes Wine's process-heavy startup the first
-   risk, before graphics. **[measured upstream]**
+   Box64 (easiest to try). A Wine smoke measurement now exists: native
+   `ARM-42` in 506 ms median and `X64-42` under Box64 in 42.3 s median (83.7×
+   native) inside the Debian guest; see §6. Box64's measured cost inside
+   Unkernel (2.3× on compute, 25–40× on process startup) makes Wine's
+   process-heavy startup the first risk, before graphics. **[measured
+   upstream]** **[measured here]**
 4. **Graphics is the ceiling for Path B.** Unkernel exposes virgl on WebGL2
    (GL 2.1 / GLES 3.0 class) and a Vulkan 1.2-reporting subset, not a Vulkan
    1.3 driver. DXVK and VKD3D-Proton therefore cannot run. Wine's own wined3d
@@ -837,6 +839,19 @@ then the D3D9 sample).
 `scripts/fetch-distro.mjs`), a few hundred MB of guest packages, and one
 long-running Node test. This is a measurement, not a product feature.
 
+**Result (measured 2026-11-28, `feat/wine-gate`):** both phases passed in
+`experiments/wine/run.mjs` on Debian 13 aarch64 with a 4 GiB data disk.
+Native `wine` 10.0~repack-6 printed `ARM-42` 5/5, median 506 ms, after a
+27.2 s / 543 MiB prefix. `wine64:amd64` 10.0 under `box64` 0.3.4 printed
+`X64-42` 5/5, first 6.7 s then median 42.3 s (83.7× native), after a 154.5 s
+/ 772 MiB prefix. Packages survived a reboot on the data disk and `X64-42`
+still ran in 39.0 s. Both prefixes warn that the 32-bit `rundll32.exe` is
+missing (no arm64 `wine32`). Median 42.3 s is below the 120 s stop
+threshold, but the FEX/Hangover comparison is now the right next gate before
+graphics. Evidence:
+`experiments/wine/results/2026-11-28T14-09-17Z-wine-smoke.json`; method and
+limits in `experiments/wine/README.md`.
+
 ---
 
 ## Key facts
@@ -894,15 +909,16 @@ long-running Node test. This is a measurement, not a product feature.
 
 ## Recommended next experiment
 
-Run the Wine smoke gate in Unkernel's Debian guest described in §6: install
-arm64 `wine64`, create a prefix, run `wine cmd /c "echo ARM-42"`, then install
-`wine64:amd64` and run it through Box64 with `echo X64-42`. Record install,
-prefix and startup times for both phases and commit the JSON. Stop and
-investigate the exact failure if either phase fails; if the x86-64 phase
-exceeds 120 s per invocation, evaluate Hangover/FEX before writing any
-graphics code. This is the smallest experiment that tells us whether Wine is
-real on WebMachine, and it needs no Windows image, GPU, Steam account or new
-emulator.
+The Wine smoke gate described in §6 is measured (both phases passed; see the
+result note there). Next, run the same `ARM-42`/`X64-42` gate with the
+ARM64-native alternative — Hangover-style native aarch64 Wine with the
+application under FEX, or FEX's Wine ARM64EC interface — in this guest, and
+compare median startup against Box64's 42.3 s. Keep the faster path before
+writing graphics code. If neither beats Box64 materially, accept the measured
+Box64 cost and proceed to the first graphics gate (guest GL, then a
+byte-checked wined3d D3D9 sample), not to D3D11/DXVK. This is still a
+measurement, not a product feature, and needs no Windows image, GPU, Steam
+account or new emulator.
 
 ## What is currently blocked
 
