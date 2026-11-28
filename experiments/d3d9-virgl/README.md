@@ -71,10 +71,28 @@ quoted above and the package/df values were read from its command record
 (`libwine amd64` with no version, `box64 0.3.4+dfsg-1`, `df` 1.3G used /
 2.7G avail).
 
-Not attempted: installing the same stack on an 8 GiB disk (the Node D3D9 gate
-uses one) to see whether the read-only transition is a 4 GiB/CowDisk limit.
-That is the first thing to try next, and it would still be a browser virgl
-test only if `glxinfo -B` under Xvfb then reports `virgl (...)`.
+## Attempt C — 8 GiB browser data disk (`?disk=8`)
+
+`persistenceSizeMiB`/`?disk=8` was added and the gate rerun. The larger disk
+fixed the read-only failure: the browser guest installed the arm64 Wine/Xvfb/
+Mesa stack in 170.1 s, created a 15.7 s prefix, and left 7.0 GiB free. The
+blocker moved to the display/GLX path:
+
+```
+libGL: Can't open configuration file /etc/drirc
+Failed to create /home/user/.cache for shader cache (Read-only file system)
+X Error of failed request: BadMatch (invalid parameter attributes)
+  Major opcode of failed request: 73 (X_GetImage)
+```
+
+`Xvfb :99` + `GALLIUM_DRIVER=virpipe` cannot produce a GLX context for virpipe;
+the `llvmpipe` control on the same Xvfb works (`llvmpipe (LLVM 19.1.7, 128
+bits)`, accelerated: no). No D3D9 sample ran. Evidence:
+`results/2026-11-28T16-45-53Z-d3d9-virgl.json`.
+
+Next step is a Wayland/EGL path (`weston --backend=headless` + Wine's Wayland
+driver) rather than Xvfb GLX, or an X server/GLX path that can host virpipe.
+The 8 GiB disk itself is no longer the blocker.
 
 ## What was not measured
 

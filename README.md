@@ -30,7 +30,8 @@ pnpm dev            # http://localhost:5173
 Without the Alpine image the machine boots Unkernel's base shell (busybox and
 the `kw` tools). With it, you get Alpine, `apk`, and a persistent root overlay.
 URL parameters: `?mem=512`, `?cpus=2`, `?worker=1`, `?jit=0`, `?persist=0`,
-`?distro=none`, `?display=0`, `?sound=0`, `?webgpu=1`, `?gl=1`, `?gpu=1`.
+`?disk=8` (data-disk GiB), `?distro=none`, `?display=0`, `?sound=0`,
+`?webgpu=1`, `?gl=1`, `?gpu=1`.
 
 `?gl=1` gives the guest Mesa a real OpenGL renderer: virglrenderer compiled to
 wasm on the page's WebGL2, with frames read back to the guest. It needs a

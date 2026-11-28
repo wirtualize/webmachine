@@ -469,11 +469,11 @@ guest kernel, not VGA text readback without OCR.
 
 ## Blockers
 
-- **Browser D3D9 over virgl**: the 4 GiB IndexedDB overlay turned read-only
-  during the x86-64 Wine install; native arm64 Wine also lacks `wine32` for
-  `wineboot`. `persistenceSizeMiB`/`?disk=8` now makes the browser data disk 8
-  GiB; the retry still needs a passing `glxinfo -> virgl (...)` before the
-  sample can count.
+- **Browser D3D9 over virgl**: `?disk=8` fixed the overlay read-only failure;
+  the arm64 Wine/Xvfb/Mesa stack installs in 170 s with 7 GiB free. Xvfb GLX
+  with `GALLIUM_DRIVER=virpipe` now fails with `BadMatch (X_GetImage)` while
+  llvmpipe works. Needs a Wayland/EGL (Weston headless + Wine Wayland) path;
+  no virgl D3D9 frame is claimed.
 - **Windows guest / Steam**: no licensed Windows image, VMware Tools package or
   Steam account/credentials in the repository; the Steam client is proprietary
   and cannot be bundled; kernel anti-cheat is out of scope.

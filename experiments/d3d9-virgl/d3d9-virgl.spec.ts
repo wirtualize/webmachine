@@ -6,7 +6,7 @@ import { expect, test } from "@playwright/test";
 /**
  * D3D9 over the browser page's virgl/WebGL2 renderer.
  *
- * Boots Debian with `?gl=1&persist=1` (4 GiB persistent data disk), installs
+ * Boots Debian with `?gl=1&persist=1` (8 GiB persistent data disk), installs
  * native ARM64 Wine 10.0 + Xvfb + Mesa over the Wisp relay, starts Xvfb, and
  * checks that `glxinfo -B` under Xvfb uses virgl (not llvmpipe). It then runs
  * the byte-checked ARM64 Windows D3D9 sample through wined3d and parses the
@@ -134,7 +134,7 @@ test("runs the byte-checked D3D9 frame over virgl in the browser guest", async (
 		kind: "d3d9-virgl-browser",
 		timestamp: startedAt.toISOString(),
 		config: {
-			url: "/?distro=debian&gl=1&persist=1&mem=2048&display=0",
+			url: "/?distro=debian&gl=1&persist=1&disk=8&mem=2048&display=0",
 			display: DISPLAY,
 			prefix: PREFIX,
 			sample: SAMPLE,
@@ -253,7 +253,7 @@ test("runs the byte-checked D3D9 frame over virgl in the browser guest", async (
 	try {
 		// ---- boot -------------------------------------------------------
 		const bootStart = Date.now();
-		await page.goto(`/?distro=debian&gl=1&persist=1&mem=2048&display=0&wisp=${encodeURIComponent(WISP_URL)}`);
+		await page.goto(`/?distro=debian&gl=1&persist=1&disk=8&mem=2048&display=0&wisp=${encodeURIComponent(WISP_URL)}`);
 		await page.waitForFunction(() => (window as any).__webmachine?.machine?.state === "running", undefined, {
 			timeout: 180_000,
 		});
