@@ -56,6 +56,15 @@ await machine.shutdown();
 The same SDK runs in Node 24+ and browsers with JSPI (Chrome/Edge 137+,
 Firefox 153+, Safari 27+).
 
+A `wm` CLI drives the same runtime from a terminal:
+
+```bash
+pnpm build
+pnpm exec wm info
+pnpm exec wm boot -- uname -a
+pnpm exec wm boot --mem 512 --distro ./alpine.erofs   # interactive shell
+```
+
 ## How it works
 
 The first execution backend is [Unkernel](https://github.com/pithings/unkernel):

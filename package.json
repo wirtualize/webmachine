@@ -27,6 +27,7 @@
     "@mercuryworkshop/wisp-js": "^0.5.3",
     "@playwright/test": "1.65.1",
     "@types/node": "^24.10.1",
+    "@wirtualize/webmachine-cli": "workspace:*",
     "typescript": "^5.9.3"
   }
 }

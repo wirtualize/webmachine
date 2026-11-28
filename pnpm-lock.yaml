@@ -175,6 +175,9 @@ importers:
       '@types/node':
         specifier: ^24.10.1
         version: 24.19.4
+      '@wirtualize/webmachine-cli':
+        specifier: workspace:*
+        version: link:packages/cli
       typescript:
         specifier: ^5.9.3
         version: 5.9.3
