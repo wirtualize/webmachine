@@ -1,0 +1,170 @@
+{
+	"schema": 1,
+	"gate": "failed",
+	"kind": "d3d9-virgl-browser",
+	"timestamp": "2026-11-28T16:12:06.334Z",
+	"config": {
+		"url": "/?distro=debian&gl=1&persist=1&mem=2048&display=0",
+		"display": ":99",
+		"prefix": "/home/user/.wine-d3d9",
+		"sample": "d3d9-arm64.exe",
+		"rendererEnv": "GALLIUM_DRIVER=virpipe LIBGL_ALWAYS_SOFTWARE=1"
+	},
+	"fixture": {
+		"arm64": {
+			"name": "d3d9-arm64.exe",
+			"machine": "0xaa64",
+			"bytes": 18944,
+			"sha256": "a49794b045c8132a06beb31ccbb0a2ed199f17eaba6f95b4c340426191b95995"
+		},
+		"x86_64Fallback": {
+			"name": "d3d9-64.exe",
+			"machine": "0x8664",
+			"bytes": 59904
+		},
+		"installed": "a49794b045c8132a06beb31ccbb0a2ed199f17eaba6f95b4c340426191b95995  /home/user/d3d9-arm64.exe"
+	},
+	"timings": {
+		"bootMs": 822,
+		"installMs": 175909,
+		"prefixMs": 21563,
+		"totalMs": 220749
+	},
+	"host": {
+		"userAgent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/159.0.8154.6 Safari/537.36",
+		"crossOriginIsolated": true,
+		"webgl2": {
+			"version": "WebGL 2.0 (OpenGL ES 3.0 Chromium)",
+			"renderer": "WebKit WebGL"
+		}
+	},
+	"guest": {
+		"spec": {
+			"memoryMiB": 2048,
+			"network": "wisp",
+			"wispUrl": "ws://127.0.0.1:6001",
+			"jit": true,
+			"worker": false,
+			"cpus": 1,
+			"mounts": {
+				"/mnt/work": {}
+			},
+			"distroUrl": "/distros/debian.erofs",
+			"persistence": true,
+			"display": false,
+			"sound": {
+				"rate": 48000,
+				"state": "idle",
+				"muted": false
+			},
+			"gl": true,
+			"backend": "unkernel",
+			"gpu": false
+		},
+		"graphics": [
+			"framebuffer",
+			"virgl"
+		],
+		"persistence": {
+			"enabled": true,
+			"kind": "indexeddb",
+			"snapshot": true
+		},
+		"identity": "aarch64\n13.7\n1\n               total        used        free      shared  buff/cache   available\nMem:            2006          28        1979           1          17        1978\nFilesystem      Size  Used Avail Use% Mounted on\noverlay         4.0G   96K  3.9G   1% /\n/dev/wdb        4.0G   96K  3.9G   1% /data",
+		"wineVersion": "wine-10.0 (Debian 10.0~repack-6)",
+		"prefix": {
+			"exitCode": 53,
+			"ms": 21563,
+			"stderr": "wine: created the configuration directory '/home/user/.wine-d3d9'\nwine: failed to open L\"C:\\\\windows\\\\syswow64\\\\rundll32.exe\": c0000135\n"
+		},
+		"prefixProbe": "463M\t/home/user/.wine-d3d9\nFilesystem      Size  Used Avail Use% Mounted on\n/dev/wdb        4.0G  1.4G  2.6G  35% /data"
+	},
+	"packages": {
+		"aptCache": "0\nFilesystem      Size  Used Avail Use% Mounted on\ntmpfs          1004M     0 1004M   0% /tmp",
+		"install": {
+			"exitCode": 0,
+			"ms": 175909,
+			"stderr": "Setting up X socket directories... /tmp/.X11-unix /tmp/.ICE-unix.\n"
+		},
+		"versions": "libgl1\t1.7.0-1+b2\tarm64\t1085\nlibgl1-mesa-dri\t25.0.7-2+deb13u1\tarm64\t307\nlibglx-mesa0\t25.0.7-2+deb13u1\tarm64\t596\nlibwine\t10.0~repack-6\tarm64\t527776\nmesa-utils\t9.0.0-2+b2\tarm64\t2151\nwine\t10.0~repack-6\tall\t134\nwine64\t10.0~repack-6\tarm64\t818\nxauth\t1:1.1.2-1.1\tarm64\t97\nxvfb\t2:21.1.16-1.3+deb13u4\tarm64\t4597\n---\n-rw-r--r-- 1 root root  1339392 Jun 26  2025 /usr/lib/aarch64-linux-gnu/wine/aarch64-windows/d3d9.dll\n-rw-r--r-- 1 root root 20692992 Jun 26  2025 /usr/lib/aarch64-linux-gnu/wine/aarch64-windows/wined3d.dll\n-rw-r--r-- 1 root root    61440 Jun 26  2025 /usr/lib/aarch64-linux-gnu/wine/aarch64-windows/winex11.drv\n---\nFilesystem      Size  Used Avail Use% Mounted on\noverlay         4.0G  929M  3.0G  24% /\n/dev/wdb        4.0G  929M  3.0G  24% /data"
+	},
+	"display": {},
+	"gl": {},
+	"sample": {},
+	"commands": [
+		{
+			"label": "guest identity",
+			"ms": 494,
+			"stdout": "aarch64\n13.7\n1\n               total        used        free      shared  buff/cache   available\nMem:            2006          28        1979           1          17        1978\nFilesystem      Size  Used Avail Use% Mounted on\noverlay         4.0G   96K  3.9G   1% /\n/dev/wdb        4.0G   96K  3.9G   1% /data\n",
+			"stderr": "",
+			"exitCode": 0,
+			"signal": null
+		},
+		{
+			"label": "apt-get update",
+			"ms": 21411,
+			"stdout": "",
+			"stderr": "",
+			"exitCode": 0,
+			"signal": null
+		},
+		{
+			"label": "prepare writable apt cache",
+			"ms": 190,
+			"stdout": "0\nFilesystem      Size  Used Avail Use% Mounted on\ntmpfs          1004M     0 1004M   0% /tmp\n",
+			"stderr": "",
+			"exitCode": 0,
+			"signal": null
+		},
+		{
+			"label": "apt-get install wine xvfb mesa",
+			"ms": 175905,
+			"stdout": "...[50479 chars omitted]\nxkbregistry0:arm64 (1.7.0-2) ...\nSelecting previously unselected package libz-mingw-w64.\nPreparing to unpack .../158-libz-mingw-w64_1.3.1+dfsg-2_all.deb ...\nUnpacking libz-mingw-w64 (1.3.1+dfsg-2) ...\nSelecting previously unselected package libwine:arm64.\nPreparing to unpack .../159-libwine_10.0~repack-6_arm64.deb ...\nUnpacking libwine:arm64 (10.0~repack-6) ...\nSelecting previously unselected package libxt6t64:arm64.\nPreparing to unpack .../160-libxt6t64_1%3a1.2.1-1.2+b2_arm64.deb ...\nUnpacking libxt6t64:arm64 (1:1.2.1-1.2+b2) ...\nSelecting previously unselected package libxmu6:arm64.\nPreparing to unpack .../161-libxmu6_2%3a1.1.3-3+b4_arm64.deb ...\nUnpacking libxmu6:arm64 (2:1.1.3-3+b4) ...\nSelecting previously unselected package libxaw7:arm64.\nPreparing to unpack .../162-libxaw7_2%3a1.0.16-1_arm64.deb ...\nUnpacking libxaw7:arm64 (2:1.0.16-1) ...\nSelecting previously unselected package libxcb-xkb1:arm64.\nPreparing to unpack .../163-libxcb-xkb1_1.17.0-2+b1_arm64.deb ...\nUnpacking libxcb-xkb1:arm64 (1.17.0-2+b1) ...\nSelecting previously unselected package libxfont2:arm64.\nPreparing to unpack .../164-libxfont2_1%3a2.0.6-1+deb13u1_arm64.deb ...\nUnpacking libxfont2:arm64 (1:2.0.6-1+deb13u1) ...\nSelecting previously unselected package libxkbcommon-x11-0:arm64.\nPreparing to unpack .../165-libxkbcommon-x11-0_1.7.0-2_arm64.deb ...\nUnpacking libxkbcommon-x11-0:arm64 (1.7.0-2) ...\nSelecting previously unselected package libxkbfile1:arm64.\nPreparing to unpack .../166-libxkbfile1_1%3a1.1.0-1+b4_arm64.deb ...\nUnpacking libxkbfile1:arm64 (1:1.1.0-1+b4) ...\nSelecting previously unselected package libxmuu1:arm64.\nPreparing to unpack .../167-libxmuu1_2%3a1.1.3-3+b4_arm64.deb ...\nUnpacking libxmuu1:arm64 (2:1.1.3-3+b4) ...\nSelecting previously unselected package libxrandr2:arm64.\nPreparing to unpack .../168-libxrandr2_2%3a1.5.4-1+b3_arm64.deb ...\nUnpacking libxrandr2:arm64 (2:1.5.4-1+b3) ...\nSelecting previously unselected package libegl1:arm64.\nPreparing to unpack .../169-libegl1_1.7.0-1+b2_arm64.deb ...\nUnpacking libegl1:arm64 (1.7.0-1+b2) ...\nSelecting previously unselected package mesa-utils-bin:arm64.\nPreparing to unpack .../170-mesa-utils-bin_9.0.0-2+b2_arm64.deb ...\nUnpacking mesa-utils-bin:arm64 (9.0.0-2+b2) ...\nSelecting previously unselected package mesa-utils.\nPreparing to unpack .../171-mesa-utils_9.0.0-2+b2_arm64.deb ...\nUnpacking mesa-utils (9.0.0-2+b2) ...\nSelecting previously unselected package wine64.\nPreparing to unpack .../172-wine64_10.0~repack-6_arm64.deb ...\nUnpacking wine64 (10.0~repack-6) ...\nSelecting previously unselected package wine.\nPreparing to unpack .../173-wine_10.0~repack-6_all.deb ...\nUnpacking wine (10.0~repack-6) ...\nSelecting previously unselected package x11-xkb-utils.\nPreparing to unpack .../174-x11-xkb-utils_7.7+9_arm64.deb ...\nUnpacking x11-xkb-utils (7.7+9) ...\nSelecting previously unselected package xauth.\nPreparing to unpack .../175-xauth_1%3a1.1.2-1.1_arm64.deb ...\nUnpacking xauth (1:1.1.2-1.1) ...\nSelecting previously unselected package xserver-common.\nPreparing to unpack .../176-xserver-common_2%3a21.1.16-1.3+deb13u4_all.deb ...\nUnpacking xserver-common (2:21.1.16-1.3+deb13u4) ...\nSelecting previously unselected package xvfb.\nPreparing to unpack .../177-xvfb_2%3a21.1.16-1.3+deb13u4_arm64.deb ...\nUnpacking xvfb (2:21.1.16-1.3+deb13u4) ...\nSetting up libgme0:arm64 (0.6.3-7+b2) ...\nSetting up libchromaprint1:arm64 (1.5.1-7) ...\nSetting up libhwy1t64:arm64 (1.2.0-2+b2) ...\nSetting up libgraphite2-3:arm64 (1.3.14-2+deb13u1) ...\nSetting up libxcb-dri3-0:arm64 (1.17.0-2+b1) ...\nSetting up liblcms2-2:arm64 (2.16-2+deb13u2) ...\nSetting up libpixman-1-0:arm64 (0.44.0-3) ...\nSetting up libdvdread8t64:arm64 (6.1.3-2) ...\nSetting up libudfread0:arm64 (1.1.2-1+b2) ...\nSetting up libnorm1t64:arm64 (1.5.9+dfsg-3.1+b2) ...\nSetting up libsharpyuv0:arm64 (1.5.0-0.1) ...\nSetting up libwayland-server0:arm64 (1.23.1-3) ...\nSetting up libaom3:arm64 (3.12.1-1+deb13u1) ...\nSetting up fontconfig (2.15.0-2.3) ...\nRegenerating fonts cache... done.\nSetting up librabbitmq4:arm64 (0.15.0-1+deb13u2) ...\nSetting up libsodium23:arm64 (1.0.18-1+deb13u1) ...\nSetting up libxcb-xfixes0:arm64 (1.17.0-2+b1) ...\nSetting up libogg0:arm64 (1.3.5-3+b2) ...\nSetting up liblerc4:arm64 (4.0.0+ds-5) ...\nSetting up libspeex1:arm64 (1.2.1-3) ...\nSetting up libshine3:arm64 (3.1.1-2+b2) ...\nSetting up libx264-164:arm64 (2:0.164.3108+git31e19f9-2+b1) ...\nSetting up libtwolame0:arm64 (0.4.0-2+b2) ...\nSetting up libdatrie1:arm64 (0.2.13-3+b1) ...\nSetting up libgsm1:arm64 (1.0.22-1+b2) ...\nSetting up libglvnd0:arm64 (1.7.0-1+b2) ...\nSetting up libcodec2-1.2:arm64 (1.2.0-3) ...\nSetting up libxcb-glx0:arm64 (1.17.0-2+b1) ...\nSetting up libedit2:arm64 (3.1-20250104-1) ...\nSetting up libgdk-pixbuf2.0-common (2.42.12+dfsg-4+deb13u1) ...\nSetting up x11-common (1:7.7+24+deb13u1) ...\nSetting up libsensors-config (1:3.6.2-2) ...\nSetting up libdeflate0:arm64 (1.23-2) ...\nSetting up xkb-data (2.42-1) ...\nSetting up libmpg123-0t64:arm64 (1.32.10-1+deb13u1) ...\nSetting up libgomp1:arm64 (14.2.0-19) ...\nSetting up libabsl20240722:arm64 (20240722.0-4) ...\nSetting up libcjson1:arm64 (1.7.18-3.1+deb13u1) ...\nSetting up libxvidcore4:arm64 (2:1.3.7-1+b2) ...\nSetting up libz-mingw-w64 (1.3.1+dfsg-2) ...\nSetting up libunwind8:arm64 (1.8.1-0.1) ...\nSetting up libjbig0:arm64 (2.1-6.1+b2) ...\nSetting up libsnappy1v5:arm64 (1.2.2-1) ...\nSetting up liborc-0.4-0t64:arm64 (1:0.4.41-1) ...\nSetting up libxcb-xkb1:arm64 (1.17.0-2+b1) ...\nSetting up libxcb-present0:arm64 (1.17.0-2+b1) ...\nSetting up libasound2-data (1.2.14-1+deb13u1) ...\nSetting up libpgm-5.3-0t64:arm64 (5.3.128~dfsg-2.1+b1) ...\nSetting up libtheoraenc1:arm64 (1.2.0~alpha1+dfsg-6) ...\nSetting up libfontenc1:arm64 (1:1.1.8-1+b2) ...\nSetting up libz3-4:arm64 (4.13.3-1) ...\nSetting up libglib2.0-0t64:arm64 (2.84.4-3~deb13u5) ...\nNo schema files found: doing nothing.\nSetting up libgles2:arm64 (1.7.0-1+b2) ...\nSetting up libasound2t64:arm64 (1.2.14-1+deb13u1) ...\nSetting up libjpeg62-turbo:arm64 (1:2.1.5-4) ...\nSetting up libva2:arm64 (2.22.0-3) ...\nSetting up libx11-data (2:1.8.12-1) ...\nSetting up libsvtav1enc2:arm64 (2.3.0+dfsg-1) ...\nSetting up libxcb-sync1:arm64 (1.17.0-2+b1) ...\nSetting up libfribidi0:arm64 (1.0.16-1) ...\nSetting up libopus0:arm64 (1.5.2-2) ...\nSetting up libexif12:arm64 (0.6.25-1+deb13u1) ...\nSetting up libimagequant0:arm64 (2.18.0-1+b2) ...\nSetting up libvorbis0a:arm64 (1.3.7-3) ...\nSetting up libflac14:arm64 (1.5.0+ds-2) ...\nSetting up libgav1-1:arm64 (0.19.0-3+b1) ...\nSetting up libpcsclite1:arm64 (2.3.3-1) ...\nSetting up libsensors5:arm64 (1:3.6.2-2) ...\nSetting up libcapi20-3t64:arm64 (1:3.27-3.2+b1) ...\nSetting up libltdl7:arm64 (2.5.4-4) ...\nSetting up libssh-4:arm64 (0.11.5-0+deb13u1) ...\nSetting up libvulkan1:arm64 (1.4.309.0-1) ...\nSetting up libwebp7:arm64 (1.5.0-0.1) ...\nSetting up libnuma1:arm64 (2.0.19-1) ...\nSetting up libvpx9:arm64 (1.15.0-2.1+deb13u1) ...\nSetting up libsrt1.5-gnutls:arm64 (1.5.4-1+deb13u1) ...\nSetting up libdav1d7:arm64 (1.5.1-1) ...\nSetting up ocl-icd-libopencl1:arm64 (2.3.3-1) ...\nSetting up libasyncns0:arm64 (0.8-6+b5) ...\nSetting up libxshmfence1:arm64 (1.3.3-1) ...\nSetting up libtiff6:arm64 (4.7.0-3+deb13u3) ...\nSetting up libxcb-randr0:arm64 (1.17.0-2+b1) ...\nSetting up librav1e0.7:arm64 (0.7.1-9+b2) ...\nSetting up libopenjp2-7:arm64 (2.5.3-2.1~deb13u2) ...\nSetting up libpcap0.8t64:arm64 (1.10.5-2) ...\nSetting up libx11-6:arm64 (2:1.8.12-1) ...\nSetting up libharfbuzz0b:arm64 (10.2.0-1+deb13u1) ...\nSetting up libthai-data (0.1.29-2) ...\nSetting up libwayland-egl1:arm64 (1.23.1-3) ...\nSetting up libusb-1.0-0:arm64 (2:1.0.28-1) ...\nSetting up libmbedcrypto16:arm64 (3.6.6-0.1~deb13u1) ...\nSetting up libxkbfile1:arm64 (1:1.1.0-1+b4) ...\nSetting up libde265-0:arm64 (1.0.15-1+deb13u2) ...\nSetting up libx265-215:arm64 (4.1-2) ...\nSetting up libwebpmux3:arm64 (1.5.0-0.1) ...\nSetting up libdrm-common (2.4.124-2) ...\nSetting up libyuv0:arm64 (0.0.1904.20250204-1) ...\nSetting up libjxl0.11:arm64 (0.11.2-0.1~deb13u3) ...\nSetting up libxfont2:arm64 (1:2.0.6-1+deb13u1) ...\nSetting up libxml2:arm64 (2.12.7+dfsg+really2.9.14-2.1+deb13u3) ...\nSetting up iso-codes (4.18.0-1) ...\nSetting up libxmuu1:arm64 (2:1.1.3-3+b4) ...\nSetting up libzvbi-common (0.2.44-1) ...\nSetting up libgstreamer1.0-0:arm64 (1.26.2-2) ...\nSetcap worked! gst-ptp-helper is not suid!\nSetting up libmp3lame0:arm64 (3.100-6+b3) ...\nSetting up libvorbisenc2:arm64 (1.3.7-3) ...\nSetting up libdvdnav4:arm64 (6.1.1-3+b1) ...\nSetting up libxkbcommon0:arm64 (1.7.0-2) ...\nSetting up libwayland-client0:arm64 (1.23.1-3) ...\nSetting up libllvm19:arm64 (1:19.1.7-3+b1) ...\nSetting up libx11-xcb1:arm64 (2:1.8.12-1) ...\nSetting up libice6:arm64 (2:1.1.1-1) ...\nSetting up libavif16:arm64 (1.2.1-1.2) ...\nSetting up libzmq5:arm64 (4.3.5-1+b3) ...\nSetting up libxpm4:arm64 (1:3.5.17-1+deb13u1) ...\nSetting up libzvbi0t64:arm64 (0.2.44-1) ...\nSetting up libxrender1:arm64 (1:0.9.12-1) ...\nSetting up libsoxr0:arm64 (0.1.3-4+b2) ...\nSetting up libxext6:arm64 (2:1.3.4-1+b3) ...\nSetting up libcairo2:arm64 (1.18.4-1+b1) ...\nSetting up libxxf86vm1:arm64 (1:1.1.4-1+b4) ...\nSetting up librist4:arm64 (0.2.11+dfsg-1) ...\nSetting up libthai0:arm64 (0.1.29-2+b1) ...\nSetting up libvorbisfile3:arm64 (1.3.7-3) ...\nSetting up libtheoradec1:arm64 (1.2.0~alpha1+dfsg-6) ...\nSetting up libxkbregistry0:arm64 (1.7.0-2) ...\nSetting up libxfixes3:arm64 (1:6.0.0-2+b4) ...\nSetting up shared-mime-info (2.4-5+b2) ...\nSetting up libxkbcommon-x11-0:arm64 (1.7.0-2) ...\nSetting up libxrandr2:arm64 (2:1.5.4-1+b3) ...\nSetting up libdrm2:arm64 (2.4.124-2) ...\nSetting up libva-drm2:arm64 (2.22.0-3) ...\nSetting up xauth (1:1.1.2-1.1) ...\nSetting up libvdpau1:arm64 (1.5-3+b1) ...\nSetting up libdecor-0-0:arm64 (0.2.2-2) ...\nSetting up libgdk-pixbuf-2.0-0:arm64 (2.42.12+dfsg-4+deb13u1) ...\nSetting up libcairo-gobject2:arm64 (1.18.4-1+b1) ...\nSetting up libgphoto2-port12t64:arm64 (2.5.31-4) ...\nSetting up libsndfile1:arm64 (1.2.2-2+deb13u1) ...\nSetting up libbluray2:arm64 (1:1.3.4-1+b2) ...\nSetting up libva-x11-2:arm64 (2.22.0-3) ...\nSetting up libsm6:arm64 (2:1.2.6-1) ...\nSetting up libopenmpt0t64:arm64 (0.7.13-1+b1) ...\nSetting up libdrm-amdgpu1:arm64 (2.4.124-2) ...\nSetting up mesa-libgallium:arm64 (25.0.7-2+deb13u1) ...\nSetting up libgbm1:arm64 (25.0.7-2+deb13u1) ...\nSetting up libpulse0:arm64 (17.0+dfsg1-2+b1) ...\nSetting up libpango-1.0-0:arm64 (1.56.3-1) ...\nSetting up libgl1-mesa-dri:arm64 (25.0.7-2+deb13u1) ...\nSetting up libgstreamer-plugins-base1.0-0:arm64 (1.26.2-1+deb13u2) ...\nSetting up libavutil59:arm64 (7:7.1.5-0+deb13u1) ...\nSetting up libswresample5:arm64 (7:7.1.5-0+deb13u1) ...\nSetting up libegl-mesa0:arm64 (25.0.7-2+deb13u1) ...\nSetting up libxt6t64:arm64 (1:1.2.1-1.2+b2) ...\nSetting up libegl1:arm64 (1.7.0-1+b2) ...\nSetting up libpangoft2-1.0-0:arm64 (1.56.3-1) ...\nSetting up libpangocairo-1.0-0:arm64 (1.56.3-1) ...\nSetting up libxmu6:arm64 (2:1.1.3-3+b4) ...\nSetting up libglx-mesa0:arm64 (25.0.7-2+deb13u1) ...\nSetting up libglx0:arm64 (1.7.0-1+b2) ...\nSetting up libxaw7:arm64 (2:1.0.16-1) ...\nSetting up librsvg2-2:arm64 (2.60.0+dfsg-1+deb13u1) ...\nSetting up libgl1:arm64 (1.7.0-1+b2) ...\nSetting up mesa-utils-bin:arm64 (9.0.0-2+b2) ...\nSetting up libavcodec61:arm64 (7:7.1.5-0+deb13u1) ...\nSetting up x11-xkb-utils (7.7+9) ...\nSetting up libavformat61:arm64 (7:7.1.5-0+deb13u1) ...\nSetting up mesa-utils (9.0.0-2+b2) ...\nSetting up xserver-common (2:21.1.16-1.3+deb13u4) ...\nSetting up xvfb (2:21.1.16-1.3+deb13u4) ...\nSetting up libheif-plugin-dav1d:arm64 (1.23.6-2~deb13u1) ...\nSetting up libheif-plugin-libde265:arm64 (1.23.6-2~deb13u1) ...\nSetting up libheif1:arm64 (1.23.6-2~deb13u1) ...\nSetting up libgd3:arm64 (2.3.3-14~deb13u3) ...\nSetting up libgphoto2-6t64:arm64 (2.5.31-4) ...\nSetting up libwine:arm64 (10.0~repack-6) ...\nSetting up wine64 (10.0~repack-6) ...\nSetting up wine (10.0~repack-6) ...\nProcessing triggers for libc-bin (2.41-12+deb13u4) ...\nProcessing triggers for wine (10.0~repack-6) ...\n",
+			"stderr": "Setting up X socket directories... /tmp/.X11-unix /tmp/.ICE-unix.\n",
+			"exitCode": 0,
+			"signal": null
+		},
+		{
+			"label": "package versions",
+			"ms": 122,
+			"stdout": "libgl1\t1.7.0-1+b2\tarm64\t1085\nlibgl1-mesa-dri\t25.0.7-2+deb13u1\tarm64\t307\nlibglx-mesa0\t25.0.7-2+deb13u1\tarm64\t596\nlibwine\t10.0~repack-6\tarm64\t527776\nmesa-utils\t9.0.0-2+b2\tarm64\t2151\nwine\t10.0~repack-6\tall\t134\nwine64\t10.0~repack-6\tarm64\t818\nxauth\t1:1.1.2-1.1\tarm64\t97\nxvfb\t2:21.1.16-1.3+deb13u4\tarm64\t4597\n---\n-rw-r--r-- 1 root root  1339392 Jun 26  2025 /usr/lib/aarch64-linux-gnu/wine/aarch64-windows/d3d9.dll\n-rw-r--r-- 1 root root 20692992 Jun 26  2025 /usr/lib/aarch64-linux-gnu/wine/aarch64-windows/wined3d.dll\n-rw-r--r-- 1 root root    61440 Jun 26  2025 /usr/lib/aarch64-linux-gnu/wine/aarch64-windows/winex11.drv\n---\nFilesystem      Size  Used Avail Use% Mounted on\noverlay         4.0G  929M  3.0G  24% /\n/dev/wdb        4.0G  929M  3.0G  24% /data\n",
+			"stderr": "",
+			"exitCode": 0,
+			"signal": null
+		},
+		{
+			"label": "wine --version",
+			"ms": 19,
+			"stdout": "wine-10.0 (Debian 10.0~repack-6)\n",
+			"stderr": "",
+			"exitCode": 0,
+			"signal": null
+		},
+		{
+			"label": "install fixture",
+			"ms": 55,
+			"stdout": "a49794b045c8132a06beb31ccbb0a2ed199f17eaba6f95b4c340426191b95995  /home/user/d3d9-arm64.exe\n",
+			"stderr": "",
+			"exitCode": 0,
+			"signal": null
+		},
+		{
+			"label": "wineboot -u",
+			"ms": 21563,
+			"stdout": "",
+			"stderr": "wine: created the configuration directory '/home/user/.wine-d3d9'\nwine: failed to open L\"C:\\\\windows\\\\syswow64\\\\rundll32.exe\": c0000135\n",
+			"exitCode": 53,
+			"signal": null
+		},
+		{
+			"label": "prefix probe",
+			"ms": 39,
+			"stdout": "463M\t/home/user/.wine-d3d9\nFilesystem      Size  Used Avail Use% Mounted on\n/dev/wdb        4.0G  1.4G  2.6G  35% /data\n",
+			"stderr": "",
+			"exitCode": 0,
+			"signal": null
+		}
+	],
+	"error": "wine prefix missing after wineboot (exit 53): wine: created the configuration directory '/home/user/.wine-d3d9'\nwine: failed to open L\"C:\\\\windows\\\\syswow64\\\\rundll32.exe\": c0000135\n",
+	"pageErrors": []
+}

@@ -51,6 +51,7 @@ the tests cover.
 | FEX/Hangover ARM64EC x86-64 Wine startup vs Box64 | **passed**: 8 GiB disk, Hangover 11.16/FEX `X64-42` 5/5 median **66 ms** vs Box64 42.3 s (~641× faster); `experiments/fex/results/2026-11-28T15-00-06Z-fex-hangover.json` |
 | 32-bit i386 PE under Hangover (WoW64) | **passed via Box64**: `X86-32` 5/5 median **634 ms** (16.7× native), 8 GiB disk, stock prefix loads `wowbox64.dll`; FEX selection blocked (hardcoded loader; forced DLL crashes `c0000005`); `experiments/wine32/results/2026-11-28T15-23-43Z-wine32.json` |
 | Direct3D 9 device + byte-checked frame under Hangover/wined3d | **passed 3/3 on Mesa llvmpipe, not virgl**: HAL device, `Present` S_OK, inside `RGB(191,32,32)`, outside `RGB(0,0,64)` (clear), `fnv1a32=7a1f26c5` every run; `experiments/d3d9/results/2026-11-28T15-48-41Z-d3d9.json`, `docs/d3d9.md` |
+| D3D9 over the browser page's virgl/WebGL2 | **blocked, no frame**: native arm64 Wine `wineboot` exits 53 (missing arm64 `wine32`, `syswow64\rundll32.exe c0000135`, no `system.reg`); x86-64 Wine+Box64 install hits dpkg `Read-only file system` during unpack with 2.7 GiB of 4 GiB free. No `glxinfo`/wined3d renderer or pixels measured over virgl. `experiments/d3d9-virgl/README.md`, `docs/d3d9.md` |
 
 ### Measurements
 

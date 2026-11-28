@@ -37,6 +37,7 @@
     "test:wine32": "node experiments/wine32/run.mjs",
     "probe:wine32-fex-swap": "node experiments/wine32/probe-fex-swap.mjs",
     "test:d3d9": "node experiments/d3d9/run.mjs",
+    "test:d3d9-virgl": "playwright test --config experiments/d3d9-virgl/playwright.config.ts --project chromium-d3d9-virgl",
     "clean": "rm -rf packages/*/dist apps/*/dist"
   },
   "devDependencies": {
