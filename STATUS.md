@@ -46,6 +46,7 @@ the tests cover.
 | Native aarch64 Wine 10.0 in the Debian guest | `pnpm test:wine`; `experiments/wine/results/2026-11-28T14-09-17Z-wine-smoke.json`: `ARM-42` 5/5, median 506 ms |
 | x86-64 Wine 10.0 under Box64 in the same guest | same report: `X64-42` 5/5, median 42.3 s (first 6.7 s), 83.7× native |
 | Wine packages and the x64 prefix survive a guest reboot | same report: data-disk overlay, `dpkg-query` after reboot, `X64-42` in 39.0 s |
+| FEX/Hangover x86-64 Wine startup vs Box64 | **blocked**: Hangover 11.16 installs, `wineboot -u` page-faults on the 4 GiB disk (100% full); `experiments/fex/results/2026-11-28T14-36-28Z-fex-hangover.json` |
 
 ### Measurements
 
@@ -164,6 +165,32 @@ FEX/Hangover (ARM64EC or native aarch64 Wine with emulated application)
 against this 42.3 s Box64 median on the same commands before building
 graphics; then boot with Unkernel guest GL, check the GL version Wine sees,
 and run a wined3d D3D9 sample. D3D11/DXVK remain blocked on Vulkan 1.3.
+
+### FEX/Hangover gate (blocked 2026-11-28)
+
+`pnpm test:fex` records what Debian 13 really offers and then attempts the
+ARM64-native alternative on the same guest. Debian trixie has no `fex-emu`,
+`fex-emu-binfmt`, `fex-emu-rootfs` or `hangover` packages; the only relevant
+emulator is the already-measured `box64` 0.3.4. The pinned Hangover 11.16
+`debian13_trixie_arm64` release (293,099,520 bytes, sha256 `b5493f59…e861a`)
+installs in 318.2 s (`hangover-wine` 11.16~trixie, 2.4 GiB; its release notes
+bundle FEX 2608 as `libarm64ecfex.dll`) and `wine --version` prints
+`wine-11.16 (Hangover)`.
+`wineboot -u` then fails with exit 53 and
+
+```
+wine: Unhandled page fault on read access to 0000000000000000 at address 00006FFFFDF1E2EC (thread 002c)
+```
+
+The 4 GiB data disk is at 2.7 GiB after install and 3.9 GiB used / 100% full
+after the prefix attempt; a cleanup plus second attempt hit the same fault and
+filled the disk again. So no ARM-42 or X64-42 sample exists and no comparison
+with Box64's 42.3 s is claimed. This is a disk-capacity blocker (Hangover
+needs more than the Wine gate's 4 GiB for its install plus ~1.2 GiB prefix),
+not proof that Hangover/FEX is incompatible. `--disk 8` is implemented; the
+8 GiB retry was stopped inside the experiment's timebox and is not a result.
+Evidence and method: `experiments/fex/results/2026-11-28T14-36-28Z-fex-hangover.json`,
+`experiments/fex/README.md`.
 
 ### Experimental x86-64 spike and SDK MVP (verified; not in `packages/core`)
 

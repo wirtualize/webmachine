@@ -127,8 +127,11 @@ separate proprietary/anti-cheat gate).
   `experiments/wine/results/2026-11-28T14-09-17Z-wine-smoke.json`.
 - [ ] Compare FEX/Hangover (ARM64EC, or native aarch64 Wine with an emulated
   application) against the 42.3 s Box64 median on the same `ARM-42`/`X64-42`
-  gate. Prefer ARM64EC Wine + FEX (only application code emulated) if it can
-  be built. Keep whichever startup wins before building graphics.
+  gate. **Blocked 2026-11-28**: Debian 13 has no FEX/Hangover packages;
+  Hangover 11.16 installs (2.4 GiB) but `wineboot -u` page-faults with the
+  4 GiB disk at 100% full, before either fixture runs. `pnpm test:fex --disk 8`
+  is the uncompleted next attempt; evidence in `experiments/fex/README.md`.
+  Keep whichever startup wins before building graphics.
 - [ ] First graphics gate: boot Debian with Unkernel guest GL (virgl→WebGL2)
   and a display, record the GL version Wine reports, then run a minimal
   wined3d D3D9 sample and byte-check its frames. D3D11/DXVK only after a
