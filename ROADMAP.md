@@ -109,11 +109,20 @@ Research complete; decision in ADR-0002.
 
 ## Phase 5 — Windows and gaming
 
-- Wine/Proton on aarch64 or x86 backend; start with selected 32-bit and older
-  DirectX/OpenGL titles.
-- DXVK/VKD3D-Proton only on a real Vulkan surface; otherwise defer.
-- Compatibility matrix with reproducible test programs.
-- Steam client is a long-term objective; respect licensing and distribution.
+Research complete: `docs/research/wine.md`.
+
+- [ ] Wine smoke gate in the Unkernel Debian guest: native aarch64 Wine
+  (`cmd /c echo ARM-42`), then x86-64 Wine through Box64 (`X64-42`), with
+  install/prefix/startup times. Stop and diagnose the first failing phase.
+- [ ] wined3d + D3D9 sample over guest virgl/WebGL2; D3D11 only after a
+  Vulkan/GL capability check.
+- [ ] v64 full-system Windows 8.1 x64 + paravirtual SVGA/WebGPU gate (needs
+  user-supplied licensed image; not reproducible in this repository yet).
+- [ ] DXVK/VKD3D-Proton only on a real Vulkan 1.3-class surface; currently
+  blocked in browsers.
+- [ ] Compatibility matrix with reproducible test programs and licenses.
+- Steam client remains a long-term, user-supplied-install objective; no
+  bundled client, credentials or anti-cheat claims.
 
 ## Phase 6 — General-purpose platform
 
