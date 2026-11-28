@@ -427,8 +427,6 @@ guest kernel, not VGA text readback without OCR.
   evidence are in `experiments/wine32/`.
 - `feat/fex-wine`: merged into `main`; worktree removed. Hangover/ARM64EC
   harness and the 8 GiB measured result are in `experiments/fex/`; ADR-0005.
-- `feat/wine32`: active worktree; 32-bit Hangover gate in
-  `experiments/wine32/` with i386 fixture, Box64 timing and the FEX blocker.
 
 ## Blockers
 
