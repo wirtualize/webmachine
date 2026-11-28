@@ -36,7 +36,11 @@ linear-to-sRGB encoded).
 | Whole warm run | 1.3 min |
 
 The gate checks `system.reg` **and** `kernel32.dll`; a truncated prefix is
-removed and rebuilt before the sample. Evidence:
+removed and rebuilt before the sample. Set `WM_WINEBOOT_TIMEOUT_MS` to extend
+the cold-prefix budget (default 600 s): the shard hardware attempt was stopped
+after 514 s of silent Box64 `wineboot` and recorded as blocked
+(`results/2026-11-28T19-38-20Z-wine32-virgl.json`), even though the same run
+verified `ANGLE (Intel ... UHD 620)` WebGL2. Evidence:
 `results/2026-11-28T19-15-41Z-wine32-virgl.json` (first pass) and
 `results/2026-11-28T19-39-42Z-wine32-virgl.json` (1.3 min warm run).
 
