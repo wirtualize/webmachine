@@ -46,10 +46,16 @@ jobs:
         run: pnpm exec playwright install --with-deps chromium
       - name: v64 SDK proof
         run: pnpm test:v64-sdk
+      - name: Stage v64 browser-lab assets
+        run: pnpm setup:v64-demo
+      - name: v64 browser lab proof
+        run: pnpm test:v64-demo
       - name: Upload evidence
         if: always()
         uses: actions/upload-artifact@v7
         with:
-          name: v64-sdk-evidence
-          path: packages/v64/results/
+          name: v64-evidence
+          path: |
+            packages/v64/results/
+            apps/web/v64-results/
           retention-days: 14
