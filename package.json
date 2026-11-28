@@ -22,6 +22,7 @@
     "bench:display": "node tests/bench/display.mjs",
     "probe:webgpu": "node scripts/probe-webgpu.mjs",
     "test:webgpu": "playwright test --project=chromium-webgpu",
+    "test:firefox": "playwright test --project=firefox",
     "test:gl": "node scripts/build-glframe.mjs && playwright test --project=chromium-gl",
     "wisp": "wisp-js-server -P 6001 -L NONE",
     "setup": "node scripts/fetch-distro.mjs",

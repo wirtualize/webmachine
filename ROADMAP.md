@@ -43,7 +43,9 @@ interactive, persistent and programmable.
 - [ ] Package the SDK and CLI; document embedding and hosting headers.
 - [x] SMP machine with 2 CPUs (SMP kernel bundle + workers); measured
   1.35× parallel speedup on two shell loops.
-- [ ] Test on Firefox and Safari (JSPI availability varies).
+- [x] Firefox 159 boots the guest, terminal input, snapshots and IndexedDB
+  persistence (`pnpm test:firefox`, 3/3).
+- [ ] Test on Safari; WebKitGTK is the closest engine available on Linux.
 - [ ] Publish an architecture diagram and a 2-minute demo recording.
 
 Next immediate work: guest OpenGL/virgl, browser-side `.wmi` loading, streaming

@@ -39,7 +39,7 @@ export default defineConfig({
 		{
 			name: "chromium",
 			use: { ...devices["Desktop Chrome"] },
-			testIgnore: /(display-webgpu|guest-gl)\.spec\.ts/,
+			testIgnore: /(display-webgpu|guest-gl|firefox)\.spec\.ts/,
 		},
 		{
 			name: "chromium-webgpu",
@@ -55,6 +55,14 @@ export default defineConfig({
 			name: "chromium-gl",
 			testMatch: /guest-gl\.spec\.ts/,
 			use: { ...devices["Desktop Chrome"] },
+		},
+		{
+			// Optional cross-browser gate: `pnpm test:firefox`. Playwright's
+			// Firefox 159 supports COI, SAB and JSPI; on Linux it needs GTK 3
+			// (see tests/browser/firefox.spec.ts).
+			name: "firefox",
+			testMatch: /firefox\.spec\.ts/,
+			use: { ...devices["Desktop Firefox"] },
 		},
 	],
 });

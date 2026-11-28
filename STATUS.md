@@ -393,9 +393,13 @@ guest kernel, not VGA text readback without OCR.
   a spec-built disk, report `persistence.snapshot: false`, and hide suspend;
   Wisp-enabled machines also hide it because the network identity is not
   proven. Full guest memory is always encoded (no streaming yet).
-- Boot time measured only in Chromium. Firefox could not be launched on this
-  host (missing GTK system libraries, no sudo); Safari is not available. This
-  is a validation gap, not a known product failure.
+- Boot time measured in Chromium and Firefox 159. Firefox 153+ has COI, SAB
+  and JSPI; `pnpm test:firefox` boots the guest, runs terminal input, snapshots
+  and persists through IndexedDB (3/3). Headless Firefox has no WebGL2/WebGPU
+  here, and the SDK correctly reports the framebuffer only. Safari is not
+  available on a Linux host; WebKitGTK is the closest substitute and is next.
+  On Linux, Playwright's Firefox needs GTK 3; where it is not installed,
+  stage the libraries and set `LD_LIBRARY_PATH` (host setup, not WebMachine).
 - Persistence is IndexedDB only; quota/eviction behavior is reported by the
   backend but not yet stress-tested.
 - Alpine/Debian images are not committed; the demo falls back to the base
@@ -477,11 +481,14 @@ guest kernel, not VGA text readback without OCR.
 - **Windows guest / Steam**: no licensed Windows image, VMware Tools package or
   Steam account/credentials in the repository; the Steam client is proprietary
   and cannot be bundled; kernel anti-cheat is out of scope.
-- **Hardware WebGPU**: this host has no hardware adapter; all WebGPU numbers
-  are SwiftShader software. Headed compositor/hardware validation needs a GPU
-  machine.
-- **Firefox/Safari**: cannot launch on this host (missing system libraries, no
-  sudo); no browser-compatibility claim.
+- **Hardware WebGPU**: measured on a second host (`shard`, Intel UHD 620):
+  Chromium 159 with ANGLE/Vulkan reports `intel/gen-9`, `pnpm test:webgpu`
+  passes 6/6, and the display benchmark is byte-exact. Absolute numbers differ
+  from SwiftShader; both are recorded in `bench/results/`.
+- **Safari**: not available on Linux. WebKitGTK (Playwright WebKit) is the
+  nearest testable engine and is not yet run.
+- **Firefox**: 159 boots the guest, passes terminal input, snapshots and
+  IndexedDB persistence (`pnpm test:firefox`, 3/3). No page errors.
 - **32-bit FEX**: Hangover 11.16's wow64 loader hardcodes `wowbox64.dll`; the
   forced `libwow64fex.dll` path crashes `c0000005`. 32-bit works via Box64.
 - Architectural constraints remain: no native virtualization extensions, no
@@ -498,6 +505,7 @@ pnpm exec playwright install chromium   # once
 pnpm setup                              # optional Alpine image
 pnpm setup:debian                       # optional Debian image (GL/Wine gates)
 pnpm test:browser
+pnpm test:firefox                       # optional cross-browser gate (Playwright Firefox; GTK 3 on Linux)
 pnpm test:gl                            # optional browser GL/virgl gate
 pnpm test:fex --fresh --disk 8          # Wine x86-64 ARM64EC/FEX gate
 pnpm test:wine32 --fresh --disk 8       # 32-bit Hangover/WoW64 gate
