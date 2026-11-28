@@ -1,0 +1,91 @@
+<!doctype html>
+<html lang="en">
+	<head>
+		<meta charset="UTF-8" />
+		<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+		<meta name="color-scheme" content="dark" />
+		<meta
+			name="description"
+			content="Wirtualize WebMachine — a real Linux machine running entirely in your browser. The browser is the hardware."
+		/>
+		<link rel="icon" href="/icon.svg" type="image/svg+xml" />
+		<title>WebMachine — The browser is the hardware</title>
+	</head>
+	<body>
+		<div class="app">
+			<header class="topbar">
+				<a class="brand" href="/" aria-label="WebMachine home">
+					<svg class="brand-mark" viewBox="0 0 40 40" aria-hidden="true">
+						<path d="M4 8h32v24H4z" fill="none" stroke="currentColor" stroke-width="1.5" />
+						<path d="M4 14h32M10 11h.01M14 11h.01" fill="none" stroke="currentColor" stroke-width="1.5" />
+						<path d="M10 20l4 7 4-5 3 3 5-5" fill="none" stroke="currentColor" stroke-width="2" />
+					</svg>
+					<span class="brand-text">
+						<strong>WEBMACHINE</strong>
+						<small>the browser is the hardware</small>
+					</span>
+				</a>
+
+				<div class="machine-title">
+					<span class="prompt-glyph">›</span>
+					<span id="machine-name">wm-01</span>
+					<span class="machine-source" id="machine-source">base shell</span>
+				</div>
+
+				<div class="state-pill" data-testid="machine-state" data-state="booting">
+					<span class="state-dot"></span>
+					<span class="state-label">booting</span>
+				</div>
+			</header>
+
+			<main class="stage">
+				<section class="machine-frame" aria-label="Machine terminal">
+					<div class="frame-bar">
+						<div class="frame-lights" aria-hidden="true"><i></i><i></i><i></i></div>
+						<div class="frame-title">
+							<span class="tty">ttyS0</span>
+							<span class="frame-sep">/</span>
+							<span id="frame-session">session 001</span>
+						</div>
+						<div class="frame-actions">
+							<button type="button" id="btn-restart" class="btn">restart</button>
+							<button type="button" id="btn-reset" class="btn btn-quiet">reset disk</button>
+						</div>
+					</div>
+
+					<div class="boot-strip" id="boot-strip">
+						<span class="boot-stage" id="boot-stage">compiling kernel</span>
+						<span class="boot-track"><i id="boot-bar"></i></span>
+						<span class="boot-pct" id="boot-pct">··</span>
+					</div>
+
+					<div class="terminal-wrap">
+						<div id="terminal" class="terminal" data-testid="terminal"></div>
+					</div>
+
+					<div class="boot-error" id="boot-error" hidden>
+						<p class="boot-error-title">machine failed to start</p>
+						<pre id="boot-error-message"></pre>
+						<button type="button" class="btn" id="btn-retry">retry boot</button>
+					</div>
+				</section>
+			</main>
+
+			<footer class="statusbar">
+				<span class="status-item"><b>backend</b><span id="status-backend">unkernel</span></span>
+				<span class="status-item"><b>arch</b><span id="status-arch">aarch64</span></span>
+				<span class="status-item"><b>mem</b><span id="status-mem">—</span></span>
+				<span class="status-item"><b>jit</b><span id="status-jit">on</span></span>
+				<span class="status-item"><b>disk</b><span id="status-disk">none</span></span>
+				<span class="status-item"><b>iso</b><span id="status-iso">—</span></span>
+				<span class="status-spacer"></span>
+				<span class="status-item"><b>uptime</b><span id="status-uptime">0.0s</span></span>
+				<span class="status-item status-version">wm <span id="status-version">0.1.0</span></span>
+			</footer>
+		</div>
+
+		<div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+		<script type="module" src="/src/main.ts"></script>
+	</body>
+</html>

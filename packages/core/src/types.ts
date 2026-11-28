@@ -1,0 +1,89 @@
+/**
+ * Public WebMachine types.
+ *
+ * These describe the stable, backend-neutral surface of a machine. They are
+ * deliberately small: they exist because the SDK needs them, not to predict
+ * every future backend.
+ */
+
+export type BackendId = "unkernel";
+
+export type MachineState =
+	| "created"
+	| "booting"
+	| "running"
+	| "stopping"
+	| "stopped"
+	| "failed";
+
+/** Where the machine's code executes. */
+export interface MachineCapabilities {
+	backend: BackendId;
+	/** Instruction set seen by guest user programs. */
+	guestArch: "aarch64";
+	/** How the kernel runs. */
+	kernelExecution: "compiled-wasm";
+	/** How user programs run. */
+	userExecution: "emulated-jit";
+	/** Symmetric multiprocessing. Currently false with the bundled kernel. */
+	smp: boolean;
+	/** Persistent storage mechanisms the runtime can provide. */
+	persistence: Array<"data-disk">;
+	graphics: Array<"framebuffer" | "virgl">;
+	network: Array<"wisp" | "direct">;
+	snapshots: boolean;
+	pty: boolean;
+	exec: boolean;
+}
+
+export interface MachineSpec {
+	/** Execution backend. Only `unkernel` is implemented today. */
+	backend?: BackendId;
+	/** Guest RAM in MiB. Defaults to the backend's device-aware choice. */
+	memoryMiB?: number;
+	/** Enable the aarch64 -> wasm JIT for hot guest code. Default true. */
+	jit?: boolean;
+	/** Run the kernel off the page's main thread. Experimental in unkernel. */
+	worker?: boolean;
+	/**
+	 * URL of a distro image (erofs/ext4) served with HTTP Range support.
+	 * Without one, the bundled base shell boots (busybox + kw tools).
+	 */
+	distroUrl?: string;
+	/** Attach the persistent data disk (IndexedDB in browsers). */
+	persistence?: boolean;
+	/** Guest memory sizes to try if `memoryMiB` cannot be allocated. */
+	memoryFallbackMiB?: number[];
+	/** Networking transport. `none` gives the guest no eth0. */
+	network?: "none" | "wisp" | "direct";
+	/** Wisp relay URL when `network` is `wisp`. */
+	wispUrl?: string;
+	/** Host file systems to mount in the guest, keyed by guest path. */
+	mounts?: Record<string, unknown>;
+	/** Extra kernel command-line arguments. */
+	cmdline?: string;
+}
+
+export interface BootProgress {
+	stage: string;
+	loadedBytes?: number;
+	totalBytes?: number;
+}
+
+export interface BootOptions {
+	signal?: AbortSignal;
+	onProgress?: (progress: BootProgress) => void;
+}
+
+export interface MachineExit {
+	code: number;
+	reason?: string;
+	kind?: string;
+}
+
+export interface PersistenceStatus {
+	enabled: boolean;
+	kind?: "indexeddb" | "data-disk";
+	/** Set when persistence was requested but could not be attached. */
+	notice?: string;
+}

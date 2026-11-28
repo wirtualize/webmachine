@@ -1,0 +1,83 @@
+# Roadmap
+
+Directional milestones, revised when evidence justifies it. Every claim of
+completion requires a test or measurement committed to the repository.
+
+## Phase 0 — Foundation and reconnaissance — **complete**
+
+- [x] Repository, pnpm workspace, TypeScript/Rust-ready toolchain.
+- [x] Inspect and test Unkernel; decide integration model (ADR-0001).
+- [x] `AGENTS.md`, `ARCHITECTURE.md`, `ROADMAP.md`, `STATUS.md`.
+- [x] Reproducible build, typecheck, Node and browser tests.
+- [x] Benchmark harness with committed results.
+
+## Phase 1 — First working WebMachine — **in progress**
+
+Acceptance: a real Linux environment boots locally in a browser, is
+interactive, persistent and programmable.
+
+- [x] Boot Linux 7.3 (wasm) in Chromium.
+- [x] Boot Alpine 3.24 userspace; run unmodified aarch64 binaries.
+- [x] Interactive ANSI terminal with resize and input.
+- [x] Programmatic `exec` / `spawn`, console replay, lifecycle events.
+- [x] Persistent disk surviving reload (IndexedDB).
+- [x] Minimal SDK (`@wirtualize/webmachine`) and browser demo.
+- [x] Playwright integration tests (boot, Alpine, terminal, persistence).
+- [x] Startup, memory and CPU benchmarks with JIT comparison.
+- [ ] Networking in the demo (Wisp), with an explicit opt-in.
+- [ ] Framebuffer demo (`/dev/fb0`) and a graphical guest program.
+- [ ] Snapshot/restore in the UI, with size/time measurements.
+- [ ] Package the SDK and CLI; document embedding and hosting headers.
+- [ ] Test on Firefox and Safari (JSPI availability varies).
+- [ ] Publish an architecture diagram and a 2-minute demo recording.
+
+Next immediate work: network opt-in, framebuffer panel, snapshots, Firefox.
+
+## Phase 2 — Runtime infrastructure
+
+- Backend/device interfaces informed by a second backend (likely x86).
+- Multiple concurrent machines, resource limits and isolation.
+- Portable `.wmi` machine images with manifests and checksums.
+- Snapshots, restore and migration between tabs/devices.
+- Observability: structured logs, counters, profile export, error taxonomy.
+- SDK stability: semver, API docs, typed events, cancellation everywhere.
+
+## Phase 3 — Hardware acceleration
+
+- `/dev/fb0` path for 2D and a WebGPU compositor.
+- virgl/WebGL2 path for OpenGL guests; measure versus software.
+- Evaluate Vulkan→WebGPU (wgpu/Naga, vkd3d-proton) with real workloads.
+- Zero-copy frame transport via SharedArrayBuffer; shader/pipeline caches.
+- Benchmarks: frame time, command submission, shader compile, readback.
+
+## Phase 4 — Binary compatibility
+
+- Full-system x86 via v86 for 32-bit OSes and DOS-era software.
+- Evaluate Aero / direct x86-64→wasm for 64-bit Linux.
+- Differential instruction tests against a reference CPU model.
+- SIMD, atomics, threads, floating-point edge cases.
+- AOT translation and persistent compilation caches; profile hot paths.
+- Do not build a monolithic x86 backend; partition by instruction groups and
+  validate each independently.
+
+## Phase 5 — Windows and gaming
+
+- Wine/Proton on aarch64 or x86 backend; start with selected 32-bit and older
+  DirectX/OpenGL titles.
+- DXVK/VKD3D-Proton only on a real Vulkan surface; otherwise defer.
+- Compatibility matrix with reproducible test programs.
+- Steam client is a long-term objective; respect licensing and distribution.
+
+## Phase 6 — General-purpose platform
+
+- Portable images, snapshots, offline apps, multiple machines.
+- Browser development environments and sandboxed agent machines.
+- Native WebMachine applications and a stable SDK/ABI.
+- Launcher, image manager, sharing and provenance tooling.
+
+## Non-goals for now
+
+- Cloud execution or remote streaming.
+- Reproducing physical PC hardware that browser-native devices can replace.
+- A custom CPU ISA or custom Linux port when existing code suffices.
+- Frontend polish before the runtime is functional.

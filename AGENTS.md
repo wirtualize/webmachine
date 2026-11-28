@@ -1,0 +1,100 @@
+# AGENTS.md — engineering instructions
+
+This file is the persistent operating manual for every agent working on
+Wirtualize WebMachine. Read it, `ARCHITECTURE.md`, `STATUS.md` and the relevant
+ADR before changing code. Update `STATUS.md` when you finish a unit of work.
+
+## Mission
+
+Build a general-purpose, browser-native virtualization platform. Real
+execution beats architectural speculation. Compatibility targets (Linux,
+Windows, x86, games) are goals, not constraints on the design.
+
+Non-negotiables:
+
+- Do not present mocks, stubs or simulations as working functionality.
+- Do not claim compatibility or performance that was not measured.
+- Do not weaken, skip or delete tests to make a change pass.
+- Do not commit credentials, tokens, private keys or large generated images.
+- Preserve upstream copyright notices and license obligations.
+
+## Repository layout
+
+```
+apps/web                 browser demo (Vite + xterm)
+packages/core            @wirtualize/webmachine SDK and backend adapter
+packages/cli             `wm` CLI
+tests/browser            Playwright end-to-end tests
+tests/bench              reproducible benchmarks; results in bench/results
+docs/decisions           architecture decision records
+docs/research            upstream research reports
+scripts                  setup and maintenance scripts
+```
+
+The primary integration branch is `main`. Feature work uses
+`feat/<topic>`, `perf/<topic>`, `fix/<topic>`, `research/<topic>`.
+
+## Development workflow
+
+```bash
+pnpm install
+pnpm build          # tsc for packages; Vite build for the app
+pnpm typecheck
+pnpm test           # Node integration tests (real Linux boot)
+pnpm test:browser   # Playwright (requires Chromium)
+pnpm setup          # fetch Alpine image (optional, 4 MB, gitignored)
+pnpm bench          # browser benchmark; writes bench/results/*.json
+```
+
+Before committing: `pnpm build && pnpm typecheck && pnpm test`, and
+`pnpm test:browser` for anything touching the app, backend adapter or
+browser-facing SDK. Benchmarks must check their own results (no hardcoded
+timings).
+
+## Parallel work
+
+- Use Git worktrees for substantial independent implementation:
+  `git worktree add ../webmachine-<topic> -b feat/<topic>`.
+- Give each agent exclusive ownership of files or directories. Never let two
+  implementation agents edit the same file concurrently.
+- Research agents write only under `docs/research/`.
+- Review important changes with an independent agent before integration.
+- Integrate only after the owning worktree's tests pass on the integration
+  branch.
+- Remove worktrees with `git worktree remove` after merging.
+
+## Backend contract
+
+`WebMachine` in `packages/core/src/machine.ts` is the stable SDK. The current
+backend is Unkernel. New backends must implement the same lifecycle
+(`boot`, `write`, `resize`, `exec`, `spawn`, `sync`, `stats`, `snapshot`,
+`stop`), emit the same state/output/progress events and report honest
+capabilities. Do not add abstraction layers that no implementation uses;
+extend the contract when a second backend needs it.
+
+## Browser constraints (verified)
+
+- JSPI is required by Unkernel (`WebAssembly.Suspending`); check with
+  `checkSupport()`.
+- Cross-origin isolation (COOP/COEP) is required for SharedArrayBuffer,
+  worker SMP and some transports. The dev server sets the headers.
+- No native code generation, signals, arbitrary TCP or host filesystem.
+- WASM linear memory is bounded; memory is fixed at boot.
+- Persistence uses IndexedDB when available; OPFS is a future path.
+- Never assume a browser feature; feature-detect and degrade explicitly.
+
+## Commits and pushes
+
+- Small, atomic commits with descriptive messages.
+- Push feature branches when useful; push `main` after validation.
+- Never force-push published history without explicit authorization.
+- Do not push known-broken changes to `main`.
+- If a push fails, preserve local commits and report the blocker precisely.
+
+## Definition of done for a change
+
+1. Implements the described behavior (not a placeholder).
+2. Has a test that would fail without it, or a measured benchmark.
+3. Passes typecheck, unit/integration and browser tests where relevant.
+4. Documents limitations and provenance.
+5. Updates `STATUS.md` and, for architectural choices, adds an ADR.

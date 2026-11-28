@@ -1,0 +1,98 @@
+# STATUS — 2026-11-28
+
+## Where the project stands
+
+A real Linux machine boots and runs inside Chromium, locally, with no server
+execution. Alpine 3.24 userspace boots in roughly one second, accepts terminal
+input, runs unmodified aarch64 binaries, and keeps files across a page reload.
+
+This is a working Phase 1 foundation, not a compatibility claim beyond what
+the tests cover.
+
+## Verified functionality
+
+| Capability | Evidence |
+| --- | --- |
+| Linux 7.3 kernel boots in Node and Chromium | `packages/core/test/machine.test.ts`, `tests/browser/boot.spec.ts` |
+| Alpine 3.24 distro boots; `id -u` = 1000 | Playwright “boots a distribution and runs its userspace” |
+| Interactive terminal (xterm, input, resize) | Playwright “accepts interactive terminal input” |
+| Programmatic `exec`, console replay, stats | Node + browser tests |
+| Persistent disk across full reload | Playwright “persists guest files across a page reload” |
+| JIT vs interpreter | `bench/results/*.json` |
+| Support detection and clear boot failure | `checkSupport()` gate in `WebMachine.start()` |
+
+### Measurements
+
+Development host, Chromium 159.0.8154.6, 256 MiB guest, Alpine, median of 3
+fresh pages (`tests/bench/boot.mjs`, 20 000-iteration shell loop):
+
+| Metric | JIT | Interpreter |
+| --- | --- | --- |
+| SDK boot (createKernel → running) | 129.9 ms | 130.3 ms |
+| Page load → running | 422 ms | 425 ms |
+| 20 000 shell loop iterations | 1612 ms | 2398 ms |
+| Throughput | 12 405 iter/s | 8 341 iter/s |
+
+JIT gives 1.49× on this workload. These numbers are workload- and
+host-specific; the harness checks the computed result and fails otherwise.
+
+## Implemented
+
+- pnpm monorepo: `@wirtualize/webmachine` SDK, `@wirtualize/webmachine-web`
+  demo, `@wirtualize/webmachine-cli` (`wm`).
+- Unkernel backend pinned to `0.2.0-261127-3b71fa5`.
+- Lifecycle, states, events, output buffering, clean shutdown, `exec`,
+  `spawn`, `sync`, `stats`, `snapshot` passthrough.
+- IndexedDB data disk with bundled template; reset-disk action.
+- Vite demo with cross-origin isolation, Alpine auto-detection, restart and
+  disk reset, live status bar.
+- Playwright browser tests, Node integration tests, benchmark harness.
+- Governance docs and ADR-0001.
+
+## Known limitations
+
+- Only the aarch64 Unkernel backend. No x86, Windows, GPU or games yet.
+- No networking, framebuffer or audio in the demo UI (SDK has hooks).
+- Worker/SMP mode is upstream-experimental and not exercised by our tests.
+- Boot time measured only in Chromium; Firefox/Safari untested.
+- Snapshot/restore is available in the SDK but not surfaced or tested in the
+  browser demo.
+- Persistence is IndexedDB only; quota/eviction behavior is reported by the
+  backend but not yet stress-tested.
+- Alpine/Debian images are not committed; the demo falls back to the base
+  shell without them.
+- The `wm` CLI is intentionally minimal.
+
+## Active work
+
+- Research agents: Unkernel integration report (`docs/research/unkernel.md`)
+  and x86 execution strategy (`docs/research/x86-strategy.md`).
+- Next implementation: network opt-in (Wisp), framebuffer panel, snapshot
+  round-trip, Firefox compatibility check, packaged `.wmi` image manifest.
+
+## Branches and worktrees
+
+- `main`: integration branch, this state.
+- No feature worktrees active at the time of writing.
+
+## Blockers
+
+None that prevent progress. Real blockers for later phases (not yet reached):
+no native virtualization extensions, no unrestricted TCP, no arbitrary host
+code generation. These are design constraints, not defects.
+
+## How to resume
+
+```bash
+pnpm install
+pnpm build
+pnpm typecheck
+pnpm test
+pnpm exec playwright install chromium   # once
+pnpm setup                              # optional Alpine image
+pnpm test:browser
+pnpm bench
+```
+
+Then pick the first unchecked item in `ROADMAP.md` Phase 1 and update this
+file with measured results.

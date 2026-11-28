@@ -1,0 +1,28 @@
+{
+  "name": "webmachine",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Wirtualize WebMachine — a browser-native virtualization platform. The browser is the hardware.",
+  "license": "MIT",
+  "type": "module",
+  "packageManager": "pnpm@12.18.0",
+  "engines": {
+    "node": ">=24"
+  },
+  "scripts": {
+    "dev": "pnpm --filter @wirtualize/webmachine-web dev",
+    "build": "pnpm -r build",
+    "typecheck": "pnpm --filter @wirtualize/webmachine build && pnpm -r typecheck",
+    "test": "pnpm --filter @wirtualize/webmachine build && pnpm -r test",
+    "test:browser": "playwright test",
+    "test:all": "pnpm typecheck && pnpm test && pnpm test:browser",
+    "bench": "node tests/bench/boot.mjs",
+    "setup": "node scripts/fetch-distro.mjs",
+    "clean": "rm -rf packages/*/dist apps/*/dist"
+  },
+  "devDependencies": {
+    "@playwright/test": "1.65.1",
+    "@types/node": "^24.10.1",
+    "typescript": "^5.9.3"
+  }
+}

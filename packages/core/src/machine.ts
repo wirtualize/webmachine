@@ -1,0 +1,413 @@
+/**
+ * WebMachine lifecycle and control API.
+ *
+ * v0 wraps Unkernel: a real Linux kernel compiled to WebAssembly with an
+ * aarch64 user-mode emulator and JIT. The wrapper owns lifecycle, console
+ * buffering, event delivery, persistence setup and capability reporting so
+ * that applications and future backends share one small contract.
+ */
+
+import { checkSupport, createKernel } from "unkernel";
+import type {
+	CreateKernelOptions,
+	DiskSpec,
+	ExecOptions,
+	ExecResult,
+	ExitResult,
+	InstanceStats,
+	KernelHandle,
+	KernelSnapshot,
+	PipeOptions,
+	Pty,
+	PtyOptions,
+	SnapshotOptions,
+	Subprocess,
+	SupportReport,
+} from "unkernel";
+import type {
+	BackendId,
+	BootOptions,
+	BootProgress,
+	MachineCapabilities,
+	MachineExit,
+	MachineSpec,
+	MachineState,
+	PersistenceStatus,
+} from "./types.js";
+
+export const VERSION = "0.1.0";
+export const SPEC_VERSION = "0.1";
+
+const CONSOLE_HISTORY_CHARS = 256 * 1024;
+
+export interface MachineEventMap {
+	state: (state: MachineState) => void;
+	output: (bytes: Uint8Array, text: string) => void;
+	progress: (progress: BootProgress) => void;
+	exit: (exit: MachineExit) => void;
+}
+
+type Listener<K extends keyof MachineEventMap> = MachineEventMap[K];
+
+export interface UnkernelMachineOptions extends MachineSpec {
+	backend?: "unkernel";
+}
+
+function isBrowser(): boolean {
+	return typeof window !== "undefined" && typeof document !== "undefined";
+}
+
+function clampMemory(mib: number | undefined): number | undefined {
+	if (mib === undefined) return undefined;
+	if (!Number.isFinite(mib) || mib < 64 || mib > 8192) {
+		throw new RangeError(`memoryMiB must be between 64 and 8192, got ${mib}`);
+	}
+	return Math.floor(mib);
+}
+
+function toProgress(value: unknown): BootProgress {
+	const p = (value ?? {}) as Record<string, unknown>;
+	return {
+		stage: typeof p.stage === "string" ? p.stage : "loading",
+		...(typeof p.loaded === "number" ? { loadedBytes: p.loaded } : {}),
+		...(typeof p.total === "number" ? { totalBytes: p.total } : {}),
+	};
+}
+
+function toExit(result: ExitResult): MachineExit {
+	return {
+		code: result.code,
+		...(result.reason !== undefined ? { reason: result.reason } : {}),
+		...(result.kind !== undefined ? { kind: result.kind } : {}),
+	};
+}
+
+export class WebMachine {
+	static readonly version = VERSION;
+
+	readonly spec: Required<Pick<MachineSpec, "backend" | "jit" | "worker" | "persistence" | "network">> &
+		MachineSpec;
+	readonly capabilities: MachineCapabilities;
+
+	private readonly listeners: {
+		state: Set<Listener<"state">>;
+		output: Set<Listener<"output">>;
+		progress: Set<Listener<"progress">>;
+	} = {
+		state: new Set(),
+		output: new Set(),
+		progress: new Set(),
+	};
+	private readonly exitListeners = new Set<Listener<"exit">>();
+	private readonly outputListeners = new Set<(bytes: Uint8Array, text: string) => void>();
+	private handle: KernelHandle | undefined;
+	private currentState: MachineState = "created";
+	private history = "";
+	private startedAt: number | undefined;
+	private exitResult: MachineExit | undefined;
+	private bootSupport: SupportReport | undefined;
+	private persistenceStatus: PersistenceStatus = { enabled: false };
+	private resolveExit!: (exit: MachineExit) => void;
+	private readonly exitPromise = new Promise<MachineExit>((resolve) => {
+		this.resolveExit = resolve;
+	});
+	private readonly decoder = new TextDecoder();
+	private outputReader: ReadableStreamDefaultReader<Uint8Array> | undefined;
+
+	private constructor(spec: MachineSpec) {
+		this.spec = {
+			...spec,
+			backend: "unkernel",
+			jit: spec.jit ?? true,
+			worker: spec.worker ?? false,
+			persistence: spec.persistence ?? false,
+			network: spec.network ?? "none",
+		};
+		this.capabilities = {
+			backend: "unkernel",
+			guestArch: "aarch64",
+			kernelExecution: "compiled-wasm",
+			userExecution: "emulated-jit",
+			smp: false,
+			persistence: ["data-disk"],
+			graphics: ["framebuffer", "virgl"],
+			network: ["wisp", "direct"],
+			snapshots: true,
+			pty: true,
+			exec: true,
+		};
+	}
+
+	/** Boot a machine. Rejects if the browser cannot run the backend. */
+	static async boot(spec: MachineSpec = {}, options: BootOptions = {}): Promise<WebMachine> {
+		const machine = new WebMachine(spec);
+		await machine.start(options);
+		return machine;
+	}
+
+	get state(): MachineState {
+		return this.currentState;
+	}
+
+	get booted(): boolean {
+		return this.currentState === "running";
+	}
+
+	get memoryMiB(): number {
+		return this.handle?.memoryMiB ?? this.spec.memoryMiB ?? 0;
+	}
+
+	get persistence(): PersistenceStatus {
+		return this.persistenceStatus;
+	}
+
+	/** Settles when the guest stops, halts or fails. */
+	get exited(): Promise<MachineExit> {
+		return this.exitPromise;
+	}
+
+	get support(): SupportReport | undefined {
+		return this.bootSupport;
+	}
+
+	/** True when the page has COOP/COEP (SharedArrayBuffer and worker SMP). */
+	static crossOriginIsolated(): boolean {
+		return typeof globalThis.crossOriginIsolated === "boolean" && globalThis.crossOriginIsolated;
+	}
+
+	/** The raw Unkernel handle. An escape hatch, not the stable API. */
+	get kernel(): KernelHandle {
+		return this.requireHandle();
+	}
+
+	on(event: "state", listener: Listener<"state">): () => void;
+	on(event: "output", listener: Listener<"output">): () => void;
+	on(event: "progress", listener: Listener<"progress">): () => void;
+	on(event: "exit", listener: Listener<"exit">): () => void;
+	on(event: keyof MachineEventMap, listener: (...args: never[]) => void): () => void {
+		if (event === "exit") {
+			const exit = listener as Listener<"exit">;
+			this.exitListeners.add(exit);
+			return () => this.exitListeners.delete(exit);
+		}
+		const set = this.listeners[event] as Set<(...args: never[]) => void>;
+		set.add(listener);
+		return () => set.delete(listener);
+	}
+
+	onOutput(listener: (text: string, bytes: Uint8Array) => void): () => void {
+		const adapted = (bytes: Uint8Array, text: string) => listener(text, bytes);
+		this.outputListeners.add(adapted);
+		return () => this.outputListeners.delete(adapted);
+	}
+
+	/** Everything the console has printed, capped to the recent 256 KiB. */
+	consoleText(): string {
+		return this.history;
+	}
+
+	async start(options: BootOptions = {}): Promise<void> {
+		if (this.currentState === "running" || this.currentState === "booting") {
+			throw new Error(`machine is already ${this.currentState}`);
+		}
+		this.setState("booting");
+		this.startedAt = performance.now();
+		try {
+			const support = await checkSupport();
+			this.bootSupport = support;
+			if (!support.ok) {
+				throw new Error(`WebMachine backend unsupported: ${support.problems.join("; ")}`);
+			}
+
+			const disks = await this.createPersistenceDisks(options);
+			const kernelOptions = this.buildKernelOptions(disks, options);
+
+			if (options.signal?.aborted) throw options.signal.reason ?? new Error("boot aborted");
+			const handle = await createKernel(kernelOptions as CreateKernelOptions);
+			this.handle = handle;
+			// `output` replays everything since boot (last 1 MiB) and then goes
+			// live, so attaching after createKernel resolves loses nothing.
+			this.outputReader = handle.output.getReader();
+			void this.pumpOutput(this.outputReader);
+
+			void handle.exited.then((exit) => {
+				this.exitResult = toExit(exit);
+				this.handle = undefined;
+				this.outputReader = undefined;
+				this.setState("stopped");
+				this.resolveExit(this.exitResult);
+				for (const listener of this.exitListeners) listener(this.exitResult);
+			});
+
+			this.setState("running");
+		} catch (error) {
+			this.handle = undefined;
+			this.setState("failed");
+			throw error;
+		}
+	}
+
+	/** Prefer a clean guest poweroff; `stop()` is immediate. */
+	async shutdown(): Promise<MachineExit> {
+		if (!this.handle) return this.exitResult ?? { code: 0, kind: "halt" };
+		if (this.currentState === "running") {
+			this.setState("stopping");
+			// On a distro the shell runs as an unprivileged user with
+			// passwordless sudo; the base shell is already root.
+			this.write(this.spec.distroUrl ? "sudo poweroff\n" : "poweroff\n");
+			const timeout = new Promise<never>((_, reject) =>
+				setTimeout(() => reject(new Error("guest did not power off within 5s")), 5000),
+			);
+			try {
+				await Promise.race([this.handle.exited, timeout]);
+			} catch {
+				await this.handle.stop({ code: 0, reason: "requested" });
+			}
+		}
+		return this.exitResult ?? { code: 0 };
+	}
+
+	/** Stop now, without a clean shutdown. */
+	async stop(): Promise<MachineExit> {
+		const handle = this.requireHandle();
+		this.setState("stopping");
+		const exit = await handle.stop({ code: 0, reason: "requested" });
+		this.exitResult = toExit(exit);
+		this.setState("stopped");
+		this.resolveExit(this.exitResult);
+		return this.exitResult;
+	}
+
+	write(data: string | Uint8Array): void {
+		this.requireHandle().write(data);
+	}
+
+	resize(cols: number, rows: number): void {
+		if (!this.handle) return;
+		if (cols < 1 || rows < 1) return;
+		this.handle.resize(cols, rows);
+	}
+
+	exec(file: string, args?: readonly string[], options?: ExecOptions & { encoding?: "utf8" }): Promise<ExecResult<string>> {
+		return this.requireHandle().exec(file, args, options);
+	}
+
+	spawn(file?: string, args?: readonly string[], options?: PtyOptions): Promise<Pty>;
+	spawn(file: string | undefined, args: readonly string[] | undefined, options: PipeOptions): Promise<Subprocess>;
+	spawn(
+		file?: string,
+		args?: readonly string[],
+		options?: PtyOptions | PipeOptions,
+	): Promise<Pty | Subprocess> {
+		const handle = this.requireHandle();
+		if (options && "pty" in options && options.pty === false) {
+			return handle.spawn(file, args, options as PipeOptions);
+		}
+		return handle.spawn(file, args, options as PtyOptions | undefined);
+	}
+
+	async sync(timeout = 10_000): Promise<boolean> {
+		return this.requireHandle().sync({ timeout });
+	}
+
+	stats(): InstanceStats | undefined {
+		return this.handle?.stats();
+	}
+
+	async snapshot(options?: SnapshotOptions): Promise<KernelSnapshot> {
+		return this.requireHandle().snapshot(options);
+	}
+
+	/** Milliseconds since the boot call began. */
+	uptimeMs(): number {
+		return this.startedAt === undefined ? 0 : performance.now() - this.startedAt;
+	}
+
+	private requireHandle(): KernelHandle {
+		if (!this.handle) throw new Error(`machine is ${this.currentState}, not running`);
+		return this.handle;
+	}
+
+	private setState(state: MachineState): void {
+		if (this.currentState === state) return;
+		this.currentState = state;
+		for (const listener of this.listeners.state) listener(state);
+	}
+
+	private async pumpOutput(reader: ReadableStreamDefaultReader<Uint8Array>): Promise<void> {
+		try {
+			for (;;) {
+				const { done, value } = await reader.read();
+				if (done) return;
+				if (value) this.handleOutput(value);
+			}
+		} catch {
+			// The stream closes or errors when the kernel exits; nothing to do.
+		}
+	}
+
+	private handleOutput(bytes: Uint8Array): void {
+		const text = this.decoder.decode(bytes, { stream: true });
+		this.history += text;
+		if (this.history.length > CONSOLE_HISTORY_CHARS) {
+			this.history = this.history.slice(this.history.length - CONSOLE_HISTORY_CHARS);
+		}
+		for (const listener of this.listeners.output) listener(bytes, text);
+		for (const listener of this.outputListeners) listener(bytes, text);
+	}
+
+	private buildKernelOptions(
+		disks: Array<DiskSpec | unknown>,
+		options: BootOptions,
+	): Partial<CreateKernelOptions> & { worker?: boolean } {
+		const kernel: Partial<CreateKernelOptions> & { worker?: boolean } = {
+			jit: this.spec.jit,
+			worker: this.spec.worker,
+			memoryMiB: clampMemory(this.spec.memoryMiB),
+			memoryFallbackMiB: this.spec.memoryFallbackMiB,
+			onProgress: (progress) => {
+				const mapped = toProgress(progress);
+				for (const listener of this.listeners.progress) listener(mapped);
+				options.onProgress?.(mapped);
+			},
+		};
+		if (this.spec.distroUrl) kernel.distro = this.spec.distroUrl;
+		if (this.spec.cmdline) kernel.cmdline = this.spec.cmdline;
+		if (disks.length > 0) kernel.disks = disks as DiskSpec[];
+		if (this.spec.mounts) kernel.mounts = this.spec.mounts as CreateKernelOptions["mounts"];
+		if (this.spec.network === "wisp" && this.spec.wispUrl) {
+			kernel.net = { kind: "net", backend: { kind: "wisp", servers: [this.spec.wispUrl] } };
+		} else if (this.spec.network === "direct") {
+			kernel.net = { kind: "net", backend: { kind: "direct" } };
+		}
+		return kernel;
+	}
+
+	private async createPersistenceDisks(options: BootOptions): Promise<Array<DiskSpec | unknown>> {
+		if (!this.spec.persistence) {
+			this.persistenceStatus = { enabled: false };
+			return [];
+		}
+		if (!isBrowser()) {
+			this.persistenceStatus = { enabled: false, notice: "browser persistence requires a browser" };
+			return [];
+		}
+		// The instance builds the IndexedDB-backed CowDisk from this spec,
+		// seeding it from the kernel's bundled template. Works in worker mode
+		// too, where an inline disk object cannot cross the thread boundary.
+		this.persistenceStatus = { enabled: true, kind: "indexeddb" };
+		return [{ kind: "data", template: "bundled" } satisfies DiskSpec];
+	}
+
+	async [Symbol.asyncDispose](): Promise<void> {
+		await this.shutdown().catch(() => undefined);
+	}
+}
+
+/** Boot a WebMachine with the default backend. */
+export function boot(spec: MachineSpec = {}, options: BootOptions = {}): Promise<WebMachine> {
+	return WebMachine.boot(spec, options);
+}
+
+/** The backend ids this build can boot. */
+export const backends: readonly BackendId[] = ["unkernel"];

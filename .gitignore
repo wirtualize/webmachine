@@ -1,0 +1,14 @@
+node_modules/
+dist/
+*.tsbuildinfo
+.DS_Store
+.cache/
+apps/web/public/distros/*.erofs
+apps/web/public/distros/*.img
+bench/results/*.local.json
+test-results/
+playwright-report/
+blob-report/
+.vite/
+coverage/
+*.log

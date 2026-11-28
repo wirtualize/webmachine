@@ -1,0 +1,143 @@
+# Architecture
+
+Status: 2026-11-28. This document describes what is implemented, not an
+aspiration. Future work is marked **planned**.
+
+## 1. Execution model
+
+WebMachine is a browser-native machine. A machine is a WebAssembly module (or
+several) plus virtual devices, driven by a TypeScript host runtime.
+
+The first backend, `unkernel`, is deliberately not a full-system PC emulator:
+
+```
+ guest aarch64 ELF programs
+        │  (unmodified Alpine / Debian binaries)
+        ▼
+ kwemu user-mode CPU + JIT          ── compiled into the kernel wasm
+        │  syscalls, faults, threads
+        ▼
+ Linux 7.3 kernel (arch/wasm)       ── compiled to wasm, real MMU/scheduler
+        │  virtio-like kw* devices over wasm imports + vsock
+        ▼
+ WebMachine SDK (TypeScript)        ── lifecycle, console, disks, events
+        │
+        ▼
+ Browser: Workers, IndexedDB, xterm, (future) WebGPU, WebAudio
+```
+
+Key property: the kernel is compiled code. Syscalls, page faults, `fork`,
+ext4, TCP/IP and 9p execute natively in wasm. Only userspace instructions are
+translated (aarch64 → wasm, with a JIT tier for hot code). This gives Linux's
+own semantics and sub-second boot without emulating a PC.
+
+`packages/core` wraps the pinned `unkernel` SDK. It owns:
+
+- lifecycle and state machine (`created → booting → running → stopping →
+  stopped | failed`);
+- console capture: a 256 KiB replay buffer, a stream pump that also captures
+  output produced before the host attached listeners;
+- event delivery (`state`, `output`, `progress`, `exit`);
+- persistence setup (a bundled-template data disk backed by IndexedDB);
+- capability reporting and support checks;
+- a narrow process API (`exec`, `spawn` on ptys or pipes), `sync`, `stats`,
+  `snapshot`, `stop`, clean `shutdown`.
+
+The raw `KernelHandle` is exposed as `machine.kernel` as an escape hatch, not
+as the stable contract.
+
+## 2. Boot path
+
+1. `WebMachine.boot(spec)` validates the spec and calls `checkSupport()`
+   (JSPI, BigInt, memory64).
+2. Persistence, if requested, is attached as a `DiskSpec`:
+   `{ kind: "data", template: "bundled" }`. The backend builds a copy-on-write
+   disk whose overlay is stored in IndexedDB; the kernel's bundled kwsparse
+   template seeds it on first use. The same spec works in worker mode, where
+   object handles cannot cross the thread boundary.
+3. `createKernel()` streams and compiles the bundled `unkernel.wasm`
+   (~11 MB, kernel + base initramfs), then boots. An optional distro image
+   (erofs/ext4) is attached read-only as `/dev/wda` and read lazily via HTTP
+   Range requests.
+4. The kernel starts `/init`. With a distro it mounts the image read-only
+   under an overlay root and runs the distribution's init; without one it
+   starts the base shell (BusyBox + `kw` tools).
+5. The SDK pumps the console stream, which replays output since boot and then
+   goes live. `exec`/`spawn` are served by the guest's `kwtty` over vsock;
+   terminal sessions get their own pty.
+
+Measured on the development host (Chromium 159, 256 MiB): SDK boot
+~125–140 ms; page load to running ~0.4–0.7 s; Alpine prompt immediately after.
+
+## 3. Virtual devices (current)
+
+| Device | Mechanism | State |
+| --- | --- | --- |
+| Console | wasm host callbacks, ANSI stream | implemented |
+| Terminal sessions | vsock + `kwtty`, pty or pipes | implemented |
+| Disk | `kwblk` virtio-like block device; IndexedDB overlay | implemented |
+| Filesystem sharing | 9p over vsock (`mounts`) | available in SDK, not surfaced in UI |
+| Network | `kwnet` via direct host sockets (Node) or Wisp proxy | available in SDK; UI **planned** |
+| Framebuffer | `/dev/fb0` (`kwfb`) + RGBA frames | available; UI **planned** |
+| Input | evdev keyboard/mouse/tablet | available; UI **planned** |
+| Audio | ALSA + `/dev/dsp`, Web Audio sink | available; UI **planned** |
+| GPU | virgl over WebGL2, Vulkan→WGSL path | upstream only; not integrated |
+
+Devices are not abstracted behind a speculative interface yet. The SDK
+contract exists because applications need it; a device ABI will be designed
+when a second backend or a Rust/WASM device implementation requires it.
+
+## 4. Storage and persistence
+
+- Root filesystem: read-only distro image + overlay. With a data disk, each
+  distro's changes live under `/data/distros/<name>/`.
+- Data disk: copy-on-write blocks, IndexedDB store, one-tab lock, generation
+  counters, flush/sync semantics. `sync()` waits for disk flushes.
+- Verified: a file written in Alpine survives a full page reload (Playwright
+  test `persists guest files across a page reload`).
+- **Planned**: OPFS-backed images, export/import of `.wmi` images, checksums,
+  snapshot/restore in the UI, disk size management.
+
+## 5. Browser constraints and how they shape the design
+
+| Constraint | Consequence |
+| --- | --- |
+| JSPI required | Boot fails with a clear message on unsupported browsers. |
+| COOP/COEP for SAB | Dev/preview servers send isolation headers; production must too. |
+| No native codegen / W^X | Guests run in wasm; JIT emits wasm modules, not machine code. |
+| 4 GiB (or memory64) linear memory | Guest RAM is fixed at boot; defaults and fallbacks are explicit. |
+| No signals | Guest signals are modeled by the kernel/emulator, not host signals. |
+| No arbitrary TCP | Networking goes through host-mediated Wisp or direct (Node) backends. |
+| Storage quota / eviction | Persistence reports failures; never silently claims durability. |
+| One kernel per thread | SMP/worker mode is opt-in and experimental. |
+
+## 6. Security model
+
+- Guest code, disk images and network input are untrusted.
+- The wasm sandbox plus browser origin isolation is the primary boundary.
+- The SDK does not `eval` guest data or inject it into the DOM; terminal
+  output goes through xterm's parser.
+- No network device is attached unless requested.
+- COOP/COEP increases isolation but can break embeds; it is a deployment
+  requirement, not a security guarantee by itself.
+- **Planned**: image signature/checksum policy, explicit capability grants,
+  fuzzing of disk/network parsers, CSP guidance.
+
+## 7. Roadmap-level architecture
+
+- **Full-system x86**: evaluate v86 (x86-to-wasm JIT, 32-bit) and Aero
+  (x86-64-to-wasm) as a second backend behind the same SDK. See
+  `docs/research/x86-strategy.md`.
+- **Binaries**: FEX/Box64 are host-native translators; compiling them to wasm
+  is constrained by signals, JIT and address space. Direct x86→wasm translation
+  is preferred where measured viable.
+- **GPU**: design around WebGPU, not physical GPU emulation. Start with
+  `/dev/fb0` for 2D; evaluate virgl/WebGL2 today and Vulkan→WGSL later.
+- **Images**: a `.wmi` container with a manifest, kernel, initramfs, disk
+  layers, device config and checksums.
+
+## 8. Decisions
+
+- ADR-0001: Unkernel as the initial execution backend.
+- More ADRs go in `docs/decisions/` when a choice is consequential and
+  evidence-backed.

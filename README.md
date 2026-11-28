@@ -1,5 +1,85 @@
-<img src="assets/icon.svg" width="64" height="64" alt="">
+# Wirtualize WebMachine
 
-# webmachine
+<img src="assets/icon.svg" width="56" height="56" alt="">
 
-Created in [T3 Code](https://t3.codes).
+**The browser is the hardware.**
+
+WebMachine is a browser-native virtualization platform. It runs real operating
+systems, their userspace and — over time — desktop applications and games
+locally in a web page, with no remote execution, cloud gaming or native helper.
+
+This repository is pre-alpha. The first milestone is real and verified: a
+Linux 7.3 kernel and an Alpine 3.24 userspace boot in Chromium in about one
+second, entirely on the client, with a terminal, programmatic process control,
+and a persistent disk that survives reloads.
+
+## Try it
+
+```bash
+pnpm install
+pnpm setup          # optional: fetch the 4 MB Alpine image (gitignored)
+pnpm dev            # http://localhost:5173
+```
+
+Without the Alpine image the machine boots Unkernel's base shell (busybox and
+the `kw` tools). With it, you get Alpine, `apk`, and a persistent root overlay.
+URL parameters: `?mem=512`, `?jit=0`, `?worker=1`, `?persist=0`,
+`?distro=none`.
+
+## Programmatic use
+
+```ts
+import { WebMachine } from "@wirtualize/webmachine";
+
+const machine = await WebMachine.boot({ memoryMiB: 256, persistence: true });
+machine.onOutput((text) => process.stdout.write(text));
+
+const { stdout } = await machine.exec("uname", ["-a"]);
+console.log(stdout); // Linux ... aarch64 Linux
+
+machine.write("apk add htop\n");
+await machine.shutdown();
+```
+
+The same SDK runs in Node 24+ and browsers with JSPI (Chrome/Edge 137+,
+Firefox 153+, Safari 27+).
+
+## How it works
+
+The first execution backend is [Unkernel](https://github.com/pithings/unkernel):
+Linux compiled to WebAssembly with a real MMU, scheduler, ext4, TCP/IP and 9p,
+plus an aarch64 user-mode emulator and JIT for unmodified distribution
+binaries. The kernel is compiled code, not emulated; only guest userspace is
+translated. WebMachine adds lifecycle, console, persistence and a stable SDK
+around it, and will add further backends (full-system x86, WebGPU devices)
+behind the same contract.
+
+| Layer | Today | Next |
+| --- | --- | --- |
+| CPU | wasm kernel + aarch64 JIT | x86-64 via v86 / direct translation |
+| Memory | wasm linear memory + SAB | snapshots, shared arenas |
+| Storage | IndexedDB data disk | OPFS-backed images, `.wmi` |
+| Display | ANSI terminal | `/dev/fb0`, WebGPU / virgl |
+| Network | — | Wisp / WebTransport |
+| Runtime | TypeScript SDK | Rust/WASM devices, CLI |
+
+Read [ARCHITECTURE.md](ARCHITECTURE.md), [ROADMAP.md](ROADMAP.md) and
+[STATUS.md](STATUS.md). Current measurements are in `bench/results/`.
+
+## Verification
+
+```bash
+pnpm test           # SDK integration: boot, exec, console (Node)
+pnpm test:browser   # Playwright: Chromium boot, Alpine, persistence
+pnpm bench          # fresh-page boot and CPU benchmark
+```
+
+## Provenance and licenses
+
+Original WebMachine code is MIT. Unkernel's SDK is MIT; its kernel bundle is
+GPL-2.0 (Linux + BusyBox). Alpine is redistributed only as a downloaded,
+checksum-verified image, not part of this repository. See
+[THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
+
+WebMachine is an independent project. It is not affiliated with or endorsed by
+the Unkernel, v86, Aero, FEX, Wine or Valve projects.

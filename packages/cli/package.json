@@ -1,0 +1,29 @@
+{
+  "name": "@wirtualize/webmachine-cli",
+  "version": "0.1.0",
+  "description": "The wm command-line interface for Wirtualize WebMachine.",
+  "license": "MIT",
+  "type": "module",
+  "bin": {
+    "wm": "./dist/cli.js"
+  },
+  "files": ["dist"],
+  "scripts": {
+    "build": "tsc -p tsconfig.build.json",
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "test": "tsc -p tsconfig.build.json && node --test --test-timeout=120000 test/*.test.ts"
+  },
+  "dependencies": {
+    "@wirtualize/webmachine": "workspace:*",
+    "unkernel": "0.2.0-261127-3b71fa5"
+  },
+  "devDependencies": {
+    "@types/node": "^24.10.1",
+    "typescript": "^5.9.3"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/wirtualize/webmachine.git",
+    "directory": "packages/cli"
+  }
+}
