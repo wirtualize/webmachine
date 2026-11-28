@@ -1025,3 +1025,35 @@ the direction with different absolutes: `2d-reuse` 3.505 ms, WebGPU page canvas
 fallback=false`. The same run passed the guest-GL gate on hardware WebGL2
 (`virgl` renderer, 4096/4096 pixels). Evidence:
 `bench/results/2026-11-28T17-14-33Z-host-gpu-shard-reproduction.json`.
+
+## Hardware GPU run (neurovoid, 2026-11-28)
+
+**[measured]** RX 9070 XT (`1002:7550`, RADV GFX1201), Mesa 26.3.1,
+Vulkan 1.4.363, Chromium 159.0.8154.6. With the same three hardware flags
+above, the headless probe reports `amd/rdna-4`; page canvas and
+OffscreenCanvas succeed, readback is byte-exact and there are no page errors.
+`pnpm test:webgpu` passes all six unchanged tests.
+
+One 600-frame run at 640×480 measured median/p95 work times (ms): allocating
+2D 0.590/0.785, buffer-reusing 2D 0.385/0.530, WebGPU page canvas
+0.305/0.425, OffscreenCanvas 0.290/0.450. Each path holds 60 fps, with
+92–95 distinct hashes. Both reference checks have `maxChannelDiff=0`.
+These are CPU upload/submit times for one run, not GPU execution timings or
+a claim about other resolutions. Raw benchmark:
+`bench/results/2026-11-28T20-52-08Z-display-webgpu.json`.
+
+The unchanged guest-GL gate also passes on `ANGLE (AMD, Vulkan 1.4.363
+(AMD Radeon RX 9070 XT (RADV GFX1201) (0x00007550)), radv)`: 4096/4096
+pixels, left RGB 229,51,51 and right 51,229,76. Boot 435 ms, guest package
+setup 35.178 s, eglinfo 259 ms, renderer load 47 ms. This verifies guest
+readback; it does not add page presentation or guest Vulkan support.
+
+The optional native ARM64 Wine D3D9-over-virgl gate also passes 1/1 on this
+host: Wine reports the RX 9070 XT virgl renderer, a HAL device,
+`Present=S_OK`, inside RGB 191,32,32, clear RGB 0,0,64 and reference hash
+`7a1f26c5`. The existing guest Mesa overrides remain required. An initial
+correct frame was followed by an artifact-save failure from overlapping
+Playwright output directories; the unchanged gate passed with an isolated
+output directory. The persistent profile is `/home/mel/wm-profiles/d3d9-hw`.
+Adapter strings, exact guest EGL output, timings and both D3D9 attempts:
+`bench/results/2026-11-28T20-52-08Z-host-gpu-neurovoid.json`.
