@@ -1,0 +1,124 @@
+{
+	"schema": 1,
+	"kind": "wine32-d3d9-virgl",
+	"gate": "failed",
+	"timestamp": "2026-11-28T18:58:22.780Z",
+	"config": {
+		"url": "/?distro=debian&gl=1&persist=1&disk=8&mem=2048&display=0",
+		"display": ":99",
+		"prefix": "/home/user/.wine-hangover",
+		"loader": "HODLL=wowbox64.dll (i386)",
+		"renderer": "GALLIUM_DRIVER=virpipe + MSAA/sRGB extension hides"
+	},
+	"fixture": {
+		"name": "d3d9-32.exe",
+		"machine": "0x014c",
+		"bytes": 71680,
+		"sha256": "7a663391300dac098dde806cd6dd0d98d9a1ebe3201cd487ac7087ffbc7fdd21"
+	},
+	"hangover": {
+		"download": "293099520\nb5493f5903ab3c05f78bf4c03b06ac0005eb26f732437748c1592fefa45e861a  hangover.tar",
+		"sha256Ok": true,
+		"bytesOk": true,
+		"packages": "dependency problems - leaving unconfigured\nSetting up hangover-wowbox64 (11.16) ...\nProcessing triggers for libc-bin (2.41-12+deb13u4) ...\nErrors were encountered while processing:\n hangover-wine\nhangover-libwow64fex 11.16\nhangover-wine 11.16~trixie\nhangover-wowbox64 11.16"
+	},
+	"guest": {
+		"host": {
+			"crossOriginIsolated": true,
+			"graphics": [
+				"framebuffer",
+				"virgl"
+			],
+			"gl": {
+				"state": "idle",
+				"losses": 0,
+				"renewals": 0,
+				"eager": false,
+				"startedAt": null,
+				"loadMs": null,
+				"error": null,
+				"what": null,
+				"webgl": null
+			},
+			"webgl2": {
+				"version": "WebGL 2.0 (OpenGL ES 3.0 Chromium)",
+				"renderer": "WebKit WebGL"
+			}
+		},
+		"wine": "wine-11.16 (Hangover)",
+		"prefix": {
+			"exitCode": null,
+			"ms": 600067,
+			"stderr": ""
+		}
+	},
+	"timings": {
+		"bootMs": 1025,
+		"installMs": 74634,
+		"prefixMs": 600067,
+		"displayMs": 1083,
+		"totalMs": 968400
+	},
+	"sample": {},
+	"commands": [
+		{
+			"label": "apt-get update",
+			"ms": 22469,
+			"stdout": "",
+			"stderr": "",
+			"exitCode": 0
+		},
+		{
+			"label": "apt-get install xvfb mesa",
+			"ms": 74634,
+			"stdout": "...[8993 chars omitted]\nver0:arm64 (1.23.1-3) ...\nSelecting previously unselected package libxml2:arm64.\nPreparing to unpack .../07-libxml2_2.12.7+dfsg+really2.9.14-2.1+deb13u3_arm64.deb ...\nUnpacking libxml2:arm64 (2.12.7+dfsg+really2.9.14-2.1+deb13u3) ...\nSelecting previously unselected package libz3-4:arm64.\nPreparing to unpack .../08-libz3-4_4.13.3-1_arm64.deb ...\nUnpacking libz3-4:arm64 (4.13.3-1) ...\nSelecting previously unselected package libllvm19:arm64.\nPreparing to unpack .../09-libllvm19_1%3a19.1.7-3+b1_arm64.deb ...\nUnpacking libllvm19:arm64 (1:19.1.7-3+b1) ...\nSelecting previously unselected package libsensors-config.\nPreparing to unpack .../10-libsensors-config_1%3a3.6.2-2_all.deb ...\nUnpacking libsensors-config (1:3.6.2-2) ...\nSelecting previously unselected package libsensors5:arm64.\nPreparing to unpack .../11-libsensors5_1%3a3.6.2-2_arm64.deb ...\nUnpacking libsensors5:arm64 (1:3.6.2-2) ...\nSelecting previously unselected package libx11-data.\nPreparing to unpack .../12-libx11-data_2%3a1.8.12-1_all.deb ...\nUnpacking libx11-data (2:1.8.12-1) ...\nSelecting previously unselected package libx11-6:arm64.\nPreparing to unpack .../13-libx11-6_2%3a1.8.12-1_arm64.deb ...\nUnpacking libx11-6:arm64 (2:1.8.12-1) ...\nSelecting previously unselected package libx11-xcb1:arm64.\nPreparing to unpack .../14-libx11-xcb1_2%3a1.8.12-1_arm64.deb ...\nUnpacking libx11-xcb1:arm64 (2:1.8.12-1) ...\nSelecting previously unselected package libxcb-dri3-0:arm64.\nPreparing to unpack .../15-libxcb-dri3-0_1.17.0-2+b1_arm64.deb ...\nUnpacking libxcb-dri3-0:arm64 (1.17.0-2+b1) ...\nSelecting previously unselected package libxcb-present0:arm64.\nPreparing to unpack .../16-libxcb-present0_1.17.0-2+b1_arm64.deb ...\nUnpacking libxcb-present0:arm64 (1.17.0-2+b1) ...\nSelecting previously unselected package libxcb-randr0:arm64.\nPreparing to unpack .../17-libxcb-randr0_1.17.0-2+b1_arm64.deb ...\nUnpacking libxcb-randr0:arm64 (1.17.0-2+b1) ...\nSelecting previously unselected package libxcb-sync1:arm64.\nPreparing to unpack .../18-libxcb-sync1_1.17.0-2+b1_arm64.deb ...\nUnpacking libxcb-sync1:arm64 (1.17.0-2+b1) ...\nSelecting previously unselected package libxcb-xfixes0:arm64.\nPreparing to unpack .../19-libxcb-xfixes0_1.17.0-2+b1_arm64.deb ...\nUnpacking libxcb-xfixes0:arm64 (1.17.0-2+b1) ...\nSelecting previously unselected package libxshmfence1:arm64.\nPreparing to unpack .../20-libxshmfence1_1.3.3-1_arm64.deb ...\nUnpacking libxshmfence1:arm64 (1.3.3-1) ...\nSelecting previously unselected package mesa-libgallium:arm64.\nPreparing to unpack .../21-mesa-libgallium_25.0.7-2+deb13u1_arm64.deb ...\nUnpacking mesa-libgallium:arm64 (25.0.7-2+deb13u1) ...\nSelecting previously unselected package libgbm1:arm64.\nPreparing to unpack .../22-libgbm1_25.0.7-2+deb13u1_arm64.deb ...\nUnpacking libgbm1:arm64 (25.0.7-2+deb13u1) ...\nSelecting previously unselected package libegl-mesa0:arm64.\nPreparing to unpack .../23-libegl-mesa0_25.0.7-2+deb13u1_arm64.deb ...\nUnpacking libegl-mesa0:arm64 (25.0.7-2+deb13u1) ...\nSelecting previously unselected package libfontenc1:arm64.\nPreparing to unpack .../24-libfontenc1_1%3a1.1.8-1+b2_arm64.deb ...\nUnpacking libfontenc1:arm64 (1:1.1.8-1+b2) ...\nSelecting previously unselected package libglvnd0:arm64.\nPreparing to unpack .../25-libglvnd0_1.7.0-1+b2_arm64.deb ...\nUnpacking libglvnd0:arm64 (1.7.0-1+b2) ...\nSelecting previously unselected package libxcb-glx0:arm64.\nPreparing to unpack .../26-libxcb-glx0_1.17.0-2+b1_arm64.deb ...\nUnpacking libxcb-glx0:arm64 (1.17.0-2+b1) ...\nSelecting previously unselected package libxext6:arm64.\nPreparing to unpack .../27-libxext6_2%3a1.3.4-1+b3_arm64.deb ...\nUnpacking libxext6:arm64 (2:1.3.4-1+b3) ...\nSelecting previously unselected package libxxf86vm1:arm64.\nPreparing to unpack .../28-libxxf86vm1_1%3a1.1.4-1+b4_arm64.deb ...\nUnpacking libxxf86vm1:arm64 (1:1.1.4-1+b4) ...\nSelecting previously unselected package libvulkan1:arm64.\nPreparing to unpack .../29-libvulkan1_1.4.309.0-1_arm64.deb ...\nUnpacking libvulkan1:arm64 (1.4.309.0-1) ...\nSelecting previously unselected package libgl1-mesa-dri:arm64.\nPreparing to unpack .../30-libgl1-mesa-dri_25.0.7-2+deb13u1_arm64.deb ...\nUnpacking libgl1-mesa-dri:arm64 (25.0.7-2+deb13u1) ...\nSelecting previously unselected package libglx-mesa0:arm64.\nPreparing to unpack .../31-libglx-mesa0_25.0.7-2+deb13u1_arm64.deb ...\nUnpacking libglx-mesa0:arm64 (25.0.7-2+deb13u1) ...\nSelecting previously unselected package libglx0:arm64.\nPreparing to unpack .../32-libglx0_1.7.0-1+b2_arm64.deb ...\nUnpacking libglx0:arm64 (1.7.0-1+b2) ...\nSelecting previously unselected package libgl1:arm64.\nPreparing to unpack .../33-libgl1_1.7.0-1+b2_arm64.deb ...\nUnpacking libgl1:arm64 (1.7.0-1+b2) ...\nSelecting previously unselected package libgles2:arm64.\nPreparing to unpack .../34-libgles2_1.7.0-1+b2_arm64.deb ...\nUnpacking libgles2:arm64 (1.7.0-1+b2) ...\nSelecting previously unselected package x11-common.\nPreparing to unpack .../35-x11-common_1%3a7.7+24+deb13u1_all.deb ...\nUnpacking x11-common (1:7.7+24+deb13u1) ...\nSelecting previously unselected package libice6:arm64.\nPreparing to unpack .../36-libice6_2%3a1.1.1-1_arm64.deb ...\nUnpacking libice6:arm64 (2:1.1.1-1) ...\nSelecting previously unselected package libpixman-1-0:arm64.\nPreparing to unpack .../37-libpixman-1-0_0.44.0-3_arm64.deb ...\nUnpacking libpixman-1-0:arm64 (0.44.0-3) ...\nSelecting previously unselected package libsm6:arm64.\nPreparing to unpack .../38-libsm6_2%3a1.2.6-1_arm64.deb ...\nUnpacking libsm6:arm64 (2:1.2.6-1) ...\nSelecting previously unselected package libunwind8:arm64.\nPreparing to unpack .../39-libunwind8_1.8.1-0.1_arm64.deb ...\nUnpacking libunwind8:arm64 (1.8.1-0.1) ...\nSelecting previously unselected package libwayland-egl1:arm64.\nPreparing to unpack .../40-libwayland-egl1_1.23.1-3_arm64.deb ...\nUnpacking libwayland-egl1:arm64 (1.23.1-3) ...\nSelecting previously unselected package libxt6t64:arm64.\nPreparing to unpack .../41-libxt6t64_1%3a1.2.1-1.2+b2_arm64.deb ...\nUnpacking libxt6t64:arm64 (1:1.2.1-1.2+b2) ...\nSelecting previously unselected package libxmu6:arm64.\nPreparing to unpack .../42-libxmu6_2%3a1.1.3-3+b4_arm64.deb ...\nUnpacking libxmu6:arm64 (2:1.1.3-3+b4) ...\nSelecting previously unselected package libxpm4:arm64.\nPreparing to unpack .../43-libxpm4_1%3a3.5.17-1+deb13u1_arm64.deb ...\nUnpacking libxpm4:arm64 (1:3.5.17-1+deb13u1) ...\nSelecting previously unselected package libxaw7:arm64.\nPreparing to unpack .../44-libxaw7_2%3a1.0.16-1_arm64.deb ...\nUnpacking libxaw7:arm64 (2:1.0.16-1) ...\nSelecting previously unselected package libxcb-xkb1:arm64.\nPreparing to unpack .../45-libxcb-xkb1_1.17.0-2+b1_arm64.deb ...\nUnpacking libxcb-xkb1:arm64 (1.17.0-2+b1) ...\nSelecting previously unselected package libxfont2:arm64.\nPreparing to unpack .../46-libxfont2_1%3a2.0.6-1+deb13u1_arm64.deb ...\nUnpacking libxfont2:arm64 (1:2.0.6-1+deb13u1) ...\nSelecting previously unselected package xkb-data.\nPreparing to unpack .../47-xkb-data_2.42-1_all.deb ...\nUnpacking xkb-data (2.42-1) ...\nSelecting previously unselected package libxkbcommon0:arm64.\nPreparing to unpack .../48-libxkbcommon0_1.7.0-2_arm64.deb ...\nUnpacking libxkbcommon0:arm64 (1.7.0-2) ...\nSelecting previously unselected package libxkbcommon-x11-0:arm64.\nPreparing to unpack .../49-libxkbcommon-x11-0_1.7.0-2_arm64.deb ...\nUnpacking libxkbcommon-x11-0:arm64 (1.7.0-2) ...\nSelecting previously unselected package libxkbfile1:arm64.\nPreparing to unpack .../50-libxkbfile1_1%3a1.1.0-1+b4_arm64.deb ...\nUnpacking libxkbfile1:arm64 (1:1.1.0-1+b4) ...\nSelecting previously unselected package libxmuu1:arm64.\nPreparing to unpack .../51-libxmuu1_2%3a1.1.3-3+b4_arm64.deb ...\nUnpacking libxmuu1:arm64 (2:1.1.3-3+b4) ...\nSelecting previously unselected package libxrender1:arm64.\nPreparing to unpack .../52-libxrender1_1%3a0.9.12-1_arm64.deb ...\nUnpacking libxrender1:arm64 (1:0.9.12-1) ...\nSelecting previously unselected package libxrandr2:arm64.\nPreparing to unpack .../53-libxrandr2_2%3a1.5.4-1+b3_arm64.deb ...\nUnpacking libxrandr2:arm64 (2:1.5.4-1+b3) ...\nSelecting previously unselected package libegl1:arm64.\nPreparing to unpack .../54-libegl1_1.7.0-1+b2_arm64.deb ...\nUnpacking libegl1:arm64 (1.7.0-1+b2) ...\nSelecting previously unselected package mesa-utils-bin:arm64.\nPreparing to unpack .../55-mesa-utils-bin_9.0.0-2+b2_arm64.deb ...\nUnpacking mesa-utils-bin:arm64 (9.0.0-2+b2) ...\nSelecting previously unselected package mesa-utils.\nPreparing to unpack .../56-mesa-utils_9.0.0-2+b2_arm64.deb ...\nUnpacking mesa-utils (9.0.0-2+b2) ...\nSelecting previously unselected package x11-xkb-utils.\nPreparing to unpack .../57-x11-xkb-utils_7.7+9_arm64.deb ...\nUnpacking x11-xkb-utils (7.7+9) ...\nSelecting previously unselected package xauth.\nPreparing to unpack .../58-xauth_1%3a1.1.2-1.1_arm64.deb ...\nUnpacking xauth (1:1.1.2-1.1) ...\nSelecting previously unselected package xserver-common.\nPreparing to unpack .../59-xserver-common_2%3a21.1.16-1.3+deb13u4_all.deb ...\nUnpacking xserver-common (2:21.1.16-1.3+deb13u4) ...\nSelecting previously unselected package xvfb.\nPreparing to unpack .../60-xvfb_2%3a21.1.16-1.3+deb13u4_arm64.deb ...\nUnpacking xvfb (2:21.1.16-1.3+deb13u4) ...\nSetting up libxcb-dri3-0:arm64 (1.17.0-2+b1) ...\nSetting up libpixman-1-0:arm64 (0.44.0-3) ...\nSetting up libwayland-server0:arm64 (1.23.1-3) ...\nSetting up libxcb-xfixes0:arm64 (1.17.0-2+b1) ...\nSetting up libglvnd0:arm64 (1.7.0-1+b2) ...\nSetting up libxcb-glx0:arm64 (1.17.0-2+b1) ...\nSetting up libedit2:arm64 (3.1-20250104-1) ...\nSetting up x11-common (1:7.7+24+deb13u1) ...\nSetting up libsensors-config (1:3.6.2-2) ...\nSetting up xkb-data (2.42-1) ...\nSetting up libunwind8:arm64 (1.8.1-0.1) ...\nSetting up libxcb-xkb1:arm64 (1.17.0-2+b1) ...\nSetting up libxcb-present0:arm64 (1.17.0-2+b1) ...\nSetting up libfontenc1:arm64 (1:1.1.8-1+b2) ...\nSetting up libz3-4:arm64 (4.13.3-1) ...\nSetting up libgles2:arm64 (1.7.0-1+b2) ...\nSetting up libx11-data (2:1.8.12-1) ...\nSetting up libxcb-sync1:arm64 (1.17.0-2+b1) ...\nSetting up libsensors5:arm64 (1:3.6.2-2) ...\nSetting up libvulkan1:arm64 (1.4.309.0-1) ...\nSetting up libxshmfence1:arm64 (1.3.3-1) ...\nSetting up libxcb-randr0:arm64 (1.17.0-2+b1) ...\nSetting up libx11-6:arm64 (2:1.8.12-1) ...\nSetting up libwayland-egl1:arm64 (1.23.1-3) ...\nSetting up libxkbfile1:arm64 (1:1.1.0-1+b4) ...\nSetting up libdrm-common (2.4.124-2) ...\nSetting up libxfont2:arm64 (1:2.0.6-1+deb13u1) ...\nSetting up libxml2:arm64 (2.12.7+dfsg+really2.9.14-2.1+deb13u3) ...\nSetting up libxmuu1:arm64 (2:1.1.3-3+b4) ...\nSetting up libxkbcommon0:arm64 (1.7.0-2) ...\nSetting up libwayland-client0:arm64 (1.23.1-3) ...\nSetting up libllvm19:arm64 (1:19.1.7-3+b1) ...\nSetting up libx11-xcb1:arm64 (2:1.8.12-1) ...\nSetting up libice6:arm64 (2:1.1.1-1) ...\nSetting up libxpm4:arm64 (1:3.5.17-1+deb13u1) ...\nSetting up libxrender1:arm64 (1:0.9.12-1) ...\nSetting up libxext6:arm64 (2:1.3.4-1+b3) ...\nSetting up libxxf86vm1:arm64 (1:1.1.4-1+b4) ...\nSetting up libxkbcommon-x11-0:arm64 (1.7.0-2) ...\nSetting up libxrandr2:arm64 (2:1.5.4-1+b3) ...\nSetting up libdrm2:arm64 (2.4.124-2) ...\nSetting up xauth (1:1.1.2-1.1) ...\nSetting up libdecor-0-0:arm64 (0.2.2-2) ...\nSetting up libsm6:arm64 (2:1.2.6-1) ...\nSetting up libdrm-amdgpu1:arm64 (2.4.124-2) ...\nSetting up mesa-libgallium:arm64 (25.0.7-2+deb13u1) ...\nSetting up libgbm1:arm64 (25.0.7-2+deb13u1) ...\nSetting up libgl1-mesa-dri:arm64 (25.0.7-2+deb13u1) ...\nSetting up libegl-mesa0:arm64 (25.0.7-2+deb13u1) ...\nSetting up libxt6t64:arm64 (1:1.2.1-1.2+b2) ...\nSetting up libegl1:arm64 (1.7.0-1+b2) ...\nSetting up libxmu6:arm64 (2:1.1.3-3+b4) ...\nSetting up libglx-mesa0:arm64 (25.0.7-2+deb13u1) ...\nSetting up libglx0:arm64 (1.7.0-1+b2) ...\nSetting up libxaw7:arm64 (2:1.0.16-1) ...\nSetting up libgl1:arm64 (1.7.0-1+b2) ...\nSetting up mesa-utils-bin:arm64 (9.0.0-2+b2) ...\nSetting up x11-xkb-utils (7.7+9) ...\nSetting up mesa-utils (9.0.0-2+b2) ...\nSetting up xserver-common (2:21.1.16-1.3+deb13u4) ...\nSetting up xvfb (2:21.1.16-1.3+deb13u4) ...\nProcessing triggers for libc-bin (2.41-12+deb13u4) ...\n",
+			"stderr": "Setting up X socket directories... /tmp/.X11-unix /tmp/.ICE-unix.\n",
+			"exitCode": 0
+		},
+		{
+			"label": "download Hangover",
+			"ms": 16153,
+			"stdout": "293099520\nb5493f5903ab3c05f78bf4c03b06ac0005eb26f732437748c1592fefa45e861a  hangover.tar\n",
+			"stderr": "",
+			"exitCode": 0
+		},
+		{
+			"label": "install Hangover",
+			"ms": 252708,
+			"stdout": " dependency problems - leaving unconfigured\nSetting up hangover-wowbox64 (11.16) ...\nProcessing triggers for libc-bin (2.41-12+deb13u4) ...\nErrors were encountered while processing:\n hangover-wine\nhangover-libwow64fex 11.16\nhangover-wine 11.16~trixie\nhangover-wowbox64 11.16\n",
+			"stderr": "",
+			"exitCode": 0
+		},
+		{
+			"label": "wine --version",
+			"ms": 26,
+			"stdout": "wine-11.16 (Hangover)\n",
+			"stderr": "",
+			"exitCode": 0
+		},
+		{
+			"label": "wineboot -u",
+			"ms": 600067,
+			"stdout": "",
+			"stderr": "",
+			"exitCode": null,
+			"error": "kwtty: exec() was aborted; the program got SIGKILL"
+		},
+		{
+			"label": "prefix probe",
+			"ms": 63,
+			"stdout": "prefix-dir-ok\n2.5G\t/home/user/.wine-hangover\n",
+			"stderr": "",
+			"exitCode": 0
+		},
+		{
+			"label": "start Xvfb",
+			"ms": 1083,
+			"stdout": "1059\n",
+			"stderr": "",
+			"exitCode": 0
+		}
+	],
+	"error": "page.evaluate: ReferenceError: SAMPLE is not defined\n    at eval (eval at evaluate (:370:30), <anonymous>:3:48)\n    at UtilityScript.evaluate (<anonymous>:372:16)\n    at UtilityScript.<anonymous> (<anonymous>:1:44)",
+	"pageErrors": []
+}

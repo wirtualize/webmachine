@@ -1,0 +1,32 @@
+import { defineConfig, devices } from "@playwright/test";
+
+/** 32-bit D3D9 over guest virgl: slow, needs network, not part of push CI. */
+const port = Number(process.env.WM_TEST_PORT ?? 4173);
+const wispPort = Number(process.env.WM_WISP_PORT ?? 6001);
+const baseURL = `http://127.0.0.1:${port}`;
+
+export default defineConfig({
+	testDir: ".",
+	testMatch: /wine32-virgl\.spec\.ts/,
+	timeout: 60 * 60_000,
+	expect: { timeout: 30_000 },
+	fullyParallel: false,
+	workers: 1,
+	reporter: [["list"]],
+	use: { baseURL, trace: "retain-on-failure" },
+	webServer: [
+		{
+			command: `pnpm --filter @wirtualize/webmachine-web dev --host 127.0.0.1 --port ${port} --strictPort`,
+			url: baseURL,
+			reuseExistingServer: !process.env.CI,
+			timeout: 180_000,
+		},
+		{
+			command: `pnpm exec wisp-js-server -P ${wispPort} -L NONE`,
+			url: `http://127.0.0.1:${wispPort}/`,
+			reuseExistingServer: !process.env.CI,
+			timeout: 30_000,
+		},
+	],
+	projects: [{ name: "chromium-wine32-virgl", use: { ...devices["Desktop Chrome"] } }],
+});

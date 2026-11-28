@@ -59,6 +59,7 @@ pnpm test:fex --fresh --disk 8  # Hangover/ARM64EC gate (~10 min; 8 GiB disk req
 pnpm test:wine32    # 32-bit Hangover gate (i386 PE via wowbox64, ~10 min; --disk 8)
 pnpm test:wine-gui  # real 32-bit PuTTY window under Hangover (needs the wine32 disk)
 pnpm test:wine32-d3d9  # i386 D3D9 frame under Hangover/Box64 (needs the wine32 disk)
+pnpm test:wine32-virgl  # i386 D3D9 over browser virgl (~20 min first run, then profile reuse)
 pnpm test:d3d9 --reuse --disk 8  # wined3d D3D9 device + pixel frame (~1 min after a warm disk)
 pnpm test:d3d9-virgl  # D3D9 over the browser guest's virgl (~40 s warm; persistent profile)
 pnpm bench          # browser benchmark; writes bench/results/*.json

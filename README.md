@@ -227,7 +227,7 @@ Unkernel-style boot.
 | Wine (aarch64) | measured: `ARM-42` in ~0.51 s; 64-bit-only prefixes |
 | Wine x86-64 | Hangover 11.16 ARM64EC/FEX: `X64-42` in **66 ms** median (Box64 fallback: 42 s); console fixtures only |
 | Wine 32-bit | Hangover WoW64/Box64: `X86-32` in **683 ms** median, real 32-bit PuTTY and the 7-Zip installer/GUI open their windows; 32-bit FEX crashed in 11.16 |
-| Direct3D 9 | byte-checked clear+triangle frame on x86-64/llvmpipe, x86-64 over guest virgl, and 32-bit i386/Box64 (3/3, same hash `7a1f26c5`) |
+| Direct3D 9 | byte-checked clear+triangle frame on x86-64/llvmpipe, x86-64 over guest virgl, 32-bit i386/Box64, and 32-bit over guest virgl (same hash `7a1f26c5`) |
 | Windows / Steam / DXVK / 3D games | experimental Wine/ARM64EC only; 64-bit GUI apps can crash; Vulkan 1.3 and assets are blockers |
 
 Read [ARCHITECTURE.md](ARCHITECTURE.md), [ROADMAP.md](ROADMAP.md) and

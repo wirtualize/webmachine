@@ -20,3 +20,6 @@ experiments/v64/results/*.log
 
 # d3d9-virgl persistent browser profile (Wine install state)
 experiments/d3d9-virgl/.profile/
+
+# wine32-virgl persistent browser profile (Hangover install state)
+experiments/wine32-virgl/.profile/
