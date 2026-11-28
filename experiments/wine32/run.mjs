@@ -12,10 +12,12 @@
  *   ARM64EC + FEX        x64-42.exe    (x86-64 PE, "X64-42")
  *   32-bit WoW64 CPU     x86-32.exe    (i386 PE, "X86-32")
  *
- * Hangover ships two i386 emulation DLLs: wowbox64.dll (Box64, the default
- * Wine depends on) and libwow64fex.dll (FEX). Wine selects one through
- * HKLM\Software\Microsoft\Wow64\x86; the gate probes the unmodified default,
- * then measures each DLL explicitly and records WINEDEBUG=+loaddll evidence.
+ * Hangover ships two i386 emulation DLLs: wowbox64.dll (Box64, the default)
+ * and libwow64fex.dll (FEX). Hangover selects one with the HODLL environment
+ * variable; the gate also writes HKLM\Software\Microsoft\Wow64\x86 so the
+ * registry is recorded, but HODLL is what each measured phase sets. Every
+ * phase records WINEDEBUG=+loaddll and requires the DLL it asked for to
+ * appear, not just the right program output.
  *
  * Every expected output is asserted. Missing output or a non-zero exit is
  * captured as a "blocked" record with the exact loader error and disk state;
@@ -548,9 +550,12 @@ async function measureEmulator(key, dll, runsCount) {
 	const samples = [];
 	let loaddll;
 	for (let index = 0; index < runsCount; index++) {
+		// Hangover selects the 32-bit emulator through HODLL (the documented
+		// switch). The registry value above is recorded, but it is not what
+		// Hangover's wow64.dll necessarily reads.
 		const record = await run(`wine x86-32 ${key} #${index + 1}`, "wine", ["/home/user/x86-32.exe"], {
 			user: "user",
-			env: wineEnv(index === 0 ? { WINEDEBUG: "+loaddll" } : {}),
+			env: wineEnv({ HODLL: dll, ...(index === 0 ? { WINEDEBUG: "+loaddll" } : {}) }),
 			timeout: 300_000,
 		});
 		if (index === 0) loaddll = record;
