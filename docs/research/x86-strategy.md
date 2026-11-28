@@ -959,7 +959,8 @@ This is the gate that decides whether WebMachine has a modern-Windows story.
 
 Preconditions: a legally obtained Windows 8.1 x64 image with a test account;
 a browser with WebGPU (Chromium first); VMware Tools/SVGA driver available
-under its license; `x86_64-w64-mingw32-gcc` for the probes.
+under its license; `x86_64-w64-mingw32-gcc` and `i686-w64-mingw32-gcc`
+for the native and WOW64 probes.
 
 Run `v64`’s own harness:
 
@@ -1116,7 +1117,8 @@ a known test account, Chromium with WebGPU, and `v64`’s own harness:
 git clone https://github.com/speedyHKjournalist/v64
 cd v64
 git checkout bc033e209fe7add85f6f66a0b29d8c23ea896eeb
-make build/v86.wasm            # and build/libv86.mjs for the release path
+make build/v86-debug.wasm      # the default harness uses src/main.js + debug wasm
+# or: make all && TEST_RELEASE_BUILD=1 node tests/x64/windows_boot.mjs
 
 WIN_IMAGE=/path/to/windows8.img \
 WIN_CORES=2 WIN_MEMORY_MB=2048 X64_JIT=1 \

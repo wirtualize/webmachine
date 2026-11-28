@@ -85,7 +85,9 @@ result and fails otherwise.
   time and worker transport overhead.
 - Snapshots are same-session only, are not surfaced in the UI, and cannot be
   combined with the persistent disk yet (disk identity must match).
-- Boot time measured only in Chromium; Firefox/Safari untested.
+- Boot time measured only in Chromium. Firefox could not be launched on this
+  host (missing GTK system libraries, no sudo); Safari is not available. This
+  is a validation gap, not a known product failure.
 - Snapshot/restore is available in the SDK but not surfaced or tested in the
   browser demo.
 - Persistence is IndexedDB only; quota/eviction behavior is reported by the
@@ -96,10 +98,15 @@ result and fails otherwise.
 
 ## Active work
 
-- Research agents: Unkernel integration report (`docs/research/unkernel.md`)
-  and x86 execution strategy (`docs/research/x86-strategy.md`).
-- Next implementation: network opt-in (Wisp), framebuffer panel, snapshot
-  round-trip, Firefox compatibility check, packaged `.wmi` image manifest.
+- Both research tracks are complete and committed:
+  `docs/research/unkernel.md`, `docs/research/x86-strategy.md`, and ADR-0002.
+- Next implementation (in priority order):
+  1. v64 x86-64 full-system spike → adapter (separate worktree/branch) with a
+     real Alpine x86_64 boot gate; see ADR-0002.
+  2. Snapshot/restore in the UI, including persistent-disk identity.
+  3. `.wmi` portable image manifest + `wm image` tooling.
+  4. Firefox/Safari validation on a host with the required libraries.
+  5. Parallel SMP benchmark (2 CPUs) rather than the current single-thread loop.
 
 ## Branches and worktrees
 

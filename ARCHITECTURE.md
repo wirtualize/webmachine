@@ -143,9 +143,10 @@ when a second backend or a Rust/WASM device implementation requires it.
 
 ## 7. Roadmap-level architecture
 
-- **Full-system x86**: evaluate v86 (x86-to-wasm JIT, 32-bit) and Aero
-  (x86-64-to-wasm) as a second backend behind the same SDK. See
-  `docs/research/x86-strategy.md`.
+- **Full-system x86**: v64 (a v86 fork with long mode, BSD-2-Clause) as the
+  planned second backend behind the same SDK, with v86_64 as fallback and
+  upstream v86 for 32-bit images. Measured: Alpine x86_64 boot 42–68 s, 20k
+  shell loop 1.5 s. See `docs/research/x86-strategy.md` and ADR-0002.
 - **Binaries**: FEX/Box64 are host-native translators; compiling them to wasm
   is constrained by signals, JIT and address space. Direct x86→wasm translation
   is preferred where measured viable.
@@ -157,5 +158,6 @@ when a second backend or a Rust/WASM device implementation requires it.
 ## 8. Decisions
 
 - ADR-0001: Unkernel as the initial execution backend.
+- ADR-0002: v64 as the planned x86/x86-64 full-system backend (proposed).
 - More ADRs go in `docs/decisions/` when a choice is consequential and
   evidence-backed.

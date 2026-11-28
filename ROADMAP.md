@@ -56,13 +56,20 @@ Next immediate work: network opt-in, framebuffer panel, snapshots, Firefox.
 
 ## Phase 4 — Binary compatibility
 
-- Full-system x86 via v86 for 32-bit OSes and DOS-era software.
-- Evaluate Aero / direct x86-64→wasm for 64-bit Linux.
-- Differential instruction tests against a reference CPU model.
-- SIMD, atomics, threads, floating-point edge cases.
-- AOT translation and persistent compilation caches; profile hot paths.
-- Do not build a monolithic x86 backend; partition by instruction groups and
-  validate each independently.
+Research complete; decision in ADR-0002.
+
+- [ ] Stage 1: v64 full-system backend MVP (Alpine x86_64, serial console,
+  canvas, `uname -m` + checksum test, declared boot budget).
+- [ ] Stage 2: legacy 32-bit Windows/DOS images with documented recipes.
+- [ ] box64 inside Unkernel for x86-64 Linux user binaries, measured against
+  the v64 path before investing further.
+- [ ] Differential instruction tests against a reference CPU model; SIMD,
+  atomics, threads, floating-point edge cases.
+- [ ] AOT translation and persistent compilation caches; profile hot paths.
+- [x] Comparative evaluation of v64, v86_64, v86, Aero, QEMU-wasm (measured;
+  see `docs/research/x86-strategy.md`).
+- Do not build a monolithic x86 backend or a new JIT; partition adapters and
+  validate each stage independently.
 
 ## Phase 5 — Windows and gaming
 
