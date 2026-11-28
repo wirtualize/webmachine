@@ -1,0 +1,20 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>WebMachine v64 x86_64 spike</title>
+<style>
+    html, body { margin: 0; background: #111; color: #ddd; font: 13px/1.4 monospace; }
+    #screen_container { position: relative; width: 1024px; height: 768px; background: #000; }
+    #screen_container canvas { display: block; width: 1024px; height: 768px; image-rendering: pixelated; }
+    #status { padding: 6px 8px; white-space: pre-wrap; }
+</style>
+</head>
+<body>
+<!-- The ScreenAdapter in v64 draws text mode and graphics into one canvas. -->
+<div id="screen_container"><canvas></canvas></div>
+<div id="status">loading v64…</div>
+<script src="/v64/build/libv86.js"></script>
+<script src="/harness.js"></script>
+</body>
+</html>
