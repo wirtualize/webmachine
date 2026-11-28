@@ -14,8 +14,10 @@ import { chromium, expect, test } from "@playwright/test";
  * fails under virpipe while GLX context creation still works). The sample's
  * Present result, pixels and FNV hash are parsed here.
  *
- * virglrenderer rejects wined3d's multisample array texture, so the gate hides
- * `GL_ARB_texture_multisample` for the sample.
+ * Two guest Mesa overrides are required: hiding `GL_ARB_texture_multisample`
+ * (virglrenderer rejects wined3d's MSAA array texture) and hiding the sRGB
+ * extensions (otherwise wined3d picks sRGB render targets and the readback is
+ * linear-to-sRGB encoded). With both, the frame is byte-exact.
  *
  * This is deliberately separate from `pnpm test:browser`: it needs network and
  * takes ~10 minutes. `pnpm test:d3d9-virgl`.
@@ -146,7 +148,7 @@ test("runs the byte-checked D3D9 frame over virgl in the browser guest", async (
 			prefix: PREFIX,
 			sample: SAMPLE,
 			loader: "native arm64 wine (d3d9-arm64.exe)",
-			rendererEnv: "GALLIUM_DRIVER=virpipe LIBGL_ALWAYS_SOFTWARE=1 MESA_EXTENSION_OVERRIDE=-GL_ARB_texture_multisample",
+			rendererEnv: "GALLIUM_DRIVER=virpipe LIBGL_ALWAYS_SOFTWARE=1 MESA_EXTENSION_OVERRIDE=-GL_ARB_framebuffer_srgb -GL_EXT_sRGB -GL_EXT_sRGB_write_control -GL_EXT_texture_sRGB -GL_EXT_texture_sRGB_decode -GL_ARB_texture_multisample",
 			whyNative: "the 4 GiB browser data disk remounted read-only during the x86-64 Wine+Box64 unpack; the smaller native arm64 Wine install fits (but its wineboot prefix is incomplete without arm64 wine32)",
 		},
 		fixture: {
@@ -249,11 +251,17 @@ test("runs the byte-checked D3D9 frame over virgl in the browser guest", async (
 		DISPLAY,
 		GALLIUM_DRIVER: "virpipe",
 		LIBGL_ALWAYS_SOFTWARE: "1",
-		// virglrenderer rejects the multisample array texture that wined3d
-		// otherwise creates for the swapchain (error 28, "Multisample array
-		// textures need multisample textures"). Hiding the extension makes
-		// wined3d take its non-MSAA path; the D3D9 device then works.
-		MESA_EXTENSION_OVERRIDE: "-GL_ARB_texture_multisample",
+		// Two virgl-specific overrides:
+		// - GL_ARB_texture_multisample: virglrenderer rejects the multisample
+		//   array texture wined3d creates for the swapchain (error 28).
+		// - the sRGB extensions: with them visible, wined3d selects sRGB
+		//   texture formats, enables GL_FRAMEBUFFER_SRGB, and the D3D9 clear
+		//   0,0,64 is written and read back as 0,0,137 (linear-to-sRGB).
+		//   Hiding them makes wined3d choose linear formats and the frame is
+		//   byte-exact. This is a guest-driver workaround, recorded as such.
+		MESA_EXTENSION_OVERRIDE:
+			"-GL_ARB_framebuffer_srgb -GL_EXT_sRGB -GL_EXT_sRGB_write_control " +
+			"-GL_EXT_texture_sRGB -GL_EXT_texture_sRGB_decode -GL_ARB_texture_multisample",
 		...extra,
 	});
 

@@ -51,7 +51,7 @@ the tests cover.
 | FEX/Hangover ARM64EC x86-64 Wine startup vs Box64 | **passed**: 8 GiB disk, Hangover 11.16/FEX `X64-42` 5/5 median **66 ms** vs Box64 42.3 s (~641× faster); `experiments/fex/results/2026-11-28T15-00-06Z-fex-hangover.json` |
 | 32-bit i386 PE under Hangover (WoW64) | **passed via Box64**: `X86-32` 5/5 median **634 ms** (16.7× native), 8 GiB disk, stock prefix loads `wowbox64.dll`; FEX selection blocked (hardcoded loader; forced DLL crashes `c0000005`); `experiments/wine32/results/2026-11-28T15-23-43Z-wine32.json` |
 | Direct3D 9 device + byte-checked frame under Hangover/wined3d | **passed 3/3 on Mesa llvmpipe, not virgl**: HAL device, `Present` S_OK, inside `RGB(191,32,32)`, outside `RGB(0,0,64)` (clear), `fnv1a32=7a1f26c5` every run; `experiments/d3d9/results/2026-11-28T15-48-41Z-d3d9.json`, `docs/d3d9.md` |
-| D3D9 over the browser page's virgl/WebGL2 | **renders, byte check blocked on sRGB**: wined3d logs `GL_RENDERER: "virgl (...)"`, HAL device `Red Hat VirtIO GPU`, `Present` S_OK, 4096/4096 pixels, `fnv1a32=98f70c9a`; but the linear clear `0,0,64` reads back as `0,0,137` (linear-to-sRGB, Wine MR !12729 missing in Wine 10.0), so the strict byte gate stays failed. Requires hiding `GL_ARB_texture_multisample`. `experiments/d3d9-virgl/README.md`, `docs/d3d9.md` |
+| D3D9 over the browser page's virgl/WebGL2 | **passed 3/3, byte-exact**: wined3d logs `GL_RENDERER: "virgl (...)"`, HAL device `Red Hat VirtIO GPU`, `Present` S_OK, inside `RGB(191,32,32)`, outside `RGB(0,0,64)`, `fnv1a32=7a1f26c5` (same as llvmpipe), ~1.8 s per run. Needs two guest Mesa overrides: hide `GL_ARB_texture_multisample` and the sRGB extensions (otherwise the readback is linear-to-sRGB encoded). `experiments/d3d9-virgl/README.md`, `docs/d3d9.md` |
 
 ### Measurements
 
@@ -435,11 +435,10 @@ guest kernel, not VGA text readback without OCR.
   1. `.wmi` signatures (browser-side container loading is implemented).
   2. Hangover/ARM64EC/FEX is adopted (ADR-0005); x86-64 and i386 console PEs
      both run. A byte-checked **wined3d D3D9** device/frame now passes on Mesa
-     **llvmpipe** (3/3, `docs/d3d9.md`). Over browser virgl it now renders and
-     presents, but the readback is sRGB-encoded by wined3d (Wine 10.0 lacks
-     MR !12729), so the byte check is still failed; a newer Wine is the next
-     step. Then a real Windows application under `wowbox64.dll`. D3D11/DXVK
-     only after a Vulkan 1.3 capability check.
+     **llvmpipe** (3/3) and now over browser **virgl** (3/3, byte-identical
+     `7a1f26c5`, with two guest Mesa overrides). Next: a real Windows
+     application under `wowbox64.dll`. D3D11/DXVK only after a Vulkan 1.3
+     capability check.
   3. First-run cost: a prebuilt Hangover/Wine image or persistent 8 GiB disk
      so prefix/install time is not paid each session.
   4. Damage tracking and 720p+ presentation on the measured hardware path.
@@ -472,16 +471,17 @@ guest kernel, not VGA text readback without OCR.
   harness and the 8 GiB measured result are in `experiments/fex/`; ADR-0005.
 - `feat/d3d9`: merged into `main`; worktree removed. wined3d D3D9 device +
   byte-checked frame on llvmpipe in `experiments/d3d9/`; `docs/d3d9.md`.
-- `feat/d3d9-virgl`: merged into `main`; worktree removed. Browser virgl gate
-  and its blocked evidence are in `experiments/d3d9-virgl/`.
+- `feat/d3d9-virgl`: merged into `main`; worktree removed. The browser virgl
+  gate now passes 3/3 and keeps the earlier blocked sRGB evidence in
+  `experiments/d3d9-virgl/results/`.
 
 ## Blockers
 
-- **Browser D3D9 over virgl**: real D3D9 HAL device, `Present` and 4096-pixel
-  readback over guest virgl, with deterministic `fnv1a32=98f70c9a`. The byte
-  check fails only because wined3d returns linear-to-sRGB-encoded pixels
-  (Wine 10.0 predates MR !12729). `glxinfo -B` is a red herring: its
-  `XGetImage` fails, but GLX and Wine work. No pass is claimed.
+- **Browser D3D9 over virgl**: now **passes byte-exact** 3/3 (`fnv1a32=7a1f26c5`,
+  same as llvmpipe). Without the sRGB extension hides the readback is
+  linear-to-sRGB encoded (wined3d selects sRGB targets; upstream MR !12729);
+  that path is recorded but is not counted. `glxinfo -B` remains unusable
+  (`XGetImage`), so Wine's own `GL_RENDERER` is the evidence.
 - **Windows guest / Steam**: no licensed Windows image, VMware Tools package or
   Steam account/credentials in the repository; the Steam client is proprietary
   and cannot be bundled; kernel anti-cheat is out of scope.
@@ -518,6 +518,7 @@ pnpm test:gl                            # optional browser GL/virgl gate
 pnpm test:fex --fresh --disk 8          # Wine x86-64 ARM64EC/FEX gate
 pnpm test:wine32 --fresh --disk 8       # 32-bit Hangover/WoW64 gate
 pnpm test:d3d9 --reuse --disk 8         # wined3d D3D9 frame (llvmpipe)
+pnpm test:d3d9-virgl                    # D3D9 over browser virgl (persistent profile, ~40 s warm)
 pnpm test:wine                          # ~10 min first run; needs network
 pnpm bench
 ```

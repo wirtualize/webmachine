@@ -92,7 +92,7 @@ bits)`, accelerated: no). No D3D9 sample ran in that attempt. Evidence:
 `glxinfo -B`'s final `XGetImage` probe is what fails; GLX context creation
 itself works under virpipe, which Wine proved in the next attempt.
 
-## Attempt D — D3D9 renders over virgl (blocked on sRGB readback)
+## Attempt D — D3D9 passes byte-exact over virgl
 
 Wine's own log, not `glxinfo`, is the renderer proof. With Xvfb running and
 `GALLIUM_DRIVER=virpipe`, wined3d logs:
@@ -110,44 +110,46 @@ Two changes were needed to get a frame:
    it, wined3d asks for a multisample array texture and virglrenderer rejects
    it: `vrend_resource_create: Multisample array textures need multisample
    textures (28)`. Wine then hangs until killed.
-2. Nothing else — the D3D9 HAL device, `Present` and the readback work.
+2. **Hide the sRGB extensions** (`-GL_ARB_framebuffer_srgb -GL_EXT_sRGB
+   -GL_EXT_sRGB_write_control -GL_EXT_texture_sRGB
+   -GL_EXT_texture_sRGB_decode`). With only (1), the D3D9 clear `0,0,64`
+   reads back as `0,0,137` and the triangle `191,32,32` as `225,99,99` —
+   exactly `1.055 * c^(1/2.4) - 0.055`. wined3d had selected sRGB render
+   targets and enabled `GL_FRAMEBUFFER_SRGB`; hiding texture sRGB read/decode
+   support makes it choose linear formats. (The same sRGB blit defect is
+   under review upstream as MR !12729; this is a guest-driver workaround, not
+   a Wine patch.)
 
-Measured (ARM64 `d3d9-arm64.exe`, native arm64 Wine 10.0, virgl on WebGL2):
+Measured 3/3 (ARM64 `d3d9-arm64.exe`, native arm64 Wine 10.0, virgl on
+WebGL2, Xvfb `:99`):
 
 ```
 device=HAL swvp window=hidden
 adapter=Red Hat VirtIO GPU
 present hr=0x00000000
-inside=225,99,99 outside=0,0,137
-nonzero=4096/4096 pitch=256 fnv1a32=98f70c9a
-FAIL outside pixel is not the clear colour
+readback=sysmem-blit
+inside=191,32,32 outside=0,0,64
+nonzero=4096/4096 pitch=256 fnv1a32=7a1f26c5
+D3D9-OK
 ```
 
-The frame is deterministic (`98f70c9a`) and geometrically correct, but the
-pixels are **linear-to-sRGB encoded**: D3D9 clear `0,0,64` reads back as
-`0,0,137`, and the triangle `191,32,32` as `225,99,99`. Those are exactly
-`1.055 * c^(1/2.4) - 0.055`, so the 191/32/32 triangle is present and the
-readback is colour-space converted, not blank or swapped. wined3d's GL blit
-path enables `GL_FRAMEBUFFER_SRGB` because virgl's FBO 0 is treated as sRGB
-while the swapchain texture is linear; upstream Wine has an open merge request
-for exactly this ("Control FRAMEBUFFER_SRGB in blits", MR !12729, Nov 2026).
-Wine 10.0 does not include it, and `MESA_EXTENSION_OVERRIDE` hiding sRGB
-extensions or a GL 2.1 override does not change the result.
-
-The gate therefore stays **blocked**: the byte check is not weakened to accept
-sRGB values. What is now proven over virgl/WebGL2 is a real D3D9 HAL device
-(`Red Hat VirtIO GPU`), a successful `Present`, and a 4096/4096-pixel readback
-with the expected geometry. The remaining defect is a wined3d colour-space bug,
-not a missing renderer. Evidence:
-`results/2026-11-28T18-11-36Z-d3d9-virgl.json` (fresh install, 151 s) and
-`results/2026-11-28T18-15-20Z-d3d9-virgl.json` (persistent reuse, 39 s).
+`fnv1a32=7a1f26c5` is the same hash as the llvmpipe gate: the frame is
+byte-identical, so the earlier sRGB-encoded readback was a format-selection
+problem, not a rendering difference. Each run is ~1.8 s after the guest is
+booted. Evidence:
+`results/2026-11-28T18-20-46Z-d3d9-virgl.json`,
+`results/2026-11-28T18-21-31Z-d3d9-virgl.json` and
+`results/2026-11-28T18-22-15Z-d3d9-virgl.json` (3/3, same hash). The older
+`18-11`/`18-15` reports are kept as the blocked sRGB state before the second
+override.
 
 ## What was not measured
 
-- No byte-exact D3D9 frame over virgl: the readback is sRGB-encoded.
+- No pixel output without the two guest Mesa overrides: the default sRGB path
+  is encoded and is not counted as a pass.
 - No llvmpipe control in the browser. The separate Node gate already measures
   llvmpipe (`docs/d3d9.md`); it is not a virgl result.
-- No performance claim.
+- No performance claim and no GUI/desktop or D3D11/DXVK.
 
 ## Harness
 
@@ -160,14 +162,14 @@ not a missing renderer. Evidence:
   ARM64 Wine; the Box64 variant was the second attempt.
 - `playwright.config.ts` — separate config so `pnpm test:browser` never picks
   this up.
-- `assets/d3d9-arm64.exe` — `PE machine 0xaa64`, 18,944 B, built by
+- `assets/d3d9-arm64.exe` — `PE machine 0xaa64`, 19,456 B, built by
   `assets/build.sh` from `experiments/d3d9/assets/d3d9probe.c`. The existing
   x86-64 `experiments/d3d9/assets/d3d9-64.exe` (`0x8664`) is the fallback.
 
 ```bash
 pnpm install
 node scripts/fetch-distro.mjs debian     # 74 MiB image, gitignored
-pnpm test:d3d9-virgl                     # currently expected to end blocked
+pnpm test:d3d9-virgl                     # passes 3/3 byte-exact (~40 s warm)
 ```
 
 The gate needs network and an 8 GiB browser data disk (persistent profile); it

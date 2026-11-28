@@ -5,6 +5,9 @@
  * known colour, draws one fixed-function triangle, presents, then reads the
  * backbuffer back through GetRenderTargetData/LockRect and prints the RGB
  * values of an inside and an outside pixel plus a hash of the whole frame.
+ * With D3D9_LOCKABLE=1 it instead creates a lockable backbuffer and locks it
+ * directly, which skips wined3d's GPU-to-sysmem blit (useful when that blit
+ * applies an unwanted sRGB conversion).
  *
  * Built with mingw-w64 headers (zig cc -target x86_64-windows-gnu -ld3d9).
  * Console subsystem; imports KERNEL32.dll, msvcrt.dll and d3d9.dll.
@@ -16,6 +19,7 @@
 #include <windows.h>
 #include <d3d9.h>
 #include <stdio.h>
+#include <stdlib.h>
 
 #define W 64
 #define H 64
@@ -38,6 +42,7 @@ int main(void) {
 	D3DADAPTER_IDENTIFIER9 ident;
 	D3DLOCKED_RECT locked;
 	D3DCOLOR clear = D3DCOLOR_XRGB(CLEAR_R, CLEAR_G, CLEAR_B);
+	const int lockable = getenv("D3D9_LOCKABLE") != NULL;
 	HRESULT hr;
 	int shown = 0;
 
@@ -73,6 +78,7 @@ int main(void) {
 	pp.BackBufferCount = 1;
 	pp.hDeviceWindow = hwnd;
 	pp.PresentationInterval = D3DPRESENT_INTERVAL_IMMEDIATE;
+	if (lockable) pp.Flags |= D3DPRESENTFLAG_LOCKABLE_BACKBUFFER;
 
 	hr = IDirect3D9_CreateDevice(d3d, D3DADAPTER_DEFAULT, D3DDEVTYPE_HAL, hwnd,
 				     D3DCREATE_SOFTWARE_VERTEXPROCESSING, &pp, &dev);
@@ -135,27 +141,43 @@ int main(void) {
 	printf("present hr=0x%08lx\n", (unsigned long)hr);
 	if (FAILED(hr)) return 7;
 
-	hr = IDirect3DDevice9_GetRenderTarget(dev, 0, &back);
-	if (FAILED(hr)) {
-		printf("FAIL GetRenderTarget hr=0x%08lx\n", (unsigned long)hr);
-		return 8;
-	}
-	hr = IDirect3DDevice9_CreateOffscreenPlainSurface(dev, W, H, D3DFMT_X8R8G8B8,
-							  D3DPOOL_SYSTEMMEM, &sys, NULL);
-	if (FAILED(hr)) {
-		printf("FAIL CreateOffscreenPlainSurface hr=0x%08lx\n", (unsigned long)hr);
-		return 8;
-	}
-	hr = IDirect3DDevice9_GetRenderTargetData(dev, back, sys);
-	if (FAILED(hr)) {
-		printf("FAIL GetRenderTargetData hr=0x%08lx\n", (unsigned long)hr);
-		return 9;
-	}
-	memset(&locked, 0, sizeof(locked));
-	hr = IDirect3DSurface9_LockRect(sys, &locked, NULL, D3DLOCK_READONLY);
-	if (FAILED(hr)) {
-		printf("FAIL LockRect hr=0x%08lx\n", (unsigned long)hr);
-		return 10;
+	if (lockable) {
+		printf("readback=backbuffer\n");
+		hr = IDirect3DDevice9_GetBackBuffer(dev, 0, 0, D3DBACKBUFFER_TYPE_MONO, &back);
+		if (FAILED(hr)) {
+			printf("FAIL GetBackBuffer hr=0x%08lx\n", (unsigned long)hr);
+			return 8;
+		}
+		memset(&locked, 0, sizeof(locked));
+		hr = IDirect3DSurface9_LockRect(back, &locked, NULL, D3DLOCK_READONLY);
+		if (FAILED(hr)) {
+			printf("FAIL LockRect backbuffer hr=0x%08lx\n", (unsigned long)hr);
+			return 10;
+		}
+	} else {
+		printf("readback=sysmem-blit\n");
+		hr = IDirect3DDevice9_GetRenderTarget(dev, 0, &back);
+		if (FAILED(hr)) {
+			printf("FAIL GetRenderTarget hr=0x%08lx\n", (unsigned long)hr);
+			return 8;
+		}
+		hr = IDirect3DDevice9_CreateOffscreenPlainSurface(dev, W, H, D3DFMT_X8R8G8B8,
+								  D3DPOOL_SYSTEMMEM, &sys, NULL);
+		if (FAILED(hr)) {
+			printf("FAIL CreateOffscreenPlainSurface hr=0x%08lx\n", (unsigned long)hr);
+			return 8;
+		}
+		hr = IDirect3DDevice9_GetRenderTargetData(dev, back, sys);
+		if (FAILED(hr)) {
+			printf("FAIL GetRenderTargetData hr=0x%08lx\n", (unsigned long)hr);
+			return 9;
+		}
+		memset(&locked, 0, sizeof(locked));
+		hr = IDirect3DSurface9_LockRect(sys, &locked, NULL, D3DLOCK_READONLY);
+		if (FAILED(hr)) {
+			printf("FAIL LockRect hr=0x%08lx\n", (unsigned long)hr);
+			return 10;
+		}
 	}
 
 	{
@@ -186,8 +208,8 @@ int main(void) {
 			const int outside_ok = po[0] == CLEAR_B && po[1] == CLEAR_G && po[2] == CLEAR_R;
 			const int inside_differs = !(pi[0] == po[0] && pi[1] == po[1] && pi[2] == po[2]);
 
-			IDirect3DSurface9_UnlockRect(sys);
-			IDirect3DSurface9_Release(sys);
+			IDirect3DSurface9_UnlockRect(lockable ? back : sys);
+			if (sys) IDirect3DSurface9_Release(sys);
 			IDirect3DSurface9_Release(back);
 			IDirect3DDevice9_Release(dev);
 			IDirect3D9_Release(d3d);
