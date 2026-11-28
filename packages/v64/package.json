@@ -1,0 +1,32 @@
+{
+  "name": "@wirtualize/webmachine-v64",
+  "version": "0.1.0",
+  "description": "v64 full-system x86-64 backend for Wirtualize WebMachine (experimental MVP).",
+  "license": "MIT",
+  "type": "module",
+  "sideEffects": false,
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js"
+    },
+    "./package.json": "./package.json"
+  },
+  "files": ["dist", "README.md"],
+  "scripts": {
+    "build": "tsc -p tsconfig.build.json",
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "test": "tsc -p tsconfig.build.json && node --test --test-timeout=60000 test/*.test.ts",
+    "test:proof": "node test/x86-sdk.mjs"
+  },
+  "devDependencies": {
+    "@types/node": "^24.10.1",
+    "typescript": "^5.9.3"
+  },
+  "keywords": ["webmachine", "virtualization", "x86", "x86-64", "v64", "wasm", "browser"],
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/wirtualize/webmachine.git",
+    "directory": "packages/v64"
+  }
+}

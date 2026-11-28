@@ -1,0 +1,210 @@
+/**
+ * Public types for the experimental v64 full-system x86-64 backend.
+ *
+ * The surface is deliberately smaller than `@wirtualize/webmachine`: this MVP
+ * covers boot, a serial console, honest serial-shell `exec`, stats and the VGA
+ * text canvas. Unsupported capabilities are reported as unsupported rather
+ * than hidden behind placeholders.
+ */
+
+export type V64BackendId = "v64";
+
+export type V64State =
+	| "created"
+	| "booting"
+	| "running"
+	| "stopping"
+	| "stopped"
+	| "failed";
+
+/** Where the Alpine image comes from. */
+export type V64IsoSpec = "cached" | string | V64IsoSource;
+
+export interface V64IsoSource {
+	/** URL served with HTTP Range support (v64 reads the ISO lazily). */
+	url: string;
+	/** ISO size in bytes. Probed with HEAD/Range when omitted. */
+	size?: number;
+	/** Recorded provenance only; the SDK does not re-hash a streamed ISO. */
+	sha256?: string;
+	/** Display name, e.g. `alpine-virt-3.24.0-x86_64.iso`. */
+	name?: string;
+}
+
+/** Overrides for the pinned v64 build served beside the page. */
+export interface V64ArtifactUrls {
+	wasmUrl?: string;
+	graphicsAdapterUrl?: string;
+	biosUrl?: string;
+	vgaBiosUrl?: string;
+}
+
+/**
+ * Host canvas box in CSS pixels. The guest still boots in VGA text mode; the
+ * `bochs_vga` adapter chooses the actual canvas resolution.
+ */
+export interface V64DisplaySpec {
+	width: number;
+	height: number;
+}
+
+export type V64BootStage =
+	| "validate"
+	| "resolve-iso"
+	| "load"
+	| "start"
+	| "login"
+	| "shell"
+	| "running"
+	| "stopping"
+	| "stopped"
+	| "failed";
+
+export interface V64BootProgress {
+	stage: V64BootStage;
+	message?: string;
+	elapsedMs: number;
+}
+
+export interface V64BootSpec {
+	/** Guest RAM in MiB. Default 512. */
+	memoryMiB?: number;
+	/** Guest CPUs. This MVP supports exactly 1; other values are rejected. */
+	cpus?: number;
+	/**
+	 * ISO source. Default `"cached"`, which reads `/meta.json` written by
+	 * `pnpm setup:v64` and uses `/image/alpine.iso` from the experiment server.
+	 */
+	iso?: V64IsoSpec;
+	display?: V64DisplaySpec;
+	/** Element that receives v64's canvas. One is created when omitted. */
+	screenContainer?: HTMLElement | null;
+	artifacts?: V64ArtifactUrls;
+	/** Guest kernel command line. Defaults to the spike's serial console line. */
+	cmdline?: string;
+	/** Log in as `loginUser` over the serial console. Default true. */
+	autoLogin?: boolean;
+	/** Account used for the automatic serial login. Default `root`. */
+	loginUser?: string;
+	/** Substring that marks the login prompt. Default `localhost login:`. */
+	loginPrompt?: string;
+	/** Substring that marks the shell prompt. Default `localhost:~#`. */
+	shellPrompt?: string;
+	/** Emulator load + boot-to-login timeout. Default 300 000 ms. */
+	bootTimeoutMs?: number;
+	/** Login-to-shell timeout. Default 60 000 ms. */
+	shellTimeoutMs?: number;
+	/** Default timeout for one `exec`, unless overridden per call. Default 120 000 ms. */
+	commandTimeoutMs?: number;
+	onProgress?: (progress: V64BootProgress) => void;
+}
+
+export interface V64Capabilities {
+	backend: V64BackendId;
+	/** Instruction set seen by the guest. */
+	guestArch: "x86_64";
+	/** Full-system PC emulation: SeaBIOS, VGA, PS/2, a real Linux kernel. */
+	execution: "full-system-emulation";
+	/** One core in this MVP; v64-level SMP is not wired into the SDK yet. */
+	smp: false;
+	cpus: 1;
+	/** Text-mode VGA through v64's `bochs_vga` adapter. */
+	display: readonly ["text-vga"];
+	/** No disk overlay or IndexedDB persistence yet. */
+	persistence: readonly [];
+	/** No NIC is attached, so the guest has no network. */
+	network: readonly [];
+	audio: false;
+	snapshots: false;
+	pty: false;
+	exec: true;
+	/** The VGA text mode is fixed; the canvas can be scaled, not re-moded. */
+	runtimeResize: false;
+}
+
+export interface V64ExecOptions {
+	/** Per-call timeout in milliseconds. */
+	timeoutMs?: number;
+}
+
+export interface V64ExecResult {
+	file: string;
+	args: string[];
+	/** The exact shell line sent to the serial console. */
+	command: string;
+	/**
+	 * Combined stdout and stderr. The serial shell runs the command with
+	 * `2>&1`; there is no separate stderr stream in this MVP.
+	 */
+	stdout: string;
+	/** Exit status reported by the guest shell, or a non-zero value on failure. */
+	exitCode: number;
+	/** Host wall time from the serial write to the end marker. */
+	durationMs: number;
+}
+
+export interface V64BootTimings {
+	/** v64 object construction to `emulator-loaded` (wasm compile + init). */
+	loadMs: number | null;
+	/** Emulator start to the login prompt. */
+	startToLoginMs: number | null;
+	/** Login prompt to the shell prompt. */
+	loginToShellMs: number | null;
+	/** Emulator start to the point where `exec` is usable. */
+	bootMs: number | null;
+}
+
+export interface V64IsoInfo {
+	url: string;
+	size: number;
+	sha256: string | null;
+	name: string | null;
+}
+
+export interface V64CanvasStats {
+	width: number;
+	height: number;
+	/** Pixels with a non-zero R, G or B channel. */
+	lit: number;
+	colours: number;
+}
+
+/** One copy of the current canvas, ready for `ImageData`/`putImageData`. */
+export interface V64Frame {
+	width: number;
+	height: number;
+	/** RGBA, copied out of the live canvas. */
+	data: Uint8ClampedArray;
+}
+
+export interface V64Stats {
+	backend: V64BackendId;
+	state: V64State;
+	guestArch: "x86_64";
+	memoryMiB: number;
+	cpus: 1;
+	smp: false;
+	/** Emulator start to now (or to stop), including boot time; null before start. */
+	uptimeMs: number | null;
+	boot: V64BootTimings;
+	serial: {
+		bytes: number;
+		bufferedChars: number;
+	};
+	exec: {
+		calls: number;
+		failures: number;
+		lastDurationMs: number | null;
+	};
+	iso: V64IsoInfo | null;
+	display: {
+		mode: "text-vga";
+		canvasWidth: number;
+		canvasHeight: number;
+	} | null;
+}
+
+export interface V64SupportReport {
+	supported: boolean;
+	reasons: string[];
+}

@@ -1,8 +1,9 @@
 # v64 x86_64 spike — measured report
 
-Status: Stage 1 spike, **measured**, not integrated. Branch `feat/v64-backend`,
-2026-11-28. The experiment lives in `experiments/v64/`; it does not touch
-`packages/core`, the web app, or the Unkernel path.
+Status: Stage 1 spike, **measured**. Branch `feat/v64-backend`, 2026-11-28.
+The experiment lives in `experiments/v64/`; it does not touch `packages/core`,
+the web app, or the Unkernel path. The follow-up SDK MVP built on this spike is
+now in `packages/v64/` (see §11); it is not integrated into `packages/core`.
 
 Question: can the pinned `v64` v86 fork boot a real 64-bit Linux in headless
 Chromium, prove it is x86-64, render its console, and leave a reproducible test
@@ -232,3 +233,53 @@ pnpm test:v64
 
 A failed assertion exits non-zero and writes `"gate": "failed"` with the
 failure and serial tail to `experiments/v64/results/latest.json`.
+
+## 11. SDK MVP built on this spike
+
+`packages/v64/` (`@wirtualize/webmachine-v64`) turns the experiment into a
+tested backend package without changing the spike or `packages/core`:
+
+- `V64Machine.boot(spec)` / `start()` / `stop()`, state and honest
+  `capabilities` (x86_64, full-system emulation, one CPU, text VGA, no
+  persistence/network/snapshot/PTY).
+- A 256 KiB serial replay buffer, `onOutput`, `write`, `getSerial`.
+- `exec(file, args)` over the serial shell with random begin/end markers,
+  parsed output and exit status, chronological serialisation, and rejection on
+  timeout or emulator error. stderr is merged into stdout; there is no stdin.
+- `stats()` with load/start/login/shell/boot timings, `screenshot()` and
+  `frame()` from the live canvas, and raw keyboard pass-through helpers.
+- A package harness and server that reuse `experiments/v64/server.mjs` for the
+  pinned build, BIOS, `/meta.json` and Range-streamed ISO.
+
+Commands:
+
+```sh
+pnpm install
+pnpm setup:v64 -- --no-iso     # reuse a verified cache; plain setup:v64 if absent
+pnpm build
+pnpm test:v64-sdk
+```
+
+The proof boots the same pinned Alpine 3.24 x86_64 ISO in headless Chromium,
+calls the package API, and fails unless:
+
+- `exec("uname", ["-m"])` returns exactly `x86_64`;
+- `exec("sh", ["-c", "echo X86-$((6*7))"])` returns exactly `X86-42`;
+- `exec("sh", ["-c", "exit 7"])` returns exit status 7;
+- `onOutput`/`write`/`getSerial` observe a guest-computed console marker;
+- the VGA text canvas is non-blank (1024×768, 29 199 lit pixels, 4 colours);
+- the ISO is streamed with HTTP Range (656 `206` responses, 0 whole-file);
+- the SDK boot is inside the declared 180 s budget; and
+- `stop()` reaches the stopped state.
+
+Measured SDK boot on the shared development host was **69.1–77.0 s across four
+runs** (page 69.3–77.2 s; login prompt 68.6–76.6 s; login → shell 0.38–0.83 s).
+The original spike's 52.2 s is the same emulator/ISO/Chromium shape on an idle
+host, not a guarantee; host load moved the number. `exec(uname)` took
+0.43–0.86 s, the arithmetic call 0.10–0.26 s, and `exit 7` 0.07–0.12 s.
+Evidence is committed under `packages/v64/results/`.
+
+This is still one CPU, text-mode VGA, a read-only live ISO, no networking,
+audio, persistence, snapshot or graphical desktop. It is not a Windows/DOS
+claim and not yet the shared `Machine` contract. See `packages/v64/README.md`
+for the exact API, limits and artifact hashes.
