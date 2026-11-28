@@ -343,7 +343,7 @@ queues without limit, so keep consuming it or use `onOutput`.
 ```ts
 // js/node/disk.ts
 export function openDisk(spec: string, { snapshot = false, readOnly = false }: OpenDiskOptions = {}): Promise<BlockDevice>;
-export async function openDistroDisk(src: string, opts?): Promise<DistroDisk>;
+export async function openDistroDisk(src: string, { prefetch, log }: { prefetch?: number | false; log?: (msg: string) => void } = {}): Promise<DistroDisk>;
 export async function createImageFromKwsparse(path: string, bytes: Uint8Array | ArrayBuffer): Promise<{ size: number; blocks: number }>;
 
 // js/web/disk.ts
@@ -538,7 +538,7 @@ JSPI cannot be polyfilled. This is the single largest compatibility gate.
 | `/?worker=1` | **no** | true | 1 | `messages` | boots, `exec` works |
 | `/?worker=1&cpus=2` | yes | true | 2 | `shared` | boots, `nproc` 2, SMP banner |
 
-Conclusions, all measured:
+Conclusions (measured unless marked):
 
 - **Boot does not require isolation.** COOP/COEP are only needed for
   `SharedArrayBuffer`, which enables the zero-copy shared transport and SMP.
@@ -572,7 +572,8 @@ Conclusions, all measured:
 - Memory is allocated once and fixed; `memoryFallbackMiB` is tried in order
   if allocation fails. Each SMP CPU adds ~9 MiB of guest RAM for `kw_cpu`.
 - **[measured]** 512 MiB request → kernel reports
-  `Memory: 503360K/524224K available`, i.e. ~20 MiB of kernel/kwemu overhead.
+  `Memory: 503360K/524224K available`, of which 20,288K is reserved
+  (including the 9.5 MiB `kw_cpu` bss).
 
 ### 3.4 Boot artifacts and sizes
 
@@ -661,7 +662,7 @@ for.
 
 ### 4.3 OPFS
 
-**Not implemented.** A repository-wide search for `opfs`,
+**Not implemented.** A search of the upstream source and docs for `opfs`,
 `navigator.storage.getDirectory`, or "origin private file system" finds
 nothing; persistence is IndexedDB only, and `ARCHITECTURE.md` lists OPFS as
 **planned**. There is no OPFS code path to enable.
@@ -678,7 +679,7 @@ nothing; persistence is IndexedDB only, and `ARCHITECTURE.md` lists OPFS as
   from the template. `resetHttpDisk(name)` for HTTP overlays.
 - Snapshots: `encodeSnapshot`/`decodeSnapshot` produce a compact,
   single-buffer, versioned blob (64 KiB chunk table, zero chunks omitted) that
-  can go into IndexedDB/OPFS/IndexedDB-backed stores or a file. **[measured]**
+  can go into IndexedDB, a file, or a custom store. **[measured]**
   512 MiB guest, idle base shell: `snapshot()` 20 ms, encoded **22,349,649
   bytes**, encode 19 ms, restore 72 ms, file content intact. Encoding size
   scales with *used* pages, not RAM.
@@ -746,8 +747,8 @@ Verdict:
 | --- | --- | --- |
 | Consume the published wasm / run it | **Yes** | §8 probes |
 | Build kwemu (`zig build`) | **Yes** | Zig 0.16.0 installed via `mise install zig@0.16.0`; `zig build` exit 0, produced `zig-out/lib/{kwemu.o 238,999 B, kwemu-jit.o 632,782 B, libkwemu.a 239,482 B, native/}` |
-| Build the full `unkernel.wasm` | **No, not without root** | missing flex/bison/m4 and unversioned LLVM tools; `ld.lld`/`llvm-*` do exist as `llvm-*-21` under `/usr/lib/llvm-21/bin`, but the patched LLVM 22 wasm-ld must still be built (source + 12 min + 5 GiB) |
-| Build distro images | **No** | needs e2fsprogs + erofs-utils build + pinned downloads; images are release assets anyway |
+| Build the full `unkernel.wasm` | **No, not without root** | missing `flex`, `bison`, `m4` and `ld.lld`; the other LLVM tools exist only as versioned `llvm-*-21` binaries under `/usr/lib/llvm-21/bin` (no unversioned names on `PATH`), and the patched LLVM 22 wasm-ld must still be built (source + 12 min + 5 GiB) |
+| Build distro images | **Untested** | needs `erofs-utils` built from source (pinned, patched) plus downloads; e2fsprogs is present. Images are release assets anyway |
 
 Upshot: a full from-source kernel build is an **unattended-but-root** task
 here (apt: `lld llvm-dev flex bison m4`), plus ~5 GiB and ~12 min, plus a
@@ -1038,7 +1039,7 @@ Chromium 158.0.8127.18 headless, 512 MiB, base shell, local static server
 | isolated, worker | 96 ms | shared | 1 | `exec` → `BROWSER_EXEC_OK` |
 | plain, worker | 94 ms | messages | 1 | `exec` → `BROWSER_EXEC_OK` |
 | isolated, worker, `cpus: 2` | 293 ms | shared | 2 | `nproc` 2, SMP banner |
-| IndexedDB, write then fresh page | 2.5 s / 2.4 s incl. poweroff | inline | 1 | `idb-42` persisted, `/data` clean |
+| IndexedDB, write then fresh page | guest uptime ~2.4 s incl. poweroff (kernel log) | inline | 1 | `idb-42` persisted, `/data` clean |
 
 ### 8.10 Failures observed (verbatim)
 
@@ -1070,7 +1071,7 @@ multi-machine concurrency. Claims about those are upstream documentation only.
   Sv48 MMU, scheduler, ext4/overlayfs, TCP/IP) + **kwemu**, a Zig AArch64
   EL0 emulator linked in; only user code is emulated (decoded interpreter +
   wasm JIT at 2^17-instruction threshold). Devices are paravirtual `kw*`
-  drivers over 42 wasm imports; task switching is JSPI.
+  drivers over 42 `unkernel`-module imports; task switching is JSPI.
 - **One wasm module, one instance per CPU.** UP is the default; SMP boots
   from a patch carried in the bundle and needs `SharedArrayBuffer` + threads
   (Node, or browser worker on a cross-origin isolated page).
@@ -1104,7 +1105,7 @@ multi-machine concurrency. Claims about those are upstream documentation only.
 - **Build:** Zig 0.16 + clang ≥ 21 + **patched LLVM 22 wasm-ld** + Binaryen
   133 + Linux 7.3.4 + patches; ~5 GiB, ~12 min, mostly the linker. `zig
   build` (kwemu) succeeds here; a full `unkernel.wasm` build is blocked by
-  missing root packages (`flex`, `bison`, `m4`, unversioned LLVM tools).
+  missing root packages (`flex`, `bison`, `m4`, `ld.lld`).
 - **Licensing:** SDK (`js/`) MIT; emulator/kernel glue GPL-2.0-or-later;
   Linux + patches GPL-2.0-only; shipped `unkernel.wasm` is GPL-2.0. npm
   metadata: `MIT AND GPL-2.0-only`. Redistributing the wasm requires notices
@@ -1126,8 +1127,8 @@ Upstream project and docs:
   `0.2.0-261127-3b71fa5`)
 - Release + assets: <https://github.com/pithings/unkernel/releases/tag/v0.2.0-261127-3b71fa5>
 - `README.md` ("How it works", "Known limits", "Building from source",
-  "License"), `AGENTS.md`, `ARCHITECTURE.md`-equivalent prose in
-  `js/core/kernel.ts` and `js/core/instance.ts` headers.
+  "License"), `AGENTS.md`, and the design notes at the top of
+  `js/core/kernel.ts` and `js/core/instance.ts`.
 - `docs/1.sdk/{0.index,1.console,2.programs,3.network,4.disks,5.mounts,6.vsock,7.shm,8.display,9.graphics,10.worker,11.options}.md`
 - `.agents/kernel.md`, `.agents/kwemu.md`, `.agents/toolchain.md`,
   `.agents/data-disk.md`, `.agents/status.md`, `.agents/web.md`,
