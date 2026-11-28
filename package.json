@@ -17,6 +17,7 @@
     "test:browser": "playwright test",
     "test:all": "pnpm typecheck && pnpm test && pnpm test:browser",
     "bench": "node tests/bench/boot.mjs",
+    "bench:smp": "node tests/bench/smp.mjs",
     "wisp": "wisp-js-server -P 6001 -L NONE",
     "setup": "node scripts/fetch-distro.mjs",
     "setup:smp": "node scripts/fetch-smp.mjs",

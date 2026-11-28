@@ -31,7 +31,8 @@ interactive, persistent and programmable.
 - [x] Snapshot/restore API with measured sizes/times (same session).
 - [ ] Snapshot/restore in the UI, including persistent-disk identity.
 - [ ] Package the SDK and CLI; document embedding and hosting headers.
-- [x] SMP machine with 2 CPUs (SMP kernel bundle + workers).
+- [x] SMP machine with 2 CPUs (SMP kernel bundle + workers); measured
+  1.35× parallel speedup on two shell loops.
 - [ ] Test on Firefox and Safari (JSPI availability varies).
 - [ ] Publish an architecture diagram and a 2-minute demo recording.
 

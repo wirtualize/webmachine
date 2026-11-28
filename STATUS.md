@@ -41,11 +41,15 @@ fresh pages (`tests/bench/boot.mjs`, 20 000-iteration shell loop):
 | 20 000 shell loop iterations | 1612 ms | 2398 ms |
 | Throughput | 12 405 iter/s | 8 341 iter/s |
 | SMP 2-CPU boot (SMP kernel, worker) | 155 ms | — |
+| 2× 20k shell loops, 1 CPU serial | 3064 ms | — |
+| 2× 20k shell loops, 2 CPUs parallel | 2263 ms | 1.35× (68% of ideal) |
 
-JIT gives 1.49× on this workload. The 2-CPU shell loop takes 1777 ms: the
-workload is single-threaded and pays SMP boots/worker transport overhead.
-These numbers are workload- and host-specific; the harness checks the computed
-result and fails otherwise.
+JIT gives 1.49× on the single-CPU workload. Two guest CPUs run two shell loops
+1.35× faster than one CPU runs them serially; this is a process-level
+parallel workload, not a linear CPU benchmark. The 2-CPU single-thread loop
+takes 1777 ms, i.e. SMP boots and worker transport have a cost. These numbers
+are workload- and host-specific; both harnesses verify computed results and
+fail otherwise.
 
 ## Implemented
 
@@ -81,8 +85,8 @@ result and fails otherwise.
   capture/microphone and multi-stream mixing are not supported. The display
   path is a 2D framebuffer, not WebGPU or virgl yet.
 - SMP is verified with 2 CPUs and the release SMP kernel; more CPUs are
-  untested, and parallel speedup has not yet been benchmarked. SMP adds boot
-  time and worker transport overhead.
+  untested. The measured parallel speedup is 1.35× (68% of ideal) on two
+  shell loops; SMP adds boot time and worker transport overhead.
 - Snapshots are same-session only, are not surfaced in the UI, and cannot be
   combined with the persistent disk yet (disk identity must match).
 - Boot time measured only in Chromium. Firefox could not be launched on this
@@ -111,7 +115,9 @@ result and fails otherwise.
 ## Branches and worktrees
 
 - `main`: integration branch, this state.
-- No feature worktrees active at the time of writing.
+- `feat/v64-backend` at `../webmachine-x86`: active x86 Stage-1 spike
+  (v64 boot, serial console, measured gate). Isolated from `main`; integrate
+  only after its evidence is reviewed.
 
 ## Blockers
 

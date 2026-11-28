@@ -11,7 +11,10 @@ locally in a web page, with no remote execution, cloud gaming or native helper.
 This repository is pre-alpha. The first milestone is real and verified: a
 Linux 7.3 kernel and an Alpine 3.24 userspace boot in Chromium in about one
 second, entirely on the client, with a terminal, programmatic process control,
-and a persistent disk that survives reloads.
+a persistent disk that survives reloads, Web Audio, opt-in networking and a
+real 60 fps guest game on the framebuffer.
+
+![Glimmer Meadow, a real aarch64 game, running on the guest framebuffer in WebMachine](docs/media/glimmer.png)
 
 ## Try it
 
@@ -81,6 +84,7 @@ Read [ARCHITECTURE.md](ARCHITECTURE.md), [ROADMAP.md](ROADMAP.md) and
 pnpm test           # SDK integration: boot, exec, console (Node)
 pnpm test:browser   # Playwright: Chromium boot, Alpine, persistence
 pnpm bench          # fresh-page boot and CPU benchmark
+pnpm bench:smp      # parallel speedup on one vs two guest CPUs
 ```
 
 ## Provenance and licenses

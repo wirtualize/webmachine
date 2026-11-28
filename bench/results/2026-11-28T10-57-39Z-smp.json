@@ -1,0 +1,56 @@
+{
+	"timestamp": "2026-11-28T10:57:39.030Z",
+	"git": {
+		"commit": "322d76fb876fc5cc949926494f299455614dc9c0",
+		"branch": "main",
+		"dirty": true
+	},
+	"environment": {
+		"browser": "159.0.8154.6",
+		"platform": "linux",
+		"arch": "x64",
+		"node": "v24.22.2"
+	},
+	"config": {
+		"runs": 3,
+		"loop": 20000,
+		"workPerRun": 2,
+		"distro": "alpine"
+	},
+	"measurements": {
+		"one": [
+			{
+				"bootMs": 180,
+				"serialMs": 3021.9234960000003
+			},
+			{
+				"bootMs": 165.97500002384186,
+				"serialMs": 3224.0082779999993
+			},
+			{
+				"bootMs": 163.5900000333786,
+				"serialMs": 3063.90949
+			}
+		],
+		"two": [
+			{
+				"bootMs": 216.99000000953674,
+				"parallelMs": 2475.8298609999993
+			},
+			{
+				"bootMs": 246.9099999666214,
+				"parallelMs": 2263.4223570000013
+			},
+			{
+				"bootMs": 178.78500002622604,
+				"parallelMs": 1884.9902970000003
+			}
+		]
+	},
+	"summary": {
+		"oneCpuSerialMs": 3063.90949,
+		"twoCpuParallelMs": 2263.4223570000013,
+		"speedup": 1.3536622895520858,
+		"efficiency": 0.6768311447760429
+	}
+}

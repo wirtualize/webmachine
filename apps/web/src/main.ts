@@ -228,7 +228,9 @@ function showError(error: unknown): void {
 async function resolveDistro(): Promise<string | undefined> {
 	const requested = params.get("distro");
 	if (requested === "none") return undefined;
-	if (requested) return requested.startsWith("/") || requested.includes("://") ? requested : `/distros/${requested}.erofs`;
+	if (requested && requested !== "auto") {
+		return requested.startsWith("/") || requested.includes("://") ? requested : `/distros/${requested}.erofs`;
+	}
 
 	const candidate = "/distros/alpine.erofs";
 	try {
