@@ -20,6 +20,7 @@ the tests cover.
 | Persistent disk across full reload | Playwright “persists guest files across a page reload” |
 | Framebuffer + evdev input, real 60 fps guest game | Playwright “runs a graphical guest program on the framebuffer” |
 | WebGPU framebuffer presentation (`?webgpu=1`) | Playwright “presents the guest framebuffer and matches the 2D reference byte for byte” (`maxChannelDiff` 0, offscreen readback) |
+| Guest OpenGL on virglrenderer/WebGL2 (`gl: true`, `?gl=1`) | Optional gate `pnpm test:gl`: Debian 13.7 + Mesa 25.0.7, `eglinfo` renderer `virgl (ANGLE …)`, GLES 3.0, and a 64×64 draw whose 4096 read-back pixels are non-blank (`docs/guest-gl.md`) |
 | 2D fallback: no `navigator.gpu`, no adapter, runtime device loss | Playwright WebGPU display tests (3 fallback cases, canvas non-blank) |
 | Low-copy `machine.frameView()` | Node test “frameView lends the guest framebuffer without a copy” |
 | Kernel in a Web Worker on a cross-origin isolated page | Playwright “runs the kernel in a worker…” |
@@ -67,6 +68,21 @@ fresh pages (`tests/bench/boot.mjs`, 20 000-iteration shell loop):
 | v64 demo page `/v64.html`: boot → running | 70.7 s SDK / 71.0 s page (latest gate; 77.6–89.2 s earlier) | — |
 | v64 demo page: `exec(uname -m)` / arithmetic / UI serial form | 0.54 s / 0.13 s / 0.13 s | — |
 | v64 demo page: ISO Range stream | 656 `206`, 0 `200`, 51.6 MiB | — |
+
+Guest OpenGL (Debian 13.7, Mesa 25.0.7, Chromium 159 + SwiftShader WebGL2,
+fresh page, `pnpm test:gl`, 2026-11-28):
+
+| Stage | Time |
+| --- | ---: |
+| Page load → machine `running` (512 MiB Debian) | 0.90 s |
+| `apt-get update` + install `mesa-utils libegl-mesa0 libgles2` | 73.1 s (72–76 s) |
+| `eglinfo -B -p surfaceless` | 0.51 s |
+| Renderer load (virgl.wasm + WebGL2 context) | 0.07–0.16 s |
+| Whole optional gate | 1.3 min |
+
+Renderer: guest `virgl (ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device
+(Sub...); host `virglrenderer (wasm) on WebGL 2.0 (OpenGL ES 3.0 Chromium)`.
+No throughput claim: the page's WebGL2 is software here.
 
 Display presentation, `glimmer` at 640×480, 600 frames per path, Chromium 159
 with SwiftShader (`pnpm bench:display`, six runs on 2026-11-28). Median is CPU

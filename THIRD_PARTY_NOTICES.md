@@ -16,8 +16,9 @@ for the upstream license texts shipped with each package.
   - Unkernel's kernel-side devices, drivers and build glue
 - Guest GL (`virgl.mjs`, `virgl.wasm`): GPL-2.0-or-later module wrapping
   virglrenderer (MIT, Mesa-derived), Emscripten runtime (MIT), musl (MIT) and
-  compiler-rt (Apache-2.0 WITH LLVM-exception). Not currently loaded by
-  WebMachine.
+  compiler-rt (Apache-2.0 WITH LLVM-exception). Loaded only when the SDK is
+  asked for guest GL (`gl: true`), and on the guest's first GL use or an
+  explicit `load()`. WebMachine wires it; it does not modify it.
 - Source for the exact binaries: https://github.com/pithings/unkernel at tag
   `v0.2.0-261127-3b71fa5`, including `kernel/patches/linux`,
   `guest/base/pins.sh` and `THIRD-PARTY.md` in the npm package.
@@ -36,7 +37,13 @@ downloads it from the Unkernel release, verifies its SHA-256 against
 `apps/web/public/distros/`. Alpine Linux is licensed under the terms of its
 constituent packages (predominantly MIT, BSD, GPL, LGPL and Apache-2.0); see
 https://alpinelinux.org/ and the image's package database. Debian images, if
-fetched, carry Debian's respective licenses.
+fetched, carry Debian's respective licenses. The guest-GL evidence uses
+Unkernel's `debian.erofs` (Debian 13.7, downloaded the same way, SHA-256
+verified) and installs Debian's Mesa packages at runtime; neither is
+committed.
+
+`tests/guest-gl/glframe.c` is WebMachine code (MIT). It is compiled into an
+aarch64 probe with zig or `aarch64-linux-gnu-gcc`; the binary is not committed.
 
 ## Runtime and development dependencies
 

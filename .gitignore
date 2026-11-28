@@ -7,6 +7,7 @@ apps/web/public/distros/*.erofs
 apps/web/public/distros/*.img
 apps/web/public/kernels/*.wasm
 apps/web/public/v64/
+tests/guest-gl/glframe
 bench/results/*.local.json
 test-results/
 playwright-report/
