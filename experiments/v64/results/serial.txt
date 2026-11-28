@@ -27,10 +27,11 @@ flags		: fpu de pse tsc msr pae mce cx8 sep mtrr pge mca cmov clflush mmx fxsr s
 V64_ARITH=42
 882ab8a379aa54b83096ee4bea5b2bf1408f3aec00b651037bd9c1c722d2e043  -
 V64_PROOF_END
-localhost:~# [6n{ time sh -c 'i=0; while [ $i -lt 20000 ]; do i=$((i+1)); done'; ec
+{ time sh -c 'i=0; while [ $i -lt 20000 ]; do i=$((i+1)); done'; echo V64_LOOP_DONE; } 2>&1 | tee /dev/tty1
+localhost:~# { time sh -c 'i=0; while [ $i -lt 20000 ]; do i=$((i+1)); done'; ec
 ho V64_LOOP_DONE; } 2>&1 | tee /dev/tty1
-real	0m 1.73s
-user	0m 1.62s
+real	0m 1.71s
+user	0m 1.59s
 sys	0m 0.00s
 V64_LOOP_DONE
 localhost:~# [6necho V64_SHELL_ALIVE
