@@ -2,7 +2,8 @@
 /**
  * Reproducible browser benchmark for WebMachine.
  *
- *   node tests/bench/boot.mjs [--runs 3] [--mem 256] [--jit 1] [--distro auto|none|URL]
+ *   node tests/bench/boot.mjs [--runs 3] [--mem 256] [--jit 1] [--cpus 1]
+ *                              [--distro auto|none|URL] [--url http://host:port]
  *
  * Measures, per fresh page: page -> running latency, SDK boot latency, wasm
  * compile time, guest RAM, and a deterministic shell loop (a real workload,
@@ -28,8 +29,9 @@ const mem = Number(option("mem", 256));
 const jit = option("jit", "1") !== "0";
 const cpus = Number(option("cpus", 1));
 const requestedDistro = option("distro", "auto");
+const externalUrl = option("url", "");
 const port = 4174;
-const baseURL = `http://127.0.0.1:${port}`;
+const baseURL = externalUrl || `http://127.0.0.1:${port}`;
 const alpinePath = join(root, "apps/web/public/distros/alpine.erofs");
 
 const distro =
@@ -63,11 +65,13 @@ async function waitForServer(url, timeoutMs = 60_000) {
 	throw new Error(`dev server did not start at ${url}`);
 }
 
-const server = spawn(
-	"pnpm",
-	["--filter", "@wirtualize/webmachine-web", "dev", "--host", "127.0.0.1", "--port", String(port), "--strictPort"],
-	{ cwd: root, stdio: "ignore", detached: true },
-);
+const server = externalUrl
+	? undefined
+	: spawn(
+			"pnpm",
+			["--filter", "@wirtualize/webmachine-web", "dev", "--host", "127.0.0.1", "--port", String(port), "--strictPort"],
+			{ cwd: root, stdio: "ignore", detached: true },
+		);
 
 let browser;
 const results = [];
@@ -127,10 +131,12 @@ try {
 	}
 } finally {
 	await browser?.close().catch(() => undefined);
-	try {
-		process.kill(-server.pid, "SIGTERM");
-	} catch {
-		// already gone
+	if (server) {
+		try {
+			process.kill(-server.pid, "SIGTERM");
+		} catch {
+			// already gone
+		}
 	}
 }
 

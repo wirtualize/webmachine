@@ -39,7 +39,8 @@ fresh pages (`tests/bench/boot.mjs`, 20 000-iteration shell loop):
 | Metric | JIT | Interpreter |
 | --- | --- | --- |
 | SDK boot (createKernel → running) | 129.9 ms | 130.3 ms |
-| Page load → running | 422 ms | 425 ms |
+| Page load → running (dev server) | 422 ms | 425 ms |
+| Page load → running (production preview) | 327 ms | — |
 | 20 000 shell loop iterations | 1612 ms | 2398 ms |
 | Throughput | 12 405 iter/s | 8 341 iter/s |
 | SMP 2-CPU boot (SMP kernel, worker) | 155 ms | — |

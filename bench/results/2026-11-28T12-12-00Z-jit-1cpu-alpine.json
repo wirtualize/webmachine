@@ -1,0 +1,243 @@
+{
+	"timestamp": "2026-11-28T12:12:00.277Z",
+	"git": {
+		"commit": "81c1d334209dcbdeb7ac1e2d3577a3597afe91a7",
+		"branch": "main",
+		"dirty": true
+	},
+	"environment": {
+		"browser": "159.0.8154.6",
+		"platform": "linux",
+		"arch": "x64",
+		"node": "v24.22.2"
+	},
+	"config": {
+		"runs": 3,
+		"memoryMiB": 256,
+		"jit": true,
+		"cpus": 1,
+		"distro": "/distros/alpine.erofs",
+		"loop": 20000
+	},
+	"results": [
+		{
+			"run": 1,
+			"wallToRunningMs": 341,
+			"bootMs": 175.11500000953674,
+			"navigationToRunningMs": 2255.0400000214577,
+			"execMs": 1881.8300000429153,
+			"result": "20000",
+			"exitCode": 0,
+			"memoryMiB": 256,
+			"stats": {
+				"switches": 705,
+				"idles": 9,
+				"yields": 86,
+				"uptimeMs": 1993.6650000214577,
+				"cpus": 1,
+				"compileMs": 107.6700000166893,
+				"block": {
+					"reads": 22,
+					"writes": 0,
+					"flushes": 0,
+					"discards": 0,
+					"async": 0,
+					"bytesRead": 999424,
+					"bytesWritten": 0
+				},
+				"jit": {
+					"enabled": true,
+					"requested": true,
+					"compiled": 103,
+					"live": 80,
+					"maxLive": 80,
+					"freed": 23,
+					"failed": 0,
+					"compileMs": 79.23499977588654,
+					"maxCompileMs": 3.619999945163727,
+					"bytes": 749999,
+					"collected": 0,
+					"retained": 23,
+					"maxRetained": 23,
+					"gcNudges": 0,
+					"refused": 0
+				},
+				"display": {
+					"attaches": 0,
+					"detaches": 0
+				},
+				"evdev": {
+					"delivered": 0,
+					"dropped": 0
+				},
+				"sound": {
+					"opens": 0,
+					"starts": 0,
+					"stops": 0,
+					"chunks": 0,
+					"frames": 0,
+					"maxLagMs": 0
+				},
+				"vsock": {
+					"open": 0,
+					"accepted": 0,
+					"connected": 1,
+					"refused": 2,
+					"resets": 0,
+					"bytesIn": 35,
+					"bytesOut": 94,
+					"violations": 0
+				}
+			},
+			"loop": 20000
+		},
+		{
+			"run": 2,
+			"wallToRunningMs": 327,
+			"bootMs": 149.78500002622604,
+			"navigationToRunningMs": 2548.400000035763,
+			"execMs": 2182.3349999785423,
+			"result": "20000",
+			"exitCode": 0,
+			"memoryMiB": 256,
+			"stats": {
+				"switches": 728,
+				"idles": 1,
+				"yields": 100,
+				"uptimeMs": 2309.3849999904633,
+				"cpus": 1,
+				"compileMs": 84.7849999666214,
+				"block": {
+					"reads": 22,
+					"writes": 0,
+					"flushes": 0,
+					"discards": 0,
+					"async": 0,
+					"bytesRead": 999424,
+					"bytesWritten": 0
+				},
+				"jit": {
+					"enabled": true,
+					"requested": true,
+					"compiled": 102,
+					"live": 80,
+					"maxLive": 80,
+					"freed": 22,
+					"failed": 0,
+					"compileMs": 101.40000009536743,
+					"maxCompileMs": 5.215000033378601,
+					"bytes": 760565,
+					"collected": 0,
+					"retained": 22,
+					"maxRetained": 22,
+					"gcNudges": 0,
+					"refused": 0
+				},
+				"display": {
+					"attaches": 0,
+					"detaches": 0
+				},
+				"evdev": {
+					"delivered": 0,
+					"dropped": 0
+				},
+				"sound": {
+					"opens": 0,
+					"starts": 0,
+					"stops": 0,
+					"chunks": 0,
+					"frames": 0,
+					"maxLagMs": 0
+				},
+				"vsock": {
+					"open": 0,
+					"accepted": 0,
+					"connected": 1,
+					"refused": 2,
+					"resets": 0,
+					"bytesIn": 35,
+					"bytesOut": 94,
+					"violations": 0
+				}
+			},
+			"loop": 20000
+		},
+		{
+			"run": 3,
+			"wallToRunningMs": 401,
+			"bootMs": 213.87999999523163,
+			"navigationToRunningMs": 2289.1050000190735,
+			"execMs": 1841.9550000429153,
+			"result": "20000",
+			"exitCode": 0,
+			"memoryMiB": 256,
+			"stats": {
+				"switches": 707,
+				"idles": 1,
+				"yields": 86,
+				"uptimeMs": 1981.1499999761581,
+				"cpus": 1,
+				"compileMs": 133.34500002861023,
+				"block": {
+					"reads": 22,
+					"writes": 0,
+					"flushes": 0,
+					"discards": 0,
+					"async": 0,
+					"bytesRead": 999424,
+					"bytesWritten": 0
+				},
+				"jit": {
+					"enabled": true,
+					"requested": true,
+					"compiled": 104,
+					"live": 79,
+					"maxLive": 79,
+					"freed": 25,
+					"failed": 0,
+					"compileMs": 74.3250002861023,
+					"maxCompileMs": 3.200000047683716,
+					"bytes": 801059,
+					"collected": 0,
+					"retained": 25,
+					"maxRetained": 25,
+					"gcNudges": 0,
+					"refused": 0
+				},
+				"display": {
+					"attaches": 0,
+					"detaches": 0
+				},
+				"evdev": {
+					"delivered": 0,
+					"dropped": 0
+				},
+				"sound": {
+					"opens": 0,
+					"starts": 0,
+					"stops": 0,
+					"chunks": 0,
+					"frames": 0,
+					"maxLagMs": 0
+				},
+				"vsock": {
+					"open": 0,
+					"accepted": 0,
+					"connected": 1,
+					"refused": 2,
+					"resets": 0,
+					"bytesIn": 35,
+					"bytesOut": 94,
+					"violations": 0
+				}
+			},
+			"loop": 20000
+		}
+	],
+	"summary": {
+		"medianBootMs": 175.11500000953674,
+		"medianWallToRunningMs": 341,
+		"medianExecMs": 1881.8300000429153,
+		"iterationsPerSecond": 10628
+	}
+}
