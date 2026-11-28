@@ -29,12 +29,6 @@ jobs:
         run: pnpm build
       - name: Fetch Debian image
         run: pnpm setup:debian
-      - name: Cache Hangover tarball and guest disk
-        uses: actions/cache@v5
-        with:
-          path: |
-            experiments/fex/.cache
-          key: fex-hangover-11.16-${{ runner.os }}
       - name: Hangover ARM64EC/FEX gate
         run: pnpm test:fex --fresh --disk 8
       - name: Upload evidence
