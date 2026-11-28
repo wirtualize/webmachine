@@ -47,6 +47,7 @@ pnpm typecheck
 pnpm test           # Node integration tests (real Linux boot)
 pnpm test:browser   # Playwright (requires Chromium; WM_TEST_PORT/WM_WISP_PORT isolate runs)
 pnpm setup          # fetch Alpine image (optional, 4 MB, gitignored)
+pnpm setup:debian   # fetch Debian image for guest GL / Wine experiments
 pnpm setup:smp      # fetch the SMP kernel
 pnpm setup:v64      # build pinned v64 + verified Alpine x86_64 ISO
 pnpm setup:v64-demo # stage assets into apps/web/public/v64 (gitignored)
