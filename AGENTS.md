@@ -24,6 +24,7 @@ Non-negotiables:
 apps/web                 browser demo (Vite + xterm + WebGPU presenter)
 packages/core            @wirtualize/webmachine SDK and Unkernel adapter
 packages/v64             experimental @wirtualize/webmachine-v64 x86-64 SDK
+packages/runtime         unified lifecycle over Unkernel and v64
 packages/cli             `wm` CLI
 experiments/v64          pinned v64 boot spike (assets are gitignored)
 tests/browser            Playwright end-to-end tests (Chromium + WebGPU)

@@ -207,6 +207,8 @@ guest kernel, not VGA text readback without OCR.
   persists root files in IndexedDB across reloads.
 - Concurrent machines: two independent worker-backed machines boot and execute
   programs in parallel in one page; the demo still presents one at a time.
+- Unified runtime package: `bootMachine({backend})` normalizes console, exec and
+  stop over Unkernel and v64 while preserving each backend's capabilities.
 - Experimental `@wirtualize/webmachine-v64`: full-system x86-64 boot, serial
   console/replay, honest serial-shell `exec`, stats, VGA PNG/frame access,
   harness/server reuse and a Playwright proof. Not in `packages/core` yet.
@@ -272,14 +274,13 @@ guest kernel, not VGA text readback without OCR.
   Headed compositor and hardware-GPU validation remain.
 - Next implementation (in priority order):
   1. Move the v64 adapter behind the shared `Machine` contract without
-     weakening Unkernel; add an image manifest/checksum policy and a second
-     non-Alpine image test. See ADR-0002.
-  2. Browser x86-64 demo page (active workstream) and its Playwright gate.
-  3. Streaming/compressed snapshots; worker/custom-kernel persistent-disk
-     snapshots remain unsupported (persistent-disk snapshots are done inline).
-  4. `.wmi` signatures and browser-side image loading.
-  5. Headed/hardware WebGPU validation, damage tracking, 720p+ presentation.
-  6. Firefox/Safari validation and v64 SDK coverage in scheduled CI.
+     weakening Unkernel; add a second non-Alpine image test. See ADR-0002.
+  2. Wire guest OpenGL through Unkernel virgl→WebGL2 (Debian image experiment)
+     before claiming virgl capability.
+  3. `.wmi` signatures and browser-side container loading.
+  4. Headed/hardware WebGPU validation, damage tracking, 720p+ presentation.
+  5. Streaming/compressed snapshots; worker/SMP and custom-kernel disks.
+  6. Firefox/Safari validation and broader v64 image coverage.
 
 ## Branches and worktrees
 

@@ -236,6 +236,22 @@ importers:
         specifier: ^5.9.3
         version: 5.9.3
 
+  packages/runtime:
+    dependencies:
+      '@wirtualize/webmachine':
+        specifier: workspace:*
+        version: link:../core
+      '@wirtualize/webmachine-v64':
+        specifier: workspace:*
+        version: link:../v64
+    devDependencies:
+      '@types/node':
+        specifier: ^24.10.1
+        version: 24.19.4
+      typescript:
+        specifier: ^5.9.3
+        version: 5.9.3
+
   packages/v64:
     devDependencies:
       '@types/node':

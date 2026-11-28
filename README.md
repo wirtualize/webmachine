@@ -64,6 +64,18 @@ await machine.shutdown();
 The same SDK runs in Node 24+ and browsers with JSPI (Chrome/Edge 137+,
 Firefox 153+, Safari 27+).
 
+`@wirtualize/webmachine-runtime` offers one lifecycle contract over both real
+backends:
+
+```ts
+import { bootMachine } from "@wirtualize/webmachine-runtime";
+
+const machine = await bootMachine({ backend: "unkernel", spec: { memoryMiB: 256 } });
+// or, in a browser with the v64 assets staged: { backend: "v64", spec: { iso: "cached" } }
+const { stdout } = await machine.exec("uname", ["-m"]);
+await machine.stop();
+```
+
 An experimental full-system x86-64 backend lives in
 `packages/v64` (`@wirtualize/webmachine-v64`). It boots a real Alpine x86_64
 live ISO through v64 and exposes lifecycle, serial console/`exec`, stats and VGA
