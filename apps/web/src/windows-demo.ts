@@ -15,6 +15,7 @@ const machine = new V64Machine({
 		name: params.get("diskname") ?? "win10-hda",
 	},
 	acpi: true,
+	machineType: params.get("machine") === "q35" ? "q35" : "i440fx",
 	waitForLogin: false,
 	autoLogin: false,
 	cmdline: "",

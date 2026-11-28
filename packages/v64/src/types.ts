@@ -74,6 +74,11 @@ export interface V64BootSpec {
 	/** Enable ACPI (required by Windows and by more than one CPU). Default false. */
 	acpi?: boolean;
 	/**
+	 * PC machine type: "i440fx" (default, IDE) or "q35" (ICH9 AHCI, PCIe).
+	 * Windows 8.1+ installs on q35/AHCI; ACPI is required with q35.
+	 */
+	machineType?: "i440fx" | "q35";
+	/**
 	 * ISO source. Default `"cached"`, which reads `/meta.json` written by
 	 * `pnpm setup:v64` and uses `/image/alpine.iso` from the experiment server.
 	 */

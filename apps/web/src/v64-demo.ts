@@ -385,11 +385,12 @@ function startBoot(): void {
 			const diskBackend = params.get("backend") === "idb" ? "idb" : "memory";
 			const diskName = params.get("diskname") ?? "v64-hda";
 			const acpi = params.get("acpi") === "1";
+			const machineType = params.get("machine") === "q35" ? "q35" : "i440fx";
 			const created = new V64Machine({
 				// Pinned local artifacts staged by `pnpm setup:v64-demo`.
-				// `?disk=<MiB>` attaches a non-persistent in-memory IDE disk
-				// (hda); the emulator supports disks but the SDK does not
-				// persist them yet.
+				// `?disk=<MiB>` attaches an IDE disk (hda): `backend=idb`
+				// selects the persistent IndexedDB write-back disk, otherwise
+				// it is a non-persistent in-memory buffer.
 				iso: {
 					url: current.iso.url,
 					size: current.iso.size,
@@ -397,7 +398,8 @@ function startBoot(): void {
 					name: current.iso.name,
 				},
 				memoryMiB: 512,
-				...(acpi ? { acpi: true } : {}),
+				...(acpi || machineType === "q35" ? { acpi: true } : {}),
+				...(machineType === "q35" ? { machineType } : {}),
 				...(Number.isFinite(diskMiB) && diskMiB > 0
 					? { disk: { sizeMiB: diskMiB, backend: diskBackend, name: diskName } }
 					: {}),

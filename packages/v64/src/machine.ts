@@ -66,6 +66,7 @@ interface NormalizedSpec {
 	memoryMiB: number;
 	cpus: number;
 	acpi: boolean;
+	machineType: "i440fx" | "q35";
 	iso: V64IsoSpec;
 	display: { width: number; height: number };
 	screenContainer: HTMLElement | null;
@@ -142,6 +143,13 @@ function normalizeSpec(spec: V64BootSpec): NormalizedSpec {
 		throw new V64UnsupportedError("the v64 SDK MVP supports exactly one guest CPU (cpus: 1); 2+ cores stall the ISO boot path");
 	}
 	const acpi = Boolean(spec.acpi);
+	const machineType = spec.machineType ?? "i440fx";
+	if (machineType !== "i440fx" && machineType !== "q35") {
+		throw new RangeError('machineType must be "i440fx" or "q35"');
+	}
+	if (machineType === "q35" && !acpi) {
+		throw new RangeError("machineType q35 requires ACPI (acpi: true)");
+	}
 
 	const display = spec.display ?? DEFAULT_DISPLAY;
 	const width = positiveInteger(display.width, "display.width");
@@ -151,6 +159,7 @@ function normalizeSpec(spec: V64BootSpec): NormalizedSpec {
 		memoryMiB,
 		cpus: 1,
 		acpi,
+		machineType,
 		iso: spec.iso ?? "cached",
 		display: { width, height },
 		screenContainer: spec.screenContainer ?? null,
@@ -351,6 +360,7 @@ export class V64Machine {
 				memory_size: this.spec.memoryMiB * 1024 * 1024,
 				vram_size: VRAM_BYTES,
 				cpu_type: "x86_64",
+				machine_type: this.spec.machineType,
 				cpu_cores: 1,
 				...(this.spec.acpi ? { acpi: true } : {}),
 				// The release bundle lazily fetches device plugins. This MVP

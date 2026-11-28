@@ -31,11 +31,15 @@ Measured on this host:
 | `running` → language screen | roughly 3–5 minutes on this host (repeated manual runs) |
 | Canvas data URL at the language screen | ~54,000 chars (PNG ~41 KB) |
 
-ACPI is requested by the lab page (`acpi: true`) and shown in the header as
-`1 CPU · ACPI · idb-disk`, but `machine.capabilities` has no ACPI field, so
-the automated gate cannot assert it from capabilities. The SDK also still
-labels the display `text-vga`; Windows Setup is drawing a graphics-mode frame
-through the same canvas.
+ACPI is requested by the lab page (`acpi: true`); `machine.capabilities`
+exposes `acpi: true` and the gate asserts it. The SDK still labels the display
+`text-vga`; Windows Setup is drawing a graphics-mode frame through the same
+canvas.
+
+q35/AHCI is now selectable (`?machine=q35`): Alpine on q35 sees `/dev/sda`
+through `ata4/ata6` SATA, so the disk attaches. Windows Setup on i440fx IDE
+(and in one q35 run) showed an empty disk list with a "media driver … is
+missing" dialog; that is an open question, not a solved claim.
 
 The gate's canvas evidence is written to
 `test-results/.../windows-setup.png` (Playwright output, gitignored). The
