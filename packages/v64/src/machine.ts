@@ -8,6 +8,7 @@
  * fabricate command results.
  */
 
+import { IdbDisk } from "./idb-disk.js";
 import { V64Error, V64StateError, V64TimeoutError, V64UnsupportedError } from "./errors.js";
 import { buildExecCommand, createMarkerToken, parseExecOutput, type ParsedExecOutput } from "./exec.js";
 import { ReplayBuffer } from "./serial.js";
@@ -71,13 +72,14 @@ interface NormalizedSpec {
 	artifacts: Required<V64ArtifactUrls>;
 	cmdline: string;
 	autoLogin: boolean;
+	waitForLogin: boolean;
 	loginUser: string;
 	loginPrompt: string;
 	shellPrompt: string;
 	bootTimeoutMs: number;
 	shellTimeoutMs: number;
 	commandTimeoutMs: number;
-	disk?: { sizeMiB: number };
+	disk?: { sizeMiB: number; backend: "memory" | "idb"; name: string };
 	onProgress?: (progress: V64BootProgress) => void;
 }
 
@@ -160,6 +162,7 @@ function normalizeSpec(spec: V64BootSpec): NormalizedSpec {
 		},
 		cmdline: spec.cmdline ?? DEFAULT_CMDLINE,
 		autoLogin: spec.autoLogin ?? true,
+		waitForLogin: spec.waitForLogin ?? true,
 		loginUser: spec.loginUser ?? "root",
 		loginPrompt: spec.loginPrompt ?? DEFAULT_LOGIN_PROMPT,
 		shellPrompt: spec.shellPrompt ?? DEFAULT_SHELL_PROMPT,
@@ -167,15 +170,18 @@ function normalizeSpec(spec: V64BootSpec): NormalizedSpec {
 		shellTimeoutMs: timeoutValue(spec.shellTimeoutMs, DEFAULT_SHELL_TIMEOUT_MS, "shellTimeoutMs"),
 		commandTimeoutMs: timeoutValue(spec.commandTimeoutMs, DEFAULT_COMMAND_TIMEOUT_MS, "commandTimeoutMs"),
 		disk: spec.disk
-			? {
-					sizeMiB: (() => {
-						const sizeMiB = spec.disk?.sizeMiB ?? 64;
-						if (!Number.isSafeInteger(sizeMiB) || sizeMiB < 1 || sizeMiB > 4096) {
-							throw new RangeError("disk.sizeMiB must be an integer between 1 and 4096");
-						}
-						return sizeMiB;
-					})(),
-				}
+			? (() => {
+					const backend = spec.disk?.backend ?? "memory";
+					if (backend !== "memory" && backend !== "idb") {
+						throw new RangeError("disk.backend must be \"memory\" or \"idb\"");
+					}
+					const maxMiB = backend === "idb" ? 65536 : 4096;
+					const sizeMiB = spec.disk?.sizeMiB ?? 64;
+					if (!Number.isSafeInteger(sizeMiB) || sizeMiB < 1 || sizeMiB > maxMiB) {
+						throw new RangeError(`disk.sizeMiB must be an integer between 1 and ${maxMiB} for the ${backend} backend`);
+					}
+					return { sizeMiB, backend, name: spec.disk?.name ?? "v64-hda" };
+				})()
 			: undefined,
 		onProgress: spec.onProgress,
 	};
@@ -190,7 +196,10 @@ export class V64Machine {
 			smp: false,
 			cpus: 1,
 			display: Object.freeze(["text-vga"] as const),
-			persistence: Object.freeze(this.spec?.disk ? (["memory-disk"] as const) : ([] as const)),
+			persistence: Object.freeze(
+				this.spec?.disk ? ([this.spec.disk.backend === "idb" ? "idb-disk" : "memory-disk"] as const) : ([] as const),
+			),
+			acpi: Boolean(this.spec?.acpi),
 			network: Object.freeze([] as const),
 			audio: false,
 			snapshots: false,
@@ -330,7 +339,15 @@ export class V64Machine {
 				cdrom: { url: this.isoInfo.url, async: true, size: this.isoInfo.size },
 				// Optional in-memory IDE disk. v64 accepts an ArrayBuffer as a
 				// writable SyncBuffer (`{ buffer }`); it is not persisted across stops yet.
-				...(this.spec.disk ? { hda: { buffer: new ArrayBuffer(Math.max(1, this.spec.disk.sizeMiB ?? 64) * 1024 * 1024) }, boot_order: 0x123 } : {}),
+				...(this.spec.disk
+					? {
+							hda:
+								this.spec.disk.backend === "idb"
+									? new IdbDisk(this.spec.disk.sizeMiB * 1024 * 1024, this.spec.disk.name)
+									: { buffer: new ArrayBuffer(this.spec.disk.sizeMiB * 1024 * 1024) },
+							boot_order: 0x123,
+						}
+					: {}),
 				memory_size: this.spec.memoryMiB * 1024 * 1024,
 				vram_size: VRAM_BYTES,
 				cpu_type: "x86_64",
@@ -354,16 +371,18 @@ export class V64Machine {
 			await emulator.run();
 			this.startedAt ??= nowMs();
 
-			this.progress("login", "waiting for the serial login prompt");
-			await this.waitForSerial(this.spec.loginPrompt, this.spec.bootTimeoutMs, "login prompt");
-			this.loginAt = nowMs();
+			if (this.spec.waitForLogin) {
+				this.progress("login", "waiting for the serial login prompt");
+				await this.waitForSerial(this.spec.loginPrompt, this.spec.bootTimeoutMs, "login prompt");
+				this.loginAt = nowMs();
 
-			if (this.spec.autoLogin) {
-				this.progress("shell", `logging in as ${this.spec.loginUser}`);
-				this.write(`${this.spec.loginUser}\n`);
-				await this.waitForSerial(this.spec.shellPrompt, this.spec.shellTimeoutMs, "shell prompt");
-				this.shellAt = nowMs();
-				this.shellReady = true;
+				if (this.spec.autoLogin) {
+					this.progress("shell", `logging in as ${this.spec.loginUser}`);
+					this.write(`${this.spec.loginUser}\n`);
+					await this.waitForSerial(this.spec.shellPrompt, this.spec.shellTimeoutMs, "shell prompt");
+					this.shellAt = nowMs();
+					this.shellReady = true;
+				}
 			}
 
 			this.runningAt = nowMs();

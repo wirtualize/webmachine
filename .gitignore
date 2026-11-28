@@ -23,3 +23,6 @@ experiments/d3d9-virgl/.profile/
 
 # wine32-virgl persistent browser profile (Hangover install state)
 experiments/wine32-virgl/.profile/
+
+# staged Windows ISOs (symlinks to user-provided media)
+apps/web/public/*.iso

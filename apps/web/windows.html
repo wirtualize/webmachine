@@ -1,0 +1,32 @@
+<!doctype html>
+<html lang="en">
+	<head>
+		<meta charset="utf-8" />
+		<meta name="viewport" content="width=device-width, initial-scale=1" />
+		<title>WebMachine — Windows ISO lab</title>
+		<style>
+			body { margin: 0; background: #0b0d10; color: #d7dde5; font: 14px system-ui, sans-serif; }
+			header { padding: 16px 20px; border-bottom: 1px solid #1e242c; display: flex; gap: 16px; align-items: baseline; }
+			h1 { font-size: 15px; margin: 0; letter-spacing: .08em; text-transform: uppercase; }
+			#win-state { color: #7ee787; font: 12px ui-monospace, monospace; }
+			#win-stage { color: #8b949e; font: 12px ui-monospace, monospace; }
+			main { display: grid; grid-template-columns: minmax(0, 2fr) minmax(260px, 1fr); gap: 16px; padding: 16px; }
+			#screen_container { background: #000; min-height: 360px; }
+			#screen_container canvas { width: 100%; height: auto; image-rendering: pixelated; }
+			#win-serial { background: #05070a; border: 1px solid #1e242c; padding: 10px; height: 60vh; overflow: auto; white-space: pre-wrap; font: 12px ui-monospace, monospace; color: #9fb0c3; }
+		</style>
+	</head>
+	<body>
+		<header>
+			<h1>Windows ISO lab</h1>
+			<span id="win-state">booting</span>
+			<span id="win-stage"></span>
+		</header>
+		<main>
+			<div id="screen_container"></div>
+			<pre id="win-serial"></pre>
+		</main>
+		<script src="/v64/build/libv86.js"></script>
+		<script type="module" src="/src/windows-demo.ts"></script>
+	</body>
+</html>

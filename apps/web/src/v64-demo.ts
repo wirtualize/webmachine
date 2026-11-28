@@ -382,6 +382,8 @@ function startBoot(): void {
 
 			const params = new URLSearchParams(location.search);
 			const diskMiB = Number(params.get("disk") ?? 0);
+			const diskBackend = params.get("backend") === "idb" ? "idb" : "memory";
+			const diskName = params.get("diskname") ?? "v64-hda";
 			const acpi = params.get("acpi") === "1";
 			const created = new V64Machine({
 				// Pinned local artifacts staged by `pnpm setup:v64-demo`.
@@ -396,7 +398,9 @@ function startBoot(): void {
 				},
 				memoryMiB: 512,
 				...(acpi ? { acpi: true } : {}),
-				...(Number.isFinite(diskMiB) && diskMiB > 0 ? { disk: { sizeMiB: diskMiB } } : {}),
+				...(Number.isFinite(diskMiB) && diskMiB > 0
+					? { disk: { sizeMiB: diskMiB, backend: diskBackend, name: diskName } }
+					: {}),
 				display: { width: SCREEN_WIDTH, height: SCREEN_HEIGHT },
 				screenContainer,
 				artifacts: {

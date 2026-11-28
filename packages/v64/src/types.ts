@@ -82,16 +82,28 @@ export interface V64BootSpec {
 	/** Element that receives v64's canvas. One is created when omitted. */
 	screenContainer?: HTMLElement | null;
 	/**
-	 * Optional in-memory IDE disk (`hda`). The v64 emulator supports ATA/IDE
-	 * disks; this MVP exposes only a non-persistent ArrayBuffer so install
-	 * media and filesystems can be probed. Lost on stop; no IndexedDB yet.
+	 * Optional IDE disk (`hda`). `memory` (default) is a non-persistent
+	 * ArrayBuffer (1-4096 MiB); `idb` is a sparse IndexedDB write-back disk
+	 * that survives stops and reloads (1-65536 MiB), for real installs.
 	 */
-	disk?: { sizeMiB?: number };
+	disk?: {
+		sizeMiB?: number;
+		backend?: "memory" | "idb";
+		/** IndexedDB disk name; defaults to "v64-hda". */
+		name?: string;
+	};
 	artifacts?: V64ArtifactUrls;
 	/** Guest kernel command line. Defaults to the spike's serial console line. */
 	cmdline?: string;
 	/** Log in as `loginUser` over the serial console. Default true. */
 	autoLogin?: boolean;
+	/**
+	 * Wait for `loginPrompt`/`shellPrompt` before entering `running`. Default
+	 * true (Linux with a serial console). Set false for an ISO that has no
+	 * shell prompt (e.g. a Windows installer); `running` then starts with the
+	 * emulator, and callers read the serial/canvas directly.
+	 */
+	waitForLogin?: boolean;
 	/** Account used for the automatic serial login. Default `root`. */
 	loginUser?: string;
 	/** Substring that marks the login prompt. Default `localhost login:`. */
@@ -118,8 +130,10 @@ export interface V64Capabilities {
 	cpus: 1;
 	/** Text-mode VGA through v64's `bochs_vga` adapter. */
 	display: readonly ["text-vga"];
-	/** `memory-disk` when an in-memory `hda` is attached; no IndexedDB yet. */
+	/** `memory-disk` or `idb-disk` when an `hda` is attached. */
 	persistence: readonly string[];
+	/** ACPI tables are enabled (`acpi: true`), required by Windows. */
+	acpi: boolean;
 	/** No NIC is attached, so the guest has no network. */
 	network: readonly [];
 	audio: false;
