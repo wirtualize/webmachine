@@ -15,6 +15,7 @@ export type {
 	WmiManifest,
 } from "./image.js";
 export type { MachineEventMap, UnkernelMachineOptions } from "./machine.js";
+export type { FrameFormat, FrameView } from "./frame-view.js";
 export type {
 	BackendId,
 	BootOptions,
