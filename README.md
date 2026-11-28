@@ -40,8 +40,9 @@ distro with Mesa packages; the demo prefers the Debian image and installs
 and nothing from it is presented in the page canvas yet. Verified with
 `eglinfo` (renderer `virgl (...)`, GLES 3.0) and a drawn, non-blank 64×64
 readback; see [docs/guest-gl.md](docs/guest-gl.md). Separately, a real
-Direct3D 9 device and frame now pass under Hangover 11.16's wined3d on Mesa
-llvmpipe (not virgl), byte-checked; see [docs/d3d9.md](docs/d3d9.md).
+Direct3D 9 device and frame pass under Hangover 11.16's wined3d on Mesa
+llvmpipe and, in the browser Debian guest, over virgl/WebGL2 — both byte-checked
+with the same frame hash; see [docs/d3d9.md](docs/d3d9.md).
 
 `?webgpu=1` presents the guest framebuffer with WebGPU (`writeTexture` from the
 guest's native XRGB8888 bytes plus one full-screen draw) when an adapter is
@@ -220,13 +221,13 @@ Unkernel-style boot.
 | --- | --- |
 | aarch64 Linux (Alpine, base shell) | working; terminal, files, persistence, snapshots, Wisp networking, SMP, audio |
 | Framebuffer guest game | working (`glimmer`, 60 fps) |
-| WebGPU frame presentation | working, byte-exact; SwiftShader software only here |
+| WebGPU frame presentation | working, byte-exact; SwiftShader here, hardware Intel UHD 620 measured on `shard` |
 | Guest OpenGL | opt-in `gl: true`; virgl→WebGL2, GLES 3.0 readback; no page presentation |
 | x86-64 full-system | experimental v64 lab; text VGA, one CPU, 63–90 s boot |
 | Wine (aarch64) | measured: `ARM-42` in ~0.51 s; 64-bit-only prefixes |
 | Wine x86-64 | Hangover 11.16 ARM64EC/FEX: `X64-42` in **66 ms** median (Box64 fallback: 42 s); console fixtures only |
 | Wine 32-bit | Hangover WoW64/Box64: `X86-32` in **634 ms** median; 32-bit FEX blocked in 11.16 |
-| Direct3D 9 | one byte-checked clear+triangle frame under Hangover/wined3d on llvmpipe; not yet virgl |
+| Direct3D 9 | one byte-checked clear+triangle frame under Hangover/wined3d on llvmpipe and over guest virgl (3/3, same hash) |
 | Windows / Steam / DXVK / 3D games | not supported; Vulkan 1.3 and assets are blockers |
 
 Read [ARCHITECTURE.md](ARCHITECTURE.md), [ROADMAP.md](ROADMAP.md) and
