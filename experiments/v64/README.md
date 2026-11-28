@@ -100,9 +100,10 @@ full-system PC boot, not an Unkernel boot.
 
 ## Limits
 
-- No block device and text-mode VGA only. Windows cannot install or boot on
-  this backend yet, regardless of ISO; a writable disk and a graphics
-  framebuffer are prerequisites. (honest)
+- The harness wires a CD-ROM only. v64's v86 fork supports ATA/IDE disks and
+  bochs VGA graphics, but the SDK does not expose a writable disk or a
+  graphics-mode path, so Windows cannot install or boot yet regardless of
+  ISO; those SDK pieces are the prerequisites. (honest)
 
 - **Text-mode display only.** The Alpine virt ISO boots to a serial/VGA text
   console. The canvas proof covers the VGA text renderer; no X server, Wayland

@@ -182,13 +182,14 @@ separate proprietary/anti-cheat gate).
   `experiments/d3d9-virgl/README.md`, `docs/d3d9.md`. D3D11/DXVK only after a
   real Vulkan 1.3 capability check; the current guest exposes GL 2.1 / GLES
   3.0 class and a Vulkan 1.2-reporting subset.
-- [ ] v64 full-system Windows x64 + graphics gate. Blocked by the v64 device
-  model, not only media: the pinned v64 emulator exposes a CD-ROM, serial, PS/2
-  and **text-mode VGA only, with no block device and no graphics framebuffer**,
-  so an ISO alone cannot install or boot Windows. Needs (1) a writable disk
-  device (FileDisk/IndexedDB), (2) a linear framebuffer/VGA graphics mode,
-  (3) more than one CPU for a usable desktop, then a Windows evaluation ISO
-  (activation not required). tiny10/tiny11 are not a compatibility baseline.
+- [ ] v64 full-system Windows x64 + graphics gate. Blocked at the **SDK**
+  layer, not by the emulator or media: the pinned v86 fork already supports
+  ATA/IDE disks (`hda`/`hdb`) and bochs VGA graphics, but the v64 SDK/harness
+  wires only a CD-ROM, serial, PS/2 and reads a text-sized canvas. Needs
+  (1) a writable disk backend exposed as `hda` (in-memory buffer first, then
+  FileDisk/IndexedDB), (2) a graphics-mode presentation path, (3) more than
+  one CPU for a usable desktop, then a Windows evaluation ISO (activation not
+  required). tiny10/tiny11 are not a compatibility baseline.
 - [ ] DXVK/VKD3D-Proton only on a real Vulkan 1.3-class surface; currently
   blocked in browsers.
 - [ ] Compatibility matrix with reproducible test programs and licenses.
