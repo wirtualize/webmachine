@@ -49,6 +49,10 @@ const webgpuCanvas = $<HTMLCanvasElement>("#display-canvas-webgpu");
 const fpsEl = $<HTMLSpanElement>("#display-fps");
 const canvasContext = canvas.getContext("2d", { alpha: false });
 let webgpuRequested = params.get("webgpu") === "1" || params.get("webgpu") === "auto";
+/** Guest OpenGL via virglrenderer on this page's WebGL2. Off unless asked. */
+const glRequested = params.get("gl") === "1";
+/** A virtio-gpu device (3D only together with `gl`). Off unless asked. */
+const gpuRequested = params.get("gpu") === "1";
 const audio = createAudioOut({ holdSeconds: 10 });
 /** Host-side folder mounted at /mnt/work in the guest over 9p. */
 const workFs = new MemoryFs();
@@ -864,25 +868,42 @@ function showError(error: unknown): void {
 	console.error("[webmachine]", error);
 }
 
+async function imageAvailable(candidate: string): Promise<boolean> {
+	try {
+		const response = await fetch(candidate, { method: "HEAD" });
+		if (!response.ok) return false;
+		const type = response.headers.get("content-type") ?? "";
+		const length = Number(response.headers.get("content-length") ?? "0");
+		if (type.includes("text/html")) return false;
+		if (length > 0 && length < 1_000_000) return false;
+		return true;
+	} catch {
+		return false;
+	}
+}
+
 async function resolveDistro(): Promise<string | undefined> {
 	const requested = params.get("distro");
 	if (requested === "none") return undefined;
 	if (requested && requested !== "auto") {
-		return requested.startsWith("/") || requested.includes("://") ? requested : `/distros/${requested}.erofs`;
+		const url = requested.startsWith("/") || requested.includes("://") ? requested : `/distros/${requested}.erofs`;
+		if (glRequested && !(await imageAvailable(url))) {
+			toast(`guest GL needs a distro image with Mesa (${url} is missing); run \`node scripts/fetch-distro.mjs ${requested}\``);
+		}
+		return url;
+	}
+
+	// Guest GL needs Mesa's virpipe driver; Unkernel's Debian image has the
+	// package set (`mesa-utils libegl-mesa0 libgles2`). Do not silently boot
+	// Alpine and then pretend GL could work.
+	if (glRequested) {
+		const debian = "/distros/debian.erofs";
+		if (await imageAvailable(debian)) return debian;
+		toast("guest GL needs the Debian image; run `node scripts/fetch-distro.mjs debian`. Booting without it instead.");
 	}
 
 	const candidate = "/distros/alpine.erofs";
-	try {
-		const response = await fetch(candidate, { method: "HEAD" });
-		if (!response.ok) return undefined;
-		const type = response.headers.get("content-type") ?? "";
-		const length = Number(response.headers.get("content-length") ?? "0");
-		if (type.includes("text/html")) return undefined;
-		if (length > 0 && length < 1_000_000) return undefined;
-		return candidate;
-	} catch {
-		return undefined;
-	}
+	return (await imageAvailable(candidate)) ? candidate : undefined;
 }
 
 async function resolveSmpKernel(): Promise<string | undefined> {
@@ -942,6 +963,24 @@ function toggleFiles(open = filesPanel.hidden): void {
 	if (open) refreshFiles();
 }
 
+function updateGlStatus(): void {
+	const el = $("#status-gl");
+	const gl = machine?.gl;
+	if (!glRequested) {
+		el.textContent = "off";
+		el.title = "guest GL is off; add ?gl=1 (Debian image recommended)";
+		return;
+	}
+	if (!gl) {
+		el.textContent = "unavailable";
+		el.title = "guest GL was requested but this backend has no GL host (Node, or the kernel has no WebGL2)";
+		return;
+	}
+	el.textContent = gl.state;
+	const details = [gl.what, gl.webgl, gl.error].filter((value): value is string => Boolean(value));
+	el.title = details.length ? details.join(" · ") : "the renderer loads on the guest's first GL use";
+}
+
 function updateStats(): void {
 	if (!machine || machine.state !== "running") return;
 	$("#status-mem").textContent = `${machine.memoryMiB} MiB`;
@@ -963,6 +1002,7 @@ function updateStats(): void {
 	// decide once at boot whether the toggle is available.
 	webgpuBtn.hidden = webgpuRequested || !navigator.gpu;
 	$("#status-iso").textContent = WebMachine.crossOriginIsolated() ? "isolated" : "no";
+	updateGlStatus();
 }
 
 window.setInterval(updateStats, 1000);
@@ -1016,6 +1056,13 @@ function attachMachine(created: WebMachine): void {
 	else if (persistence.enabled && persistence.snapshot === false) {
 		toast("suspend is unavailable with this persistent disk: the SDK does not hold it to verify the snapshot");
 	}
+	if (glRequested) {
+		if (!created.gl) {
+			toast("guest GL was requested but this backend has no GL host (Node, or no WebGL2); the machine runs without it");
+		} else if (created.gl.state === "failed") {
+			toast(`guest GL unavailable: ${created.gl.error ?? "the renderer failed to load"}`);
+		}
+	}
 	updateStats();
 
 	window.__webmachine = {
@@ -1039,6 +1086,8 @@ function restoreSpec(persistent = false, disk?: CowDisk) {
 		sound: params.get("sound") === "0" ? false : audio,
 		network: "none" as const,
 		mounts: { "/mnt/work": workFs },
+		...(glRequested ? { gl: true } : {}),
+		...(gpuRequested ? { gpu: true } : {}),
 		...(currentDistroUrl ? { distroUrl: currentDistroUrl } : {}),
 		...(persistent ? { persistence: true } : {}),
 		...(disk ? { dataDisk: disk } : {}),
@@ -1255,6 +1304,8 @@ async function start(): Promise<void> {
 				persistence: params.get("persist") !== "0",
 				display: params.get("display") === "0" ? false : { width: 640, height: 480 },
 				sound: params.get("sound") === "0" ? false : audio,
+				...(glRequested ? { gl: true } : {}),
+				...(gpuRequested ? { gpu: true } : {}),
 			},
 			{ onProgress: showBootProgress },
 		);
