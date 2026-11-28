@@ -221,7 +221,7 @@ Unkernel-style boot.
 | Guest OpenGL | opt-in `gl: true`; virgl→WebGL2, GLES 3.0 readback; no page presentation |
 | x86-64 full-system | experimental v64 lab; text VGA, one CPU, 63–90 s boot |
 | Wine (aarch64) | measured: `ARM-42` in ~0.51 s; 64-bit-only prefixes |
-| Wine x86-64 | measured under Box64: `X64-42` in ~42 s; FEX/Hangover under evaluation |
+| Wine x86-64 | Hangover 11.16 ARM64EC/FEX: `X64-42` in **66 ms** median (Box64 fallback: 42 s); console fixtures only |
 | Windows / Steam / DXVK / 3D games | not supported; Vulkan 1.3 and assets are blockers |
 
 Read [ARCHITECTURE.md](ARCHITECTURE.md), [ROADMAP.md](ROADMAP.md) and
