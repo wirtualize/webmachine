@@ -394,11 +394,10 @@ guest kernel, not VGA text readback without OCR.
   Headed compositor and hardware-GPU validation remain.
 - Next implementation (in priority order):
   1. `.wmi` signatures (browser-side container loading is implemented).
-  2. Hangover/ARM64EC/FEX is adopted (ADR-0005) and a real i386 PE now runs
-     at 634 ms median via `wowbox64.dll`; 32-bit FEX is blocked in 11.16
-     (hardcoded loader, forced DLL `c0000005`). Next is a byte-checked wined3d
-     D3D9 sample through guest virgl/WebGL2, and a 32-bit installer/app probe
-     under `wowbox64.dll`. D3D11/DXVK only after a Vulkan 1.3 capability check.
+  2. Hangover/ARM64EC/FEX is adopted (ADR-0005); x86-64 and i386 console PEs
+     both run. Next is a byte-checked wined3d D3D9 sample through guest
+     virgl/WebGL2, then a real 32-bit installer/application under
+     `wowbox64.dll`. D3D11/DXVK only after a Vulkan 1.3 capability check.
   3. First-run cost: a prebuilt Hangover/Wine image or persistent 8 GiB disk
      so prefix/install time is not paid each session.
   4. Headed/hardware WebGPU validation, damage tracking, 720p+ presentation.
@@ -424,6 +423,8 @@ guest kernel, not VGA text readback without OCR.
 - `feat/wmi-container`: merged; worktree removed.
 - `feat/wine-gate`: merged into `main`; worktree removed. Wine smoke harness
   and Box64 evidence are in the tree.
+- `feat/wine32`: merged into `main`; worktree removed. i386 WoW64 gate and
+  evidence are in `experiments/wine32/`.
 - `feat/fex-wine`: merged into `main`; worktree removed. Hangover/ARM64EC
   harness and the 8 GiB measured result are in `experiments/fex/`; ADR-0005.
 - `feat/wine32`: active worktree; 32-bit Hangover gate in
