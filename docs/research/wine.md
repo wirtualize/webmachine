@@ -954,3 +954,23 @@ emulator.
   risk.
 - **No storage budget for Steam.** A 5 GB client plus games exceeds typical
   browser quota; IndexedDB eviction would break updates and installs.
+
+
+---
+
+## Post-report measurement (2026-11-28): Hangover/ARM64EC works
+
+The recommended experiment was run, then repeated with an 8 GiB data disk.
+Hangover 11.16 (native aarch64 Wine + ARM64EC/FEX) installs on the Unkernel
+Debian 13 guest and completes `wineboot -u`; the 4 GiB disk used by the Box64
+gate is too small for the install plus prefix.
+
+Measured five runs each: native `ARM-42` median **36 ms**; x86-64 `X64-42`
+under `libarm64ecfex.dll` median **66 ms** (1.8× native). Box64's median was
+**42.3 s**, so ARM64EC/FEX is ~641× faster for process startup. Install is
+338 s, prefix 95 s, disk 2.7 GiB used. This is a 3 KiB console PE, not a GUI,
+D3D, 32-bit or real-application result. See ADR-0005 and
+`experiments/fex/results/2026-11-28T15-00-06Z-fex-hangover.json`.
+
+The next gate is a byte-checked wined3d D3D9 sample through Unkernel guest
+virgl/WebGL2, then D3D11/DXVK only after a Vulkan 1.3-class surface exists.

@@ -46,7 +46,7 @@ the tests cover.
 | Native aarch64 Wine 10.0 in the Debian guest | `pnpm test:wine`; `experiments/wine/results/2026-11-28T14-09-17Z-wine-smoke.json`: `ARM-42` 5/5, median 506 ms |
 | x86-64 Wine 10.0 under Box64 in the same guest | same report: `X64-42` 5/5, median 42.3 s (first 6.7 s), 83.7× native |
 | Wine packages and the x64 prefix survive a guest reboot | same report: data-disk overlay, `dpkg-query` after reboot, `X64-42` in 39.0 s |
-| FEX/Hangover x86-64 Wine startup vs Box64 | **blocked**: Hangover 11.16 installs, `wineboot -u` page-faults on the 4 GiB disk (100% full); `experiments/fex/results/2026-11-28T14-36-28Z-fex-hangover.json` |
+| FEX/Hangover ARM64EC x86-64 Wine startup vs Box64 | **passed**: 8 GiB disk, Hangover 11.16/FEX `X64-42` 5/5 median **66 ms** vs Box64 42.3 s (~641× faster); `experiments/fex/results/2026-11-28T15-00-06Z-fex-hangover.json` |
 
 ### Measurements
 
@@ -160,37 +160,31 @@ data disk, but was not re-run after the reboot because the amd64 package
 replaced the arm64 loader.
 
 Not measured: D3D/GL, audio, input, 32-bit Windows programs, Steam. The run
-used `display: false` and no guest GPU. Next decision gate: compare
-FEX/Hangover (ARM64EC or native aarch64 Wine with emulated application)
-against this 42.3 s Box64 median on the same commands before building
-graphics; then boot with Unkernel guest GL, check the GL version Wine sees,
-and run a wined3d D3D9 sample. D3D11/DXVK remain blocked on Vulkan 1.3.
+used `display: false` and no guest GPU. The FEX/Hangover gate below supersedes
+Box64 as the preferred x86-64 startup path; the next graphics gate is a
+byte-checked wined3d D3D9 sample through Unkernel guest GL. D3D11/DXVK remain
+blocked on Vulkan 1.3.
 
-### FEX/Hangover gate (blocked 2026-11-28)
+### FEX/Hangover gate (passed 2026-11-28, 8 GiB disk)
 
-`pnpm test:fex` records what Debian 13 really offers and then attempts the
-ARM64-native alternative on the same guest. Debian trixie has no `fex-emu`,
-`fex-emu-binfmt`, `fex-emu-rootfs` or `hangover` packages; the only relevant
-emulator is the already-measured `box64` 0.3.4. The pinned Hangover 11.16
-`debian13_trixie_arm64` release (293,099,520 bytes, sha256 `b5493f59…e861a`)
-installs in 318.2 s (`hangover-wine` 11.16~trixie, 2.4 GiB; its release notes
-bundle FEX 2608 as `libarm64ecfex.dll`) and `wine --version` prints
-`wine-11.16 (Hangover)`.
-`wineboot -u` then fails with exit 53 and
+`pnpm test:fex --fresh --disk 8` installs the pinned Hangover 11.16
+`debian13_trixie_arm64` release (293,099,520 bytes, sha256 `b5493f59…e861a`;
+`hangover-wine` 2.4 GiB plus ARM64EC/FEX libs) on the Debian 13 aarch64 guest.
+The first prefix attempt on the earlier 4 GiB disk filled it and page-faulted;
+with 8 GiB, `wineboot -u` completes in 95.1 s (prefix 2.5 GiB, disk 2.7 GiB
+used).
 
-```
-wine: Unhandled page fault on read access to 0000000000000000 at address 00006FFFFDF1E2EC (thread 002c)
-```
+Measured five runs each: native arm64 `ARM-42` median **36 ms** (35–64 ms);
+x86-64 `X64-42` under `libarm64ecfex.dll` median **66 ms** (60–81 ms, 1.8×
+native). `WINEDEBUG=+loaddll` shows `starting FEX (Hangover 11.16) based
+libarm64ecfex.dll`; the output is correct. Against Box64's 42.3 s median this is
+**~641× faster** for startup. Reboot on the same disk keeps the packages and
+runs `ARM-42` in 3.4 s / `X64-42` in 121 ms.
 
-The 4 GiB data disk is at 2.7 GiB after install and 3.9 GiB used / 100% full
-after the prefix attempt; a cleanup plus second attempt hit the same fault and
-filled the disk again. So no ARM-42 or X64-42 sample exists and no comparison
-with Box64's 42.3 s is claimed. This is a disk-capacity blocker (Hangover
-needs more than the Wine gate's 4 GiB for its install plus ~1.2 GiB prefix),
-not proof that Hangover/FEX is incompatible. `--disk 8` is implemented; the
-8 GiB retry was stopped inside the experiment's timebox and is not a result.
-Evidence and method: `experiments/fex/results/2026-11-28T14-36-28Z-fex-hangover.json`,
-`experiments/fex/README.md`.
+This is a 3 KiB console PE: no GUI, D3D, audio, input, 32-bit PE or real
+application. Prefix/install costs remain (95 s / 338 s), and the guest needs an
+8 GiB disk. Evidence: `experiments/fex/results/2026-11-28T15-00-06Z-fex-hangover.json`,
+`experiments/fex/README.md`, ADR-0005.
 
 ### Experimental x86-64 spike and SDK MVP (verified; not in `packages/core`)
 
@@ -368,11 +362,9 @@ guest kernel, not VGA text readback without OCR.
   Headed compositor and hardware-GPU validation remain.
 - Next implementation (in priority order):
   1. `.wmi` signatures and browser-side container loading.
-  2. Compare FEX/Hangover against the measured Box64 x86-64 Wine path
-     (42.3 s median startup) on the same `ARM-42`/`X64-42` gate before
-     building graphics; see `experiments/wine/README.md`.
-  3. Guest OpenGL is wired; next is a byte-checked wined3d D3D9 sample over
-     it. D3D11/DXVK only after a Vulkan 1.3 capability check.
+  2. Adopt Hangover/ARM64EC/FEX as the x86-64 Wine path (ADR-0005); next
+     compare a byte-checked wined3d D3D9 sample through guest virgl/WebGL2.
+     D3D11/DXVK only after a Vulkan 1.3 capability check.
   4. Headed/hardware WebGPU validation, damage tracking, 720p+ presentation.
   5. Streaming/compressed snapshots; worker/SMP and custom-kernel disks.
   6. Guest-GL page presentation, context-loss recovery and `gpu`/virtio scanout.
@@ -394,8 +386,10 @@ guest kernel, not VGA text readback without OCR.
 - `feat/guest-gl`: merged into `main`; worktree removed. ADR-0004, the optional
   GL gate and the Debian readback evidence are in the tree.
 - `feat/wmi-container`: merged; worktree removed.
-- `feat/wine-gate`: merged into `main`; worktree removed. Wine smoke harness,
-  measured evidence and the FEX/Hangover next step are in the tree.
+- `feat/wine-gate`: merged into `main`; worktree removed. Wine smoke harness
+  and Box64 evidence are in the tree.
+- `feat/fex-wine`: merged into `main`; worktree removed. Hangover/ARM64EC
+  harness and the 8 GiB measured result are in `experiments/fex/`; ADR-0005.
 
 ## Blockers
 
