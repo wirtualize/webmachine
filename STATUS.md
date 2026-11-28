@@ -507,6 +507,9 @@ guest kernel, not VGA text readback without OCR.
   FEX CI build (2611, 2026-11-27) also crashes at the same address while its
   x86-64 DLL still works, so a DLL swap is not enough; matched Wine/WoW64
   integration is needed. 32-bit works via `wowbox64.dll` (Box64).
+- **neurovoid GPU access**: the link is approval-required, so cloning or
+  registering the webmachine project there is denied from this thread. Needs a
+  full-access pairing or a pre-registered project before the RX 9070 XT run.
 - Architectural constraints remain: no native virtualization extensions, no
   unrestricted TCP, no arbitrary host code generation.
 
