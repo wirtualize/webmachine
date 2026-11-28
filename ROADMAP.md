@@ -42,8 +42,9 @@ interactive, persistent and programmable.
 - [ ] Test on Firefox and Safari (JSPI availability varies).
 - [ ] Publish an architecture diagram and a 2-minute demo recording.
 
-Next immediate work: v64 SDK backend, WebGPU presentation, persistent/compressed
-snapshots, browser-side image loading, Firefox/Safari validation.
+Next immediate work: v64 behind the shared Machine contract, browser x86-64
+demo, persistent-disk snapshots, browser-side image loading, headed/hardware
+WebGPU validation, Firefox/Safari.
 
 ## Phase 2 — Runtime infrastructure
 

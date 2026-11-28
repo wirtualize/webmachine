@@ -190,22 +190,20 @@ yet behind the shared `Machine` contract. See `packages/v64/README.md`,
 
 - Research tracks complete: `docs/research/unkernel.md`,
   `docs/research/x86-strategy.md`, `docs/research/webgpu.md`, ADR-0001/0002.
-- WebGPU findings: this host has no hardware adapter; headless page-canvas
-  presentation is broken even with SwiftShader, but compute/textures/readback
-  and OffscreenCanvas work. The current 2D path is 1.24 ms/frame at 640×480;
-  direct `writeTexture` + draw measured 0.63 ms with byte-exact output. Next:
-  implement `frameView()` + `WebGpuPresenter` with a 2D fallback and a
-  deterministic SwiftShader test.
+- WebGPU presenter merged: `frameView()` + `WebGpuPresenter`, WGSL fullscreen
+  draw, byte-exact offscreen readback and 2D fallbacks. This host has no
+  hardware adapter, so all numbers are SwiftShader software: 2D buffer-reuse
+  0.823 ms/frame, WebGPU page canvas 0.808 ms, offscreen 0.748 ms at 640×480.
+  Headed compositor and hardware-GPU validation remain.
 - Next implementation (in priority order):
   1. Move the v64 adapter behind the shared `Machine` contract without
      weakening Unkernel; add an image manifest/checksum policy and a second
      non-Alpine image test. See ADR-0002.
-  2. WebGPU presenter (`frameView()` + `WebGpuPresenter`) with 2D fallback and
-     a deterministic headless readback test.
+  2. Browser x86-64 demo page (active workstream) and its Playwright gate.
   3. Snapshot with persistent-disk identity; streaming/compressed snapshots.
   4. `.wmi` signatures and browser-side image loading.
-  5. Firefox/Safari validation on a host with the required libraries.
-  6. CI coverage for the v64 SDK gate (currently a manual proof).
+  5. Headed/hardware WebGPU validation, damage tracking, 720p+ presentation.
+  6. Firefox/Safari validation and v64 SDK coverage in scheduled CI.
 
 ## Branches and worktrees
 
@@ -215,8 +213,8 @@ yet behind the shared `Machine` contract. See `packages/v64/README.md`,
   `experiments/v64/`.
 - `feat/v64-sdk`: merged into `main`; worktree removed. The SDK and proof live
   in `packages/v64/`.
-- `feat/webgpu-present` at `../webmachine-webgpu`: active WebGPU framebuffer
-  presenter with 2D fallback.
+- `feat/webgpu-present`: merged into `main` at `7d9286b`; worktree removed.
+- `feat/v64-demo` at `../webmachine-v64demo`: active browser x86-64 demo page.
 - `feat/wmi-container`: merged; worktree removed.
 
 ## Blockers
