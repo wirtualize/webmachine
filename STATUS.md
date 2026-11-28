@@ -497,11 +497,13 @@ pnpm exec playwright install chromium   # once
 pnpm setup                              # optional Alpine image
 pnpm setup:debian                       # optional Debian image (GL/Wine gates)
 pnpm test:browser
+pnpm test:gl                            # optional browser GL/virgl gate
+pnpm test:fex --fresh --disk 8          # Wine x86-64 ARM64EC/FEX gate
+pnpm test:wine32 --fresh --disk 8       # 32-bit Hangover/WoW64 gate
+pnpm test:d3d9 --reuse --disk 8         # wined3d D3D9 frame (llvmpipe)
 pnpm test:wine                          # ~10 min first run; needs network
-pnpm test:wine32 --fresh --disk 8       # 32-bit Hangover gate (~10 min)
-pnpm test:d3d9 --fresh --disk 8         # D3D9/wined3d on llvmpipe (~10 min)
 pnpm bench
 ```
 
-Then pick the first unchecked item in `ROADMAP.md` Phase 1 and update this
-file with measured results.
+Then pick the first unchecked item in `ROADMAP.md` and update this file with
+measured results.
