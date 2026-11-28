@@ -98,7 +98,11 @@ headless Chromium 159.0.8154.6, release v64 build, one guest CPU, 512 MiB):
 The boot number includes SeaBIOS, the Alpine kernel and initramfs. It is a
 full-system PC boot, not an Unkernel boot.
 
-## Limits (honest)
+## Limits
+
+- No block device and text-mode VGA only. Windows cannot install or boot on
+  this backend yet, regardless of ISO; a writable disk and a graphics
+  framebuffer are prerequisites. (honest)
 
 - **Text-mode display only.** The Alpine virt ISO boots to a serial/VGA text
   console. The canvas proof covers the VGA text renderer; no X server, Wayland

@@ -510,6 +510,10 @@ guest kernel, not VGA text readback without OCR.
   FEX CI build (2611, 2026-11-27) also crashes at the same address while its
   x86-64 DLL still works, so a DLL swap is not enough; matched Wine/WoW64
   integration is needed. 32-bit works via `wowbox64.dll` (Box64).
+- **Windows guest**: v64 has no block device and only text-mode VGA. An ISO
+  (official or tiny11) cannot install or boot Windows until the v64 emulator
+  gains a writable disk and a graphics framebuffer; this is device work, not
+  an asset gap.
 - **neurovoid GPU access**: the link is approval-required, so cloning or
   registering the webmachine project there is denied from this thread. Needs a
   full-access pairing or a pre-registered project before the RX 9070 XT run.
