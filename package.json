@@ -16,6 +16,7 @@
     "test": "pnpm --filter @wirtualize/webmachine build && pnpm -r test",
     "test:browser": "playwright test",
     "test:all": "pnpm typecheck && pnpm test && pnpm test:browser",
+    "pack:check": "node scripts/check-packages.mjs",
     "bench": "node tests/bench/boot.mjs",
     "bench:smp": "node tests/bench/smp.mjs",
     "bench:display": "node tests/bench/display.mjs",

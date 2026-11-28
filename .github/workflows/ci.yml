@@ -52,6 +52,9 @@ jobs:
       - name: CLI smoke test
         run: node packages/cli/dist/cli.js info
 
+      - name: Package content check
+        run: pnpm pack:check
+
       - name: Upload browser test report
         if: failure()
         uses: actions/upload-artifact@v7
