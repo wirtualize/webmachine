@@ -259,7 +259,7 @@ guest kernel, not VGA text readback without OCR.
   temporary extraction for `wm boot --image`.
 - Browser image loading: the demo verifies an uploaded container and boots its
   distro through a read-only in-memory BlockDevice; invalid uploads are
-  rejected without touching the running machine.
+  rejected without touching the running machine. 26 browser tests pass.
 - Demo suspend/resume: snapshot to memory, verified state transition, resuming
   the same guest with its files intact. Snapshots are also encoded and stored
   in IndexedDB, so a machine can be resumed after a page reload. With the
