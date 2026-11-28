@@ -298,12 +298,50 @@ async function main() {
 	};
 	console.log(`  7-Zip: installed=${report.evidence.sevenzip.installed} window=${report.evidence.sevenzip.foundWindow} installer=${installer.exitCode}`);
 
+	// A window proves startup; a compress/test/extract round trip proves the
+	// real program logic and file I/O under Box64.
+	const seven = SEVENZIP.gui.replace("/7zFM.exe", "/7z.exe");
+	const roundTripScript = [
+		"rm -rf /home/user/rt && mkdir -p /home/user/rt",
+		"head -c 200000 /dev/urandom > /home/user/rt/input.bin",
+	].join("\n");
+	await run("prepare 7-Zip round trip", "sh", ["-c", roundTripScript]);
+	const pack = await run("7z a", "wine", [seven, "a", "-tzip", "/home/user/rt/test.zip", "/home/user/rt/input.bin"], {
+		user: "user", env: wineEnv({ HODLL: "wowbox64.dll" }), timeout: 240_000,
+	});
+	const test = await run("7z t", "wine", [seven, "t", "/home/user/rt/test.zip"], {
+		user: "user", env: wineEnv({ HODLL: "wowbox64.dll" }), timeout: 240_000,
+	});
+	const unpack = await run("7z x", "wine", [seven, "x", "-y", "-o/home/user/rt/out", "/home/user/rt/test.zip"], {
+		user: "user", env: wineEnv({ HODLL: "wowbox64.dll" }), timeout: 240_000,
+	});
+	const hashes = await run("compare 7-Zip round trip", "sh", [
+		"-c",
+		"sha256sum /home/user/rt/input.bin /home/user/rt/out/input.bin; stat -c %s /home/user/rt/test.zip",
+	]);
+	const hashLines = hashes.stdout.trim().split("\n").filter((line) => /^[0-9a-f]{64}\s/.test(line));
+	const [inputSha, outputSha] = hashLines.map((line) => line.split(/\s+/)[0]);
+	report.sevenzip.roundTrip = {
+		packExit: pack.exitCode,
+		testExit: test.exitCode,
+		testOk: /Everything is Ok/.test(test.stdout),
+		unpackExit: unpack.exitCode,
+		inputSha256: inputSha,
+		outputSha256: outputSha,
+		match: Boolean(inputSha && inputSha === outputSha),
+		archiveBytes: Number(/^\d+$/m.exec(hashes.stdout)?.[0]),
+	};
+	console.log(`  7-Zip round trip: match=${report.sevenzip.roundTrip.match} test=${report.sevenzip.roundTrip.testOk} pack=${pack.exitCode} unpack=${unpack.exitCode}`);
+
 	if (!report.evidence.x86.foundWindow) {
 		report.gate = "blocked";
 		report.blocker = "PuTTY x86 did not create a 'PuTTY Configuration' window under Hangover/Box64";
 	} else if (!report.evidence.sevenzip.installed || !report.evidence.sevenzip.foundWindow) {
 		report.gate = "blocked";
 		report.blocker = "7-Zip did not install or did not create its '7-Zip' window under Hangover/Box64";
+	} else if (!report.sevenzip.roundTrip.match || !report.sevenzip.roundTrip.testOk) {
+		report.gate = "blocked";
+		report.blocker = "7-Zip archive round trip failed under Hangover/Box64";
 	} else {
 		report.gate = "passed";
 	}

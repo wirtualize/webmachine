@@ -154,8 +154,9 @@ separate proprietary/anti-cheat gate).
 - [x] Real Windows applications (2026-11-28): official 32-bit PuTTY runs
   under Hangover WoW64/`wowbox64.dll` in headless Xvfb and creates a
   `"PuTTY Configuration"` 450x410 window; the 7-Zip 24.08 installer completes
-  silently (8.5 s) and `7zFM.exe` opens a `"7-Zip"` 592x416 window (`pnpm
-  test:wine-gui`, ~40 s warm). The 64-bit build page-faults under ARM64EC/FEX
+  silently (8.5 s), `7zFM.exe` opens a `"7-Zip"` 592x416 window, and a 200 KB
+  `7z a`/`t`/`x` round trip produces an identical SHA-256 (`pnpm
+  test:wine-gui`, ~59 s warm). The 64-bit build page-faults under ARM64EC/FEX
   (`c0000005`/page fault at `0x1400D48B2`), so this is not a general x86-64
   GUI claim. Evidence:
   `experiments/wine-gui/results/2026-11-28T18-45-09Z-wine-gui.json`.

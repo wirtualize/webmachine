@@ -29,6 +29,11 @@ is recorded, never counted as a pass.
 **The 7-Zip 24.08 installer completes silently under Box64 in 8.5 s and
 `7zFM.exe` opens a real `"7-Zip"` 592x416 window** with a live process.
 
+**7-Zip's console engine also works:** `7z a -tzip` packs 200,000 random bytes
+into a 200,152-byte archive, `7z t` reports `Everything is Ok`, `7z x` extracts
+it, and the extracted file's SHA-256 is identical to the input. That proves
+real compression/decompression and file I/O under Box64, not just a window.
+
 **64-bit PuTTY does not start under ARM64EC/FEX:** FEX begins
 (`starting FEX (Hangover 11.16) based libarm64ecfex.dll`), then the process page
 faults before any window:
@@ -50,11 +55,12 @@ No x86-64 GUI compatibility is claimed.
 | Launch → `PuTTY Configuration` window | 9.9 s (first run, Box64) |
 | 7-Zip `/S` install | 8.5 s, exit 0 |
 | Launch → `"7-Zip"` 592x416 window | 5.1 s |
-| Whole gate (two apps) | ~40 s |
+| `7z a` / `7z t` / `7z x` (200 KB) | 5.0 / 2.3 / 2.3 s, identical SHA-256 |
+| Whole gate (two apps + round trip) | 58.9 s |
 
-Evidence: `results/2026-11-28T18-54-04Z-wine-gui.json` (both window trees,
-processes, installer, download hashes, timings, 64-bit crash). The earlier
-PuTTY-only report `18-45-09Z` is kept. The app builds are downloaded at run
+Evidence: `results/2026-11-28T18-56-46Z-wine-gui.json` (both window trees,
+processes, installer, archive round trip and hashes, timings, 64-bit crash).
+The earlier PuTTY-only report `18-45-09Z` is kept. The app builds are downloaded at run
 time and checked against pinned SHA-256 values; they are not committed.
 
 ## Reproduce
