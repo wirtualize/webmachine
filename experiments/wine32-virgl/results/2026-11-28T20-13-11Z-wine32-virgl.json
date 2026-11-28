@@ -1,0 +1,169 @@
+{
+	"schema": 1,
+	"kind": "wine32-d3d9-virgl-hardware",
+	"gate": "blocked",
+	"timestamp": "2026-11-28T20:13:11.430Z",
+	"blocker": "Hangover installation failed before wineboot: guest filesystem became read-only and dpkg-query returned an input/output error; Chromium IndexedDB backing-store write errors were also captured.",
+	"error": "Hangover install failed: dpkg-query: error: reading package info file '/var/lib/dpkg/updates/0000': Input/output error",
+	"blockedStage": "install Hangover",
+	"rawHarnessGate": "failed",
+	"config": {
+		"url": "/?distro=debian&gl=1&persist=1&disk=8&mem=2048&display=0",
+		"display": ":99",
+		"prefix": "/home/user/.wine-hangover",
+		"loader": "HODLL=wowbox64.dll (i386)",
+		"renderer": "GALLIUM_DRIVER=virpipe + MSAA/sRGB extension hides",
+		"architecture": "i386 (32-bit)",
+		"profile": "/tmp/wm-wine32-hw-retry2",
+		"coldProfile": true,
+		"winebootTimeoutMs": 1800000,
+		"outerTimeoutMs": 3600000
+	},
+	"host": {
+		"hostname": "shard",
+		"environmentId": "a3199353-dd7e-435d-9480-42ecd08d5a31",
+		"projectId": "98f9df31-cc20-466c-93ad-12c9dcaab959",
+		"crossOriginIsolated": true,
+		"graphics": [
+			"framebuffer",
+			"virgl"
+		],
+		"gl": {
+			"state": "idle",
+			"losses": 0,
+			"renewals": 0,
+			"eager": false,
+			"startedAt": null,
+			"loadMs": null,
+			"error": null,
+			"what": null,
+			"webgl": null
+		},
+		"webgl2": {
+			"version": "WebGL 2.0 (OpenGL ES 3.0 Chromium)",
+			"renderer": "WebKit WebGL",
+			"unmaskedRenderer": "ANGLE (Intel, Vulkan 1.4.335 (Intel(R) UHD Graphics 620 (WHL GT2) (0x00003EA0)), Intel open-source Mesa driver)"
+		},
+		"renderDeviceReadCheck": "sg render -c 'test -r /dev/dri/renderD128 && echo DRM_OK' </dev/null",
+		"renderDeviceReadResult": "DRM_OK"
+	},
+	"environment": {
+		"WM_WEBGPU_ARGS": "--enable-unsafe-webgpu,--enable-features=Vulkan,--use-angle=vulkan",
+		"VK_ICD_FILENAMES": "/tmp/opencode/mesa-vk/root/usr/share/vulkan/icd.d/intel_icd.json",
+		"LD_LIBRARY_PATH_prepend": "/tmp/opencode/mesa-vk/root/usr/lib/x86_64-linux-gnu",
+		"WM_WINEBOOT_TIMEOUT_MS": "1800000",
+		"WM_WINE32_VIRGL_PROFILE": "/tmp/wm-wine32-hw-retry2"
+	},
+	"fixture": {
+		"name": "d3d9-32.exe",
+		"machine": "0x014c",
+		"bytes": 71680,
+		"sha256": "7a663391300dac098dde806cd6dd0d98d9a1ebe3201cd487ac7087ffbc7fdd21"
+	},
+	"hangover": {
+		"reused": false,
+		"download": "293099520\nb5493f5903ab3c05f78bf4c03b06ac0005eb26f732437748c1592fefa45e861a  hangover.tar",
+		"sha256Ok": true,
+		"bytesOk": true,
+		"packages": "unable to securely remove '/var/lib/dpkg/tmp.ci': Read-only file system\nSetting up hangover-libarm64ecfex (11.16) ...\ndpkg: cannot write to log file '/var/log/dpkg.log': Read-only file system\ndpkg: unrecoverable fatal error, aborting:\n unable to flush updated status of 'hangover-libarm64ecfex': Read-only file system"
+	},
+	"timings": {
+		"bootMs": 1206,
+		"aptUpdateMs": 30412,
+		"mesaXvfbInstallMs": 91764,
+		"hangoverDownloadMs": 26114,
+		"hangoverInstallMs": 365094,
+		"harnessUntilErrorMs": 514831,
+		"outerElapsedMs": 569648,
+		"winebootMs": null,
+		"sampleMs": null,
+		"basis": "Stage durations and harnessUntilErrorMs are measured by the harness; outerElapsedMs is measured with Python time.monotonic_ns and includes Playwright startup and cleanup."
+	},
+	"completedCommands": [
+		{
+			"label": "apt-get update",
+			"ms": 30412,
+			"exitCode": 0
+		},
+		{
+			"label": "apt-get install xvfb mesa",
+			"ms": 91764,
+			"exitCode": 0
+		},
+		{
+			"label": "existing Hangover",
+			"ms": 123,
+			"exitCode": 0
+		},
+		{
+			"label": "download Hangover",
+			"ms": 26114,
+			"exitCode": 0
+		},
+		{
+			"label": "install Hangover",
+			"ms": 365094,
+			"exitCode": 2
+		}
+	],
+	"failedCommand": {
+		"label": "install Hangover",
+		"ms": 365094,
+		"stdout": " unable to securely remove '/var/lib/dpkg/tmp.ci': Read-only file system\nSetting up hangover-libarm64ecfex (11.16) ...\ndpkg: cannot write to log file '/var/log/dpkg.log': Read-only file system\ndpkg: unrecoverable fatal error, aborting:\n unable to flush updated status of 'hangover-libarm64ecfex': Read-only file system\n",
+		"stderr": "dpkg-query: error: reading package info file '/var/lib/dpkg/updates/0000': Input/output error\n",
+		"exitCode": 2
+	},
+	"storageDiagnostics": {
+		"traceErrors": [
+			{
+				"traceMonotonicMs": 498031.686,
+				"level": "warning",
+				"text": "[host] kwdisk:kwdata-v1: UnknownError: Connection is closing because of: IO error: .../http_127.0.0.1_4173.indexeddb.leveldb/007024.ldb: FILE_ERROR_FAILED (ChromeMethodBFE: 3::WritableFileAppend::1); reopening and retrying once"
+			},
+			{
+				"traceMonotonicMs": 511403.383,
+				"level": "warning",
+				"text": "[host] kwdisk:kwdata-v1: UnknownError: Connection is closing because of: IO error: .../http_127.0.0.1_4173.indexeddb.leveldb/007162.log: FILE_ERROR_FAILED (ChromeMethodBFE: 3::WritableFileAppend::1); reopening and retrying once"
+			},
+			{
+				"traceMonotonicMs": 514892.014,
+				"level": "warning",
+				"text": "[host] kwdisk:kwdata-v1: UnknownError: Connection is closing because of: IO error: .../http_127.0.0.1_4173.indexeddb.leveldb/007185.log: FILE_ERROR_FAILED (ChromeMethodBFE: 3::WritableFileAppend::1); reopening and retrying once"
+			},
+			{
+				"traceMonotonicMs": 514984.338,
+				"level": "warning",
+				"text": "[host] block: saving 3561 blocks failed: UnknownError Internal error opening backing store for indexedDB.open."
+			}
+		],
+		"observation": "A separate sandbox launch failed with Quota exceeded (os error 122), and writing a temporary script later failed with Disk quota exceeded. Post-failure df showed /tmp tmpfs 12G total, 9.1G used, 2.3G available (80%); root 231G total, 68G used, 152G available (31%). Profile size was 1.2G. The precise backing-store quota or allocation failure was not established.",
+		"cleanup": "Removed only this attempt's disposable failed browser profile after the gate exited; retained the raw JSON, log and Playwright trace."
+	},
+	"wineboot": {
+		"executed": false,
+		"timeoutTriggered": false
+	},
+	"sample": {
+		"executed": false,
+		"wined3dRenderer": null,
+		"inside": null,
+		"outside": null,
+		"fnv1a32": null,
+		"reason": "Blocked during Hangover installation before wineboot or sample launch."
+	},
+	"pageErrors": [],
+	"provenance": {
+		"baseCommit": "fe22502e4026075335f34f9ebff736f51ea17757",
+		"branch": "feat/gpu-shard",
+		"command": "timeout --signal=TERM --kill-after=30s 3600s sg render -c '<exports and invocation below>' </dev/null",
+		"renderGroupCommand": "export WM_WEBGPU_ARGS=--enable-unsafe-webgpu,--enable-features=Vulkan,--use-angle=vulkan\nexport VK_ICD_FILENAMES=/tmp/opencode/mesa-vk/root/usr/share/vulkan/icd.d/intel_icd.json\nexport LD_LIBRARY_PATH=/tmp/opencode/mesa-vk/root/usr/lib/x86_64-linux-gnu${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}\nexport WM_WINEBOOT_TIMEOUT_MS=1800000\nexport WM_WINE32_VIRGL_PROFILE=/tmp/wm-wine32-hw-retry2\ncd /home/agent/.t3/projects/webmachine && agent-run pnpm exec playwright test --config experiments/wine32-virgl/playwright.config.ts --project chromium-wine32-virgl",
+		"outerStartedAt": "2026-11-28T20:13:09.441211+00:00",
+		"outerFinishedAt": "2026-11-28T20:22:39.089769+00:00",
+		"runnerExitCode": 1,
+		"log": "/tmp/wm-wine32-hw-retry2.log",
+		"logSha256": "2169d9da800e54f0a64a679a29f93d374c2db902bb5f13463cb49f4f98d6c39a",
+		"rawHarnessReport": "/tmp/wm-wine32-hw-retry2-raw-harness.json",
+		"rawHarnessReportSha256": "61ace9126938c0f718ee661421fc2e6b1b95a2a647ebfc5d2e52ed726a6df358",
+		"trace": "test-results/wine32-virgl-runs-the-i386-59e8e--virgl-under-Hangover-WoW64-chromium-wine32-virgl/trace.zip"
+	}
+}
