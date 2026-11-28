@@ -464,6 +464,8 @@ guest kernel, not VGA text readback without OCR.
   harness and the 8 GiB measured result are in `experiments/fex/`; ADR-0005.
 - `feat/d3d9`: merged into `main`; worktree removed. wined3d D3D9 device +
   byte-checked frame on llvmpipe in `experiments/d3d9/`; `docs/d3d9.md`.
+- `feat/d3d9-virgl`: merged into `main`; worktree removed. Browser virgl gate
+  and its blocked evidence are in `experiments/d3d9-virgl/`.
 
 ## Blockers
 
