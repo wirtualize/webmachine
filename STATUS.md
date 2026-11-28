@@ -514,9 +514,12 @@ guest kernel, not VGA text readback without OCR.
   integration is needed. 32-bit works via `wowbox64.dll` (Box64).
 - **Windows guest**: the v64 SDK now attaches an in-memory IDE disk (64 MiB
   verified, `?disk=<MiB>`) and ACPI (`?acpi=1`; the ISO boots in ~60 s). Windows
-  still needs a >4 GiB persistent disk backend (IDB/File) and a graphics-mode
-  path. `cpus > 1` is rejected: two cores stall the ISOLINUX ISO boot (v64's
-  kernel-direct path may differ). Official Win10 x64 media is staged at
+  has a >4 GiB persistent disk backend (sparse IndexedDB write-back). Windows
+  10 x64 Setup boots to its language/installation UI, but Setup lists **no
+  disks** on i440fx IDE, q35 AHCI (`8086:2922`, Linux binds `ahci`) or a plain
+  memory disk, so installation is blocked by Win10's storage enumeration, not
+  the IDB backend. v64 verifies Windows 8.1 x64, not 10; next is 8.1 media or
+  an inbox driver. `cpus > 1` stalls the ISO boot. Official Win10 x64 media is staged at
   `/home/agent/assets/win10-22h2.iso` (6.1 GB, verified ISO).
 - **neurovoid GPU evidence**: host access is now verified from a local test
   worktree on `feat/gpu-neurovoid`. RX 9070 XT / RADV GFX1201, Mesa 26.3.1,

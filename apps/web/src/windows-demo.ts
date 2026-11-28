@@ -11,7 +11,7 @@ const machine = new V64Machine({
 	memoryMiB: Number(params.get("mem") ?? 2048),
 	disk: {
 		sizeMiB: Number(params.get("disk") ?? 24576),
-		backend: "idb",
+		backend: params.get("backend") === "memory" ? "memory" : "idb",
 		name: params.get("diskname") ?? "win10-hda",
 	},
 	acpi: true,

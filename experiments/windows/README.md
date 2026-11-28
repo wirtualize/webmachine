@@ -37,9 +37,15 @@ exposes `acpi: true` and the gate asserts it. The SDK still labels the display
 canvas.
 
 q35/AHCI is now selectable (`?machine=q35`): Alpine on q35 sees `/dev/sda`
-through `ata4/ata6` SATA, so the disk attaches. Windows Setup on i440fx IDE
-(and in one q35 run) showed an empty disk list with a "media driver … is
-missing" dialog; that is an open question, not a solved claim.
+through `ata4/ata6` SATA, so the disk attaches, and the controller is the
+standard `8086:2922` ICH9 AHCI (class `010601`). **Windows 10 Setup still
+lists no disks**: i440fx IDE, q35 AHCI and a plain 4 GiB in-memory disk all
+reach "Select the driver to install" with an empty list and the automatic
+"media driver … is missing" dialog. The backend is therefore not the cause;
+Win10's storage stack does not bind to this emulated controller (v64's verified
+Windows target is 8.1 x64, not 10). The next tests are Windows 8.1 media or
+loading an inbox storage driver through the dialog; installing Win10 is not
+claimed.
 
 The gate's canvas evidence is written to
 `test-results/.../windows-setup.png` (Playwright output, gitignored). The
