@@ -11,6 +11,8 @@ the tests cover.
 
 ## Verified functionality
 
+Hardware WebGL2 on shard: native ARM64 D3D9 passed on Intel UHD 620 / ANGLE Vulkan, pixels 191,32,32 and 0,0,64, FNV-1a 7a1f26c5; evidence: `experiments/d3d9-virgl/results/2026-11-28T19-30-07Z-d3d9-virgl.json`.
+
 | Capability | Evidence |
 | --- | --- |
 | Linux 7.3 kernel boots in Node and Chromium | `packages/core/test/machine.test.ts`, `tests/browser/boot.spec.ts` |
