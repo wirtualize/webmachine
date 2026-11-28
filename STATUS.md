@@ -284,22 +284,23 @@ guest kernel, not VGA text readback without OCR.
   exec and evdev keyboard delivery; assets are staged locally and gitignored.
 - Persistent-disk snapshots merged: SDK-held CowDisk, in-session and reload
   resume, real generation mismatch rejection.
+- Guest OpenGL merged: opt-in `gl`/`gpu`, `machine.gl` status and an optional
+  Debian gate. Debian 13.7 Mesa 25 reports `virgl`; host is virglrenderer
+  (wasm) on WebGL2; a 64×64 GLES2 draw read back 4096 non-zero pixels
+  (red/green halves). No page presentation; SwiftShader software only.
 - WebGPU presenter merged: `frameView()` + `WebGpuPresenter`, WGSL fullscreen
   draw, byte-exact offscreen readback and 2D fallbacks. This host has no
   hardware adapter, so all numbers are SwiftShader software: 2D buffer-reuse
   0.823 ms/frame, WebGPU page canvas 0.808 ms, offscreen 0.748 ms at 640×480.
   Headed compositor and hardware-GPU validation remain.
 - Next implementation (in priority order):
-  1. Move the v64 adapter behind the shared `Machine` contract without
-     weakening Unkernel; add a second non-Alpine image test. See ADR-0002.
-  2. Wire guest OpenGL through Unkernel virgl→WebGL2 (Debian image experiment)
-     before claiming virgl capability.
-  3. `.wmi` signatures and browser-side container loading.
-  4. Headed/hardware WebGPU validation, damage tracking, 720p+ presentation.
-  5. Streaming/compressed snapshots; worker/SMP and custom-kernel disks.
-  6. Wine smoke gate in the Unkernel Debian guest (native aarch64, then
-     x86-64 under Box64); see `docs/research/wine.md`.
-  7. Firefox/Safari validation and broader v64 image coverage.
+  1. `.wmi` signatures and browser-side container loading.
+  2. Wine smoke gate in the Unkernel Debian guest (native aarch64, then
+     x86-64 under Box64); see `docs/research/wine.md` (active workstream).
+  3. Headed/hardware WebGPU validation, damage tracking, 720p+ presentation.
+  4. Streaming/compressed snapshots; worker/SMP and custom-kernel disks.
+  5. Guest-GL page presentation, context-loss recovery and `gpu`/virtio scanout.
+  6. Firefox/Safari validation and a second non-Alpine x86 image.
 
 ## Branches and worktrees
 
@@ -314,6 +315,8 @@ guest kernel, not VGA text readback without OCR.
   and the Playwright gate live under `apps/web/` and `scripts/`.
 - `feat/persistent-snapshots`: merged into `main`; worktree removed. ADR-0003
   and the SDK-held CowDisk path are in `packages/core/`.
+- `feat/guest-gl`: merged into `main`; worktree removed. ADR-0004, the optional
+  GL gate and the Debian readback evidence are in the tree.
 - `feat/wmi-container`: merged; worktree removed.
 
 ## Blockers
