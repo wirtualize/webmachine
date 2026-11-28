@@ -7,7 +7,7 @@
  * that applications and future backends share one small contract.
  */
 
-import { checkSupport, createKernel } from "unkernel";
+import { checkSupport, createKernel, decodeSnapshot, encodeSnapshot } from "unkernel";
 import type {
 	CreateKernelOptions,
 	DiskSpec,
@@ -248,6 +248,24 @@ export class WebMachine {
 		const machine = new WebMachine(spec);
 		await machine.start(options);
 		return machine;
+	}
+
+	/**
+	 * Encode a snapshot into the compact `encodeSnapshot` form (zero 64 KiB
+	 * pages omitted), suitable for IndexedDB or a file. A 128 MiB machine
+	 * with a small workload encoded to ~16 MB in testing.
+	 */
+	async snapshotBytes(options?: SnapshotOptions): Promise<Uint8Array> {
+		return encodeSnapshot(await this.snapshot(options));
+	}
+
+	/** Resume a snapshot encoded by `snapshotBytes()`. */
+	static async restoreBytes(
+		bytes: Uint8Array,
+		spec: MachineSpec = {},
+		options: BootOptions = {},
+	): Promise<WebMachine> {
+		return this.restore(decodeSnapshot(bytes), spec, options);
 	}
 
 	/**

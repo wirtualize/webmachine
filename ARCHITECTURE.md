@@ -107,11 +107,13 @@ when a second backend or a Rust/WASM device implementation requires it.
   test `persists guest files across a page reload`).
 - Snapshot/restore: `snapshot({ stop: true })` copies guest memory and device
   state (134 MB in ~13 ms for a 128 MiB machine; restore ~52 ms), and
-  `WebMachine.restore()` resumes it in the same session. The demo exposes
-  suspend/resume when no persistent disk, Wisp network, worker or SMP device
-  makes the snapshot identity ambiguous. With a persistent disk the disk
-  identity must match, which the current spec-built disk path cannot guarantee;
-  restore rejects `persistence` for now.
+  `WebMachine.restore()` resumes it in the same session. `snapshotBytes()`
+  encodes it compactly (128 MiB guest with a small workload: ~16 MB), and the
+  demo stores that in IndexedDB so suspend survives a page reload. The demo
+  exposes suspend/resume when no persistent disk, Wisp network, worker or SMP
+  device makes the snapshot identity ambiguous. With a persistent disk the
+  disk identity must match, which the current spec-built disk path cannot
+  guarantee; restore rejects `persistence` for now.
 - `.wmi/1` machine definitions: a validated JSON manifest with backend/device
   configuration and size/SHA-256-checked sidecar layers; `wm image` creates and
   inspects them, `wm boot --image` verifies and boots.

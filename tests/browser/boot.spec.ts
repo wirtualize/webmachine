@@ -251,12 +251,31 @@ test("suspends and resumes a machine in memory", async ({ page }) => {
 
 	await page.getByRole("button", { name: "suspend" }).click();
 	await expect(page.getByTestId("machine-state")).toContainText("suspended", { timeout: 30_000 });
-	await expect(page.getByRole("button", { name: "resume" })).toBeVisible();
+	await expect(page.getByRole("button", { name: "resume", exact: true })).toBeVisible();
 
-	await page.getByRole("button", { name: "resume" }).click();
+	await page.getByRole("button", { name: "resume", exact: true }).click();
 	await waitForRunning(page);
 	const restored = await page.evaluate(() => window.__webmachine!.machine.exec("cat", ["/tmp/wm-suspend"]));
 	expect(restored.stdout.trim()).toBe("suspend-mark");
+});
+
+test("resumes a saved snapshot after a page reload", async ({ page }) => {
+	await page.goto("/?distro=none&persist=0&mem=128");
+	await waitForRunning(page);
+	await page.evaluate(() => window.__webmachine!.machine.exec("sh", ["-c", "echo durable-snapshot > /tmp/wm-durable"]));
+
+	await page.getByRole("button", { name: "suspend" }).click();
+	await expect(page.getByTestId("machine-state")).toContainText("suspended", { timeout: 30_000 });
+
+	await page.reload();
+	await waitForRunning(page);
+	await expect(page.getByRole("button", { name: "resume saved" })).toBeVisible();
+	await page.getByRole("button", { name: "resume saved" }).click();
+	await expect(page.getByRole("button", { name: "resume saved" })).toBeHidden({ timeout: 60_000 });
+	await waitForRunning(page);
+
+	const restored = await page.evaluate(() => window.__webmachine!.machine.exec("cat", ["/tmp/wm-durable"]));
+	expect(restored.stdout.trim()).toBe("durable-snapshot");
 });
 
 test("persists guest files across a page reload", async ({ page }) => {

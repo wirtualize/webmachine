@@ -2,7 +2,7 @@ import { FitAddon } from "@xterm/addon-fit";
 import { Terminal } from "@xterm/xterm";
 import "@xterm/xterm/css/xterm.css";
 import { VERSION, WebMachine, boot as bootMachine, type BootProgress, type MachineDisplayMode, type MachineState } from "@wirtualize/webmachine";
-import { BTN_LEFT, BTN_MIDDLE, BTN_RIGHT, MemoryFs, createAudioOut, domCodeToLinux, type KernelSnapshot } from "unkernel";
+import { BTN_LEFT, BTN_MIDDLE, BTN_RIGHT, MemoryFs, createAudioOut, domCodeToLinux } from "unkernel";
 import "./style.css";
 
 const params = new URLSearchParams(location.search);
@@ -29,6 +29,7 @@ const resetBtn = $<HTMLButtonElement>("#btn-reset");
 const retryBtn = $<HTMLButtonElement>("#btn-retry");
 const demoBtn = $<HTMLButtonElement>("#btn-demo");
 const suspendBtn = $<HTMLButtonElement>("#btn-suspend");
+const resumeSavedBtn = $<HTMLButtonElement>("#btn-resume-saved");
 const filesBtn = $<HTMLButtonElement>("#btn-files");
 const filesPanel = $<HTMLElement>("#files-panel");
 const filesList = $<HTMLUListElement>("#files-list");
@@ -50,6 +51,16 @@ const workFs = new MemoryFs();
 
 const WORKSPACE_DB = "webmachine-workspace";
 const WORKSPACE_STORE = "files";
+const SNAPSHOT_DB = "webmachine-snapshots";
+const SNAPSHOT_STORE = "snapshots";
+
+interface SavedSnapshot {
+	bytes: Uint8Array;
+	createdAt: string;
+	memoryMiB: number;
+	distroUrl?: string;
+	persistence: boolean;
+}
 let workspaceDb: Promise<IDBDatabase | undefined> | undefined;
 let workspaceLoading = true;
 
@@ -94,6 +105,59 @@ async function removeWorkspaceFile(path: string): Promise<void> {
 	const database = await openWorkspaceDb();
 	if (!database) return;
 	database.transaction(WORKSPACE_STORE, "readwrite").objectStore(WORKSPACE_STORE).delete(name);
+}
+
+function openSnapshotDb(): Promise<IDBDatabase | undefined> {
+	return new Promise((resolve) => {
+		if (typeof indexedDB === "undefined") return resolve(undefined);
+		const request = indexedDB.open(SNAPSHOT_DB, 1);
+		request.onupgradeneeded = () => {
+			if (!request.result.objectStoreNames.contains(SNAPSHOT_STORE)) {
+				request.result.createObjectStore(SNAPSHOT_STORE);
+			}
+		};
+		request.onsuccess = () => resolve(request.result);
+		request.onerror = () => resolve(undefined);
+	});
+}
+
+async function loadSavedSnapshot(): Promise<void> {
+	const database = await openSnapshotDb();
+	if (!database) return;
+	await new Promise<void>((resolve) => {
+		const request = database.transaction(SNAPSHOT_STORE, "readonly").objectStore(SNAPSHOT_STORE).get("latest");
+		request.onsuccess = () => {
+			const value = request.result as SavedSnapshot | undefined;
+			if (value && value.bytes instanceof Uint8Array) savedSnapshot = value;
+			resolve();
+		};
+		request.onerror = () => resolve();
+	});
+}
+
+async function saveSavedSnapshot(bytes: Uint8Array): Promise<void> {
+	const value: SavedSnapshot = {
+		bytes,
+		createdAt: new Date().toISOString(),
+		memoryMiB: machine?.memoryMiB ?? Number(params.get("mem") ?? 256),
+		persistence: false,
+		...(currentDistroUrl ? { distroUrl: currentDistroUrl } : {}),
+	};
+	const database = await openSnapshotDb();
+	if (!database) return;
+	await new Promise<void>((resolve) => {
+		const tx = database.transaction(SNAPSHOT_STORE, "readwrite");
+		tx.objectStore(SNAPSHOT_STORE).put(value, "latest");
+		tx.oncomplete = () => resolve();
+		tx.onerror = () => resolve();
+	});
+	savedSnapshot = value;
+}
+
+async function deleteSavedSnapshot(): Promise<void> {
+	const database = await openSnapshotDb();
+	if (!database) return;
+	database.transaction(SNAPSHOT_STORE, "readwrite").objectStore(SNAPSHOT_STORE).delete("latest");
 }
 
 async function loadWorkspace(): Promise<void> {
@@ -169,7 +233,8 @@ let machine: WebMachine | undefined;
 let generation = 0;
 let booting = false;
 let activeTab: "tty" | "display" = "tty";
-let suspendedSnapshot: KernelSnapshot | undefined;
+let suspendedSnapshot: Uint8Array | undefined;
+let savedSnapshot: SavedSnapshot | undefined;
 let currentDistroUrl: string | undefined;
 let currentWisp = false;
 let suspendRequested = false;
@@ -451,6 +516,12 @@ function attachMachine(created: WebMachine): void {
 	suspendBtn.hidden = !suspendable;
 	suspendBtn.textContent = "suspend";
 	suspendBtn.disabled = false;
+	resumeSavedBtn.hidden =
+		!savedSnapshot ||
+		savedSnapshot.persistence ||
+		params.get("persist") !== "0" ||
+		savedSnapshot.distroUrl !== currentDistroUrl;
+	resumeSavedBtn.disabled = false;
 
 	setState(created.state);
 	hideBootProgress();
@@ -465,6 +536,16 @@ function attachMachine(created: WebMachine): void {
 	window.__webmachine = { machine: created, WebMachine, version: VERSION, workFs };
 }
 
+function restoreSpec() {
+	return {
+		display: params.get("display") === "0" ? false : { width: 640, height: 480 },
+		sound: params.get("sound") === "0" ? false : audio,
+		network: "none" as const,
+		mounts: { "/mnt/work": workFs },
+		...(currentDistroUrl ? { distroUrl: currentDistroUrl } : {}),
+	};
+}
+
 async function toggleSuspend(): Promise<void> {
 	if (suspendedSnapshot) return resumeMachine();
 	const current = machine;
@@ -476,8 +557,9 @@ async function toggleSuspend(): Promise<void> {
 	suspendBtn.disabled = true;
 	suspendRequested = true;
 	try {
-		const snapshot = await current.snapshot({ stop: true });
-		suspendedSnapshot = snapshot;
+		const bytes = await current.snapshotBytes({ stop: true });
+		suspendedSnapshot = bytes;
+		await saveSavedSnapshot(bytes);
 		if (machine === current) machine = undefined;
 		setState("stopped");
 		if (stateLabel) stateLabel.textContent = "suspended";
@@ -486,7 +568,8 @@ async function toggleSuspend(): Promise<void> {
 		suspendBtn.hidden = false;
 		suspendBtn.textContent = "resume";
 		suspendBtn.disabled = false;
-		toast("machine suspended in memory");
+		resumeSavedBtn.hidden = false;
+		toast("machine suspended; it can be resumed after a reload");
 	} catch (error) {
 		toast(`suspend failed: ${error instanceof Error ? error.message : String(error)}`);
 		suspendBtn.disabled = false;
@@ -500,13 +583,7 @@ async function resumeMachine(): Promise<void> {
 	if (!snapshot) return;
 	suspendBtn.disabled = true;
 	try {
-		const created = await WebMachine.restore(snapshot, {
-			display: params.get("display") === "0" ? false : { width: 640, height: 480 },
-			sound: params.get("sound") === "0" ? false : audio,
-			network: "none",
-			mounts: { "/mnt/work": workFs },
-			...(currentDistroUrl ? { distroUrl: currentDistroUrl } : {}),
-		});
+		const created = await WebMachine.restoreBytes(snapshot, restoreSpec());
 		suspendedSnapshot = undefined;
 		attachMachine(created);
 		terminal.write("\r\n\x1b[38;5;150m[resumed]\x1b[0m\r\n");
@@ -516,6 +593,38 @@ async function resumeMachine(): Promise<void> {
 		suspendBtn.disabled = false;
 		suspendBtn.textContent = "resume";
 		console.error("[webmachine] resume", error);
+	}
+}
+
+async function resumeSaved(): Promise<void> {
+	const saved = savedSnapshot;
+	if (!saved) return;
+	if (saved.persistence || params.get("persist") !== "0") {
+		toast("saved snapshots need an in-memory disk; open with ?persist=0");
+		return;
+	}
+	if (saved.distroUrl !== currentDistroUrl) {
+		toast("saved snapshot was taken with a different distro image");
+		return;
+	}
+	resumeSavedBtn.disabled = true;
+	try {
+		if (machine) {
+			await machine.stop().catch(() => undefined);
+			machine = undefined;
+		}
+		const created = await WebMachine.restoreBytes(saved.bytes, restoreSpec());
+		savedSnapshot = undefined;
+		await deleteSavedSnapshot();
+		attachMachine(created);
+		resumeSavedBtn.hidden = true;
+		terminal.write("\r\n\x1b[38;5;150m[resumed saved session]\x1b[0m\r\n");
+		toast("saved session resumed");
+	} catch (error) {
+		toast(`resume saved failed: ${error instanceof Error ? error.message : String(error)}`);
+		console.error("[webmachine] resume saved", error);
+	} finally {
+		resumeSavedBtn.disabled = false;
 	}
 }
 
@@ -532,6 +641,7 @@ async function start(): Promise<void> {
 	suspendedSnapshot = undefined;
 	suspendBtn.hidden = true;
 	suspendBtn.textContent = "suspend";
+	resumeSavedBtn.hidden = true;
 	terminal.reset();
 	terminal.write(`\x1b[38;5;150mwebmachine\x1b[0m \x1b[38;5;245mv${VERSION} · unkernel backend · aarch64\x1b[0m\r\n\r\n`);
 
@@ -620,6 +730,7 @@ resizeObserver.observe(terminalEl);
 restartBtn.addEventListener("click", () => void start());
 retryBtn.addEventListener("click", () => void start());
 suspendBtn.addEventListener("click", () => void toggleSuspend());
+resumeSavedBtn.addEventListener("click", () => void resumeSaved());
 filesBtn.addEventListener("click", () => toggleFiles());
 filesClose.addEventListener("click", () => toggleFiles(false));
 filesUpload.addEventListener("click", () => fileInput.click());
@@ -722,4 +833,4 @@ window.addEventListener("pagehide", () => {
 });
 
 setState("booting");
-void loadWorkspace().finally(() => void start());
+void Promise.all([loadWorkspace(), loadSavedSnapshot()]).finally(() => void start());

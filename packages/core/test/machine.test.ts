@@ -53,11 +53,13 @@ test("snapshots and restores a machine", async (t) => {
 		await original.stop().catch(() => undefined);
 	});
 	await original.exec("sh", ["-c", "echo snapshot-marker > /tmp/wm-snapshot"]);
-	const snapshot = await original.snapshot({ stop: true });
+	const snapshot = await original.snapshotBytes({ stop: true });
 	await original.exited;
 	assert.equal(original.state, "stopped");
+	assert.ok(snapshot.byteLength > 0);
+	assert.ok(snapshot.byteLength < 128 * 1024 * 1024, "encoded snapshot should omit zero pages");
 
-	const restored = await WebMachine.restore(snapshot, { display: false });
+	const restored = await WebMachine.restoreBytes(snapshot, { display: false });
 	t.after(async () => {
 		await restored.stop().catch(() => undefined);
 	});

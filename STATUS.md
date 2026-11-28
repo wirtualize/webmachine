@@ -27,6 +27,7 @@ the tests cover.
 | One tab owns the persistent disk | Playwright “keeps the persistent disk to one tab” |
 | Portable `.wmi` machine definitions and containers | 15 CLI tests: create/pack/inspect/unpack, tamper and path rejection, sidecar copy, boot from both forms |
 | UI suspend/resume (in-memory snapshot) | Playwright “suspends and resumes a machine in memory” (guest file survives) |
+| Durable suspend across reload | Playwright “resumes a saved snapshot after a page reload” (encoded ~16 MB for 128 MiB guest, IndexedDB) |
 | Host↔guest shared folder over 9p | Playwright “shares files between host and guest over 9p” (both directions) |
 | Snapshot and restore (same session, no persistent disk) | Node test “snapshots and restores a machine” (134 MB in 13 ms; restore 52 ms) |
 | JIT vs interpreter | `bench/results/*.json` |
@@ -117,7 +118,8 @@ yet behind the shared `Machine` contract. See `packages/v64/README.md`,
   size/SHA-256 verification from the archive, safe extraction, and transparent
   temporary extraction for `wm boot --image`.
 - Demo suspend/resume: snapshot to memory, verified state transition, resuming
-  the same guest with its files intact.
+  the same guest with its files intact. Snapshots are also encoded and stored
+  in IndexedDB, so an in-memory machine can be resumed after a page reload.
 - Shared folder: a MemoryFs is mounted at `/mnt/work` over 9p; the demo can
   upload host files, list/download guest files, sees guest writes live, and
   persists root files in IndexedDB across reloads.
@@ -144,9 +146,9 @@ yet behind the shared `Machine` contract. See `packages/v64/README.md`,
 - SMP is verified with 2 CPUs and the release SMP kernel; more CPUs are
   untested. The measured parallel speedup is 1.35× (68% of ideal) on two
   shell loops; SMP adds boot time and worker transport overhead.
-- Snapshots are same-session only and cannot be combined with the persistent
-  disk yet (disk identity must match); the UI hides suspend in that case and
-  for worker/SMP or Wisp-enabled machines.
+- Snapshots survive reloads for in-memory machines, but cannot be combined
+  with the persistent disk yet (disk identity must match); the UI hides
+  suspend in that case and for worker/SMP or Wisp-enabled machines.
 - Boot time measured only in Chromium. Firefox could not be launched on this
   host (missing GTK system libraries, no sudo); Safari is not available. This
   is a validation gap, not a known product failure.

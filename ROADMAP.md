@@ -30,6 +30,8 @@ interactive, persistent and programmable.
 - [x] Networking in the demo (Wisp), explicit opt-in, verified end-to-end.
 - [x] Snapshot/restore API with measured sizes/times (same session).
 - [x] UI suspend/resume for in-memory machines, verified with a guest file.
+- [x] Durable suspend: encoded snapshot (~16 MB for 128 MiB) in IndexedDB,
+  resumed after a page reload.
 - [x] Host↔guest shared folder over 9p (upload/list/download, both directions).
 - [x] Persist shared-folder root files in IndexedDB across reloads.
 - [ ] Shared-folder subdirectories/OPFS and mounts in worker mode.
