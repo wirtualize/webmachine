@@ -1,5 +1,7 @@
 import type { WebMachine } from "@wirtualize/webmachine";
+import type { V64Machine } from "@wirtualize/webmachine-v64";
 import type { MemoryFs } from "unkernel";
+import type { V64DemoManifest } from "./v64-manifest.js";
 
 declare global {
 	interface Window {
@@ -12,6 +14,14 @@ declare global {
 		__wmTimings?: {
 			bootStart?: number;
 			running?: number;
+		};
+		/** Set only after the v64 demo reaches `running`. Used by the Playwright gate. */
+		machine?: V64Machine;
+		/** Demo-only diagnostics; not part of the v64 SDK contract. */
+		v64Demo?: {
+			machine: V64Machine;
+			manifest: V64DemoManifest;
+			sendScancodes(codes: number[]): void;
 		};
 	}
 }

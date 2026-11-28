@@ -187,6 +187,9 @@ importers:
       '@wirtualize/webmachine':
         specifier: workspace:*
         version: link:../../packages/core
+      '@wirtualize/webmachine-v64':
+        specifier: workspace:*
+        version: link:../../packages/v64
       '@xterm/addon-fit':
         specifier: ^0.11.0
         version: 0.11.0

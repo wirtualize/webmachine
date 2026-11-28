@@ -6,6 +6,7 @@ dist/
 apps/web/public/distros/*.erofs
 apps/web/public/distros/*.img
 apps/web/public/kernels/*.wasm
+apps/web/public/v64/
 bench/results/*.local.json
 test-results/
 playwright-report/

@@ -1,0 +1,149 @@
+<!doctype html>
+<html lang="en">
+	<head>
+		<meta charset="UTF-8" />
+		<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+		<meta name="color-scheme" content="dark" />
+		<meta
+			name="description"
+			content="Wirtualize WebMachine x86-64 lab — a real Alpine Linux x86_64 full-system PC booting in the browser through v64. Text VGA console, one CPU, experimental."
+		/>
+		<link rel="icon" href="/icon.svg" type="image/svg+xml" />
+		<title>WebMachine x86-64 lab — v64</title>
+	</head>
+	<body>
+		<div class="v64-app">
+			<header class="topbar">
+				<a class="brand" href="/" aria-label="WebMachine home">
+					<svg class="brand-mark" viewBox="0 0 40 40" aria-hidden="true">
+						<path d="M4 8h32v24H4z" fill="none" stroke="currentColor" stroke-width="1.5" />
+						<path d="M4 14h32M10 11h.01M14 11h.01" fill="none" stroke="currentColor" stroke-width="1.5" />
+						<path d="M10 20l4 7 4-5 3 3 5-5" fill="none" stroke="currentColor" stroke-width="2" />
+					</svg>
+					<span class="brand-text">
+						<strong>WEBMACHINE</strong>
+						<small>x86-64 lab</small>
+					</span>
+				</a>
+
+				<div class="lab-title">
+					<span class="lab-name">v64</span>
+					<span class="lab-badge">experimental · Stage 1</span>
+				</div>
+
+				<div class="topbar-actions">
+					<a class="link-button" href="/">aarch64 demo</a>
+					<button type="button" class="button" id="v64-restart">restart</button>
+				</div>
+			</header>
+
+			<main class="v64-main">
+				<section class="screen-panel" aria-label="Guest VGA text console">
+					<div class="panel-head">
+						<div class="state-pill" id="v64-state" data-state="booting" data-testid="v64-state">
+							<span class="state-dot"></span>
+							<span class="state-label" id="v64-state-label">booting</span>
+						</div>
+						<span class="stage-label" id="v64-stage">waiting for assets</span>
+						<span class="boot-clock" id="v64-clock">0.0 s</span>
+					</div>
+
+					<div class="boot-strip" id="v64-boot" data-indeterminate="true">
+						<span class="boot-message" id="v64-boot-message">preparing the v64 emulator</span>
+						<span class="boot-track"><i id="v64-boot-bar"></i></span>
+					</div>
+
+					<div class="screen-shell" id="v64-screen-shell">
+						<div
+							class="screen-container"
+							id="v64-screen"
+							tabindex="0"
+							aria-label="Guest VGA text console. Click here, then type; keystrokes go to the guest's PS/2 keyboard."
+							data-testid="v64-screen"
+						></div>
+					</div>
+
+					<div class="screen-foot">
+						<span>text-mode VGA · 1024×768 host canvas</span>
+						<span>click the screen to capture keyboard input</span>
+					</div>
+				</section>
+
+				<aside class="side-panel">
+					<section class="serial-panel" aria-label="Serial console and command input">
+						<header class="serial-head">
+							<span>serial console</span>
+							<span class="serial-count" id="v64-serial-count">0 B</span>
+						</header>
+						<pre class="serial-log" id="v64-serial" aria-live="polite" aria-label="Serial console output"></pre>
+						<form class="command-form" id="v64-command-form">
+							<label for="v64-command">serial shell</label>
+							<div class="command-row">
+								<input
+									id="v64-command"
+									name="command"
+									type="text"
+									autocomplete="off"
+									autocapitalize="off"
+									spellcheck="false"
+									placeholder="echo X86-$((6*7))"
+									aria-label="Command to type on the guest serial console"
+								/>
+								<button type="submit" class="button button-accent" id="v64-send">send</button>
+							</div>
+						</form>
+					</section>
+
+					<section class="limits-panel">
+						<h2>What this is — and is not</h2>
+						<p>
+							A real Alpine Linux <b>x86-64</b> live ISO booting a full-system PC in your browser through
+							the pinned <code>v64</code> emulator. SeaBIOS, the guest kernel and its userspace run
+							client-side; nothing is remote.
+						</p>
+						<ul>
+							<li><b>One guest CPU</b>, 512 MiB RAM, fixed 1024×768 text VGA.</li>
+							<li><b>Serial shell</b> for commands. <code>exec</code> frames commands with markers and merges stderr into stdout.</li>
+							<li><b>No disk, network, audio, snapshots or PTY.</b> The ISO is a read-only live image; every boot starts fresh.</li>
+							<li><b>Not a desktop and not Windows.</b> No GUI, framebuffer app, GPU, DOS or 32-bit guest claim.</li>
+							<li>Boot takes tens of seconds: SeaBIOS + kernel + initramfs full-system emulation, not a unikernel.</li>
+						</ul>
+						<p class="provenance">
+							Pinned v64 <code id="v64-commit">unknown</code> · Alpine ISO SHA-256
+							<code id="v64-iso-hash">unknown</code>.
+						</p>
+					</section>
+				</aside>
+			</main>
+
+			<footer class="statusbar">
+				<span class="status-item"><b>backend</b><span id="v64-status-backend">v64</span></span>
+				<span class="status-item"><b>arch</b><span id="v64-status-arch">x86_64</span></span>
+				<span class="status-item"><b>cpus</b><span id="v64-status-cpus">1</span></span>
+				<span class="status-item"><b>mem</b><span id="v64-status-mem">512 MiB</span></span>
+				<span class="status-item"><b>display</b><span id="v64-status-display">1024×768 text</span></span>
+				<span class="status-item"><b>disk</b><span id="v64-status-disk">none</span></span>
+				<span class="status-item"><b>net</b><span id="v64-status-net">none</span></span>
+				<span class="status-item"><b>exec</b><span id="v64-status-exec">serial shell</span></span>
+				<span class="status-spacer"></span>
+				<span class="status-item"><b>uptime</b><span id="v64-status-uptime">0.0 s</span></span>
+			</footer>
+		</div>
+
+		<div class="error-panel" id="v64-error" role="alert" hidden>
+			<div class="error-card">
+				<p class="error-title">the x86-64 machine did not start</p>
+				<pre id="v64-error-message"></pre>
+				<div class="error-actions">
+					<button type="button" class="button button-accent" id="v64-retry">retry boot</button>
+					<a class="link-button" href="/">back to the aarch64 demo</a>
+				</div>
+			</div>
+		</div>
+
+		<!-- The pinned release bundle defines global V86. It must load before the
+		     module below; both are static so the parser order is guaranteed. -->
+		<script src="/v64/build/libv86.js"></script>
+		<script type="module" src="/src/v64-demo.ts"></script>
+	</body>
+</html>

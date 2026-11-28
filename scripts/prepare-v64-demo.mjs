@@ -1,0 +1,163 @@
+#!/usr/bin/env node
+// Stage the pinned v64 browser build, BIOS and verified Alpine ISO inside the
+// web app's public directory.
+//
+//   pnpm setup:v64-demo
+//
+// The source is experiments/v64/.cache/ (gitignored) and the destination is
+// apps/web/public/v64/ (also gitignored). Nothing here is committed: the ISO
+// is a copyrighted OS image and the v64 build is a generated binary.
+//
+// The script fails loudly when `pnpm setup:v64` has not produced the cache.
+import fs from "node:fs";
+import path from "node:path";
+import { createHash } from "node:crypto";
+import { fileURLToPath } from "node:url";
+
+const ROOT = path.dirname(path.dirname(fileURLToPath(import.meta.url)));
+const CACHE = path.join(ROOT, "experiments/v64/.cache");
+const ARTIFACTS = path.join(CACHE, "artifacts.json");
+const V64_DIR = path.join(CACHE, "v64");
+const IMAGE_DIR = path.join(CACHE, "images");
+const PUBLIC = path.join(ROOT, "apps/web/public/v64");
+const MANIFEST = path.join(PUBLIC, "manifest.json");
+const force = process.argv.includes("--force");
+
+function log(message) {
+	console.log("[v64-demo] " + message);
+}
+
+function fail(message) {
+	console.error("[v64-demo] " + message);
+	process.exit(1);
+}
+
+function sha256File(file) {
+	return new Promise((resolve, reject) => {
+		const hash = createHash("sha256");
+		fs.createReadStream(file)
+			.on("error", reject)
+			.on("data", (chunk) => hash.update(chunk))
+			.on("end", () => resolve(hash.digest("hex")));
+	});
+}
+
+function requireFile(file, label) {
+	if (!fs.existsSync(file) || !fs.statSync(file).isFile()) {
+		fail(`missing ${label}: ${path.relative(ROOT, file)}\n` +
+			"Run `pnpm setup:v64` first (it clones and builds the pinned v64 tree and downloads the verified Alpine ISO), " +
+			"then rerun `pnpm setup:v64-demo`.");
+	}
+}
+
+async function sameFile(source, target, expectedSize, expectedSha256) {
+	if (!fs.existsSync(target)) return false;
+	const stat = fs.statSync(target);
+	if (!stat.isFile() || stat.size !== expectedSize) return false;
+	try {
+		const sourceStat = fs.statSync(source);
+		if (sourceStat.ino === stat.ino && sourceStat.dev === stat.dev) return true;
+	} catch {
+		// Fall through to hashing.
+	}
+	return (await sha256File(target)) === expectedSha256;
+}
+
+async function stage(source, target, expectedSize, expectedSha256, label) {
+	if (!force && (await sameFile(source, target, expectedSize, expectedSha256))) {
+		log(`${label}: already staged`);
+		return;
+	}
+	fs.mkdirSync(path.dirname(target), { recursive: true });
+	fs.rmSync(target, { force: true });
+	try {
+		// A hard link keeps the 66 MiB ISO out of a second copy and still
+		// behaves like a normal file to Vite's static server and build copier.
+		fs.linkSync(source, target);
+	} catch (error) {
+		if (error.code !== "EXDEV" && error.code !== "EPERM" && error.code !== "EMLINK") throw error;
+		fs.copyFileSync(source, target);
+	}
+	const stat = fs.statSync(target);
+	if (stat.size !== expectedSize) {
+		fail(`${label}: staged size ${stat.size} != expected ${expectedSize}`);
+	}
+	const digest = await sha256File(target);
+	if (digest !== expectedSha256) {
+		fail(`${label}: staged SHA-256 ${digest} != expected ${expectedSha256}`);
+	}
+	log(`${label}: staged ${expectedSize} bytes, sha256 ${digest.slice(0, 16)}…`);
+}
+
+async function main() {
+	if (!fs.existsSync(ARTIFACTS)) {
+		fail(`missing ${path.relative(ROOT, ARTIFACTS)}\n` +
+			"Run `pnpm setup:v64` first (it clones/builds the pinned v64 tree and downloads the verified Alpine ISO), " +
+			"then rerun `pnpm setup:v64-demo`.");
+	}
+
+	let artifacts;
+	try {
+		artifacts = JSON.parse(fs.readFileSync(ARTIFACTS, "utf8"));
+	} catch (error) {
+		fail(`cannot parse ${path.relative(ROOT, ARTIFACTS)}: ${error.message}`);
+	}
+
+	const iso = artifacts.iso;
+	if (!iso?.name || !Number.isSafeInteger(iso.size) || typeof iso.sha256 !== "string") {
+		fail("artifacts.json does not contain a valid iso {name,size,sha256}");
+	}
+	const v64 = artifacts.v64;
+	if (!v64?.commit) fail("artifacts.json does not contain the pinned v64 commit");
+
+	const files = [];
+	const add = (sourceRelative, targetRelative, record, label) => {
+		if (!record || !Number.isSafeInteger(record.size) || typeof record.sha256 !== "string") {
+			fail(`artifacts.json has no size/sha256 for ${sourceRelative}`);
+		}
+		files.push({ source: path.join(V64_DIR, sourceRelative), target: path.join(PUBLIC, targetRelative), record, label });
+	};
+	add("build/libv86.js", "build/libv86.js", artifacts.artifacts?.["build/libv86.js"], "libv86.js");
+	add("build/v86.wasm", "build/v86.wasm", artifacts.artifacts?.["build/v86.wasm"], "v86.wasm");
+	add("build/v86-bochs-vga.js", "build/v86-bochs-vga.js", artifacts.artifacts?.["build/v86-bochs-vga.js"], "v86-bochs-vga.js");
+	add("bios/seabios.bin", "bios/seabios.bin", artifacts.bios?.["bios/seabios.bin"], "seabios.bin");
+	add("bios/vgabios.bin", "bios/vgabios.bin", artifacts.bios?.["bios/vgabios.bin"], "vgabios.bin");
+
+	for (const file of files) requireFile(file.source, file.label);
+	const isoSource = path.join(IMAGE_DIR, iso.name);
+	requireFile(isoSource, iso.name);
+
+	fs.mkdirSync(PUBLIC, { recursive: true });
+
+	for (const file of files) {
+		await stage(file.source, file.target, file.record.size, file.record.sha256, file.label);
+	}
+	await stage(isoSource, path.join(PUBLIC, "alpine.iso"), iso.size, iso.sha256, "alpine.iso");
+
+	const manifest = {
+		schema: 1,
+		generatedAt: new Date().toISOString(),
+		source: "experiments/v64/.cache",
+		v64: {
+			commit: v64.commit,
+			repo: v64.repo ?? null,
+			license: v64.license ?? null,
+		},
+		iso: {
+			name: iso.name,
+			url: "/v64/alpine.iso",
+			size: iso.size,
+			sha256: iso.sha256,
+			sourceUrl: iso.url ?? null,
+		},
+		files: Object.fromEntries([
+			...files.map((file) => [path.relative(PUBLIC, file.target), { size: file.record.size, sha256: file.record.sha256 }]),
+			["alpine.iso", { size: iso.size, sha256: iso.sha256 }],
+		]),
+	};
+	fs.writeFileSync(MANIFEST, JSON.stringify(manifest, null, 2) + "\n");
+	log(`wrote ${path.relative(ROOT, MANIFEST)}`);
+	log(`ready: http://localhost:5173/v64.html (${(iso.size / 1024 / 1024).toFixed(1)} MiB ISO, Range-served by Vite)`);
+}
+
+await main();
