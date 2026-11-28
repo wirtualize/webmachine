@@ -57,6 +57,7 @@ pnpm test:gl        # optional Debian guest OpenGL/virgl gate (~1.3 min + networ
 pnpm test:wine      # Debian Wine smoke gate (native arm64 + Box64 x86-64, ~12 min)
 pnpm test:fex --fresh --disk 8  # Hangover/ARM64EC gate (~10 min; 8 GiB disk required)
 pnpm test:wine32    # 32-bit Hangover gate (i386 PE via wowbox64, ~10 min; --disk 8)
+pnpm test:d3d9 --reuse --disk 8  # wined3d D3D9 device + pixel frame (~1 min after a warm disk)
 pnpm bench          # browser benchmark; writes bench/results/*.json
 pnpm bench:smp      # parallel speedup on two guest CPUs
 pnpm bench:display  # 2D vs WebGPU presentation, byte-verified
