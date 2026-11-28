@@ -11,8 +11,9 @@ locally in a web page, with no remote execution, cloud gaming or native helper.
 This repository is pre-alpha. The first milestone is real and verified: a
 Linux 7.3 kernel and an Alpine 3.24 userspace boot in Chromium in about one
 second, entirely on the client, with a terminal, programmatic process control,
-a persistent disk that survives reloads, Web Audio, opt-in networking and a
-real 60 fps guest game on the framebuffer.
+a persistent disk that survives reloads, Web Audio, opt-in networking, a real
+60 fps guest game on the framebuffer, in-memory suspend/resume, and a shared
+folder that persists host and guest files.
 
 ![Glimmer Meadow, a real aarch64 game, running on the guest framebuffer in WebMachine](docs/media/glimmer.png)
 
@@ -64,6 +65,7 @@ pnpm exec wm info
 pnpm exec wm boot -- uname -a
 pnpm exec wm boot --mem 512 --distro ./alpine.erofs   # interactive shell
 pnpm exec wm image create --name dev --distro ./alpine.erofs --out dev.wmi
+pnpm exec wm image pack dev.wmi --out dev.wmi
 pnpm exec wm image inspect dev.wmi
 pnpm exec wm boot --image dev.wmi -- uname -m
 ```

@@ -160,6 +160,9 @@ snapshot, persistence, networking, graphical desktop or Windows claim. See
 - `feat/v64-backend`: merged into `main` at `0525265` after an independent
   rerun; its worktree was removed. The experiment remains in
   `experiments/v64/`.
+- `feat/v64-sdk` at `../webmachine-v64sdk`: active SDK backend MVP.
+- `feat/webgpu-present` at `../webmachine-webgpu`: active WebGPU framebuffer
+  presenter with 2D fallback.
 - `feat/wmi-container`: single-file `.wmi` container work in its own
   worktree; not merged yet.
 
