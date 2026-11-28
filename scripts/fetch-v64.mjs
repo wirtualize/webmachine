@@ -1,0 +1,255 @@
+#!/usr/bin/env node
+// Fetch, pin and build the v64 emulator plus the Alpine x86_64 image used by
+// the Stage 1 spike. Everything lands in experiments/v64/.cache/ (gitignored);
+// no emulator source, BIOS or OS image is committed.
+//
+//   pnpm setup:v64
+//   pnpm setup:v64 -- --force      rebuild/re-download
+//
+// Requires: git, node >= 24, rustc + wasm32-unknown-unknown, make, cc, java
+// (the stock v64 Makefile uses Google Closure Compiler for the browser bundle;
+// this script downloads the pinned jar, so wget is not required).
+import assert from "node:assert/strict";
+import fs from "node:fs";
+import path from "node:path";
+import { createHash } from "node:crypto";
+import { spawnSync } from "node:child_process";
+import { fileURLToPath } from "node:url";
+
+const ROOT = path.dirname(path.dirname(fileURLToPath(import.meta.url)));
+const CACHE = path.join(ROOT, "experiments/v64/.cache");
+const V64_DIR = path.join(CACHE, "v64");
+const IMAGE_DIR = path.join(CACHE, "images");
+
+export const V64_REPO = "https://github.com/speedyHKjournalist/v64.git";
+export const V64_COMMIT = "bc033e209fe7add85f6f66a0b29d8c23ea896eeb";
+const CLOSURE_URL = "https://repo1.maven.org/maven2/com/google/javascript/closure-compiler/v20210601/closure-compiler-v20210601.jar";
+// The same pinned image and digest as v64's tests/lib/alpine_image.mjs.
+export const ISO = {
+    name: "alpine-virt-3.24.0-x86_64.iso",
+    url: "https://dl-cdn.alpinelinux.org/alpine/v3.24/releases/x86_64/alpine-virt-3.24.0-x86_64.iso",
+    sha256: "6cd1a38ae05cf96a5d0cbb2ddd6c630834babfeca1ecc5d1f05ec0b06b886102",
+};
+// BIOS files come from the pinned v64 tree. Recorded for the report; their
+// licences are SeaBIOS/SeaVGABIOS (LGPLv3), not the adapter's BSD-2-Clause.
+const BIOS = ["bios/seabios.bin", "bios/vgabios.bin"];
+const BUILD = [
+    "build/v86.wasm",           // release Rust/Wasm CPU + devices
+    "build/v86-bochs-vga.js",   // display adapter plugin
+    "build/libv86.js",          // release browser bundle (Closure, DEBUG=false)
+];
+
+const force = process.argv.includes("--force");
+const no_iso = process.argv.includes("--no-iso");
+
+function log(message)
+{
+    console.log("[v64-setup] " + message);
+}
+
+function sha256(bytes)
+{
+    return createHash("sha256").update(bytes).digest("hex");
+}
+
+function file_sha256(file)
+{
+    return sha256(fs.readFileSync(file));
+}
+
+function run(command, args, options = {})
+{
+    const result = spawnSync(command, args, { encoding: "utf8", ...options });
+    if(result.error) throw result.error;
+    if(result.status !== 0)
+    {
+        throw new Error(`${command} ${args.join(" ")} failed (${result.status})\n${result.stderr || result.stdout || ""}`);
+    }
+    return result.stdout;
+}
+
+function check_tool(command, args = ["--version"])
+{
+    const result = spawnSync(command, args, { encoding: "utf8" });
+    if(result.error || result.status !== 0) throw new Error(`required tool not found: ${command}`);
+    return (result.stdout || result.stderr).trim().split("\n")[0];
+}
+
+async function download(url, destination, expected_sha256, label)
+{
+    if(!force && fs.existsSync(destination))
+    {
+        const digest = file_sha256(destination);
+        if(digest === expected_sha256)
+        {
+            log(`${label}: cached, sha256 ${digest}`);
+            return;
+        }
+        log(`${label}: cached file has sha256 ${digest}, expected ${expected_sha256}; re-downloading`);
+    }
+    fs.mkdirSync(path.dirname(destination), { recursive: true });
+    log(`${label}: downloading ${url}`);
+    const response = await fetch(url, { redirect: "follow" });
+    assert.ok(response.ok, `${url}: HTTP ${response.status}`);
+    const bytes = Buffer.from(await response.arrayBuffer());
+    const digest = sha256(bytes);
+    assert.equal(digest, expected_sha256, `${label}: SHA-256 mismatch (got ${digest})`);
+    const temporary = destination + ".part";
+    fs.writeFileSync(temporary, bytes);
+    fs.renameSync(temporary, destination);
+    log(`${label}: ${bytes.length} bytes, sha256 ${digest}`);
+}
+
+async function ensure_v64()
+{
+    const head = path.join(V64_DIR, ".git");
+    if(fs.existsSync(head) && !force)
+    {
+        const current = run("git", ["-C", V64_DIR, "rev-parse", "HEAD"]).trim();
+        if(current === V64_COMMIT)
+        {
+            log(`v64: pinned checkout ${V64_COMMIT} already present`);
+            return;
+        }
+        log(`v64: checkout is ${current}, replacing with ${V64_COMMIT}`);
+    }
+    fs.rmSync(V64_DIR, { recursive: true, force: true });
+    fs.mkdirSync(V64_DIR, { recursive: true });
+    run("git", ["init", "-q", V64_DIR]);
+    run("git", ["-C", V64_DIR, "remote", "add", "origin", V64_REPO]);
+    // Fetching the commit directly is supported by GitHub. Fall back to
+    // deepening the branch if the server refuses an arbitrary SHA.
+    let fetched = false;
+    for(const depth of ["1", "64", "512", "4096"])
+    {
+        try
+        {
+            run("git", ["-C", V64_DIR, "fetch", "-q", "--depth", depth, "origin", V64_COMMIT]);
+            fetched = true;
+            break;
+        }
+        catch(error)
+        {
+            log(`v64: depth ${depth} fetch of ${V64_COMMIT.slice(0, 12)} failed; trying deeper`);
+        }
+    }
+    if(!fetched) run("git", ["-C", V64_DIR, "fetch", "-q", "origin", "master"]);
+    run("git", ["-C", V64_DIR, "checkout", "-q", V64_COMMIT]);
+    const current = run("git", ["-C", V64_DIR, "rev-parse", "HEAD"]).trim();
+    assert.equal(current, V64_COMMIT, "v64 checkout is not the pinned commit");
+    log(`v64: checked out ${current}`);
+}
+
+async function ensure_closure()
+{
+    const jar = path.join(V64_DIR, "closure-compiler/compiler.jar");
+    if(!force && fs.existsSync(jar) && fs.statSync(jar).size > 1_000_000)
+    {
+        log("closure: cached compiler.jar");
+        return;
+    }
+    fs.mkdirSync(path.dirname(jar), { recursive: true });
+    log("closure: downloading the Makefile's pinned compiler");
+    const response = await fetch(CLOSURE_URL);
+    assert.ok(response.ok, `${CLOSURE_URL}: HTTP ${response.status}`);
+    fs.writeFileSync(jar, Buffer.from(await response.arrayBuffer()));
+    log(`closure: ${fs.statSync(jar).size} bytes`);
+}
+
+async function build_v64()
+{
+    const missing = force || BUILD.some(file => !fs.existsSync(path.join(V64_DIR, file)));
+    if(!missing)
+    {
+        log("v64: all build artifacts present");
+        return;
+    }
+    log(`v64: building ${BUILD.join(", ")}`);
+    run("make", BUILD, { cwd: V64_DIR, stdio: "inherit" });
+    for(const file of BUILD)
+    {
+        assert.ok(fs.existsSync(path.join(V64_DIR, file)), `build did not produce ${file}`);
+    }
+}
+
+function record_host()
+{
+    return {
+        platform: process.platform,
+        arch: process.arch,
+        node: process.version,
+        cpu: (() => {
+            try
+            {
+                return fs.readFileSync("/proc/cpuinfo", "utf8").match(/^model name\s*:\s*(.+)$/m)?.[1] || null;
+            }
+            catch
+            {
+                return null;
+            }
+        })(),
+        cpus: (() => { try { return fs.readFileSync("/proc/cpuinfo", "utf8").match(/^processor\s*:/gm)?.length || null; } catch { return null; } })(),
+        memory_kib: (() => {
+            try { return Number(fs.readFileSync("/proc/meminfo", "utf8").match(/^MemTotal:\s+(\d+)/m)?.[1]) || null; } catch { return null; }
+        })(),
+        date: new Date().toISOString(),
+    };
+}
+
+async function main()
+{
+    fs.mkdirSync(IMAGE_DIR, { recursive: true });
+    log(`v64: ${check_tool("git")}`);
+    log(`node: ${process.version}`);
+    log(`rustc: ${check_tool("rustc")}`);
+    log(`java: ${check_tool("java", ["-version"])}`);
+    const targets = run("rustup", ["target", "list", "--installed"]);
+    assert.match(targets, /\bwasm32-unknown-unknown\b/, "install the Rust target: rustup target add wasm32-unknown-unknown");
+
+    await ensure_v64();
+    await ensure_closure();
+    await build_v64();
+
+    const iso_file = path.join(IMAGE_DIR, ISO.name);
+    if(no_iso)
+    {
+        assert.ok(fs.existsSync(iso_file), "--no-iso was given but the ISO is not cached");
+        assert.equal(file_sha256(iso_file), ISO.sha256, "cached ISO SHA-256");
+        log("ISO: using the cached image (--no-iso)");
+    }
+    else
+    {
+        await download(ISO.url, iso_file, ISO.sha256, "ISO");
+    }
+
+    const artifacts = {
+        v64: {
+            repo: V64_REPO,
+            commit: V64_COMMIT,
+            license: "BSD-2-Clause",
+            source: path.relative(ROOT, V64_DIR),
+        },
+        iso: {
+            name: ISO.name,
+            url: ISO.url,
+            size: fs.statSync(iso_file).size,
+            sha256: file_sha256(iso_file),
+        },
+        artifacts: Object.fromEntries(BUILD.map(file => {
+            const full = path.join(V64_DIR, file);
+            return [file, { size: fs.statSync(full).size, sha256: file_sha256(full) }];
+        })),
+        bios: Object.fromEntries(BIOS.map(file => {
+            const full = path.join(V64_DIR, file);
+            assert.ok(fs.existsSync(full), `missing ${file}`);
+            return [file, { size: fs.statSync(full).size, sha256: file_sha256(full) }];
+        })),
+        host: record_host(),
+        built_at: new Date().toISOString(),
+    };
+    fs.writeFileSync(path.join(CACHE, "artifacts.json"), JSON.stringify(artifacts, null, 2) + "\n");
+    log("wrote " + path.relative(ROOT, path.join(CACHE, "artifacts.json")));
+    log("next: pnpm test:v64");
+}
+
+await main();

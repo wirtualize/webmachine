@@ -13,3 +13,5 @@ blob-report/
 .vite/
 coverage/
 *.log
+experiments/v64/.cache/
+experiments/v64/results/*.log

@@ -51,6 +51,18 @@ takes 1777 ms, i.e. SMP boots and worker transport have a cost. These numbers
 are workload- and host-specific; both harnesses verify computed results and
 fail otherwise.
 
+### Experimental x86-64 spike (not integrated)
+
+`experiments/v64/` boots the pinned v64 (`bc033e2`) release build with the
+official Alpine 3.24.0 virt x86_64 ISO in headless Chromium. The gate passed on
+2026-11-28: `uname -m` = `x86_64`, `LONG_BIT` = 64, `/proc/cpuinfo` has `lm`,
+`$((6*7))` = 42, the expected SHA-256 matched, the VGA text canvas had 38 393
+lit pixels, and the ISO was streamed with 656 HTTP `206` responses. Measured
+login 52.2 s after emulator start and 20k shell loop 1.86 s. This is a one-core,
+text-mode experiment, not a backend: there is no SDK integration, snapshot,
+persistence, networking, graphical desktop or Windows claim. See
+`docs/research/v64-spike.md`.
+
 ## Implemented
 
 - pnpm monorepo: `@wirtualize/webmachine` SDK, `@wirtualize/webmachine-web`
