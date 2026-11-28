@@ -154,7 +154,13 @@ A manual optional workflow lives in `.github/workflows/guest-gl.yml`
 - Functional path only: GL 2.1 / GLES 3.0 through Mesa's `virpipe`, no page
   presentation, no desktop, no X/Wayland session, no DRI3/GBM.
 - Guest GL is slow under SwiftShader; no hardware WebGL2 was available on this
-  host. The renderer string proves virgl, not throughput.
+  host. The renderer string proves virgl, not throughput. It has since been
+  rerun on a second host (Intel UHD 620, ANGLE/Vulkan, Mesa 26.0.8) with
+  `WM_WEBGPU_ARGS=--enable-unsafe-webgpu,--enable-features=Vulkan,--use-angle=vulkan
+  pnpm test:gl`: `eglinfo` still reports `virgl (...)`, the 64×64 frame reads
+  back 4096/4096 non-zero pixels, and the page WebGL2 string is
+  `ANGLE (Intel, Vulkan 1.4.335 (Intel(R) UHD Graphics 620 ...))`. Evidence:
+  `bench/results/2026-11-28T17-05-00Z-host-gpu-shard.json`.
 - The Debian image carries no Mesa packages; they are installed at runtime and
   need network. A 4 GiB data disk (`persistence: true`) is required for the
   install; without one the image's small in-RAM overlay runs out of space.

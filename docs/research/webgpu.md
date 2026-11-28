@@ -1017,3 +1017,11 @@ The timed region is CPU upload + submit, so the SwiftShader medians (0.63–0.98
 ms) are *lower*: an in-process software driver skips the hardware queue round
 trip. Numbers and adapter strings are in
 `bench/results/2026-11-28T17-05-00Z-host-gpu-shard.json`.
+
+An independent rerun in fresh processes (same host, `render` group) reproduced
+the direction with different absolutes: `2d-reuse` 3.505 ms, WebGPU page canvas
+2.105 ms (upload 1.89 + draw 0.20), OffscreenCanvas 2.225 ms, all byte-exact at
+600/600 frames, `pnpm test:webgpu` 6/6 with adapter `intel/gen-9
+fallback=false`. The same run passed the guest-GL gate on hardware WebGL2
+(`virgl` renderer, 4096/4096 pixels). Evidence:
+`bench/results/2026-11-28T17-14-33Z-host-gpu-shard-reproduction.json`.

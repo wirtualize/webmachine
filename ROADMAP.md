@@ -45,7 +45,9 @@ interactive, persistent and programmable.
   1.35× parallel speedup on two shell loops.
 - [x] Firefox 159 boots the guest, terminal input, snapshots and IndexedDB
   persistence (`pnpm test:firefox`, 3/3).
-- [ ] Test on Safari; WebKitGTK is the closest engine available on Linux.
+- [x] WebKit 27.2 (WPE/WebKitGTK, the closest engine to Safari on Linux)
+  passes the same boot/input/snapshot/persistence checks (`pnpm test:webkit`,
+  3/3). Safari itself remains unavailable on a Linux host.
 - [ ] Publish an architecture diagram and a 2-minute demo recording.
 
 Next immediate work: guest OpenGL/virgl, browser-side `.wmi` loading, streaming

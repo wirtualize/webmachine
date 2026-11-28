@@ -238,6 +238,8 @@ Read [ARCHITECTURE.md](ARCHITECTURE.md), [ROADMAP.md](ROADMAP.md) and
 pnpm test           # SDK integration: boot, exec, console, frameView (Node)
 pnpm test:browser   # Playwright: Chromium boot, Alpine, persistence, display
 pnpm test:firefox   # Playwright: Firefox boot, input, snapshots, persistence
+pnpm test:webkit    # Playwright: WebKit/WPE, same cross-browser checks
+pnpm test:cross-browser  # Firefox + WebKit (6 tests, ~12 s)
 pnpm test:webgpu    # Playwright: WebGPU presenter, readback, fallback (SwiftShader)
 pnpm test:gl        # optional: Debian guest GL on virglrenderer, ~1.3 min
 pnpm test:v64-sdk   # experimental x86-64 backend proof (Alpine, serial exec, VGA)

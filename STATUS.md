@@ -393,13 +393,15 @@ guest kernel, not VGA text readback without OCR.
   a spec-built disk, report `persistence.snapshot: false`, and hide suspend;
   Wisp-enabled machines also hide it because the network identity is not
   proven. Full guest memory is always encoded (no streaming yet).
-- Boot time measured in Chromium and Firefox 159. Firefox 153+ has COI, SAB
-  and JSPI; `pnpm test:firefox` boots the guest, runs terminal input, snapshots
-  and persists through IndexedDB (3/3). Headless Firefox has no WebGL2/WebGPU
-  here, and the SDK correctly reports the framebuffer only. Safari is not
-  available on a Linux host; WebKitGTK is the closest substitute and is next.
-  On Linux, Playwright's Firefox needs GTK 3; where it is not installed,
-  stage the libraries and set `LD_LIBRARY_PATH` (host setup, not WebMachine).
+- Boot time measured in Chromium, Firefox 159 and WebKit 27.2 (WPE). All three
+  have COI, SAB and JSPI; `pnpm test:cross-browser` boots the guest, runs
+  terminal input, snapshots and persists through IndexedDB: Firefox 3/3,
+  WebKit 3/3, 12.4 s total. Headless Firefox has no WebGL2/WebGPU here, WebKit
+  has WebGL2 but no WebGPU, and the SDK reports the framebuffer only in both.
+  WebKitGTK is not Safari, but it is the same WebKit/JavaScriptCore engine
+  family; Safari itself is not available on a Linux host. On Linux,
+  Playwright's Firefox needs GTK 3 and the WPE bundle wrapper needs the staged
+  system libraries (host setup, not WebMachine).
 - Persistence is IndexedDB only; quota/eviction behavior is reported by the
   backend but not yet stress-tested.
 - Alpine/Debian images are not committed; the demo falls back to the base
@@ -421,12 +423,14 @@ guest kernel, not VGA text readback without OCR.
 - Guest OpenGL merged: opt-in `gl`/`gpu`, `machine.gl` status and an optional
   Debian gate. Debian 13.7 Mesa 25 reports `virgl`; host is virglrenderer
   (wasm) on WebGL2; a 64×64 GLES2 draw read back 4096 non-zero pixels
-  (red/green halves). No page presentation; SwiftShader software only.
+  (red/green halves). No page presentation. Verified on SwiftShader and on
+  hardware WebGL2 (Intel UHD 620, ANGLE/Vulkan).
 - WebGPU presenter merged: `frameView()` + `WebGpuPresenter`, WGSL fullscreen
-  draw, byte-exact offscreen readback and 2D fallbacks. This host has no
-  hardware adapter, so all numbers are SwiftShader software: 2D buffer-reuse
-  0.823 ms/frame, WebGPU page canvas 0.808 ms, offscreen 0.748 ms at 640×480.
-  Headed compositor and hardware-GPU validation remain.
+  draw, byte-exact offscreen readback and 2D fallbacks. SwiftShader numbers:
+  2D buffer-reuse 0.823 ms/frame, WebGPU page canvas 0.808 ms, offscreen
+  0.748 ms at 640×480. Hardware run on `shard` (Intel UHD 620, ANGLE/Vulkan):
+  adapter `intel/gen-9`, `pnpm test:webgpu` 6/6, 2d-reuse 3.505 ms vs WebGPU
+  2.105 ms, byte-exact. Both hosts' numbers are kept in `bench/results/`.
 - Next implementation (in priority order):
   1. `.wmi` signatures (browser-side container loading is implemented).
   2. Hangover/ARM64EC/FEX is adopted (ADR-0005); x86-64 and i386 console PEs
@@ -439,10 +443,11 @@ guest kernel, not VGA text readback without OCR.
      1.3 capability check.
   3. First-run cost: a prebuilt Hangover/Wine image or persistent 8 GiB disk
      so prefix/install time is not paid each session.
-  4. Headed/hardware WebGPU validation, damage tracking, 720p+ presentation.
+  4. Damage tracking and 720p+ presentation on the measured hardware path.
   5. Streaming/compressed snapshots; worker/SMP and custom-kernel disks.
   6. Guest-GL page presentation, context-loss recovery and `gpu`/virtio scanout.
-  7. Firefox/Safari validation and a second non-Alpine x86 image.
+  7. Safari on a Mac host (WebKit/WPE is already green) and a second
+     non-Alpine x86 image.
 
 ## Branches and worktrees
 
@@ -485,8 +490,8 @@ guest kernel, not VGA text readback without OCR.
   Chromium 159 with ANGLE/Vulkan reports `intel/gen-9`, `pnpm test:webgpu`
   passes 6/6, and the display benchmark is byte-exact. Absolute numbers differ
   from SwiftShader; both are recorded in `bench/results/`.
-- **Safari**: not available on Linux. WebKitGTK (Playwright WebKit) is the
-  nearest testable engine and is not yet run.
+- **Safari**: not available on Linux. WebKitGTK/WPE 27.2 passes the same three
+  checks as Firefox (`pnpm test:webkit`, 3/3); no Safari-specific claim.
 - **Firefox**: 159 boots the guest, passes terminal input, snapshots and
   IndexedDB persistence (`pnpm test:firefox`, 3/3). No page errors.
 - **32-bit FEX**: Hangover 11.16's wow64 loader hardcodes `wowbox64.dll`; the
@@ -505,8 +510,12 @@ pnpm exec playwright install chromium   # once
 pnpm setup                              # optional Alpine image
 pnpm setup:debian                       # optional Debian image (GL/Wine gates)
 pnpm test:browser
-pnpm test:firefox                       # optional cross-browser gate (Playwright Firefox; GTK 3 on Linux)
+pnpm test:firefox                       # optional: Firefox boot/input/snapshot gate
+pnpm test:webkit                        # optional: WebKit/WPE gate
+pnpm test:cross-browser                 # both engines (6 tests, ~12 s)
 pnpm test:gl                            # optional browser GL/virgl gate
+# hardware GPU: set WM_WEBGPU_ARGS=--enable-unsafe-webgpu,--enable-features=Vulkan,--use-angle=vulkan
+# (plus the host's Vulkan ICD) and rerun test:webgpu, test:gl or bench:display
 pnpm test:fex --fresh --disk 8          # Wine x86-64 ARM64EC/FEX gate
 pnpm test:wine32 --fresh --disk 8       # 32-bit Hangover/WoW64 gate
 pnpm test:d3d9 --reuse --disk 8         # wined3d D3D9 frame (llvmpipe)

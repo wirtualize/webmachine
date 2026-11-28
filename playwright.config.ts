@@ -39,7 +39,7 @@ export default defineConfig({
 		{
 			name: "chromium",
 			use: { ...devices["Desktop Chrome"] },
-			testIgnore: /(display-webgpu|guest-gl|firefox)\.spec\.ts/,
+			testIgnore: /(display-webgpu|guest-gl|cross-browser)\.spec\.ts/,
 		},
 		{
 			name: "chromium-webgpu",
@@ -51,18 +51,30 @@ export default defineConfig({
 		},
 		{
 			// Optional, slow guest-GL gate: `pnpm test:gl`. Needs the Debian
-			// image and network through the test Wisp relay.
+			// image and network through the test Wisp relay. Set
+			// `WM_WEBGPU_ARGS` to run the guest renderer on hardware WebGL2;
+			// without it Chromium keeps its deterministic software default.
 			name: "chromium-gl",
 			testMatch: /guest-gl\.spec\.ts/,
-			use: { ...devices["Desktop Chrome"] },
+			use: {
+				...devices["Desktop Chrome"],
+				...(process.env.WM_WEBGPU_ARGS ? { launchOptions: { args: WEBGPU_ARGS } } : {}),
+			},
 		},
 		{
-			// Optional cross-browser gate: `pnpm test:firefox`. Playwright's
-			// Firefox 159 supports COI, SAB and JSPI; on Linux it needs GTK 3
-			// (see tests/browser/firefox.spec.ts).
+			// Optional cross-browser gates: `pnpm test:firefox`,
+			// `pnpm test:webkit`, `pnpm test:cross-browser`. Both engines
+			// support COI, SAB and JSPI; on Linux Firefox needs GTK 3 and the
+			// WPE WebKit bundle needs the staged system libraries
+			// (see tests/browser/cross-browser.spec.ts).
 			name: "firefox",
-			testMatch: /firefox\.spec\.ts/,
+			testMatch: /cross-browser\.spec\.ts/,
 			use: { ...devices["Desktop Firefox"] },
+		},
+		{
+			name: "webkit",
+			testMatch: /cross-browser\.spec\.ts/,
+			use: { ...devices["Desktop Safari"] },
 		},
 	],
 });

@@ -2,19 +2,20 @@ import { existsSync } from "node:fs";
 import { expect, test } from "@playwright/test";
 
 /**
- * Firefox compatibility gate (`pnpm test:firefox`).
+ * Cross-browser gate (`pnpm test:cross-browser`, `pnpm test:firefox`,
+ * `pnpm test:webkit`).
  *
- * Firefox 159 (Playwright's build) supports the three features Unkernel needs:
- * cross-origin isolation, SharedArrayBuffer and JSPI (`WebAssembly.Suspending`).
- * These tests boot a real guest and check that the app does not overclaim
- * graphics: headless Firefox has no WebGL2/WebGPU here, so the machine must
- * report the framebuffer only.
+ * Both engines support the three features Unkernel needs: cross-origin
+ * isolation, SharedArrayBuffer and JSPI (`WebAssembly.Suspending`). These tests
+ * boot a real guest and check that the app does not overclaim graphics:
+ * headless Firefox has no WebGL2/WebGPU here, WebKit has WebGL2 but no WebGPU,
+ * and the machine must report the framebuffer only either way.
  *
- * On Linux, Playwright's Firefox needs GTK 3 and its dependencies. Where they
- * are not installed system-wide, stage them and launch with
- * `LD_LIBRARY_PATH=<prefix>/usr/lib/x86_64-linux-gnu`; that is a host setup
- * detail, not a WebMachine requirement. The gate is excluded from
- * `pnpm test:browser` and from push CI.
+ * On Linux, Playwright's Firefox needs GTK 3, and headless WebKit (WPE) reads
+ * the system libraries from its bundle wrapper. Where they are not installed
+ * system-wide, stage them and append the prefix to the wrapper's
+ * `LD_LIBRARY_PATH`; that is host setup, not a WebMachine requirement. The gate
+ * is excluded from `pnpm test:browser` and from push CI.
  */
 
 const alpineImage = "apps/web/public/distros/alpine.erofs";
@@ -46,7 +47,7 @@ test("boots a real Linux machine and accepts terminal input", async ({ page }) =
 	expect(pageErrors).toEqual([]);
 });
 
-test("has cross-origin isolation, SAB and JSPI, and reports graphics honestly", async ({ page }) => {
+test("has cross-origin isolation, SAB and JSPI, and reports graphics honestly", async ({ page }, testInfo) => {
 	await page.goto("/?distro=none&persist=1&disk=1&mem=256");
 	await waitForRunning(page);
 
@@ -72,14 +73,15 @@ test("has cross-origin isolation, SAB and JSPI, and reports graphics honestly", 
 		},
 		persistence: window.__webmachine!.machine.persistence,
 	}));
-	// Headless Firefox has no WebGL2/WebGPU here; the SDK must not claim virgl
-	// or WebGPU presentation it cannot deliver.
+	// The SDK must not claim virgl or WebGPU presentation it cannot deliver:
+	// neither project opts into `?gl=1`, and both expose no WebGPU adapter.
 	expect(machine.capabilities.graphics).toEqual(["framebuffer"]);
 	expect(machine.capabilities.snapshots).toBe(true);
 	expect(machine.persistence.snapshot).toBe(true);
-	if (support.webgl2) {
-		expect(support.webgl2.toLowerCase()).toMatch(/llvmpipe|software|swiftshader/);
-	}
+	// Record (do not assert) the WebGL2 renderer: Firefox has none headless,
+	// WebKit masks it as "WebKit WebGL".
+	testInfo.annotations.push({ type: "webgl2", description: support.webgl2 ?? "none" });
+	testInfo.annotations.push({ type: "webgpu", description: support.webgpu });
 });
 
 test("persists and snapshots the data disk through IndexedDB", async ({ page }) => {
