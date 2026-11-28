@@ -35,7 +35,11 @@ interactive, persistent and programmable.
 - [x] Host↔guest shared folder over 9p (upload/list/download, both directions).
 - [x] Persist shared-folder root files in IndexedDB across reloads.
 - [ ] Shared-folder subdirectories/OPFS and mounts in worker mode.
-- [ ] Snapshot with persistent-disk identity; streaming/compressed snapshots.
+- [x] Snapshot with persistent-disk identity: the SDK holds the inline
+  `CowDisk`, resumes it in session, reopens the same IndexedDB identity and
+  generation after a reload, and surfaces Unkernel's mismatch error.
+- [ ] Streaming/compressed snapshots; worker/SMP and custom-kernel
+  persistent-disk snapshots.
 - [ ] Package the SDK and CLI; document embedding and hosting headers.
 - [x] SMP machine with 2 CPUs (SMP kernel bundle + workers); measured
   1.35× parallel speedup on two shell loops.
@@ -43,8 +47,8 @@ interactive, persistent and programmable.
 - [ ] Publish an architecture diagram and a 2-minute demo recording.
 
 Next immediate work: v64 behind the shared Machine contract, browser x86-64
-demo, persistent-disk snapshots, browser-side image loading, headed/hardware
-WebGPU validation, Firefox/Safari.
+demo, streaming snapshots, browser-side image loading, headed/hardware WebGPU
+validation, Firefox/Safari.
 
 ## Phase 2 — Runtime infrastructure
 

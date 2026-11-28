@@ -34,6 +34,9 @@ the tests cover.
 | Host↔guest shared folder over 9p | Playwright “shares files between host and guest over 9p” (both directions) |
 | Two independent worker machines at once | Playwright “runs two independent worker machines at the same time” (A-42/B-42, both stopped cleanly) |
 | Snapshot and restore (same session, no persistent disk) | Node test “snapshots and restores a machine” (134 MB in 13 ms; restore 52 ms) |
+| Snapshot and restore with the persistent disk (same session) | Playwright “snapshots and restores the persistent data disk with a matching identity” (19.8 MB encoded in 54–83 ms for 128 MiB + Alpine, retained CowDisk) |
+| Durable persistent-disk suspend across reload | Playwright “suspends and resumes a persistent-disk machine, in session and after reload” (20.1 MB encoded in 30–184 ms; resumed before any boot advanced the disk) |
+| Disk identity/generation check is real | same SDK test: after a post-snapshot write + `sync`, reopen is refused with `generation 2, the snapshot has 1` |
 | JIT vs interpreter | `bench/results/*.json` |
 | Support detection and clear boot failure | `checkSupport()` gate in `WebMachine.start()` |
 | v64 x86-64 SDK backend boots Alpine and execs through `V64Machine` | `pnpm test:v64-sdk`; `packages/v64/results/latest.json` |
@@ -79,6 +82,18 @@ the research's 0.63 ms but the median is 0.81 ms. See
 `docs/webgpu-display.md` and
 `bench/results/2026-11-28T12-32-20Z-display-webgpu.json`.
 
+Persistent-disk snapshots, 128 MiB Alpine guest with the data disk attached
+(Playwright, Chromium 159, this host): the SDK encoded 19.5–19.8 MB in
+22–83 ms across runs; the demo's UI suspend encoded 19.8–20.1 MB in 27–184 ms
+across runs (the time includes `snapshotSeal()` and its IndexedDB commit, and
+varies with host load). A restore with the retained
+`CowDisk` resumed in session and read the pre-snapshot file. After a
+post-snapshot write and guest `sync`, reopening the store was refused with:
+`snapshot: disk wdb (kwdisk:kwdata-v1) was written after the snapshot
+(generation 2, the snapshot has 1)`. Reload resume succeeded when the page
+deferred its automatic boot; a boot or another writer advances the generation
+and the same check then refuses the snapshot.
+
 JIT gives 1.49× on the single-CPU workload. Two guest CPUs run two shell loops
 1.35× faster than one CPU runs them serially; this is a process-level
 parallel workload, not a linear CPU benchmark. The 2-CPU single-thread loop
@@ -120,7 +135,10 @@ yet behind the shared `Machine` contract. See `packages/v64/README.md`,
 - Unkernel backend pinned to `0.2.0-261127-3b71fa5`.
 - Lifecycle, states, events, output buffering, clean shutdown, `exec`,
   `spawn`, `sync`, `stats`, and in-session `snapshot` / `WebMachine.restore`.
-- IndexedDB data disk with bundled template; reset-disk action.
+- IndexedDB data disk with bundled template, opened in the SDK for inline
+  bundled-kernel boots so its `CowDisk` identity/generation is retained;
+  reset-disk action. Worker/custom-kernel boots keep the spec path and report
+  `persistence.snapshot: false`.
 - Vite demo with cross-origin isolation, Alpine auto-detection, restart and
   disk reset, live status bar.
 - Framebuffer view with automatic tab switching, 60 fps canvas rendering,
@@ -145,7 +163,11 @@ yet behind the shared `Machine` contract. See `packages/v64/README.md`,
   temporary extraction for `wm boot --image`.
 - Demo suspend/resume: snapshot to memory, verified state transition, resuming
   the same guest with its files intact. Snapshots are also encoded and stored
-  in IndexedDB, so an in-memory machine can be resumed after a page reload.
+  in IndexedDB, so a machine can be resumed after a page reload. With the
+  persistent disk, suspend reuses the sealed `CowDisk` in session and reloads
+  reopen the same IndexedDB store; Unkernel checks identity and generation.
+  After a reload the demo defers the automatic boot and offers *resume saved*
+  first, because booting would advance the disk generation.
 - Shared folder: a MemoryFs is mounted at `/mnt/work` over 9p; the demo can
   upload host files, list/download guest files, sees guest writes live, and
   persists root files in IndexedDB across reloads.
@@ -175,9 +197,14 @@ yet behind the shared `Machine` contract. See `packages/v64/README.md`,
 - SMP is verified with 2 CPUs and the release SMP kernel; more CPUs are
   untested. The measured parallel speedup is 1.35× (68% of ideal) on two
   shell loops; SMP adds boot time and worker transport overhead.
-- Snapshots survive reloads for in-memory machines, but cannot be combined
-  with the persistent disk yet (disk identity must match); the UI hides
-  suspend in that case and for worker/SMP or Wisp-enabled machines.
+- Snapshots work with the persistent disk inline with the bundled kernel:
+  same-session resume reuses the sealed `CowDisk`, and a reload reopens the
+  store only while its identity and write generation still match. Any boot or
+  other writer after the snapshot advances the generation and is refused
+  (surfaced, never bypassed). Worker/SMP and custom-kernel machines still use
+  a spec-built disk, report `persistence.snapshot: false`, and hide suspend;
+  Wisp-enabled machines also hide it because the network identity is not
+  proven. Full guest memory is always encoded (no streaming yet).
 - Boot time measured only in Chromium. Firefox could not be launched on this
   host (missing GTK system libraries, no sudo); Safari is not available. This
   is a validation gap, not a known product failure.
@@ -204,7 +231,8 @@ yet behind the shared `Machine` contract. See `packages/v64/README.md`,
      weakening Unkernel; add an image manifest/checksum policy and a second
      non-Alpine image test. See ADR-0002.
   2. Browser x86-64 demo page (active workstream) and its Playwright gate.
-  3. Snapshot with persistent-disk identity; streaming/compressed snapshots.
+  3. Streaming/compressed snapshots; worker/custom-kernel persistent-disk
+     snapshots remain unsupported (persistent-disk snapshots are done inline).
   4. `.wmi` signatures and browser-side image loading.
   5. Headed/hardware WebGPU validation, damage tracking, 720p+ presentation.
   6. Firefox/Safari validation and v64 SDK coverage in scheduled CI.
@@ -218,6 +246,8 @@ yet behind the shared `Machine` contract. See `packages/v64/README.md`,
 - `feat/v64-sdk`: merged into `main`; worktree removed. The SDK and proof live
   in `packages/v64/`.
 - `feat/webgpu-present`: merged into `main` at `7d9286b`; worktree removed.
+- `feat/persistent-snapshots` at `../webmachine-persist`: persistent-disk
+  snapshots (SDK-held CowDisk, in-session and reload resume, identity checks).
 - `feat/v64-demo` at `../webmachine-v64demo`: active browser x86-64 demo page.
 - `feat/wmi-container`: merged; worktree removed.
 
