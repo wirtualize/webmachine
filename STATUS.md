@@ -130,9 +130,9 @@ snapshot, persistence, networking, graphical desktop or Windows claim. See
 ## Branches and worktrees
 
 - `main`: integration branch, this state.
-- `feat/v64-backend` at `../webmachine-x86`: active x86 Stage-1 spike
-  (v64 boot, serial console, measured gate). Isolated from `main`; integrate
-  only after its evidence is reviewed.
+- `feat/v64-backend`: merged into `main` at `0525265` after an independent
+  rerun; its worktree was removed. The experiment remains in
+  `experiments/v64/`.
 
 ## Blockers
 
