@@ -133,6 +133,10 @@ nonzero=4096/4096 pitch=256 fnv1a32=7a1f26c5
 D3D9-OK
 ```
 
+Wine's `wineboot` still cannot open `syswow64\rundll32.exe` (the Debian arm64
+Wine has no `wine32`), but the ARM64 PE needs no 32-bit Wine and the D3D9
+device works.
+
 `fnv1a32=7a1f26c5` is the same hash as the llvmpipe gate: the frame is
 byte-identical, so the earlier sRGB-encoded readback was a format-selection
 problem, not a rendering difference. Each run is ~1.8 s after the guest is
@@ -165,6 +169,9 @@ override.
 - `assets/d3d9-arm64.exe` — `PE machine 0xaa64`, 19,456 B, built by
   `assets/build.sh` from `experiments/d3d9/assets/d3d9probe.c`. The existing
   x86-64 `experiments/d3d9/assets/d3d9-64.exe` (`0x8664`) is the fallback.
+  `D3D9_LOCKABLE=1` switches the probe to a direct lockable-backbuffer
+  readback (used to isolate the sRGB blit); the byte-exact run uses the normal
+  `GetRenderTargetData` path.
 
 ```bash
 pnpm install
