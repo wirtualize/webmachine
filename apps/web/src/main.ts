@@ -2,7 +2,7 @@ import { FitAddon } from "@xterm/addon-fit";
 import { Terminal } from "@xterm/xterm";
 import "@xterm/xterm/css/xterm.css";
 import { VERSION, WebMachine, boot as bootMachine, type BootProgress, type MachineDisplayMode, type MachineState } from "@wirtualize/webmachine";
-import { BTN_LEFT, BTN_MIDDLE, BTN_RIGHT, MemoryFs, createAudioOut, domCodeToLinux } from "unkernel";
+import { BTN_LEFT, BTN_MIDDLE, BTN_RIGHT, MemoryFs, createAudioOut, domCodeToLinux, type CowDisk } from "unkernel";
 import { WebGpuPresenter } from "./present-webgpu";
 import "./style.css";
 
@@ -64,6 +64,9 @@ interface SavedSnapshot {
 	memoryMiB: number;
 	distroUrl?: string;
 	persistence: boolean;
+	/** The data disk's write generation at the snapshot, when it had one. */
+	diskGen?: number;
+	diskIdentity?: string;
 }
 let workspaceDb: Promise<IDBDatabase | undefined> | undefined;
 let workspaceLoading = true;
@@ -147,13 +150,25 @@ async function loadSavedSnapshot(): Promise<void> {
 	});
 }
 
-async function saveSavedSnapshot(bytes: Uint8Array): Promise<boolean> {
+function savedSnapshotAvailable(saved: SavedSnapshot): boolean {
+	// A snapshot of the persistent disk needs that disk; an in-memory snapshot
+	// must not silently acquire one on resume.
+	if (saved.persistence ? params.get("persist") === "0" : params.get("persist") !== "0") return false;
+	return saved.distroUrl === currentDistroUrl;
+}
+
+async function saveSavedSnapshot(
+	bytes: Uint8Array,
+	persistence: boolean,
+	disk?: CowDisk,
+): Promise<boolean> {
 	const value: SavedSnapshot = {
 		bytes,
 		createdAt: new Date().toISOString(),
 		memoryMiB: machine?.memoryMiB ?? Number(params.get("mem") ?? 256),
-		persistence: false,
+		persistence,
 		...(currentDistroUrl ? { distroUrl: currentDistroUrl } : {}),
+		...(disk ? { diskGen: disk.gen, ...(disk.identity ? { diskIdentity: disk.identity } : {}) } : {}),
 	};
 	const database = await openSnapshotDb();
 	if (!database) return false;
@@ -171,7 +186,12 @@ async function saveSavedSnapshot(bytes: Uint8Array): Promise<boolean> {
 		request.onsuccess = () => resolve(request.result as SavedSnapshot | undefined);
 		request.onerror = () => resolve(undefined);
 	});
-	if (snapshotBytesOf(verified?.bytes)?.byteLength !== bytes.byteLength) return false;
+	if (
+		verified?.createdAt !== value.createdAt ||
+		snapshotBytesOf(verified?.bytes)?.byteLength !== bytes.byteLength
+	) {
+		return false;
+	}
 	savedSnapshot = value;
 	return true;
 }
@@ -256,6 +276,9 @@ let generation = 0;
 let booting = false;
 let activeTab: "tty" | "display" = "tty";
 let suspendedSnapshot: Uint8Array | undefined;
+/** The exact CowDisk the snapshot sealed, kept for an in-session resume. */
+let suspendedDisk: CowDisk | undefined;
+let suspendedPersistent = false;
 let savedSnapshot: SavedSnapshot | undefined;
 let currentDistroUrl: string | undefined;
 let currentWisp = false;
@@ -971,18 +994,14 @@ function attachMachine(created: WebMachine): void {
 	if (created.displayMode) onDisplayMode(created.displayMode);
 
 	const suspendable =
-		!created.persistence.enabled &&
 		!currentWisp &&
 		!created.spec.worker &&
-		(created.stats()?.cpus ?? 1) === 1;
+		(created.stats()?.cpus ?? 1) === 1 &&
+		(!created.persistence.enabled || created.persistence.snapshot === true);
 	suspendBtn.hidden = !suspendable;
 	suspendBtn.textContent = "suspend";
 	suspendBtn.disabled = false;
-	resumeSavedBtn.hidden =
-		!savedSnapshot ||
-		savedSnapshot.persistence ||
-		params.get("persist") !== "0" ||
-		savedSnapshot.distroUrl !== currentDistroUrl;
+	resumeSavedBtn.hidden = !savedSnapshot || !savedSnapshotAvailable(savedSnapshot);
 	resumeSavedBtn.disabled = false;
 	webgpuBtn.hidden = !navigator.gpu || webgpuRequested;
 
@@ -994,6 +1013,9 @@ function attachMachine(created: WebMachine): void {
 
 	const persistence = created.persistence;
 	if (persistence.notice) toast(`persistence unavailable: ${persistence.notice}`);
+	else if (persistence.enabled && persistence.snapshot === false) {
+		toast("suspend is unavailable with this persistent disk: the SDK does not hold it to verify the snapshot");
+	}
 	updateStats();
 
 	window.__webmachine = {
@@ -1011,13 +1033,15 @@ function attachMachine(created: WebMachine): void {
 	};
 }
 
-function restoreSpec() {
+function restoreSpec(persistent = false, disk?: CowDisk) {
 	return {
 		display: params.get("display") === "0" ? false : { width: 640, height: 480 },
 		sound: params.get("sound") === "0" ? false : audio,
 		network: "none" as const,
 		mounts: { "/mnt/work": workFs },
 		...(currentDistroUrl ? { distroUrl: currentDistroUrl } : {}),
+		...(persistent ? { persistence: true } : {}),
+		...(disk ? { dataDisk: disk } : {}),
 	};
 }
 
@@ -1025,16 +1049,35 @@ async function toggleSuspend(): Promise<void> {
 	if (suspendedSnapshot) return resumeMachine();
 	const current = machine;
 	if (!current || current.state !== "running") return;
-	if (current.persistence.enabled) {
-		toast("suspend needs an in-memory disk; boot with ?persist=0");
+	if (current.persistence.enabled && current.persistence.snapshot !== true) {
+		toast(
+			`suspend is unavailable with this persistent disk: ${current.persistence.notice ?? "the SDK does not hold it to verify the snapshot"}`,
+		);
 		return;
 	}
 	suspendBtn.disabled = true;
 	suspendRequested = true;
 	try {
+		const disk = current.dataDisk;
+		const started = performance.now();
 		const bytes = await current.snapshotBytes({ stop: true });
+		const elapsed = performance.now() - started;
 		suspendedSnapshot = bytes;
-		const durable = await saveSavedSnapshot(bytes);
+		suspendedDisk = disk;
+		suspendedPersistent = current.persistence.enabled;
+		window.__wmSuspend = {
+			bytes: bytes.byteLength,
+			ms: elapsed,
+			persistence: suspendedPersistent,
+			...(disk ? { diskGen: disk.gen, diskIdentity: disk.identity } : {}),
+		};
+		const durable = await saveSavedSnapshot(bytes, suspendedPersistent, disk);
+		if (!durable && savedSnapshot) {
+			// The disk moved past the old stored snapshot. Do not leave it to be
+			// offered after a reload; only the in-memory copy is valid now.
+			savedSnapshot = undefined;
+			await deleteSavedSnapshot();
+		}
 		if (machine === current) machine = undefined;
 		setState("stopped");
 		if (stateLabel) stateLabel.textContent = "suspended";
@@ -1058,8 +1101,13 @@ async function resumeMachine(): Promise<void> {
 	if (!snapshot) return;
 	suspendBtn.disabled = true;
 	try {
-		const created = await WebMachine.restoreBytes(snapshot, restoreSpec());
+		const created = await WebMachine.restoreBytes(
+			snapshot,
+			restoreSpec(suspendedPersistent, suspendedDisk),
+		);
 		suspendedSnapshot = undefined;
+		suspendedDisk = undefined;
+		suspendedPersistent = false;
 		attachMachine(created);
 		terminal.write("\r\n\x1b[38;5;150m[resumed]\x1b[0m\r\n");
 		toast("machine resumed");
@@ -1074,21 +1122,28 @@ async function resumeMachine(): Promise<void> {
 async function resumeSaved(): Promise<void> {
 	const saved = savedSnapshot;
 	if (!saved) return;
-	if (saved.persistence || params.get("persist") !== "0") {
-		toast("saved snapshots need an in-memory disk; open with ?persist=0");
-		return;
-	}
-	if (saved.distroUrl !== currentDistroUrl) {
-		toast("saved snapshot was taken with a different distro image");
+	if (!savedSnapshotAvailable(saved)) {
+		toast(
+			saved.persistence
+				? "this saved session needs its persistent disk; open with ?persist=1"
+				: "this saved session was taken with an in-memory disk; open with ?persist=0",
+		);
 		return;
 	}
 	resumeSavedBtn.disabled = true;
 	try {
 		if (machine) {
 			await machine.stop().catch(() => undefined);
+			await machine.closeDataDisk().catch(() => undefined);
 			machine = undefined;
 		}
-		const created = await WebMachine.restoreBytes(saved.bytes, restoreSpec());
+		if (suspendedDisk) {
+			await Promise.resolve(suspendedDisk.store?.close?.()).catch(() => undefined);
+			suspendedDisk = undefined;
+		}
+		suspendedSnapshot = undefined;
+		suspendedPersistent = false;
+		const created = await WebMachine.restoreBytes(saved.bytes, restoreSpec(saved.persistence));
 		savedSnapshot = undefined;
 		await deleteSavedSnapshot();
 		attachMachine(created);
@@ -1103,6 +1158,35 @@ async function resumeSaved(): Promise<void> {
 	}
 }
 
+/**
+ * A saved session whose snapshot includes the persistent disk must be
+ * resumed before anything boots with that disk: a boot writes to it and
+ * advances its generation, after which Unkernel rightly refuses the
+ * snapshot. Offer the resume instead of auto-booting over it.
+ */
+async function showSavedSession(): Promise<void> {
+	const saved = savedSnapshot;
+	if (!saved) {
+		await start();
+		return;
+	}
+	currentDistroUrl = await resolveDistro();
+	if (!savedSnapshotAvailable(saved)) {
+		toast("the saved session cannot be resumed with this page's options; starting a fresh machine");
+		savedSnapshot = undefined;
+		await deleteSavedSnapshot();
+		await start();
+		return;
+	}
+	hideBootProgress();
+	setState("stopped");
+	if (stateLabel) stateLabel.textContent = "suspended";
+	sourceEl.textContent = currentDistroUrl ? `${currentDistroUrl.split("/").pop() ?? "distro"} · saved session` : "saved session";
+	resumeSavedBtn.hidden = false;
+	resumeSavedBtn.disabled = false;
+	toast("a saved session with its persistent disk is ready to resume");
+}
+
 async function start(): Promise<void> {
 	if (booting) return;
 	booting = true;
@@ -1114,6 +1198,17 @@ async function start(): Promise<void> {
 	setState("booting");
 	resetDisplay();
 	suspendedSnapshot = undefined;
+	suspendedPersistent = false;
+	if (suspendedDisk) {
+		await Promise.resolve(suspendedDisk.store?.close?.()).catch(() => undefined);
+		suspendedDisk = undefined;
+	}
+	// Booting the persistent disk writes to it, so a snapshot of the same
+	// store can no longer match. Do not leave a button that must fail.
+	if (savedSnapshot?.persistence && params.get("persist") !== "0") {
+		savedSnapshot = undefined;
+		await deleteSavedSnapshot();
+	}
 	suspendBtn.hidden = true;
 	suspendBtn.textContent = "suspend";
 	resumeSavedBtn.hidden = true;
@@ -1123,6 +1218,7 @@ async function start(): Promise<void> {
 	try {
 		if (machine) {
 			await machine.shutdown().catch(() => machine?.stop().catch(() => undefined));
+			await machine.closeDataDisk().catch(() => undefined);
 			machine = undefined;
 		}
 		if (gen !== generation) return;
@@ -1314,4 +1410,7 @@ window.addEventListener("pagehide", () => {
 });
 
 setState("booting");
-void Promise.all([loadWorkspace(), loadSavedSnapshot()]).finally(() => void start());
+void Promise.all([loadWorkspace(), loadSavedSnapshot()]).finally(() => {
+	if (savedSnapshot?.persistence && params.get("persist") !== "0") void showSavedSession();
+	else void start();
+});

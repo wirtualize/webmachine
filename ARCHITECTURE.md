@@ -52,11 +52,15 @@ as the stable contract.
 
 1. `WebMachine.boot(spec)` validates the spec and calls `checkSupport()`
    (JSPI, BigInt, memory64).
-2. Persistence, if requested, is attached as a `DiskSpec`:
-   `{ kind: "data", template: "bundled" }`. The backend builds a copy-on-write
-   disk whose overlay is stored in IndexedDB; the kernel's bundled kwsparse
-   template seeds it on first use. The same spec works in worker mode, where
-   object handles cannot cross the thread boundary.
+2. Persistence, if requested, is attached as a copy-on-write data disk whose
+   overlay lives in IndexedDB; the kernel's bundled kwsparse template seeds it
+   on first use. Inline with the bundled kernel, the SDK loads and compiles the
+   module once, reads its `unkernel.datadisk` section, opens the disk itself
+   (`openDataDisk()`), and passes the compiled module and `CowDisk` to
+   `createKernel()`. That retains the disk's store identity and write
+   generation for snapshots. Worker mode and custom kernels use the
+   `{ kind: "data", template: "bundled" }` spec instead, where object handles
+   cannot cross the thread boundary or would need a second compile.
 3. `createKernel()` streams and compiles the bundled `unkernel.wasm`
    (~11 MB, kernel + base initramfs), then boots. An optional distro image
    (erofs/ext4) is attached read-only as `/dev/wda` and read lazily via HTTP
@@ -113,11 +117,16 @@ when a second backend or a Rust/WASM device implementation requires it.
   state (134 MB in ~13 ms for a 128 MiB machine; restore ~52 ms), and
   `WebMachine.restore()` resumes it in the same session. `snapshotBytes()`
   encodes it compactly (128 MiB guest with a small workload: ~16 MB), and the
-  demo stores that in IndexedDB so suspend survives a page reload. The demo
-  exposes suspend/resume when no persistent disk, Wisp network, worker or SMP
-  device makes the snapshot identity ambiguous. With a persistent disk the
-  disk identity must match, which the current spec-built disk path cannot
-  guarantee; restore rejects `persistence` for now.
+  demo stores that in IndexedDB so suspend survives a page reload. A snapshot
+  seals every disk (`snapshotSeal()`) and waits for the IndexedDB commit, so
+  the stored write generation is the snapshot's. Inline with the bundled
+  kernel the SDK holds the `CowDisk`: an in-session resume passes that exact
+  object, and a reload reopen adopts the same store identity and generation.
+  Unkernel checks both and rejects a disk written after the snapshot. The demo
+  shows suspend when the SDK holds the disk; after a reload it defers the
+  automatic boot so nothing advances the disk before *resume saved*, and
+  surfaces the generation error if the disk did change. Worker/SMP and
+  custom-kernel machines still use a spec-built disk and do not support this.
 - `.wmi/1` machine definitions: a validated JSON manifest with backend/device
   configuration and size/SHA-256-checked sidecar layers; `wm image` creates and
   inspects them, `wm boot --image` verifies and boots.
@@ -179,5 +188,7 @@ when a second backend or a Rust/WASM device implementation requires it.
 
 - ADR-0001: Unkernel as the initial execution backend.
 - ADR-0002: v64 as the planned x86/x86-64 full-system backend (proposed).
+- ADR-0003: persistent-disk snapshots keep the CowDisk in the SDK; restore
+  requires a matching store identity and write generation.
 - More ADRs go in `docs/decisions/` when a choice is consequential and
   evidence-backed.

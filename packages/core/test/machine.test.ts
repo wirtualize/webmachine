@@ -73,6 +73,15 @@ test("rejects invalid memory sizes", async () => {
 	await assert.rejects(() => WebMachine.boot({ memoryMiB: 8 }), /memoryMiB/);
 });
 
+test("refuses a persistent-disk restore in worker mode", async () => {
+	// The worker builds the disk from a spec, so the SDK cannot retain or
+	// check the CowDisk. Refuse before reading the snapshot.
+	await assert.rejects(
+		() => WebMachine.restore({} as never, { worker: true, persistence: true }),
+		/worker mode is not supported/,
+	);
+});
+
 test("reports the backend contract", () => {
 	assert.deepEqual(WebMachine.prototype.constructor, WebMachine);
 	assert.equal(WebMachine.crossOriginIsolated(), false);

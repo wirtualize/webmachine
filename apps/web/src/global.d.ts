@@ -30,6 +30,15 @@ declare global {
 			manifest: V64DemoManifest;
 			sendScancodes(codes: number[]): void;
 		};
+		__wmSuspend?: {
+			/** Encoded snapshot size in bytes. */
+			bytes: number;
+			/** snapshotBytes({ stop: true }) duration in ms, disk save included. */
+			ms: number;
+			persistence: boolean;
+			diskGen?: number;
+			diskIdentity?: string;
+		};
 	}
 }
 

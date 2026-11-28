@@ -31,6 +31,46 @@ Without a distro image the machine boots Unkernel's base shell (busybox and
 the `kw` tools). Pass `distroUrl` to boot Alpine or Debian from an image
 served with HTTP Range support.
 
+## Persistent disk and snapshots
+
+Inline browser boot with the bundled kernel opens the IndexedDB data disk in
+the SDK (`openDataDisk()` from `unkernel/web`) and passes the `CowDisk` to
+Unkernel. `machine.persistence` reports whether that disk is genuinely
+persistent, any `notice`, and `snapshot: true` when the SDK holds the disk.
+Worker mode and custom kernels leave the disk to the backend and report
+`snapshot: false`.
+
+A snapshot records every disk's identity and write generation. `snapshot()`
+seals the data disk and waits for its IndexedDB commit before resolving, so a
+file the guest synced is in the snapshot and the stored generation matches.
+
+```ts
+const machine = await WebMachine.boot({ memoryMiB: 256, persistence: true });
+await machine.exec("sh", ["-c", "echo hello > note; sync"]);
+
+const disk = machine.dataDisk; // keep the exact CowDisk
+const bytes = await machine.snapshotBytes({ stop: true });
+
+// Same session: reuse the sealed disk.
+const resumed = await WebMachine.restoreBytes(bytes, {
+  persistence: true,
+  dataDisk: disk,
+});
+
+// After a reload: reopen the same IndexedDB store. This only succeeds while no
+// boot or other writer advanced the disk generation since the snapshot.
+const reopened = await WebMachine.restoreBytes(bytes, { persistence: true });
+```
+
+With `persistence: true` and no `dataDisk`, Unkernel's own check rejects a
+disk that changed after the snapshot; the SDK surfaces that error rather than
+retrying with another disk. An in-session resume needs the object; a reload
+resume additionally needs the app not to boot the persistent disk first.
+`machine.closeDataDisk()` closes the SDK-held store when the machine is
+stopped. Worker-mode restore with persistence is refused explicitly.
+
+Requires `?persist=1` (or `persistence: true`) and a browser with IndexedDB.
+
 ## Requirements
 
 A browser with JSPI (Chrome/Edge 137+, Firefox 153+, Safari 27+) or Node 24+.

@@ -62,6 +62,15 @@ export interface MachineSpec {
 	distroUrl?: string;
 	/** Attach the persistent data disk (IndexedDB in browsers). */
 	persistence?: boolean;
+	/**
+	 * An already-open data disk to use instead of building one from the
+	 * kernel's bundled template (inline browsers only; `persistence` must not
+	 * be false). The caller keeps ownership: the SDK never closes it. This is
+	 * how an in-session resume reuses the exact CowDisk a snapshot sealed,
+	 * rather than reopening the IndexedDB store and hoping the generation
+	 * still matches.
+	 */
+	dataDisk?: import("unkernel").CowDisk;
 	/** Offer an ALSA sound card; `true` discards PCM, or pass a sink. */
 	sound?: boolean | import("unkernel").SoundSink;
 	/** Guest memory sizes to try if `memoryMiB` cannot be allocated. */
@@ -98,6 +107,14 @@ export interface PersistenceStatus {
 	kind?: "indexeddb" | "data-disk";
 	/** Set when persistence was requested but could not be attached. */
 	notice?: string;
+	/**
+	 * True when the SDK holds the data disk object, so a snapshot records the
+	 * store's identity and write generation and a restore can prove they still
+	 * match. False when Unkernel builds the disk from a spec (worker mode or a
+	 * custom kernel): the SDK cannot inspect it, and snapshots with that disk
+	 * stay unsupported.
+	 */
+	snapshot?: boolean;
 }
 
 export interface MachineDisplayMode {

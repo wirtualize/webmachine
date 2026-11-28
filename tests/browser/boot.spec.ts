@@ -1,23 +1,41 @@
 import { existsSync } from "node:fs";
 import { expect, test } from "@playwright/test";
 
+interface TestMachine {
+	state: string;
+	exec(file: string, args?: string[], opts?: Record<string, unknown>): Promise<{ stdout: string; stderr: string; exitCode: number | null }>;
+	write(data: string): void;
+	consoleText(): string;
+	stats(): { jit: { enabled: boolean; compiled: number }; cpus: number } | undefined;
+	memoryMiB: number;
+	capabilities: { guestArch: string; kernelExecution: string; userExecution: string };
+	input?: { keyboardOpen: boolean; mouseOpen: boolean; key(code: number, down: boolean): boolean };
+	displayMode?: { width: number; height: number } | null;
+	sound?: { state: { open: boolean; playing: boolean; format: { rate: number; channels: number } }; playing: boolean } | null;
+	persistence: { enabled: boolean; snapshot?: boolean; notice?: string };
+	dataDisk?: { gen: number; identity?: string };
+	snapshotBytes(options?: { stop?: boolean }): Promise<Uint8Array>;
+	exited: Promise<{ code: number }>;
+	stop(): Promise<{ code: number }>;
+	closeDataDisk(): Promise<void>;
+	workFs?: { list(path?: string): string[]; readText(path: string): string; readFile(path: string): Uint8Array };
+}
+
 declare global {
 	interface Window {
 		__webmachine?: {
-			machine: {
-				state: string;
-				exec(file: string, args?: string[], opts?: Record<string, unknown>): Promise<{ stdout: string; stderr: string; exitCode: number | null }>;
-				write(data: string): void;
-				consoleText(): string;
-				stats(): { jit: { enabled: boolean; compiled: number }; cpus: number } | undefined;
-				memoryMiB: number;
-				capabilities: { guestArch: string; kernelExecution: string; userExecution: string };
-				input?: { keyboardOpen: boolean; mouseOpen: boolean; key(code: number, down: boolean): boolean };
-				displayMode?: { width: number; height: number } | null;
-				sound?: { state: { open: boolean; playing: boolean; format: { rate: number; channels: number } }; playing: boolean } | null;
-				persistence: { enabled: boolean; notice?: string };
-				workFs?: { list(path?: string): string[]; readText(path: string): string; readFile(path: string): Uint8Array };
+			machine: TestMachine;
+			WebMachine: {
+				boot(spec?: Record<string, unknown>): Promise<TestMachine>;
+				restoreBytes(bytes: Uint8Array, spec?: Record<string, unknown>): Promise<TestMachine>;
 			};
+		};
+		__wmSuspend?: {
+			bytes: number;
+			ms: number;
+			persistence: boolean;
+			diskGen?: number;
+			diskIdentity?: string;
 		};
 	}
 }
@@ -281,6 +299,90 @@ test("suspends and resumes a machine in memory", async ({ page }) => {
 	expect(restored.stdout.trim()).toBe("suspend-mark");
 });
 
+test("snapshots and restores the persistent data disk with a matching identity", async ({ page }) => {
+	test.skip(!existsSync(alpineImage), "Alpine image absent; run `pnpm setup`");
+
+	await page.goto("/?distro=none&persist=0&mem=128");
+	await waitForRunning(page);
+
+	const result = await page.evaluate(async () => {
+		const { WebMachine } = window.__webmachine!;
+		const close = async (machine: TestMachine): Promise<void> => {
+			if (machine.state === "running") await machine.stop().catch(() => undefined);
+			await machine.closeDataDisk().catch(() => undefined);
+		};
+		const machine = await WebMachine.boot({
+			memoryMiB: 128,
+			display: false,
+			persistence: true,
+			distroUrl: "/distros/alpine.erofs",
+		});
+		let restored: TestMachine | undefined;
+		try {
+			const write = await machine.exec("sh", ["-c", "echo sdk-persist-$((40+2)) > sdk-snapshot; sync"]);
+			const persistence = { ...machine.persistence };
+			const disk = machine.dataDisk;
+			if (!disk) throw new Error("the SDK did not retain the persistent data disk");
+			const started = performance.now();
+			const bytes = await machine.snapshotBytes({ stop: true });
+			const ms = performance.now() - started;
+			const snapshotGen = disk.gen;
+			await machine.exited;
+
+			restored = await WebMachine.restoreBytes(bytes, {
+				display: false,
+				persistence: true,
+				distroUrl: "/distros/alpine.erofs",
+				dataDisk: disk,
+			});
+			const file = (await restored.exec("cat", ["sdk-snapshot"])).stdout.trim();
+
+			// Advance the store after the snapshot: Unkernel must refuse the old
+			// bytes instead of resuming a kernel whose caches predate the disk.
+			const advance = await restored.exec("sh", ["-c", "echo newer > sdk-newer; sync"]);
+			await restored.stop();
+			await restored.closeDataDisk();
+			restored = undefined;
+
+			let mismatch: string | undefined;
+			try {
+				const stale = await WebMachine.restoreBytes(bytes, {
+					display: false,
+					persistence: true,
+					distroUrl: "/distros/alpine.erofs",
+				});
+				await close(stale);
+			} catch (error) {
+				mismatch = error instanceof Error ? error.message : String(error);
+			}
+			return {
+				writeExit: write.exitCode,
+				advanceExit: advance.exitCode,
+				persistence,
+				snapshotGen,
+				file,
+				bytes: bytes.byteLength,
+				ms,
+				mismatch,
+			};
+		} finally {
+			if (restored) await close(restored);
+			await close(machine);
+		}
+	});
+
+	expect(result.writeExit).toBe(0);
+	expect(result.advanceExit).toBe(0);
+	expect(result.persistence).toMatchObject({ enabled: true, snapshot: true });
+	expect(result.file).toBe("sdk-persist-42");
+	expect(result.bytes).toBeGreaterThan(0);
+	expect(result.bytes).toBeLessThan(128 * 1024 * 1024);
+	expect(result.mismatch).toMatch(/written after the snapshot|generation/i);
+	console.log(
+		`persistent snapshot: ${result.bytes} bytes in ${result.ms.toFixed(1)} ms; sealed disk generation ${result.snapshotGen}; stale restore rejected: ${result.mismatch}`,
+	);
+});
+
 test("resumes a saved snapshot after a page reload", async ({ page }) => {
 	await page.goto("/?distro=none&persist=0&mem=64");
 	await waitForRunning(page);
@@ -299,6 +401,94 @@ test("resumes a saved snapshot after a page reload", async ({ page }) => {
 
 	const restored = await page.evaluate(() => window.__webmachine!.machine.exec("cat", ["/tmp/wm-durable"]));
 	expect(restored.stdout.trim()).toBe("durable-snapshot");
+});
+
+test("suspends and resumes a persistent-disk machine, in session and after reload", async ({ page }) => {
+	test.skip(!existsSync(alpineImage), "Alpine image absent; run `pnpm setup`");
+	test.setTimeout(300_000);
+
+	const name = `wm-snapshot-${Date.now()}.txt`;
+	const tmp = "/tmp/wm-snapshot-tmp";
+	await page.goto("/?persist=1&mem=128");
+	await waitForRunning(page);
+
+	expect(await page.evaluate(() => window.__webmachine!.machine.persistence)).toMatchObject({
+		enabled: true,
+		snapshot: true,
+	});
+	const written = await page.evaluate(
+		(file) => window.__webmachine!.machine.exec("sh", ["-c", `echo wm-snapshot-$((40+2)) > ${file}; echo tmp-$((40+2)) > /tmp/wm-snapshot-tmp; sync`]),
+		name,
+	);
+	expect(written.exitCode).toBe(0);
+
+	await page.getByRole("button", { name: "suspend" }).click();
+	await expect(page.getByTestId("machine-state")).toContainText("suspended", { timeout: 60_000 });
+	const measured = await page.evaluate(() => window.__wmSuspend);
+	expect(measured?.persistence).toBe(true);
+	expect(measured?.bytes ?? 0).toBeGreaterThan(0);
+	expect(measured?.bytes ?? 0).toBeLessThan(128 * 1024 * 1024);
+	expect(measured?.ms ?? 0).toBeGreaterThan(0);
+	console.log(
+		`persistent UI snapshot: ${measured?.bytes} bytes in ${measured?.ms.toFixed(1)} ms; disk generation ${measured?.diskGen}`,
+	);
+
+	await page.getByRole("button", { name: "resume", exact: true }).click();
+	await waitForRunning(page);
+	const inSession = await page.evaluate((file) => window.__webmachine!.machine.exec("cat", [file]), name);
+	expect(inSession.stdout.trim()).toBe("wm-snapshot-42");
+	const inSessionTmp = await page.evaluate((file) => window.__webmachine!.machine.exec("cat", [file]), tmp);
+	expect(inSessionTmp.stdout.trim()).toBe("tmp-42");
+
+	// Suspend again so the stored snapshot is the one a reload resumes.
+	await page.getByRole("button", { name: "suspend" }).click();
+	await expect(page.getByTestId("machine-state")).toContainText("suspended", { timeout: 60_000 });
+	const second = await page.evaluate(() => window.__wmSuspend);
+	const stored = await page.evaluate(
+		() =>
+			new Promise<{ diskGen?: number; bytes?: number } | undefined>((resolve) => {
+				const request = indexedDB.open("webmachine-snapshots", 1);
+				request.onsuccess = () => {
+					const get = request.result
+						.transaction("snapshots", "readonly")
+						.objectStore("snapshots")
+						.get("latest");
+					get.onsuccess = () => {
+						const value = get.result as
+							| { diskGen?: number; bytes?: Uint8Array }
+							| undefined;
+						resolve({ diskGen: value?.diskGen, bytes: value?.bytes?.byteLength });
+					};
+					get.onerror = () => resolve(undefined);
+				};
+				request.onerror = () => resolve(undefined);
+			}),
+	);
+	// The reload must resume the snapshot just taken, not an older one: the
+	// disk's new generation is what makes the difference.
+	expect(stored).toMatchObject({ diskGen: second?.diskGen, bytes: second?.bytes });
+
+	await page.reload();
+	// A persistent snapshot must be resumed before anything boots: booting
+	// writes to the disk and advances its generation, so the snapshot would
+	// no longer match.
+	await expect(page.getByRole("button", { name: "resume saved" })).toBeVisible({ timeout: 60_000 });
+	expect(await page.evaluate(() => window.__webmachine)).toBeUndefined();
+
+	await page.getByRole("button", { name: "resume saved" }).click();
+	await expect(page.getByRole("button", { name: "resume saved" })).toBeHidden({ timeout: 120_000 });
+	await waitForRunning(page);
+
+	const afterReload = await page.evaluate((file) => window.__webmachine!.machine.exec("cat", [file]), name);
+	expect(afterReload.stdout.trim()).toBe("wm-snapshot-42");
+	const afterReloadTmp = await page.evaluate((file) => window.__webmachine!.machine.exec("cat", [file]), tmp);
+	expect(afterReloadTmp.stdout.trim()).toBe("tmp-42");
+	expect(await page.evaluate(() => window.__webmachine!.machine.persistence)).toMatchObject({
+		enabled: true,
+		snapshot: true,
+	});
+
+	await page.evaluate((file) => window.__webmachine!.machine.exec("rm", ["-f", file]), name);
 });
 
 test("persists guest files across a page reload", async ({ page }) => {
