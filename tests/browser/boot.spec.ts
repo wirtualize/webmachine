@@ -24,6 +24,7 @@ declare global {
 
 const alpineImage = "apps/web/public/distros/alpine.erofs";
 const smpKernel = "apps/web/public/kernels/unkernel-smp.wasm";
+const WISP_URL = `ws://127.0.0.1:${process.env.WM_WISP_PORT ?? 6001}`;
 
 async function waitForRunning(page: import("@playwright/test").Page): Promise<void> {
 	await page.waitForFunction(() => window.__webmachine?.machine?.state === "running", undefined, { timeout: 120_000 });
@@ -99,7 +100,7 @@ test("reaches the network through an opt-in Wisp proxy", async ({ page }) => {
 	const offline = await page.evaluate(() => window.__webmachine!.machine.exec("sh", ["-c", "ip link show eth0"]));
 	expect(offline.exitCode).not.toBe(0);
 
-	await page.goto("/?persist=0&wisp=ws://127.0.0.1:6001");
+	await page.goto(`/?persist=0&wisp=${encodeURIComponent(WISP_URL)}`);
 	await waitForRunning(page);
 	const online = await page.evaluate(() =>
 		window.__webmachine!.machine.exec("sh", [

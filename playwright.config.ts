@@ -3,6 +3,7 @@ import { WEBGPU_ARGS } from "./tests/browser/webgpu-flags";
 
 /** See tests/browser/webgpu-flags.ts for what these flags do and why. */
 const port = Number(process.env.WM_TEST_PORT ?? 4173);
+const wispPort = Number(process.env.WM_WISP_PORT ?? 6001);
 const baseURL = `http://127.0.0.1:${port}`;
 
 export default defineConfig({
@@ -28,8 +29,8 @@ export default defineConfig({
 		{
 			// Test-only Wisp relay. The browser cannot open raw TCP sockets;
 			// this local server carries the guest's connections in tests.
-			command: "pnpm exec wisp-js-server -P 6001 -L NONE",
-			url: "http://127.0.0.1:6001/",
+			command: `pnpm exec wisp-js-server -P ${wispPort} -L NONE`,
+			url: `http://127.0.0.1:${wispPort}/`,
 			reuseExistingServer: !process.env.CI,
 			timeout: 30_000,
 		},
