@@ -18,6 +18,7 @@ the tests cover.
 | Interactive terminal (xterm, input, resize) | Playwright “accepts interactive terminal input” |
 | Programmatic `exec`, console replay, stats | Node + browser tests |
 | Persistent disk across full reload | Playwright “persists guest files across a page reload” |
+| Framebuffer + evdev input, real 60 fps guest game | Playwright “runs a graphical guest program on the framebuffer” |
 | JIT vs interpreter | `bench/results/*.json` |
 | Support detection and clear boot failure | `checkSupport()` gate in `WebMachine.start()` |
 
@@ -46,13 +47,16 @@ host-specific; the harness checks the computed result and fails otherwise.
 - IndexedDB data disk with bundled template; reset-disk action.
 - Vite demo with cross-origin isolation, Alpine auto-detection, restart and
   disk reset, live status bar.
+- Framebuffer view with automatic tab switching, 60 fps canvas rendering,
+  keyboard/mouse/wheel forwarding, and a one-click `glimmer` demo.
 - Playwright browser tests, Node integration tests, benchmark harness.
 - Governance docs and ADR-0001.
 
 ## Known limitations
 
 - Only the aarch64 Unkernel backend. No x86, Windows, GPU or games yet.
-- No networking, framebuffer or audio in the demo UI (SDK has hooks).
+- No networking or audio in the demo UI (SDK has hooks); the display path is
+  a 2D framebuffer, not WebGPU or virgl yet.
 - Worker/SMP mode is upstream-experimental and not exercised by our tests.
 - Boot time measured only in Chromium; Firefox/Safari untested.
 - Snapshot/restore is available in the SDK but not surfaced or tested in the

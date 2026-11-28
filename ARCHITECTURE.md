@@ -65,6 +65,11 @@ as the stable contract.
 5. The SDK pumps the console stream, which replays output since boot and then
    goes live. `exec`/`spawn` are served by the guest's `kwtty` over vsock;
    terminal sessions get their own pty.
+6. A guest program opening `/dev/fb0` raises a display event. The demo
+   switches to a canvas, copies RGBA frames in a `requestAnimationFrame` loop
+   (640×480 in the current configuration) and forwards keyboard, pointer and
+   wheel events to the guest's evdev devices. Verified with Alpine's
+   `glimmer`, a real 60 fps game.
 
 Measured on the development host (Chromium 159, 256 MiB): SDK boot
 ~125–140 ms; page load to running ~0.4–0.7 s; Alpine prompt immediately after.
@@ -78,8 +83,8 @@ Measured on the development host (Chromium 159, 256 MiB): SDK boot
 | Disk | `kwblk` virtio-like block device; IndexedDB overlay | implemented |
 | Filesystem sharing | 9p over vsock (`mounts`) | available in SDK, not surfaced in UI |
 | Network | `kwnet` via direct host sockets (Node) or Wisp proxy | available in SDK; UI **planned** |
-| Framebuffer | `/dev/fb0` (`kwfb`) + RGBA frames | available; UI **planned** |
-| Input | evdev keyboard/mouse/tablet | available; UI **planned** |
+| Framebuffer | `/dev/fb0` (`kwfb`), RGBA frames, canvas at 60 fps | implemented |
+| Input | evdev keyboard/mouse/tablet, forwarded from the canvas | implemented |
 | Audio | ALSA + `/dev/dsp`, Web Audio sink | available; UI **planned** |
 | GPU | virgl over WebGL2, Vulkan→WGSL path | upstream only; not integrated |
 

@@ -11,6 +11,9 @@ import { checkSupport, createKernel } from "unkernel";
 import type {
 	CreateKernelOptions,
 	DiskSpec,
+	DisplayFrame,
+	DisplayMode,
+	Evdev,
 	ExecOptions,
 	ExecResult,
 	ExitResult,
@@ -29,7 +32,11 @@ import type {
 	BootOptions,
 	BootProgress,
 	MachineCapabilities,
+	MachineDisplayMode,
 	MachineExit,
+	MachineFrame,
+	MachineInput,
+	MachineInputState,
 	MachineSpec,
 	MachineState,
 	PersistenceStatus,
@@ -44,6 +51,8 @@ export interface MachineEventMap {
 	state: (state: MachineState) => void;
 	output: (bytes: Uint8Array, text: string) => void;
 	progress: (progress: BootProgress) => void;
+	display: (mode: MachineDisplayMode | null) => void;
+	input: (state: MachineInputState) => void;
 	exit: (exit: MachineExit) => void;
 }
 
@@ -82,10 +91,43 @@ function toExit(result: ExitResult): MachineExit {
 	};
 }
 
+function toDisplayMode(mode: DisplayMode): MachineDisplayMode {
+	return { width: mode.width, height: mode.height, stride: mode.stride, format: mode.format };
+}
+
+function toFrame(frame: DisplayFrame): MachineFrame {
+	return { width: frame.width, height: frame.height, data: frame.data };
+}
+
+function makeInput(evdev: Evdev): MachineInput {
+	return {
+		get keyboardOpen() {
+			return evdev.keyboardOpen;
+		},
+		get mouseOpen() {
+			return evdev.mouseOpen;
+		},
+		get tabletOpen() {
+			return evdev.tabletOpen;
+		},
+		get state() {
+			return { keyboard: evdev.keyboardOpen, mouse: evdev.mouseOpen, tablet: evdev.tabletOpen };
+		},
+		key: (code, down) => evdev.key(code, down),
+		button: (code, down) => evdev.button(code, down),
+		move: (dx, dy) => evdev.move(dx, dy),
+		wheel: (clicks) => evdev.wheel(clicks),
+		moveTo: (x, y) => evdev.moveTo(x, y),
+		tabletButton: (code, down) => evdev.tabletButton(code, down),
+		tabletWheel: (clicks) => evdev.tabletWheel(clicks),
+		releaseAll: () => evdev.releaseAll(),
+	};
+}
+
 export class WebMachine {
 	static readonly version = VERSION;
 
-	readonly spec: Required<Pick<MachineSpec, "backend" | "jit" | "worker" | "persistence" | "network">> &
+	readonly spec: Required<Pick<MachineSpec, "backend" | "jit" | "worker" | "persistence" | "network" | "display">> &
 		MachineSpec;
 	readonly capabilities: MachineCapabilities;
 
@@ -93,13 +135,20 @@ export class WebMachine {
 		state: Set<Listener<"state">>;
 		output: Set<Listener<"output">>;
 		progress: Set<Listener<"progress">>;
+		display: Set<Listener<"display">>;
+		input: Set<Listener<"input">>;
 	} = {
 		state: new Set(),
 		output: new Set(),
 		progress: new Set(),
+		display: new Set(),
+		input: new Set(),
 	};
 	private readonly exitListeners = new Set<Listener<"exit">>();
 	private readonly outputListeners = new Set<(bytes: Uint8Array, text: string) => void>();
+	private displayModeValue: MachineDisplayMode | null = null;
+	private inputStateValue: MachineInputState = { keyboard: false, mouse: false, tablet: false };
+	private inputHandle: MachineInput | undefined;
 	private handle: KernelHandle | undefined;
 	private currentState: MachineState = "created";
 	private history = "";
@@ -122,6 +171,7 @@ export class WebMachine {
 			worker: spec.worker ?? false,
 			persistence: spec.persistence ?? false,
 			network: spec.network ?? "none",
+			display: spec.display ?? true,
 		};
 		this.capabilities = {
 			backend: "unkernel",
@@ -166,6 +216,28 @@ export class WebMachine {
 		return this.exitPromise;
 	}
 
+	/** The active framebuffer mode, or null while no program has it open. */
+	get displayMode(): MachineDisplayMode | null {
+		return this.displayModeValue ?? (this.handle?.display?.mode ? toDisplayMode(this.handle.display.mode) : null);
+	}
+
+	/** The latest RGBA frame, or null while nothing draws. */
+	frame(out?: Uint8ClampedArray): MachineFrame | null {
+		const frame = this.handle?.frame(out);
+		return frame ? toFrame(frame) : null;
+	}
+
+	/** Wait for a fresh frame (a round trip in worker mode). */
+	async readFrame(out?: Uint8ClampedArray): Promise<MachineFrame | null> {
+		const frame = await this.handle?.readFrame(out);
+		return frame ? toFrame(frame) : null;
+	}
+
+	/** Guest keyboard/mouse/tablet, when the backend offers them. */
+	get input(): MachineInput | undefined {
+		return this.inputHandle;
+	}
+
 	get support(): SupportReport | undefined {
 		return this.bootSupport;
 	}
@@ -183,6 +255,8 @@ export class WebMachine {
 	on(event: "state", listener: Listener<"state">): () => void;
 	on(event: "output", listener: Listener<"output">): () => void;
 	on(event: "progress", listener: Listener<"progress">): () => void;
+	on(event: "display", listener: Listener<"display">): () => void;
+	on(event: "input", listener: Listener<"input">): () => void;
 	on(event: "exit", listener: Listener<"exit">): () => void;
 	on(event: keyof MachineEventMap, listener: (...args: never[]) => void): () => void {
 		if (event === "exit") {
@@ -225,6 +299,8 @@ export class WebMachine {
 			if (options.signal?.aborted) throw options.signal.reason ?? new Error("boot aborted");
 			const handle = await createKernel(kernelOptions as CreateKernelOptions);
 			this.handle = handle;
+			this.inputHandle = handle.evdev ? makeInput(handle.evdev) : undefined;
+			if (handle.display?.mode) this.displayModeValue = toDisplayMode(handle.display.mode);
 			// `output` replays everything since boot (last 1 MiB) and then goes
 			// live, so attaching after createKernel resolves loses nothing.
 			this.outputReader = handle.output.getReader();
@@ -233,7 +309,11 @@ export class WebMachine {
 			void handle.exited.then((exit) => {
 				this.exitResult = toExit(exit);
 				this.handle = undefined;
+				this.inputHandle = undefined;
 				this.outputReader = undefined;
+				this.displayModeValue = null;
+				this.inputStateValue = { keyboard: false, mouse: false, tablet: false };
+				for (const listener of this.listeners.display) listener(null);
 				this.setState("stopped");
 				this.resolveExit(this.exitResult);
 				for (const listener of this.exitListeners) listener(this.exitResult);
@@ -365,6 +445,15 @@ export class WebMachine {
 			worker: this.spec.worker,
 			memoryMiB: clampMemory(this.spec.memoryMiB),
 			memoryFallbackMiB: this.spec.memoryFallbackMiB,
+			display: this.spec.display,
+			onDisplay: (mode) => {
+				this.displayModeValue = mode ? toDisplayMode(mode) : null;
+				for (const listener of this.listeners.display) listener(this.displayModeValue);
+			},
+			onInput: (state) => {
+				this.inputStateValue = { keyboard: state.keyboard, mouse: state.mouse, tablet: state.tablet };
+				for (const listener of this.listeners.input) listener(this.inputStateValue);
+			},
 			onProgress: (progress) => {
 				const mapped = toProgress(progress);
 				for (const listener of this.listeners.progress) listener(mapped);

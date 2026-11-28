@@ -42,12 +42,22 @@
 				<section class="machine-frame" aria-label="Machine terminal">
 					<div class="frame-bar">
 						<div class="frame-lights" aria-hidden="true"><i></i><i></i><i></i></div>
-						<div class="frame-title">
-							<span class="tty">ttyS0</span>
-							<span class="frame-sep">/</span>
-							<span id="frame-session">session 001</span>
+						<div class="view-tabs" role="tablist" aria-label="Machine view">
+							<button type="button" class="tab" id="tab-tty" role="tab" aria-selected="true">terminal</button>
+							<button
+								type="button"
+								class="tab"
+								id="tab-display"
+								role="tab"
+								aria-selected="false"
+								data-testid="display-tab"
+								hidden
+							>
+								display <span class="tab-badge" id="display-mode"></span>
+							</button>
 						</div>
 						<div class="frame-actions">
+							<button type="button" id="btn-demo" class="btn btn-accent" hidden>run glimmer</button>
 							<button type="button" id="btn-restart" class="btn">restart</button>
 							<button type="button" id="btn-reset" class="btn btn-quiet">reset disk</button>
 						</div>
@@ -59,8 +69,20 @@
 						<span class="boot-pct" id="boot-pct">··</span>
 					</div>
 
-					<div class="terminal-wrap">
-						<div id="terminal" class="terminal" data-testid="terminal"></div>
+					<div class="viewport-stack">
+						<div class="terminal-wrap" id="view-tty">
+							<div id="terminal" class="terminal" data-testid="terminal"></div>
+						</div>
+						<div class="display-wrap" id="view-display" data-testid="display-view" hidden>
+							<div class="display-stage">
+								<canvas id="display-canvas" tabindex="0" aria-label="Guest framebuffer"></canvas>
+							</div>
+							<div class="display-hint">
+								<span id="display-fps">0 fps</span>
+								<span class="hint-sep">/</span>
+								<span>click to capture input · esc pauses</span>
+							</div>
+						</div>
 					</div>
 
 					<div class="boot-error" id="boot-error" hidden>

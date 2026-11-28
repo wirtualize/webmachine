@@ -24,8 +24,9 @@ interactive, persistent and programmable.
 - [x] Minimal SDK (`@wirtualize/webmachine`) and browser demo.
 - [x] Playwright integration tests (boot, Alpine, terminal, persistence).
 - [x] Startup, memory and CPU benchmarks with JIT comparison.
+- [x] Framebuffer demo (`/dev/fb0`), keyboard/mouse forwarding, and a real
+  graphical guest program (`glimmer`, 60 fps).
 - [ ] Networking in the demo (Wisp), with an explicit opt-in.
-- [ ] Framebuffer demo (`/dev/fb0`) and a graphical guest program.
 - [ ] Snapshot/restore in the UI, with size/time measurements.
 - [ ] Package the SDK and CLI; document embedding and hosting headers.
 - [ ] Test on Firefox and Safari (JSPI availability varies).

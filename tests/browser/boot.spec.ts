@@ -12,6 +12,8 @@ declare global {
 				stats(): { jit: { enabled: boolean; compiled: number }; cpus: number } | undefined;
 				memoryMiB: number;
 				capabilities: { guestArch: string; kernelExecution: string; userExecution: string };
+				input?: { keyboardOpen: boolean; mouseOpen: boolean; key(code: number, down: boolean): boolean };
+				displayMode?: { width: number; height: number } | null;
 			};
 		};
 	}
@@ -82,6 +84,47 @@ test("boots a distribution and runs its userspace", async ({ page }) => {
 	await expect
 		.poll(() => page.evaluate(() => window.__webmachine!.machine.consoleText()), { timeout: 20_000 })
 		.toMatch(/alpine|localhost/i);
+});
+
+test("runs a graphical guest program on the framebuffer", async ({ page }) => {
+	test.skip(!existsSync(alpineImage), "Alpine image absent; run `pnpm setup`");
+	const pageErrors: string[] = [];
+	page.on("pageerror", (error) => pageErrors.push(error.message));
+
+	await page.goto("/?persist=0");
+	await waitForRunning(page);
+	await page.getByRole("button", { name: "run glimmer" }).click();
+
+	await expect(page.getByTestId("display-tab")).toBeVisible();
+	await expect(page.getByTestId("display-view")).toBeVisible();
+	await expect
+		.poll(() => page.evaluate(() => window.__webmachine!.machine.displayMode ?? null), { timeout: 30_000 })
+		.toMatchObject({ width: 640, height: 480 });
+
+	// The canvas must contain an actual rendered frame, not a blank surface.
+	await expect
+		.poll(
+			() =>
+				page.evaluate(() => {
+					const canvas = document.querySelector("canvas");
+					if (!canvas || canvas.width < 2) return 0;
+					const data = canvas.getContext("2d")!.getImageData(0, 0, canvas.width, canvas.height).data;
+					const colors = new Set<string>();
+					for (let index = 0; index < data.length; index += 4 * 1021) {
+						colors.add(`${data[index]},${data[index + 1]},${data[index + 2]}`);
+					}
+					return colors.size;
+				}),
+			{ timeout: 30_000 },
+		)
+		.toBeGreaterThan(20);
+
+	expect(await page.evaluate(() => window.__webmachine!.machine.input?.keyboardOpen)).toBe(true);
+
+	await page.getByTestId("display-view").click();
+	await page.keyboard.press("Enter");
+	await page.waitForTimeout(500);
+	expect(pageErrors).toEqual([]);
 });
 
 test("persists guest files across a page reload", async ({ page }) => {

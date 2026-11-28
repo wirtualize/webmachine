@@ -41,6 +41,11 @@ export interface MachineSpec {
 	backend?: BackendId;
 	/** Guest RAM in MiB. Defaults to the backend's device-aware choice. */
 	memoryMiB?: number;
+	/**
+	 * Offer a framebuffer (`/dev/fb0`) and evdev input. `true` gives 640x480;
+	 * a size picks it. Default true. `false` gives the guest no display.
+	 */
+	display?: boolean | { width: number; height: number };
 	/** Enable the aarch64 -> wasm JIT for hot guest code. Default true. */
 	jit?: boolean;
 	/** Run the kernel off the page's main thread. Experimental in unkernel. */
@@ -86,4 +91,44 @@ export interface PersistenceStatus {
 	kind?: "indexeddb" | "data-disk";
 	/** Set when persistence was requested but could not be attached. */
 	notice?: string;
+}
+
+export interface MachineDisplayMode {
+	width: number;
+	height: number;
+	stride: number;
+	/** Guest pixel format (XRGB8888 by default). */
+	format: number;
+}
+
+export interface MachineFrame {
+	width: number;
+	height: number;
+	/** RGBA, ready for ImageData / putImageData. */
+	data: Uint8ClampedArray;
+}
+
+export interface MachineInputState {
+	keyboard: boolean;
+	mouse: boolean;
+	tablet: boolean;
+}
+
+/**
+ * Guest input devices. Key codes are Linux input codes (see
+ * `domCodeToLinux()` from Unkernel); pointer coordinates are normalized.
+ */
+export interface MachineInput {
+	readonly keyboardOpen: boolean;
+	readonly mouseOpen: boolean;
+	readonly tabletOpen: boolean;
+	readonly state: MachineInputState;
+	key(code: number, down: boolean): boolean;
+	button(code: number, down: boolean): boolean;
+	move(dx: number, dy: number): boolean;
+	wheel(clicks: number): boolean;
+	moveTo(x: number, y: number): boolean;
+	tabletButton(code: number, down: boolean): boolean;
+	tabletWheel(clicks: number): boolean;
+	releaseAll(): void;
 }

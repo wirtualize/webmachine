@@ -197,7 +197,7 @@ body {
 .machine-frame {
 	position: relative;
 	display: grid;
-	grid-template-rows: auto auto 1fr;
+	grid-template-rows: auto auto minmax(0, 1fr);
 	height: 100%;
 	min-height: 0;
 	background: var(--bg-raised);
@@ -252,6 +252,47 @@ body {
 	color: var(--line-strong);
 }
 
+.view-tabs {
+	display: flex;
+	gap: 2px;
+	margin-left: 6px;
+}
+
+.tab {
+	appearance: none;
+	border: 1px solid transparent;
+	border-bottom: 1px solid var(--line);
+	background: transparent;
+	color: var(--dim);
+	font: inherit;
+	font-size: 10px;
+	letter-spacing: 0.1em;
+	text-transform: uppercase;
+	padding: 6px 12px;
+	cursor: pointer;
+}
+
+.tab[hidden] {
+	display: none;
+}
+
+.tab[aria-selected="true"] {
+	color: var(--accent);
+	border-color: var(--line);
+	border-bottom-color: var(--bg-raised);
+	background: var(--bg-raised);
+}
+
+.tab:not([aria-selected="true"]):hover {
+	color: var(--muted);
+}
+
+.tab-badge {
+	color: var(--dim);
+	font-size: 9px;
+	letter-spacing: 0.02em;
+}
+
 .frame-actions {
 	margin-left: auto;
 	display: flex;
@@ -289,6 +330,16 @@ body {
 .btn-quiet {
 	border-color: transparent;
 	background: transparent;
+}
+
+.btn-accent {
+	color: var(--accent);
+	border-color: rgba(184, 243, 106, 0.35);
+	background: var(--accent-soft);
+}
+
+.btn[hidden] {
+	display: none;
 }
 
 .btn[disabled] {
@@ -355,15 +406,82 @@ body {
 	font-variant-numeric: tabular-nums;
 }
 
-/* ---------- terminal ---------- */
+/* ---------- viewports ---------- */
+
+.viewport-stack {
+	position: relative;
+	grid-row: 3;
+	height: 100%;
+	min-height: 0;
+	background: var(--bg-inset);
+}
 
 .terminal-wrap {
+	height: 100%;
 	min-height: 0;
 	padding: 10px 4px 8px 12px;
 	background:
 		linear-gradient(180deg, rgba(10, 14, 11, 0.5), transparent 90px),
 		var(--bg-inset);
 	overflow: hidden;
+}
+
+.display-wrap {
+	position: absolute;
+	inset: 0;
+	display: flex;
+	flex-direction: column;
+	align-items: center;
+	justify-content: center;
+	gap: 10px;
+	padding: 18px;
+	background:
+		linear-gradient(90deg, rgba(27, 38, 32, 0.35) 1px, transparent 1px) 0 0 / 32px 32px,
+		linear-gradient(rgba(27, 38, 32, 0.35) 1px, transparent 1px) 0 0 / 32px 32px,
+		#040605;
+}
+
+.display-wrap[hidden] {
+	display: none;
+}
+
+.display-stage {
+	flex: 1;
+	width: 100%;
+	min-height: 0;
+	display: flex;
+	align-items: center;
+	justify-content: center;
+}
+
+.display-wrap canvas {
+	display: block;
+	max-width: 100%;
+	max-height: 100%;
+	background: #000;
+	border: 1px solid var(--line);
+	box-shadow: 0 0 60px rgba(0, 0, 0, 0.7);
+	image-rendering: pixelated;
+	outline: none;
+	cursor: crosshair;
+}
+
+.display-hint {
+	display: flex;
+	gap: 8px;
+	color: var(--dim);
+	font-size: 9.5px;
+	letter-spacing: 0.08em;
+	text-transform: uppercase;
+	white-space: nowrap;
+}
+
+.display-hint #display-fps {
+	color: var(--accent);
+}
+
+.hint-sep {
+	color: var(--line-strong);
 }
 
 .terminal {

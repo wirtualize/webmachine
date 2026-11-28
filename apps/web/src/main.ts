@@ -1,7 +1,8 @@
 import { FitAddon } from "@xterm/addon-fit";
 import { Terminal } from "@xterm/xterm";
 import "@xterm/xterm/css/xterm.css";
-import { VERSION, WebMachine, boot as bootMachine, type BootProgress, type MachineState } from "@wirtualize/webmachine";
+import { VERSION, WebMachine, boot as bootMachine, type BootProgress, type MachineDisplayMode, type MachineState } from "@wirtualize/webmachine";
+import { BTN_LEFT, BTN_MIDDLE, BTN_RIGHT, domCodeToLinux } from "unkernel";
 import "./style.css";
 
 const params = new URLSearchParams(location.search);
@@ -26,6 +27,15 @@ const toastEl = $<HTMLDivElement>("#toast");
 const restartBtn = $<HTMLButtonElement>("#btn-restart");
 const resetBtn = $<HTMLButtonElement>("#btn-reset");
 const retryBtn = $<HTMLButtonElement>("#btn-retry");
+const demoBtn = $<HTMLButtonElement>("#btn-demo");
+const ttyTab = $<HTMLButtonElement>("#tab-tty");
+const displayTab = $<HTMLButtonElement>("#tab-display");
+const displayModeEl = $<HTMLSpanElement>("#display-mode");
+const ttyView = $<HTMLDivElement>("#view-tty");
+const displayView = $<HTMLDivElement>("#view-display");
+const canvas = $<HTMLCanvasElement>("#display-canvas");
+const fpsEl = $<HTMLSpanElement>("#display-fps");
+const canvasContext = canvas.getContext("2d", { alpha: false });
 
 const terminal = new Terminal({
 	cursorBlink: true,
@@ -68,6 +78,90 @@ fit.fit();
 let machine: WebMachine | undefined;
 let generation = 0;
 let booting = false;
+let activeTab: "tty" | "display" = "tty";
+let displayRaf: number | undefined;
+let displayFrames = 0;
+let fpsWindowStart = 0;
+
+function stopDisplayLoop(): void {
+	if (displayRaf !== undefined) cancelAnimationFrame(displayRaf);
+	displayRaf = undefined;
+}
+
+function setTab(tab: "tty" | "display"): void {
+	if (tab === "display" && displayTab.hidden) return;
+	activeTab = tab;
+	ttyTab.setAttribute("aria-selected", String(tab === "tty"));
+	displayTab.setAttribute("aria-selected", String(tab === "display"));
+	ttyView.hidden = tab !== "tty";
+	displayView.hidden = tab !== "display";
+	if (tab === "display") {
+		stopDisplayLoop();
+		fpsWindowStart = performance.now();
+		displayFrames = 0;
+		displayRaf = requestAnimationFrame(renderDisplay);
+		canvas.focus();
+	} else {
+		stopDisplayLoop();
+		machine?.input?.releaseAll();
+		terminal.focus();
+	}
+}
+
+function renderDisplay(now: number): void {
+	displayRaf = undefined;
+	if (activeTab !== "display" || !machine) return;
+	const frame = machine.frame();
+	if (frame && canvasContext && frame.width > 0 && frame.height > 0) {
+		if (canvas.width !== frame.width || canvas.height !== frame.height) {
+			canvas.width = frame.width;
+			canvas.height = frame.height;
+		}
+		try {
+			canvasContext.putImageData(
+				new ImageData(frame.data as Uint8ClampedArray<ArrayBuffer>, frame.width, frame.height),
+				0,
+				0,
+			);
+		} catch {
+			// A frame torn down mid-copy is not fatal; the next one arrives.
+		}
+		displayFrames++;
+	}
+	if (now - fpsWindowStart >= 500) {
+		fpsEl.textContent = `${Math.round((displayFrames * 1000) / (now - fpsWindowStart))} fps`;
+		displayFrames = 0;
+		fpsWindowStart = now;
+	}
+	displayRaf = requestAnimationFrame(renderDisplay);
+}
+
+function onDisplayMode(mode: MachineDisplayMode | null): void {
+	if (!mode) {
+		displayTab.hidden = true;
+		if (activeTab === "display") setTab("tty");
+		displayModeEl.textContent = "";
+		return;
+	}
+	displayTab.hidden = false;
+	displayModeEl.textContent = `${mode.width}×${mode.height}`;
+	setTab("display");
+}
+
+function resetDisplay(): void {
+	stopDisplayLoop();
+	displayTab.hidden = true;
+	displayModeEl.textContent = "";
+	demoBtn.hidden = true;
+	activeTab = "tty";
+	ttyView.hidden = false;
+	displayView.hidden = true;
+	ttyTab.setAttribute("aria-selected", "true");
+	displayTab.setAttribute("aria-selected", "false");
+	canvas.width = 0;
+	canvas.height = 0;
+	fpsEl.textContent = "0 fps";
+}
 
 const STAGE_LABELS: Record<string, string> = {
 	boot: "starting linux",
@@ -174,6 +268,7 @@ async function start(): Promise<void> {
 	errorEl.hidden = true;
 	showBootProgress({ stage: "boot" });
 	setState("booting");
+	resetDisplay();
 	terminal.reset();
 	terminal.write(`\x1b[38;5;150mwebmachine\x1b[0m \x1b[38;5;245mv${VERSION} · unkernel backend · aarch64\x1b[0m\r\n\r\n`);
 
@@ -195,6 +290,7 @@ async function start(): Promise<void> {
 				worker: params.get("worker") === "1",
 				distroUrl,
 				persistence: params.get("persist") !== "0",
+				display: params.get("display") === "0" ? false : { width: 640, height: 480 },
 			},
 			{ onProgress: showBootProgress },
 		);
@@ -215,14 +311,21 @@ async function start(): Promise<void> {
 				performance.mark("wm-running");
 			}
 		});
+		created.on("display", (mode) => {
+			if (machine === created) onDisplayMode(mode);
+		});
 		created.on("exit", (exit) => {
 			if (machine !== created) return;
 			terminal.write(`\r\n\x1b[38;5;245m[machine exited: ${exit.kind ?? "halt"} ${exit.code}]\x1b[0m\r\n`);
 		});
 
+		demoBtn.hidden = !created.kernel.distro;
+		if (created.displayMode) onDisplayMode(created.displayMode);
+
 		setState(created.state);
 		hideBootProgress();
-		terminal.focus();
+		if (activeTab === "display") canvas.focus();
+		else terminal.focus();
 		terminal.scrollToBottom();
 
 		const persistence = created.persistence;
@@ -269,6 +372,69 @@ resizeObserver.observe(terminalEl);
 
 restartBtn.addEventListener("click", () => void start());
 retryBtn.addEventListener("click", () => void start());
+demoBtn.addEventListener("click", () => {
+	if (!machine) return;
+	machine.write("glimmer\n");
+});
+ttyTab.addEventListener("click", () => setTab("tty"));
+displayTab.addEventListener("click", () => setTab("display"));
+
+function forwardKey(event: KeyboardEvent, down: boolean): void {
+	if (activeTab !== "display" || !machine?.input) return;
+	const code = domCodeToLinux(event.code);
+	if (!code) return;
+	event.preventDefault();
+	machine.input.key(code, down);
+}
+
+window.addEventListener("keydown", (event) => forwardKey(event, true));
+window.addEventListener("keyup", (event) => forwardKey(event, false));
+window.addEventListener("blur", () => machine?.input?.releaseAll());
+
+canvas.addEventListener("pointermove", (event) => {
+	const input = machine?.input;
+	if (!input || activeTab !== "display") return;
+	if (input.tabletOpen) {
+		const rect = canvas.getBoundingClientRect();
+		input.moveTo((event.clientX - rect.left) / rect.width, (event.clientY - rect.top) / rect.height);
+	} else {
+		input.move(event.movementX, event.movementY);
+	}
+});
+
+canvas.addEventListener("pointerdown", (event) => {
+	const input = machine?.input;
+	if (!input) return;
+	canvas.focus();
+	canvas.setPointerCapture(event.pointerId);
+	const button = event.button === 2 ? BTN_RIGHT : event.button === 1 ? BTN_MIDDLE : BTN_LEFT;
+	if (input.tabletOpen) input.tabletButton(button, true);
+	else input.button(button, true);
+	event.preventDefault();
+});
+
+canvas.addEventListener("pointerup", (event) => {
+	const input = machine?.input;
+	if (!input) return;
+	const button = event.button === 2 ? BTN_RIGHT : event.button === 1 ? BTN_MIDDLE : BTN_LEFT;
+	if (input.tabletOpen) input.tabletButton(button, false);
+	else input.button(button, false);
+});
+
+canvas.addEventListener(
+	"wheel",
+	(event) => {
+		const input = machine?.input;
+		if (!input) return;
+		event.preventDefault();
+		const clicks = Math.sign(-event.deltaY);
+		if (input.tabletOpen) input.tabletWheel(clicks);
+		else input.wheel(clicks);
+	},
+	{ passive: false },
+);
+
+canvas.addEventListener("contextmenu", (event) => event.preventDefault());
 resetBtn.addEventListener("click", async () => {
 	resetBtn.disabled = true;
 	try {
