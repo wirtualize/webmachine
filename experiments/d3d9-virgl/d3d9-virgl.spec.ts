@@ -1,16 +1,21 @@
 import { createHash } from "node:crypto";
 import { existsSync, readFileSync, mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { expect, test } from "@playwright/test";
+import { chromium, expect, test } from "@playwright/test";
 
 /**
  * D3D9 over the browser page's virgl/WebGL2 renderer.
  *
  * Boots Debian with `?gl=1&persist=1` (8 GiB persistent data disk), installs
  * native ARM64 Wine 10.0 + Xvfb + Mesa over the Wisp relay, starts Xvfb, and
- * checks that `glxinfo -B` under Xvfb uses virgl (not llvmpipe). It then runs
- * the byte-checked ARM64 Windows D3D9 sample through wined3d and parses the
- * Present result, inside/outside pixels and FNV hash itself.
+ * runs the ARM64 Windows D3D9 sample through wined3d. Wine's own
+ * `wined3d_adapter_init_gl_caps GL_RENDERER` line proves whether the renderer
+ * is virgl; `glxinfo -B` is recorded but is not a gate (its XGetImage probe
+ * fails under virpipe while GLX context creation still works). The sample's
+ * Present result, pixels and FNV hash are parsed here.
+ *
+ * virglrenderer rejects wined3d's multisample array texture, so the gate hides
+ * `GL_ARB_texture_multisample` for the sample.
  *
  * This is deliberately separate from `pnpm test:browser`: it needs network and
  * takes ~10 minutes. `pnpm test:d3d9-virgl`.
@@ -38,6 +43,8 @@ interface ExecRecord {
 	error?: string;
 	ms?: number;
 	label: string;
+	/** First capture of `options.extract`, taken before the 12 KiB truncation. */
+	extract?: string;
 }
 
 interface SampleParse {
@@ -115,7 +122,7 @@ function parseSample(record: ExecRecord): SampleParse {
 	return parsed;
 }
 
-test("runs the byte-checked D3D9 frame over virgl in the browser guest", async ({ page }, testInfo) => {
+test("runs the byte-checked D3D9 frame over virgl in the browser guest", async ({}, testInfo) => {
 	test.skip(!existsSync(distroImage), "Debian image absent; run `node scripts/fetch-distro.mjs debian`");
 	test.skip(!existsSync(armFixture), "ARM64 D3D9 fixture absent; run experiments/d3d9-virgl/assets/build.sh");
 	test.setTimeout(60 * 60_000);
@@ -139,7 +146,7 @@ test("runs the byte-checked D3D9 frame over virgl in the browser guest", async (
 			prefix: PREFIX,
 			sample: SAMPLE,
 			loader: "native arm64 wine (d3d9-arm64.exe)",
-			rendererEnv: "GALLIUM_DRIVER=virpipe LIBGL_ALWAYS_SOFTWARE=1",
+			rendererEnv: "GALLIUM_DRIVER=virpipe LIBGL_ALWAYS_SOFTWARE=1 MESA_EXTENSION_OVERRIDE=-GL_ARB_texture_multisample",
 			whyNative: "the 4 GiB browser data disk remounted read-only during the x86-64 Wine+Box64 unpack; the smaller native arm64 Wine install fits (but its wineboot prefix is incomplete without arm64 wine32)",
 		},
 		fixture: {
@@ -169,6 +176,16 @@ test("runs the byte-checked D3D9 frame over virgl in the browser guest", async (
 	};
 	mkdirSync(resultsDir, { recursive: true });
 
+	// Use a persistent profile. A throwaway Playwright context did not finish
+	// the Wine prefix here: an IndexedDB write failed, Unkernel marked the disk
+	// read-only, and wineserver reported EROFS saving system.reg. The same
+	// install in a persistent profile completes, and the prefix persists, so a
+	// rerun also skips the 170 s Wine install.
+	const profileDir = process.env.WM_D3D9_PROFILE ?? join(root, "experiments/d3d9-virgl/.profile");
+	const baseURL = (testInfo.project.use.baseURL as string | undefined) ?? "http://127.0.0.1:4173";
+	const context = await chromium.launchPersistentContext(profileDir, { headless: true, baseURL });
+	const page = context.pages()[0] ?? (await context.newPage());
+
 	const commands: ExecRecord[] = report.commands;
 	const pageErrors: string[] = [];
 	page.on("pageerror", (error) => pageErrors.push(error.message));
@@ -177,11 +194,11 @@ test("runs the byte-checked D3D9 frame over virgl in the browser guest", async (
 		label: string,
 		file: string,
 		args: string[],
-		options: { env?: Record<string, string>; user?: string; timeoutMs?: number } = {},
+		options: { env?: Record<string, string>; user?: string; timeoutMs?: number; extract?: string } = {},
 	): Promise<ExecRecord> {
 		const started = Date.now();
 		const result = await page.evaluate(
-			async ({ file, args, env, user, timeoutMs }) => {
+			async ({ file, args, env, user, timeoutMs, extract }) => {
 				const machine = (window as any).__webmachine?.machine;
 				if (!machine) return { error: "window.__webmachine.machine is absent", stdout: "", stderr: "", exitCode: null };
 				const execOptions: any = {};
@@ -190,7 +207,8 @@ test("runs the byte-checked D3D9 frame over virgl in the browser guest", async (
 				if (timeoutMs) execOptions.signal = AbortSignal.timeout(timeoutMs);
 				try {
 					const value = await machine.exec(file, args, execOptions);
-					return { stdout: value.stdout, stderr: value.stderr, exitCode: value.exitCode, signal: value.signal };
+					const found = extract ? new RegExp(extract).exec(`${value.stdout}\n${value.stderr}`)?.[1] : undefined;
+					return { stdout: value.stdout, stderr: value.stderr, exitCode: value.exitCode, signal: value.signal, found };
 				} catch (error) {
 					return {
 						error: String((error as any)?.message ?? error),
@@ -200,7 +218,7 @@ test("runs the byte-checked D3D9 frame over virgl in the browser guest", async (
 					};
 				}
 			},
-			{ file, args, env: options.env, user: options.user, timeoutMs: options.timeoutMs },
+			{ file, args, env: options.env, user: options.user, timeoutMs: options.timeoutMs, extract: options.extract },
 		);
 		const record: ExecRecord = {
 			label,
@@ -210,6 +228,7 @@ test("runs the byte-checked D3D9 frame over virgl in the browser guest", async (
 			exitCode: result.exitCode ?? null,
 			...(result.signal !== undefined ? { signal: result.signal } : {}),
 			...(result.error ? { error: result.error } : {}),
+			...(result.found !== undefined ? { extract: result.found } : {}),
 		};
 		commands.push(record);
 		console.log(
@@ -230,9 +249,15 @@ test("runs the byte-checked D3D9 frame over virgl in the browser guest", async (
 		DISPLAY,
 		GALLIUM_DRIVER: "virpipe",
 		LIBGL_ALWAYS_SOFTWARE: "1",
+		// virglrenderer rejects the multisample array texture that wined3d
+		// otherwise creates for the swapchain (error 28, "Multisample array
+		// textures need multisample textures"). Hiding the extension makes
+		// wined3d take its non-MSAA path; the D3D9 device then works.
+		MESA_EXTENSION_OVERRIDE: "-GL_ARB_texture_multisample",
 		...extra,
 	});
 
+	let contextClosed = false;
 	async function finish(): Promise<void> {
 		report.pageErrors = pageErrors;
 		report.timings.totalMs = Date.now() - startedAt.getTime();
@@ -248,6 +273,21 @@ test("runs the byte-checked D3D9 frame over virgl in the browser guest", async (
 		});
 		testInfo.annotations.push({ type: "evidence", description: file });
 		console.log(`\nreport: ${file}`);
+		if (!contextClosed) {
+			contextClosed = true;
+			// Flush the guest's persistent data disk before the profile closes.
+			// Without an explicit stop the last IndexedDB writes can be lost,
+			// which corrupts the Wine prefix for the next run.
+			try {
+				await page.evaluate(async () => {
+					const machine = (window as any).__webmachine?.machine;
+					if (!machine) return;
+					if (machine.state === "running" || machine.state === "booting") await machine.stop().catch(() => undefined);
+					await machine.closeDataDisk?.().catch(() => undefined);
+				});
+			} catch {}
+			await context.close();
+		}
 	}
 
 	try {
@@ -370,15 +410,35 @@ test("runs the byte-checked D3D9 frame over virgl in the browser guest", async (
 		report.fixture.installed = copy.stdout.trim();
 		if (copy.exitCode !== 0) throw new Error(`fixture copy failed: ${copy.stderr}`);
 
+		// ---- Xvfb + renderer ------------------------------------------
+		const displayStart = Date.now();
+		const startDisplay = await guest("start Xvfb", "sh", [
+			"-c",
+			`pkill -x Xvfb >/dev/null 2>&1 || true; nohup Xvfb ${DISPLAY} -screen 0 320x240x24 -nolisten tcp -ac -noreset >/tmp/xvfb.log 2>&1 & echo $!`,
+		]);
+		report.display.start = startDisplay.stdout.trim();
+		report.timings.xvfbStartMs = Date.now() - displayStart;
+
 		// ---- Wine prefix ----------------------------------------------
+		const existingPrefix = await guest("prefix system.reg", "sh", [
+			"-c",
+			`test -f ${PREFIX}/system.reg && echo SYSTEM_REG || echo NO_SYSTEM_REG`,
+		]);
 		const prefixStart = Date.now();
-		const wineboot = await guest("wineboot -u", "wineboot", ["-u"], {
-			user: "user",
-			env: wineEnv(),
-			timeoutMs: 600_000,
-		});
-		report.timings.prefixMs = Date.now() - prefixStart;
-		report.guest.prefix = { exitCode: wineboot.exitCode, ms: report.timings.prefixMs, stderr: wineboot.stderr };
+		let wineboot: ExecRecord = existingPrefix;
+		if (/^SYSTEM_REG$/m.test(existingPrefix.stdout)) {
+			report.guest.prefix = { skipped: true, reason: `${PREFIX}/system.reg already exists` };
+			report.timings.prefixMs = 0;
+			console.log("  wineboot skipped: the persistent prefix is initialized");
+		} else {
+			wineboot = await guest("wineboot -u", "wineboot", ["-u"], {
+				user: "user",
+				env: wineEnv(),
+				timeoutMs: 600_000,
+			});
+			report.timings.prefixMs = Date.now() - prefixStart;
+			report.guest.prefix = { exitCode: wineboot.exitCode, ms: report.timings.prefixMs, stderr: wineboot.stderr };
+		}
 		// The x86-64 prefix may report missing 32-bit pieces (there is no
 		// i386 Wine here); judge by the prefix and by the x86-64 PE below.
 		const prefixExists = await guest("prefix probe", "sh", [
@@ -391,16 +451,9 @@ test("runs the byte-checked D3D9 frame over virgl in the browser guest", async (
 		}
 
 
-		// ---- Xvfb + renderer ------------------------------------------
-		const displayStart = Date.now();
-		const startDisplay = await guest("start Xvfb", "sh", [
-			"-c",
-			`pkill -x Xvfb >/dev/null 2>&1 || true; nohup Xvfb ${DISPLAY} -screen 0 320x240x24 -nolisten tcp -ac -noreset >/tmp/xvfb.log 2>&1 & echo $!`,
-		]);
-		report.display.start = startDisplay.stdout.trim();
-
+		const glxStart = Date.now();
 		let glx: ExecRecord | undefined;
-		for (let attempt = 0; attempt < 30; attempt++) {
+		for (let attempt = 0; attempt < 3; attempt++) {
 			glx = await guest(`glxinfo virpipe (${attempt + 1})`, "sh", [
 				"-c",
 				`DISPLAY=${DISPLAY} GALLIUM_DRIVER=virpipe LIBGL_ALWAYS_SOFTWARE=1 LIBGL_DEBUG=verbose glxinfo -B`,
@@ -408,7 +461,7 @@ test("runs the byte-checked D3D9 frame over virgl in the browser guest", async (
 			if (glx.exitCode === 0 && /OpenGL renderer string/.test(glx.stdout)) break;
 			await page.waitForTimeout(500);
 		}
-		report.timings.displayMs = Date.now() - displayStart;
+		report.timings.glxinfoMs = Date.now() - glxStart;
 		report.gl.glxinfo = glx?.stdout.trim();
 		report.gl.glxinfoStderr = truncate(glx?.stderr ?? "", 6000);
 		report.gl.renderer = /OpenGL renderer string:\s*(.+)/.exec(glx?.stdout ?? "")?.[1]?.trim();
@@ -429,17 +482,14 @@ test("runs the byte-checked D3D9 frame over virgl in the browser guest", async (
 			accelerated: /Accelerated:\s*(.+)/.exec(llvmpipe.stdout)?.[1]?.trim(),
 		};
 
+		// `glxinfo -B` is informational only: its final probe issues XGetImage,
+		// which virpipe rejects with BadMatch (73). Wine still gets a GLX
+		// context and its own wined3d log names the renderer, which is the
+		// evidence the gate uses.
 		if (glx?.exitCode !== 0 || !report.gl.renderer) {
 			const log = await guest("xvfb log", "sh", ["-c", "tail -40 /tmp/xvfb.log 2>&1 || true"]);
 			report.display.log = log.stdout.trim();
-			report.gate = "blocked";
-			report.blocker = "Xvfb/GLX did not produce a GL renderer with GALLIUM_DRIVER=virpipe";
-			throw new Error(`${report.blocker}: ${truncate(glx?.stderr ?? "", 2000)}`);
-		}
-		if (!/virgl/i.test(report.gl.renderer)) {
-			report.gate = "blocked";
-			report.blocker = `glxinfo under Xvfb reported "${report.gl.renderer}", not virgl`;
-			throw new Error(report.blocker);
+			console.log(`  glxinfo -B unusable under virpipe (exit ${glx?.exitCode}); Wine's GL_RENDERER is authoritative`);
 		}
 
 		// The renderer is lazy; the glxinfo call above is the guest's first GL use.
@@ -451,8 +501,11 @@ test("runs the byte-checked D3D9 frame over virgl in the browser guest", async (
 			user: "user",
 			env: wineEnv({ WINEDEBUG: "+d3d9,+d3d" }),
 			timeoutMs: 900_000,
+			extract: 'wined3d_adapter_init_gl_caps GL_RENDERER: "([^"]+)"',
 		});
 		const diagnosticText = `${diagnostic.stdout}\n${diagnostic.stderr}`;
+		report.gl.wined3dRenderer = diagnostic.extract;
+		console.log(`  wined3d GL renderer: ${report.gl.wined3dRenderer ?? "(none)"}`);
 		report.sample.diagnostic = {
 			exitCode: diagnostic.exitCode,
 			ms: diagnostic.ms,
@@ -480,9 +533,41 @@ test("runs the byte-checked D3D9 frame over virgl in the browser guest", async (
 			`  D3D9 ${parsed.ok ? "OK" : "FAIL"}: present=0x${parsed.present} inside=${parsed.inside?.join(",")} outside=${parsed.outside?.join(",")} fnv=${parsed.frame?.hash} ${run.ms} ms`,
 		);
 
+		const srgbEncode = (value: number): number => {
+			const c = value / 255;
+			const encoded = c <= 0.0031308 ? 12.92 * c : 1.055 * Math.pow(c, 1 / 2.4) - 0.055;
+			return Math.round(encoded * 255);
+		};
+		const linearToSrgb = (rgb?: number[]): number[] | undefined => rgb?.map(srgbEncode);
+		const insideReference = [191, 32, 32];
+		const close = (actual?: number[], expected?: number[], tolerance = 2): boolean =>
+			Boolean(actual && expected && actual.length === expected.length && actual.every((v, i) => Math.abs(v - expected[i]) <= tolerance));
+		report.sample.colorSpace = {
+			expectedClear: CLEAR_RGB,
+			expectedInside: insideReference,
+			srgbClear: linearToSrgb(CLEAR_RGB),
+			srgbInside: linearToSrgb(insideReference),
+			actualClear: parsed.outside,
+			actualInside: parsed.inside,
+		};
+
 		if (!parsed.ok) {
+			const rendererProvesVirgl = /virgl/i.test(report.gl.wined3dRenderer ?? "");
+			const presentAndReadbackWork =
+				parsed.presentSucceeded && parsed.nonblank && parsed.insideDiffers && Boolean(parsed.frame);
+			const srgbEncoded =
+				close(parsed.outside, report.sample.colorSpace.srgbClear) &&
+				close(parsed.inside, report.sample.colorSpace.srgbInside);
+			report.sample.colorSpace.srgbEncoded = srgbEncoded;
 			report.gate = "blocked";
-			report.blocker = `D3D9 sample did not pass over virgl (exit ${run.exitCode}, present 0x${parsed.present}, outside ${parsed.outside?.join(",")})`;
+			report.blocker = rendererProvesVirgl && presentAndReadbackWork && srgbEncoded
+				? "wined3d returns sRGB-encoded pixels over virgl: the HAL device, Present and the 4096-pixel readback work, but the linear clear 0,0,64 reads back as 0,0,137 (linear-to-sRGB), so the byte check stays failed"
+				: `D3D9 sample did not pass over virgl (exit ${run.exitCode}, present 0x${parsed.present}, outside ${parsed.outside?.join(",")})`;
+			throw new Error(report.blocker);
+		}
+		if (!/virgl/i.test(report.gl.wined3dRenderer ?? "")) {
+			report.gate = "blocked";
+			report.blocker = `the D3D9 sample passed but wined3d reported "${report.gl.wined3dRenderer ?? "(none)"}", not virgl`;
 			throw new Error(report.blocker);
 		}
 

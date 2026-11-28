@@ -17,3 +17,6 @@ coverage/
 *.log
 experiments/v64/.cache/
 experiments/v64/results/*.log
+
+# d3d9-virgl persistent browser profile (Wine install state)
+experiments/d3d9-virgl/.profile/

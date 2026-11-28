@@ -51,7 +51,7 @@ the tests cover.
 | FEX/Hangover ARM64EC x86-64 Wine startup vs Box64 | **passed**: 8 GiB disk, Hangover 11.16/FEX `X64-42` 5/5 median **66 ms** vs Box64 42.3 s (~641× faster); `experiments/fex/results/2026-11-28T15-00-06Z-fex-hangover.json` |
 | 32-bit i386 PE under Hangover (WoW64) | **passed via Box64**: `X86-32` 5/5 median **634 ms** (16.7× native), 8 GiB disk, stock prefix loads `wowbox64.dll`; FEX selection blocked (hardcoded loader; forced DLL crashes `c0000005`); `experiments/wine32/results/2026-11-28T15-23-43Z-wine32.json` |
 | Direct3D 9 device + byte-checked frame under Hangover/wined3d | **passed 3/3 on Mesa llvmpipe, not virgl**: HAL device, `Present` S_OK, inside `RGB(191,32,32)`, outside `RGB(0,0,64)` (clear), `fnv1a32=7a1f26c5` every run; `experiments/d3d9/results/2026-11-28T15-48-41Z-d3d9.json`, `docs/d3d9.md` |
-| D3D9 over the browser page's virgl/WebGL2 | **blocked, no frame**: native arm64 Wine `wineboot` exits 53 (missing arm64 `wine32`, `syswow64\rundll32.exe c0000135`, no `system.reg`); x86-64 Wine+Box64 install hits dpkg `Read-only file system` during unpack with 2.7 GiB of 4 GiB free. No `glxinfo`/wined3d renderer or pixels measured over virgl. `experiments/d3d9-virgl/README.md`, `docs/d3d9.md` |
+| D3D9 over the browser page's virgl/WebGL2 | **renders, byte check blocked on sRGB**: wined3d logs `GL_RENDERER: "virgl (...)"`, HAL device `Red Hat VirtIO GPU`, `Present` S_OK, 4096/4096 pixels, `fnv1a32=98f70c9a`; but the linear clear `0,0,64` reads back as `0,0,137` (linear-to-sRGB, Wine MR !12729 missing in Wine 10.0), so the strict byte gate stays failed. Requires hiding `GL_ARB_texture_multisample`. `experiments/d3d9-virgl/README.md`, `docs/d3d9.md` |
 
 ### Measurements
 
@@ -435,12 +435,11 @@ guest kernel, not VGA text readback without OCR.
   1. `.wmi` signatures (browser-side container loading is implemented).
   2. Hangover/ARM64EC/FEX is adopted (ADR-0005); x86-64 and i386 console PEs
      both run. A byte-checked **wined3d D3D9** device/frame now passes on Mesa
-     **llvmpipe** (3/3, `docs/d3d9.md`). The browser virgl attempt is blocked
-     by the 4 GiB overlay turning read-only during the x86-64 Wine install
-     (native arm64 Wine also lacks wine32); retry on an 8 GiB browser disk and
-     require `glxinfo -> virgl (...)` before running the sample. Then a real
-     Windows application under `wowbox64.dll`. D3D11/DXVK only after a Vulkan
-     1.3 capability check.
+     **llvmpipe** (3/3, `docs/d3d9.md`). Over browser virgl it now renders and
+     presents, but the readback is sRGB-encoded by wined3d (Wine 10.0 lacks
+     MR !12729), so the byte check is still failed; a newer Wine is the next
+     step. Then a real Windows application under `wowbox64.dll`. D3D11/DXVK
+     only after a Vulkan 1.3 capability check.
   3. First-run cost: a prebuilt Hangover/Wine image or persistent 8 GiB disk
      so prefix/install time is not paid each session.
   4. Damage tracking and 720p+ presentation on the measured hardware path.
@@ -478,11 +477,11 @@ guest kernel, not VGA text readback without OCR.
 
 ## Blockers
 
-- **Browser D3D9 over virgl**: `?disk=8` fixed the overlay read-only failure;
-  the arm64 Wine/Xvfb/Mesa stack installs in 170 s with 7 GiB free. Xvfb GLX
-  with `GALLIUM_DRIVER=virpipe` now fails with `BadMatch (X_GetImage)` while
-  llvmpipe works. Needs a Wayland/EGL (Weston headless + Wine Wayland) path;
-  no virgl D3D9 frame is claimed.
+- **Browser D3D9 over virgl**: real D3D9 HAL device, `Present` and 4096-pixel
+  readback over guest virgl, with deterministic `fnv1a32=98f70c9a`. The byte
+  check fails only because wined3d returns linear-to-sRGB-encoded pixels
+  (Wine 10.0 predates MR !12729). `glxinfo -B` is a red herring: its
+  `XGetImage` fails, but GLX and Wine work. No pass is claimed.
 - **Windows guest / Steam**: no licensed Windows image, VMware Tools package or
   Steam account/credentials in the repository; the Steam client is proprietary
   and cannot be bundled; kernel anti-cheat is out of scope.
