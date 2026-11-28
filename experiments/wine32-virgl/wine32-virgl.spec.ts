@@ -282,6 +282,9 @@ test("runs the i386 D3D9 frame over virgl under Hangover WoW64", async ({}, test
 		const wineVersion = await guest("wine --version", "wine", ["--version"], { env: wineEnv() });
 		report.guest.wine = (wineVersion.stdout || wineVersion.stderr).trim();
 
+		// A cold Box64 wineboot on slow hardware can exceed the default
+		// 10 minutes; allow a longer budget for the cold-run case.
+		const winebootTimeoutMs = Number(process.env.WM_WINEBOOT_TIMEOUT_MS ?? 600_000);
 		const prefixState = await guest("prefix state", "sh", [
 			"-c",
 			`test -f ${PREFIX}/system.reg && test -f "${PREFIX}/drive_c/windows/system32/kernel32.dll" && echo PREFIX_OK || echo PREFIX_BROKEN`,
@@ -296,7 +299,7 @@ test("runs the i386 D3D9 frame over virgl under Hangover WoW64", async ({}, test
 				console.log("  persisted prefix is incomplete; removing it before wineboot");
 				await guest("reset broken prefix", "sh", ["-c", `rm -rf ${PREFIX}`], { user: "user" });
 			}
-			const wineboot = await guest("wineboot -u", "wineboot", ["-u"], { user: "user", env: wineEnv(), timeoutMs: 600_000 });
+			const wineboot = await guest("wineboot -u", "wineboot", ["-u"], { user: "user", env: wineEnv(), timeoutMs: winebootTimeoutMs });
 			report.timings.prefixMs = Date.now() - prefixStart;
 			report.guest.prefix = { exitCode: wineboot.exitCode, ms: report.timings.prefixMs, stderr: wineboot.stderr };
 		}
