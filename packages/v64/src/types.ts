@@ -71,6 +71,8 @@ export interface V64BootSpec {
 	memoryMiB?: number;
 	/** Guest CPUs. This MVP supports exactly 1; other values are rejected. */
 	cpus?: number;
+	/** Enable ACPI (required by Windows and by more than one CPU). Default false. */
+	acpi?: boolean;
 	/**
 	 * ISO source. Default `"cached"`, which reads `/meta.json` written by
 	 * `pnpm setup:v64` and uses `/image/alpine.iso` from the experiment server.

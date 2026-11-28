@@ -188,7 +188,8 @@ separate proprietary/anti-cheat gate).
   wires only a CD-ROM, serial, PS/2 and reads a text-sized canvas. Needs
   (1) ~~a writable disk backend exposed as `hda`~~ (in-memory `SyncBuffer`
   done; FileDisk/IndexedDB pending), (2) a graphics-mode presentation path,
-  (3) more than one CPU and ACPI for a usable desktop, then a Windows
+  (3) ~~ACPI~~ done (ISO boots with `?acpi=1`); more than one CPU still stalls
+  the ISOLINUX boot and needs kernel-direct investigation, then a Windows
   evaluation ISO (activation not required). tiny10/tiny11 are not a compatibility baseline.
 - [ ] DXVK/VKD3D-Proton only on a real Vulkan 1.3-class surface; currently
   blocked in browsers.

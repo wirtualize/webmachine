@@ -63,7 +63,8 @@ type V86Constructor = new (options: Record<string, unknown>) => V86Instance;
 
 interface NormalizedSpec {
 	memoryMiB: number;
-	cpus: 1;
+	cpus: number;
+	acpi: boolean;
 	iso: V64IsoSpec;
 	display: { width: number; height: number };
 	screenContainer: HTMLElement | null;
@@ -136,8 +137,9 @@ function normalizeSpec(spec: V64BootSpec): NormalizedSpec {
 
 	const cpus = spec.cpus ?? 1;
 	if (cpus !== 1) {
-		throw new V64UnsupportedError("the v64 SDK MVP supports exactly one guest CPU (cpus: 1)");
+		throw new V64UnsupportedError("the v64 SDK MVP supports exactly one guest CPU (cpus: 1); 2+ cores stall the ISO boot path");
 	}
+	const acpi = Boolean(spec.acpi);
 
 	const display = spec.display ?? DEFAULT_DISPLAY;
 	const width = positiveInteger(display.width, "display.width");
@@ -146,6 +148,7 @@ function normalizeSpec(spec: V64BootSpec): NormalizedSpec {
 	return {
 		memoryMiB,
 		cpus: 1,
+		acpi,
 		iso: spec.iso ?? "cached",
 		display: { width, height },
 		screenContainer: spec.screenContainer ?? null,
@@ -332,6 +335,7 @@ export class V64Machine {
 				vram_size: VRAM_BYTES,
 				cpu_type: "x86_64",
 				cpu_cores: 1,
+				...(this.spec.acpi ? { acpi: true } : {}),
 				// The release bundle lazily fetches device plugins. This MVP
 				// attaches no NIC or sound card, so leave them out.
 				net_device: { type: "none" },
@@ -781,12 +785,24 @@ export class V64Machine {
 		});
 	}
 
+	private bootPromptHandled = false;
+
 	private onSerialByte(byte: unknown): void {
 		const value = typeof byte === "number" ? byte : Number(byte);
 		if (!Number.isFinite(value)) return;
 		const chunk = String.fromCharCode(value & 0xff);
 		this.serialBytes++;
 		this.serialBuffer.append(chunk);
+		// ISOLINUX stops at "boot:" and Windows setup at "Press any key to
+		// boot from CD" when a hard disk is attached. One Enter continues;
+		// without this the machine waits forever at the prompt.
+		if (!this.bootPromptHandled && this.emulator && this.stateValue === "booting") {
+			const recent = this.serialBuffer.toString().slice(-192);
+			if (/(?:^|\n)boot:\s*$/.test(recent) || /Press any key to boot from CD/i.test(recent)) {
+				this.bootPromptHandled = true;
+				this.emulator.serial0_send("\r");
+			}
+		}
 		for (const listener of [...this.outputListeners]) {
 			try {
 				listener(chunk);

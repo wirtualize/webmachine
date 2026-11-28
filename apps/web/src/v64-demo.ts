@@ -380,7 +380,9 @@ function startBoot(): void {
 				);
 			}
 
-			const diskMiB = Number(new URLSearchParams(location.search).get("disk") ?? 0);
+			const params = new URLSearchParams(location.search);
+			const diskMiB = Number(params.get("disk") ?? 0);
+			const acpi = params.get("acpi") === "1";
 			const created = new V64Machine({
 				// Pinned local artifacts staged by `pnpm setup:v64-demo`.
 				// `?disk=<MiB>` attaches a non-persistent in-memory IDE disk
@@ -393,7 +395,7 @@ function startBoot(): void {
 					name: current.iso.name,
 				},
 				memoryMiB: 512,
-				cpus: 1,
+				...(acpi ? { acpi: true } : {}),
 				...(Number.isFinite(diskMiB) && diskMiB > 0 ? { disk: { sizeMiB: diskMiB } } : {}),
 				display: { width: SCREEN_WIDTH, height: SCREEN_HEIGHT },
 				screenContainer,

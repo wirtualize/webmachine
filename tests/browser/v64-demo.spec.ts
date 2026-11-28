@@ -315,15 +315,16 @@ test("boots x86-64, execs and accepts UI input", async ({ page }) => {
 	}
 });
 
-test("attaches an in-memory IDE disk and keeps writes within the session", async ({ page }) => {
+test("attaches an in-memory IDE disk and boots ACPI", async ({ page }) => {
 	test.skip(!existsSync(MANIFEST), "v64 demo assets absent; run `pnpm setup:v64` then `pnpm setup:v64-demo`");
 	test.setTimeout(420_000);
 
-	await page.goto("/v64.html?disk=64", { waitUntil: "domcontentloaded" });
+	await page.goto("/v64.html?disk=64&acpi=1", { waitUntil: "domcontentloaded" });
 	await waitForRunning(page);
 
 	const capabilities = await page.evaluate(() => window.machine!.capabilities);
 	expect(capabilities.persistence).toEqual(["memory-disk"]);
+	expect(capabilities.cpus).toBe(1);
 
 	const partitions = await page.evaluate(() => window.machine!.exec("sh", ["-c", "cat /proc/partitions"]));
 	expect(partitions.exitCode).toBe(0);

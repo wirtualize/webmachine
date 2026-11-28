@@ -513,10 +513,10 @@ guest kernel, not VGA text readback without OCR.
   x86-64 DLL still works, so a DLL swap is not enough; matched Wine/WoW64
   integration is needed. 32-bit works via `wowbox64.dll` (Box64).
 - **Windows guest**: the v64 SDK now attaches an in-memory IDE disk (64 MiB
-  verified, `?disk=<MiB>`); its pinned v86 fork supports larger disks, ACPI and
-  up to 8 CPUs. Windows still needs a >4 GiB persistent disk backend (IDB/File),
-  ACPI/multicore wiring (done in the SDK, pending an end-to-end guest test) and
-  a graphics-mode path. Official Win10 x64 media is staged at
+  verified, `?disk=<MiB>`) and ACPI (`?acpi=1`; the ISO boots in ~60 s). Windows
+  still needs a >4 GiB persistent disk backend (IDB/File) and a graphics-mode
+  path. `cpus > 1` is rejected: two cores stall the ISOLINUX ISO boot (v64's
+  kernel-direct path may differ). Official Win10 x64 media is staged at
   `/home/agent/assets/win10-22h2.iso` (6.1 GB, verified ISO).
 - **neurovoid GPU evidence**: host access is now verified from a local test
   worktree on `feat/gpu-neurovoid`. RX 9070 XT / RADV GFX1201, Mesa 26.3.1,

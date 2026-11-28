@@ -217,6 +217,16 @@ The ISO digest is recorded in `/meta.json` and `stats().iso`; the SDK does not
 re-hash the streamed 66 MiB image at every boot. The setup script verifies it
 before the cache is used.
 
+## ACPI and CPU count
+
+`V64BootSpec.acpi: true` (or `?acpi=1`) enables v64's ACPI tables; the disk+ISO
+boot path works with it (Alpine reaches the login prompt in ~60 s). One Enter is
+sent automatically when the ISO stops at ISOLINUX `boot:` or Windows setup's
+"Press any key to boot from CD". `cpus > 1` is rejected: with `cpu_cores: 2`
+the same ISO stalls at ISOLINUX after Enter in this build; kernel-direct boot
+may work and is the next thing to test. Windows 10 allows one CPU, so ACPI
+alone is enough for a first install.
+
 ## In-memory disk
 
 `V64BootSpec.disk: { sizeMiB }` attaches an ATA/IDE `hda` backed by a
