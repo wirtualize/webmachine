@@ -469,9 +469,22 @@ guest kernel, not VGA text readback without OCR.
 
 ## Blockers
 
-None that prevent progress. Real blockers for later phases (not yet reached):
-no native virtualization extensions, no unrestricted TCP, no arbitrary host
-code generation. These are design constraints, not defects.
+- **Browser D3D9 over virgl**: the 4 GiB IndexedDB overlay turns read-only
+  during the x86-64 Wine install even with 2.7 GiB free; native arm64 Wine also
+  lacks `wine32` for `wineboot`. Next: retry on an 8 GiB browser data disk and
+  require `glxinfo -> virgl (...)` before the sample.
+- **Windows guest / Steam**: no licensed Windows image, VMware Tools package or
+  Steam account/credentials in the repository; the Steam client is proprietary
+  and cannot be bundled; kernel anti-cheat is out of scope.
+- **Hardware WebGPU**: this host has no hardware adapter; all WebGPU numbers
+  are SwiftShader software. Headed compositor/hardware validation needs a GPU
+  machine.
+- **Firefox/Safari**: cannot launch on this host (missing system libraries, no
+  sudo); no browser-compatibility claim.
+- **32-bit FEX**: Hangover 11.16's wow64 loader hardcodes `wowbox64.dll`; the
+  forced `libwow64fex.dll` path crashes `c0000005`. 32-bit works via Box64.
+- Architectural constraints remain: no native virtualization extensions, no
+  unrestricted TCP, no arbitrary host code generation.
 
 ## How to resume
 
