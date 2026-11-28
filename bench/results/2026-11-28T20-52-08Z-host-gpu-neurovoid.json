@@ -1,0 +1,560 @@
+{
+  "schema": "wm-host-gpu/1",
+  "generatedAt": "2026-11-28T20:57:20.154114+00:00",
+  "host": {
+    "hostname": "neurovoid",
+    "environmentId": "e5127f28-2017-49e0-b276-38e4f6efaa51",
+    "projectId": "dc42ca12-1542-4770-8702-506d6217520f",
+    "kernel": "Linux neurovoid 7.2.14-arch1-1 #1 SMP PREEMPT_DYNAMIC Fri, 30 Oct 2026 14:32:40 +0000 x86_64 GNU/Linux",
+    "cpu": "AMD Ryzen 7 9700X 8-Core Processor",
+    "threads": 16,
+    "memoryMiB": 61885,
+    "platform": "linux",
+    "node": "v24.22.3"
+  },
+  "git": {
+    "branch": "feat/gpu-neurovoid",
+    "commit": "c1800feb00e0959afa041bad7b489e4b0e99b8eb",
+    "dirty": false
+  },
+  "execution": {
+    "mode": "local host outside sandbox",
+    "tooling": "mise exec node@24 pnpm@12.18.0 (Node 24.22.3, pnpm 12.18.0)",
+    "systemPackagesInstalled": false,
+    "initialMainStatus": "clean; main at c1800feb00e0959afa041bad7b489e4b0e99b8eb",
+    "workingDirectory": "/home/mel/.t3/worktrees/webmachine/t3-16bcca3c-82b39aa90aead7c0"
+  },
+  "gpu": {
+    "name": "AMD Radeon RX 9070 XT",
+    "pci": "03:00.0 VGA compatible controller [0300]: Advanced Micro Devices, Inc. [AMD/ATI] Navi 48 [Radeon RX 9070/9070 XT/9070 GRE] [1002:7550] (rev c0)\n\tSubsystem: XFX Limited Device [1eae:8811]\n\tKernel driver in use: amdgpu",
+    "vendorId": "0x1002",
+    "deviceId": "0x7550",
+    "driver": "amdgpu",
+    "vulkanDriver": "radv",
+    "vulkanDriverInfo": "Mesa 26.3.1-arch1.3",
+    "vulkanApiVersion": "1.4.363",
+    "vulkanDeviceName": "AMD Radeon RX 9070 XT (RADV GFX1201)",
+    "driNodes": "/dev/dri:\ntotal 0\ndrwxr-xr-x   3 root root        140 Nov 10 23:02 .\ndrwxr-xr-x  19 root root       4580 Nov 28 07:35 ..\ndrwxr-xr-x   2 root root        120 Nov 10 23:02 by-path\ncrw-rw----+  1 root video  226,   0 Nov 28 21:15 card0\ncrw-rw----+  1 root video  226,   1 Nov 28 21:15 card1\ncrw-rw-rw-   1 root render 226, 128 Nov 25 02:07 renderD128\ncrw-rw-rw-   1 root render 226, 129 Nov 25 02:07 renderD129\n\n/dev/dri/by-path:\ntotal 0\ndrwxr-xr-x 2 root root 120 Nov 10 23:02 .\ndrwxr-xr-x 3 root root 140 Nov 10 23:02 ..\nlrwxrwxrwx 1 root root   8 Nov 10 23:02 pci-0000:03:00.0-card -> ../card1\nlrwxrwxrwx 1 root root  13 Nov 10 23:02 pci-0000:03:00.0-render -> ../renderD128\nlrwxrwxrwx 1 root root   8 Nov 10 23:02 pci-0000:12:00.0-card -> ../card0\nlrwxrwxrwx 1 root root  13 Nov 10 23:02 pci-0000:12:00.0-render -> ../renderD129\n",
+    "userGroups": "uid=1000(mel) gid=1000(mel) groups=1000(mel),3(sys),108(vboxusers),939(realtime),956(libvirt),960(docker),981(rfkill),985(video),989(render),994(input),998(wheel)",
+    "packages": "mesa 1:26.3.1-3\nvulkan-radeon 1:26.3.1-3\nvulkan-tools 1.4.363.0-1\nmesa-utils 9.0.0-7",
+    "nativeGLX": "    Vendor: AMD (0x1002)\n    Device: AMD Radeon RX 9070 XT (radeonsi, gfx1201, ACO, DRM 3.64, 7.2.14-arch1-1) (0x7550)\n    Version: 26.3.1\n    Accelerated: yes\n    Video memory: 16384MB\nOpenGL vendor string: AMD\nOpenGL renderer string: AMD Radeon RX 9070 XT (radeonsi, gfx1201, ACO, DRM 3.64, 7.2.14-arch1-1)\nOpenGL core profile version string: 4.6 (Core Profile) Mesa 26.3.1-arch1.3\nOpenGL core profile shading language version string: 4.60\nOpenGL core profile context flags: (none)\nOpenGL core profile profile mask: core profile\nOpenGL version string: 4.6 (Compatibility Profile) Mesa 26.3.1-arch1.3\nOpenGL shading language version string: 4.60\nOpenGL context flags: (none)\nOpenGL profile mask: compatibility profile\nOpenGL ES profile version string: OpenGL ES 3.2 Mesa 26.3.1-arch1.3\nOpenGL ES profile shading language version string: OpenGL ES GLSL ES 3.20",
+    "nativeEGLRenderers": [
+      "OpenGL core profile renderer: AMD Ryzen 7 9700X 8-Core Processor (radeonsi, raphael_mendocino, ACO, DRM 3.64, 7.2.14-arch1-1)",
+      "OpenGL compatibility profile renderer: AMD Ryzen 7 9700X 8-Core Processor (radeonsi, raphael_mendocino, ACO, DRM 3.64, 7.2.14-arch1-1)",
+      "OpenGL ES profile renderer: AMD Ryzen 7 9700X 8-Core Processor (radeonsi, raphael_mendocino, ACO, DRM 3.64, 7.2.14-arch1-1)",
+      "OpenGL core profile renderer: AMD Radeon RX 9070 XT (radeonsi, gfx1201, ACO, DRM 3.64, 7.2.14-arch1-1)",
+      "OpenGL compatibility profile renderer: AMD Radeon RX 9070 XT (radeonsi, gfx1201, ACO, DRM 3.64, 7.2.14-arch1-1)",
+      "OpenGL ES profile renderer: AMD Radeon RX 9070 XT (radeonsi, gfx1201, ACO, DRM 3.64, 7.2.14-arch1-1)",
+      "OpenGL core profile renderer: llvmpipe (LLVM 23.1.5, 256 bits)",
+      "OpenGL compatibility profile renderer: llvmpipe (LLVM 23.1.5, 256 bits)",
+      "OpenGL ES profile renderer: llvmpipe (LLVM 23.1.5, 256 bits)"
+    ],
+    "secondaryDevice": "AMD Ryzen 7 9700X integrated GPU, PCI 1002:13c0, RADV RAPHAEL_MENDOCINO; not the rdna-4 browser adapter."
+  },
+  "commands": [
+    {
+      "command": "lspci -nnk",
+      "exitCode": 0,
+      "stderr": "lspci: Unable to load libkmod resources: error -2\n"
+    },
+    {
+      "command": "ls -la /dev/dri /dev/dri/by-path",
+      "exitCode": 0,
+      "stderr": ""
+    },
+    {
+      "command": "id",
+      "exitCode": 0,
+      "stderr": ""
+    },
+    {
+      "command": "uname -a",
+      "exitCode": 0,
+      "stderr": ""
+    },
+    {
+      "command": "vulkaninfo --summary",
+      "exitCode": 0,
+      "stderr": "WARNING: radv is not a conformant Vulkan implementation, testing use only.\n"
+    },
+    {
+      "command": "pacman -Q mesa vulkan-radeon vulkan-tools mesa-utils",
+      "exitCode": 0,
+      "stderr": ""
+    },
+    {
+      "command": "glxinfo -B",
+      "exitCode": 0,
+      "stderr": ""
+    },
+    {
+      "command": "eglinfo -B",
+      "exitCode": 0,
+      "stderr": "_amdgpu_device_initialize: amdgpu_query_info(ACCEL_WORKING) failed (-13)\n"
+    },
+    {
+      "command": "WM_WEBGPU_ARGS=--enable-unsafe-webgpu,--enable-features=Vulkan,--use-angle=vulkan node scripts/probe-webgpu.mjs --json",
+      "exitCode": 0
+    },
+    {
+      "command": "WM_WEBGPU_ARGS=--enable-unsafe-webgpu,--enable-features=Vulkan,--use-angle=vulkan pnpm test:webgpu",
+      "exitCode": 0
+    },
+    {
+      "command": "WM_WEBGPU_ARGS=--enable-unsafe-webgpu,--enable-features=Vulkan,--use-angle=vulkan node tests/bench/display.mjs --frames 600",
+      "exitCode": 0
+    },
+    {
+      "command": "WM_WEBGPU_ARGS=--enable-unsafe-webgpu,--enable-features=Vulkan,--use-angle=vulkan pnpm test:gl",
+      "exitCode": 0
+    },
+    {
+      "command": "pnpm build",
+      "exitCode": 0
+    },
+    {
+      "command": "pnpm typecheck",
+      "exitCode": 0
+    },
+    {
+      "command": "pnpm test",
+      "exitCode": 0
+    },
+    {
+      "command": "WM_D3D9_PROFILE=/home/mel/wm-profiles/d3d9-hw WM_WEBGPU_ARGS=--enable-unsafe-webgpu,--enable-features=Vulkan,--use-angle=vulkan pnpm test:d3d9-virgl --output /tmp/wm-neurovoid-d3d9-results",
+      "exitCode": 0
+    },
+    {
+      "command": "WM_TEST_PORT=4175 WM_WISP_PORT=6002 WM_WEBGPU_ARGS=--enable-unsafe-webgpu,--enable-features=Vulkan,--use-angle=vulkan pnpm test:gl --trace on",
+      "exitCode": 0,
+      "purpose": "Capture exact eglinfo and glframe output in addition to the original successful GL gate."
+    }
+  ],
+  "probe": {
+    "secure": true,
+    "gpu": true,
+    "adapter": {
+      "info": {
+        "vendor": "amd",
+        "architecture": "rdna-4",
+        "device": "",
+        "description": ""
+      },
+      "features": [
+        "depth32float-stencil8",
+        "chromium-experimental-subgroup-matrix",
+        "rg11b10ufloat-renderable",
+        "bgra8unorm-storage",
+        "texture-formats-tier1",
+        "chromium-experimental-multi-draw-indirect",
+        "texture-compression-bc",
+        "dual-source-blending",
+        "core-features-and-limits",
+        "chromium-experimental-sampling-resource-table",
+        "chromium-experimental-timestamp-query-inside-passes",
+        "float32-filterable",
+        "indirect-first-instance",
+        "float32-blendable",
+        "atomic-vec2u-min-max",
+        "subgroup-size-control",
+        "texture-compression-unaligned",
+        "depth-clip-control",
+        "texture-compression-bc-sliced-3d",
+        "shader-f16",
+        "timestamp-query",
+        "clip-distances",
+        "texture-formats-tier2",
+        "primitive-index",
+        "texture-component-swizzle",
+        "subgroups"
+      ],
+      "limits": {
+        "maxTextureDimension2D": 16384,
+        "maxBufferSize": 4294967292,
+        "maxStorageBufferBindingSize": 4294967292,
+        "maxColorAttachmentBytesPerSample": 128
+      }
+    },
+    "device": {
+      "features": [
+        "core-features-and-limits"
+      ],
+      "maxTextureDimension2D": 8192
+    },
+    "preferredCanvasFormat": "rgba8unorm",
+    "presentation": {
+      "pageCanvas": {
+        "ok": true,
+        "format": "rgba8unorm"
+      },
+      "offscreenCanvas": {
+        "ok": true,
+        "format": "rgba8unorm"
+      }
+    },
+    "browser": "159.0.8154.6",
+    "flags": [
+      "--enable-unsafe-webgpu",
+      "--enable-features=Vulkan",
+      "--use-angle=vulkan"
+    ],
+    "pageErrors": [],
+    "verification": {
+      "width": 16,
+      "height": 16,
+      "maxChannelDiff": 0,
+      "channelsDifferent": 0,
+      "bytesPerRow": 256
+    },
+    "exitCode": 0
+  },
+  "webgpuTests": {
+    "passed": 6,
+    "failed": 0,
+    "skipped": 0,
+    "seconds": 4.4,
+    "output": "$ playwright test --project=chromium-webgpu\n[WebServer] $ vite --host 127.0.0.1 --port 4173 --strictPort\n[WebServer] (node:94887) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.\n[WebServer] (Use `node --trace-warnings ...` to show where the warning was created)\n[WebServer] (node:94960) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.\n[WebServer] (Use `node --trace-warnings ...` to show where the warning was created)\n\nRunning 6 tests using 1 worker\n\n(node:94981) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.\n(Use `node --trace-warnings ...` to show where the warning was created)\n[webgpu] adapter=amd/rdna-4 fallback=false format=rgba8unorm frames=2 upload=0.380ms draw=0.075ms\n  \u2713  1 [chromium-webgpu] \u203a tests/browser/display-webgpu.spec.ts:87:2 \u203a WebGPU display \u203a presents the guest framebuffer and matches the 2D reference byte for byte (673ms)\n  \u2713  2 [chromium-webgpu] \u203a tests/browser/display-webgpu.spec.ts:138:2 \u203a WebGPU display \u203a enables WebGPU from the demo UI (601ms)\n  \u2713  3 [chromium-webgpu] \u203a tests/browser/display-webgpu.spec.ts:151:2 \u203a WebGPU display \u203a falls back to the 2D canvas in worker mode (no in-thread frame view) (617ms)\n  \u2713  4 [chromium-webgpu] \u203a tests/browser/display-webgpu.spec.ts:165:2 \u203a WebGPU display \u203a falls back to the 2D canvas when navigator.gpu is unavailable (651ms)\n  \u2713  5 [chromium-webgpu] \u203a tests/browser/display-webgpu.spec.ts:184:2 \u203a WebGPU display \u203a falls back to the 2D canvas when requestAdapter returns null (659ms)\n  \u2713  6 [chromium-webgpu] \u203a tests/browser/display-webgpu.spec.ts:205:2 \u203a WebGPU display \u203a switches to the 2D canvas when the device is lost at runtime (691ms)\n\n  6 passed (4.4s)\n"
+  },
+  "displayBenchmark": {
+    "file": "bench/results/2026-11-28T20-52-08Z-display-webgpu.json",
+    "config": {
+      "width": 640,
+      "height": 480,
+      "frames": 600,
+      "mode": "both"
+    },
+    "results": {
+      "2d-reuse": {
+        "path": "2d",
+        "variant": "reuse",
+        "frames": 600,
+        "medianMs": 0.38499999046325684,
+        "p95Ms": 0.5299999713897705,
+        "maxMs": 0.815000057220459,
+        "fps": 60.00239408550692,
+        "distinctHashes": 92,
+        "startedBackend": "2d"
+      },
+      "2d-alloc": {
+        "path": "2d",
+        "variant": "alloc",
+        "frames": 600,
+        "medianMs": 0.5900000333786011,
+        "p95Ms": 0.7849999666213989,
+        "maxMs": 0.9749999642372131,
+        "fps": 60.00239408550692,
+        "distinctHashes": 95,
+        "startedBackend": "2d"
+      },
+      "webgpu": {
+        "path": "webgpu",
+        "frames": 600,
+        "medianMs": 0.3050000071525574,
+        "p95Ms": 0.42500001192092896,
+        "maxMs": 0.5949999690055847,
+        "fps": 60.00239408550692,
+        "distinctHashes": 92,
+        "startedBackend": "webgpu",
+        "uploadMsAvg": 0.2560750000675519,
+        "drawMsAvg": 0.05099166750907898
+      },
+      "webgpu-offscreen": {
+        "path": "webgpu",
+        "variant": "offscreen",
+        "frames": 600,
+        "medianMs": 0.2900000214576721,
+        "p95Ms": 0.44999998807907104,
+        "maxMs": 0.5600000023841858,
+        "fps": 60.00242413800356,
+        "distinctHashes": 95,
+        "startedBackend": "webgpu",
+        "uploadMsAvg": 0.2620333343744278,
+        "drawMsAvg": 0.040508331755797065
+      }
+    },
+    "verification": {
+      "2d": {
+        "ok": true,
+        "width": 640,
+        "height": 480,
+        "maxChannelDiff": 0,
+        "channelsDifferent": 0,
+        "sampledColors": 104,
+        "frameView": true
+      },
+      "webgpu": {
+        "ok": true,
+        "width": 640,
+        "height": 480,
+        "stride": 2560,
+        "maxChannelDiff": 0,
+        "channelsDifferent": 0,
+        "pixelsDifferent": 0,
+        "sampledColors": 104,
+        "transparentPixels": 0,
+        "backend": "webgpu",
+        "adapter": {
+          "vendor": "amd",
+          "architecture": "rdna-4",
+          "fallback": false
+        },
+        "modeSeq": 1
+      }
+    },
+    "pass": true,
+    "notes": [],
+    "measurement": "One run, CPU upload/submit work times, not GPU execution time; 60 fps is animation pacing."
+  },
+  "guestGL": {
+    "passed": 1,
+    "failed": 0,
+    "skipped": 0,
+    "seconds": 37.1,
+    "timingsMs": {
+      "boot": 435,
+      "guestAptSetup": 35178,
+      "eglinfo": 259,
+      "rendererLoad": 47
+    },
+    "renderer": "virglrenderer (wasm) on WebGL 2.0 (OpenGL ES 3.0 Chromium)",
+    "hostWebGL": "ANGLE (AMD, Vulkan 1.4.363 (AMD Radeon RX 9070 XT (RADV GFX1201) (0x00007550)), radv)",
+    "eglinfoRendererAssertion": "OpenGL ES profile renderer: virgl (",
+    "eglinfoVersionAssertion": "OpenGL ES 3.0 Mesa",
+    "frame": {
+      "width": 64,
+      "height": 64,
+      "nonzeroPixels": 4096,
+      "leftRGB": [
+        229,
+        51,
+        51
+      ],
+      "rightRGB": [
+        51,
+        229,
+        76
+      ]
+    },
+    "pageErrors": [],
+    "output": "$ node scripts/build-glframe.mjs && playwright test --project=chromium-gl\nglframe already built: /home/mel/.t3/worktrees/webmachine/t3-16bcca3c-82b39aa90aead7c0/tests/guest-gl/glframe\n[WebServer] $ vite --host 127.0.0.1 --port 4173 --strictPort\n[WebServer] (node:98042) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.\n[WebServer] (Use `node --trace-warnings ...` to show where the warning was created)\n[WebServer] (node:98110) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.\n[WebServer] (Use `node --trace-warnings ...` to show where the warning was created)\n\nRunning 1 test using 1 worker\n\n(node:98127) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.\n(Use `node --trace-warnings ...` to show where the warning was created)\n[gl] frame readback: nonzero=4096 left=229,51,51 right=51,229,76\n[gl] boot 435 ms; apt update+install 35178 ms; eglinfo 259 ms; renderer virglrenderer (wasm) on WebGL 2.0 (OpenGL ES 3.0 Chromium); webgl ANGLE (AMD, Vulkan 1.4.363 (AMD Radeon RX 9070 XT (RADV GFX1201) (0x00007550)), radv); load 47 ms\n  \u2713  1 [chromium-gl] \u203a tests/browser/guest-gl.spec.ts:45:1 \u203a runs a guest OpenGL program on virglrenderer and reads its frame back (36.5s)\n\n  1 passed (37.1s)\n",
+    "exactProbe": {
+      "eglinfo": {
+        "stdout": "Surfaceless platform:\nEGL API version: 1.5\nEGL vendor string: Mesa Project\nEGL version string: 1.5\nEGL client APIs: OpenGL OpenGL_ES \nOpenGL compatibility profile vendor: Mesa\nOpenGL compatibility profile renderer: virgl (ANGLE (AMD, Vulkan 1.4.363 (AMD Radeon RX 9070 XT (R...)\nOpenGL compatibility profile version: 2.1 Mesa 25.0.7-2+deb13u1\nOpenGL compatibility profile shading language version: 1.20\nOpenGL ES profile vendor: Mesa\nOpenGL ES profile renderer: virgl (ANGLE (AMD, Vulkan 1.4.363 (AMD Radeon RX 9070 XT (R...)\nOpenGL ES profile version: OpenGL ES 3.0 Mesa 25.0.7-2+deb13u1\nOpenGL ES profile shading language version: OpenGL ES GLSL ES 3.00\n\n",
+        "stderr": "",
+        "exitCode": 0,
+        "signal": null
+      },
+      "frame": {
+        "stdout": "eglGetPlatformDisplay=yes eglGetPlatformDisplayEXT=no\nEGL 1.5\nEGL client APIs: OpenGL OpenGL_ES \nGL_VENDOR: Mesa\nGL_RENDERER: virgl (ANGLE (AMD, Vulkan 1.4.363 (AMD Radeon RX 9070 XT (R...)\nGL_VERSION: OpenGL ES 3.0 Mesa 25.0.7-2+deb13u1\nreadback 64x64 nonzero=4096 colors=2\npixel left=229,51,51 right=51,229,76\nfnv1a32=56b10dc5\nwrote /mnt/work/glframe.ppm\n",
+        "stderr": "",
+        "exitCode": 0,
+        "signal": null
+      },
+      "provenance": "Second unchanged pnpm test:gl run with --trace on; isolated ports 4175/6002; passed 1/1; boot 482 ms; apt setup 39270 ms; eglinfo 299 ms; renderer load 51 ms. Renderer strings contain driver-supplied truncation."
+    }
+  },
+  "validation": {
+    "build": "passed",
+    "typecheck": "passed",
+    "integration": {
+      "passed": 45,
+      "failed": 0,
+      "skipped": 0,
+      "byPackage": {
+        "v64": 18,
+        "core": 9,
+        "cli": 16,
+        "runtime": 2
+      }
+    }
+  },
+  "blockers": [],
+  "setupNotes": [
+    "Sandbox hides /dev/dri; hardware commands and tests ran outside the sandbox.",
+    "Node/pnpm, locked dependencies, checksum-verified guest images and Chromium 159 were staged; no system package installs.",
+    "Initial probe could not launch because cached Chromium revision 1228 did not match required 1255; resolved by pnpm exec playwright install chromium.",
+    "Native surfaceless EGL defaults to the Ryzen integrated GPU; actual Chromium WebGL identifies RX 9070 XT and WebGPU identifies rdna-4.",
+    "Native lspci warns libkmod resources unavailable; PCI IDs and amdgpu driver binding remain visible.",
+    "Native Vulkan emits RADV non-conformance warning as captured in command stderr."
+  ],
+  "limitations": [
+    "One 640x480 600-frame benchmark run; no higher-resolution performance claim.",
+    "Guest GL/D3D9 verify readback, not page presentation or guest Vulkan.",
+    "No test source or production code changed.",
+    "Guest glxinfo -B exits 1 with XGetImage under virpipe; this is recorded as a diagnostic limitation. Wine GL_RENDERER and byte readback supply the D3D9 evidence."
+  ],
+  "d3d9": {
+    "gate": "passed",
+    "timestamp": "2026-11-28T20:55:33.566Z",
+    "timings": {
+      "bootMs": 3196,
+      "installMs": 2799,
+      "xvfbStartMs": 29,
+      "prefixMs": 36096,
+      "glxinfoMs": 17229,
+      "totalMs": 72069
+    },
+    "host": {
+      "userAgent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/159.0.8154.6 Safari/537.36",
+      "crossOriginIsolated": true,
+      "webgl2": {
+        "version": "WebGL 2.0 (OpenGL ES 3.0 Chromium)",
+        "renderer": "WebKit WebGL",
+        "unmaskedRenderer": "ANGLE (AMD, Vulkan 1.4.363 (AMD Radeon RX 9070 XT (RADV GFX1201) (0x00007550)), radv)"
+      }
+    },
+    "guest": {
+      "spec": {
+        "memoryMiB": 2048,
+        "network": "wisp",
+        "wispUrl": "ws://127.0.0.1:6001",
+        "jit": true,
+        "worker": false,
+        "cpus": 1,
+        "mounts": {
+          "/mnt/work": {}
+        },
+        "distroUrl": "/distros/debian.erofs",
+        "persistence": true,
+        "persistenceSizeMiB": 8192,
+        "display": false,
+        "sound": {
+          "rate": 48000,
+          "state": "idle",
+          "muted": false
+        },
+        "gl": true,
+        "backend": "unkernel",
+        "gpu": false
+      },
+      "graphics": [
+        "framebuffer",
+        "virgl"
+      ],
+      "persistence": {
+        "enabled": true,
+        "kind": "indexeddb",
+        "snapshot": true
+      },
+      "identity": "aarch64\n13.7\n1\n               total        used        free      shared  buff/cache   available\nMem:            2006          28        1977           1          19        1978\nFilesystem      Size  Used Avail Use% Mounted on\noverlay         7.9G  1.5G  6.4G  19% /\n/dev/wdb        7.9G  1.5G  6.4G  19% /data",
+      "wineVersion": "wine-10.0 (Debian 10.0~repack-6)",
+      "prefix": {
+        "exitCode": 0,
+        "ms": 36096,
+        "stderr": "wine: created the configuration directory '/home/user/.wine-d3d9-arm64'\nwine: failed to open L\"C:\\\\windows\\\\syswow64\\\\rundll32.exe\": c0000135\n"
+      },
+      "prefixProbe": "prefix-dir-ok\n545M\t/home/user/.wine-d3d9-arm64\nFilesystem      Size  Used Avail Use% Mounted on\n/dev/wdb        7.9G  1.5G  6.4G  19% /data"
+    },
+    "gl": {
+      "glxinfo": "name of display: :99",
+      "glxinfoStderr": "libGL: Can't open configuration file /etc/drirc: No such file or directory.\nlibGL: Can't open configuration file /home/user/.drirc: No such file or directory.\nlibGL: Can't open configuration file /etc/drirc: No such file or directory.\nlibGL: Can't open configuration file /home/user/.drirc: No such file or directory.\nX Error of failed request:  BadMatch (invalid parameter attributes)\n  Major opcode of failed request:  73 (X_GetImage)\n  Serial number of failed request:  43\n  Current serial number in output stream:  43\n",
+      "llvmpipeControl": {
+        "exitCode": 0,
+        "renderer": "llvmpipe (LLVM 19.1.7, 128 bits)",
+        "accelerated": "no"
+      },
+      "hostStatus": {
+        "state": "ready",
+        "losses": 0,
+        "renewals": 0,
+        "eager": false,
+        "startedAt": 64602.19500005245,
+        "loadMs": 43.67999994754791,
+        "error": null,
+        "what": "virglrenderer (wasm) on WebGL 2.0 (OpenGL ES 3.0 Chromium)",
+        "webgl": "ANGLE (AMD, Vulkan 1.4.363 (AMD Radeon RX 9070 XT (RADV GFX1201) (0x00007550)), radv)"
+      },
+      "wined3dRenderer": "virgl (ANGLE (AMD, Vulkan 1.4.363 (AMD Radeon RX 9070 XT (R...)"
+    },
+    "sample": {
+      "run": {
+        "ms": 956,
+        "exitCode": 0,
+        "present": "00000000",
+        "device": "HAL",
+        "window": "hidden",
+        "adapter": "Red Hat VirtIO GPU",
+        "inside": [
+          191,
+          32,
+          32
+        ],
+        "outside": [
+          0,
+          0,
+          64
+        ],
+        "frame": {
+          "lit": 4096,
+          "total": 4096,
+          "pitch": 256,
+          "hash": "7a1f26c5"
+        },
+        "okToken": true,
+        "outsideIsClear": true,
+        "insideDiffers": true,
+        "nonblank": true,
+        "presentSucceeded": true,
+        "ok": true,
+        "stdout": "device=HAL swvp window=hidden\r\nadapter=Red Hat VirtIO GPU\r\nvendor=0x1af4 device=0x1010 driver=9.14.0.0\r\npresent hr=0x00000000\r\nreadback=sysmem-blit\r\ninside=191,32,32 outside=0,0,64\r\nnonzero=4096/4096 pitch=256 fnv1a32=7a1f26c5\r\nD3D9-OK\r\n",
+        "stderr": ""
+      },
+      "colorSpace": {
+        "expectedClear": [
+          0,
+          0,
+          64
+        ],
+        "expectedInside": [
+          191,
+          32,
+          32
+        ],
+        "srgbClear": [
+          0,
+          0,
+          137
+        ],
+        "srgbInside": [
+          224,
+          99,
+          99
+        ],
+        "actualClear": [
+          0,
+          0,
+          64
+        ],
+        "actualInside": [
+          191,
+          32,
+          32
+        ]
+      }
+    },
+    "pageErrors": [],
+    "profile": "/home/mel/wm-profiles/d3d9-hw",
+    "rendererEnv": "GALLIUM_DRIVER=virpipe LIBGL_ALWAYS_SOFTWARE=1 MESA_EXTENSION_OVERRIDE=-GL_ARB_framebuffer_srgb -GL_EXT_sRGB -GL_EXT_sRGB_write_control -GL_EXT_texture_sRGB -GL_EXT_texture_sRGB_decode -GL_ARB_texture_multisample",
+    "passed": 1,
+    "failed": 0,
+    "skipped": 0,
+    "seconds": 72.069,
+    "attempts": [
+      {
+        "timestamp": "2026-11-28T20:53:03.475Z",
+        "testExitCode": 1,
+        "gate": "failed",
+        "frameOK": true,
+        "hash": "7a1f26c5",
+        "totalMs": 136503,
+        "failure": "Playwright artifact ENOENT during context close: parallel traced GL run reused test-results and removed a D3D9 trace network file. Resolved by rerunning with isolated --output; no test source changed."
+      },
+      {
+        "timestamp": "2026-11-28T20:55:33.566Z",
+        "testExitCode": 0,
+        "gate": "passed",
+        "outputDirectory": "/tmp/wm-neurovoid-d3d9-results"
+      }
+    ]
+  }
+}

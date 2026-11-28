@@ -515,9 +515,19 @@ guest kernel, not VGA text readback without OCR.
   already has ATA disks and bochs VGA graphics. An ISO (official or tiny11)
   cannot install yet because the SDK lacks a writable disk backend and a
   graphics-mode path; this is SDK work, not an asset gap.
-- **neurovoid GPU access**: the link is approval-required, so cloning or
-  registering the webmachine project there is denied from this thread. Needs a
-  full-access pairing or a pre-registered project before the RX 9070 XT run.
+- **neurovoid GPU evidence**: host access is now verified from a local test
+  worktree on `feat/gpu-neurovoid`. RX 9070 XT / RADV GFX1201, Mesa 26.3.1,
+  Chromium 159: WebGPU adapter `amd/rdna-4`, page and offscreen canvases,
+  byte-exact readback, no page errors; WebGPU gate 6/6. At 640×480 over 600
+  frames: 2D reuse median/p95 0.385/0.530 ms, WebGPU 0.305/0.425 ms,
+  offscreen 0.290/0.450 ms, all at 60 fps with changing hashes. Guest GL
+  also passes on RX 9070 XT WebGL2 with 4096/4096 frame pixels. See
+  `bench/results/2026-11-28T20-52-08Z-display-webgpu.json` and
+  `bench/results/2026-11-28T20-52-08Z-host-gpu-neurovoid.json`. D3D9-over-virgl
+  passes 1/1 with the same hardware renderer, HAL, `Present=S_OK` and
+  reference hash `7a1f26c5` (existing Mesa overrides). An initial Playwright
+  artifact collision is recorded; the unchanged rerun with isolated artifacts
+  passes. Build, typecheck and 45 Node integration tests also pass.
 - Architectural constraints remain: no native virtualization extensions, no
   unrestricted TCP, no arbitrary host code generation.
 
@@ -539,8 +549,8 @@ pnpm test:gl                            # optional browser GL/virgl gate
 # hardware GPU: set WM_WEBGPU_ARGS=--enable-unsafe-webgpu,--enable-features=Vulkan,--use-angle=vulkan
 # (plus the host's Vulkan ICD) and rerun test:webgpu, test:gl or bench:display
 # RX 9070 XT (neurovoid): same commands with the RADV ICD; for D3D9-on-hardware-virgl
-#   WM_D3D9_PROFILE=/tmp/wm-d3d9-hw WM_WEBGPU_ARGS=... pnpm test:d3d9-virgl
-#   (needs the repo registered on that machine or a full-access link; see blockers)
+#   WM_D3D9_PROFILE=/home/mel/wm-profiles/d3d9-hw WM_WEBGPU_ARGS=... pnpm test:d3d9-virgl
+#   (persistent profiles belong on the host disk, not /tmp tmpfs)
 pnpm test:fex --fresh --disk 8          # Wine x86-64 ARM64EC/FEX gate
 pnpm test:wine32 --fresh --disk 8       # 32-bit Hangover/WoW64 gate
 pnpm test:d3d9 --reuse --disk 8         # wined3d D3D9 frame (llvmpipe)

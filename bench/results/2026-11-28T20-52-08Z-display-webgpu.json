@@ -1,0 +1,114 @@
+{
+  "schema": "wm-display-bench/1",
+  "generatedAt": "2026-11-28T20:52:08.568Z",
+  "git": {
+    "branch": "feat/gpu-neurovoid",
+    "commit": "c1800feb00e0959afa041bad7b489e4b0e99b8eb",
+    "dirty": false
+  },
+  "host": {
+    "cpu": "AMD Ryzen 7 9700X 8-Core Processor",
+    "threads": 16,
+    "memoryMiB": 61885,
+    "platform": "linux",
+    "node": "v24.22.3"
+  },
+  "browser": "159.0.8154.6",
+  "flags": [
+    "--enable-unsafe-webgpu",
+    "--enable-features=Vulkan",
+    "--use-angle=vulkan"
+  ],
+  "adapter": {
+    "vendor": "amd",
+    "architecture": "rdna-4",
+    "fallback": false
+  },
+  "adapterNote": "hardware adapter; launch flags in report.flags (no SwiftShader)",
+  "config": {
+    "width": 640,
+    "height": 480,
+    "frames": 600,
+    "mode": "both"
+  },
+  "results": {
+    "2d-reuse": {
+      "path": "2d",
+      "variant": "reuse",
+      "frames": 600,
+      "medianMs": 0.38499999046325684,
+      "p95Ms": 0.5299999713897705,
+      "maxMs": 0.815000057220459,
+      "fps": 60.00239408550692,
+      "distinctHashes": 92,
+      "startedBackend": "2d"
+    },
+    "2d-alloc": {
+      "path": "2d",
+      "variant": "alloc",
+      "frames": 600,
+      "medianMs": 0.5900000333786011,
+      "p95Ms": 0.7849999666213989,
+      "maxMs": 0.9749999642372131,
+      "fps": 60.00239408550692,
+      "distinctHashes": 95,
+      "startedBackend": "2d"
+    },
+    "webgpu": {
+      "path": "webgpu",
+      "frames": 600,
+      "medianMs": 0.3050000071525574,
+      "p95Ms": 0.42500001192092896,
+      "maxMs": 0.5949999690055847,
+      "fps": 60.00239408550692,
+      "distinctHashes": 92,
+      "startedBackend": "webgpu",
+      "uploadMsAvg": 0.2560750000675519,
+      "drawMsAvg": 0.05099166750907898
+    },
+    "webgpu-offscreen": {
+      "path": "webgpu",
+      "variant": "offscreen",
+      "frames": 600,
+      "medianMs": 0.2900000214576721,
+      "p95Ms": 0.44999998807907104,
+      "maxMs": 0.5600000023841858,
+      "fps": 60.00242413800356,
+      "distinctHashes": 95,
+      "startedBackend": "webgpu",
+      "uploadMsAvg": 0.2620333343744278,
+      "drawMsAvg": 0.040508331755797065
+    }
+  },
+  "verification": {
+    "2d": {
+      "ok": true,
+      "width": 640,
+      "height": 480,
+      "maxChannelDiff": 0,
+      "channelsDifferent": 0,
+      "sampledColors": 104,
+      "frameView": true
+    },
+    "webgpu": {
+      "ok": true,
+      "width": 640,
+      "height": 480,
+      "stride": 2560,
+      "maxChannelDiff": 0,
+      "channelsDifferent": 0,
+      "pixelsDifferent": 0,
+      "sampledColors": 104,
+      "transparentPixels": 0,
+      "backend": "webgpu",
+      "adapter": {
+        "vendor": "amd",
+        "architecture": "rdna-4",
+        "fallback": false
+      },
+      "modeSeq": 1
+    }
+  },
+  "notes": [],
+  "pass": true
+}
