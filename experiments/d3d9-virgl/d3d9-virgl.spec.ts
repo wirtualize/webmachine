@@ -185,7 +185,14 @@ test("runs the byte-checked D3D9 frame over virgl in the browser guest", async (
 	// rerun also skips the 170 s Wine install.
 	const profileDir = process.env.WM_D3D9_PROFILE ?? join(root, "experiments/d3d9-virgl/.profile");
 	const baseURL = (testInfo.project.use.baseURL as string | undefined) ?? "http://127.0.0.1:4173";
-	const context = await chromium.launchPersistentContext(profileDir, { headless: true, baseURL });
+	// Forward the project's launchOptions so WM_WEBGPU_ARGS (hardware WebGL2)
+	// actually reaches this context; without it the gate would silently keep
+	// the default software renderer.
+	const context = await chromium.launchPersistentContext(profileDir, {
+		...testInfo.project.use.launchOptions,
+		headless: true,
+		baseURL,
+	});
 	const page = context.pages()[0] ?? (await context.newPage());
 
 	const commands: ExecRecord[] = report.commands;
@@ -319,7 +326,13 @@ test("runs the byte-checked D3D9 frame over virgl in the browser guest", async (
 				webgl: (() => {
 					const canvas = document.createElement("canvas");
 					const gl = canvas.getContext("webgl2");
-					return gl ? { version: gl.getParameter(gl.VERSION), renderer: gl.getParameter(gl.RENDERER) } : null;
+					if (!gl) return null;
+					const debug = gl.getExtension("WEBGL_debug_renderer_info");
+					return {
+						version: gl.getParameter(gl.VERSION),
+						renderer: gl.getParameter(gl.RENDERER),
+						unmaskedRenderer: debug ? gl.getParameter(debug.UNMASKED_RENDERER_WEBGL) : null,
+					};
 				})(),
 			};
 		});
