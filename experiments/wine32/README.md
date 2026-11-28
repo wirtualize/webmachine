@@ -78,8 +78,9 @@ The 2.7 GiB disk and the 293 MB tarball are gitignored/not committed.
   is required to retest.
 - A real 32-bit GUI application is now covered by `experiments/wine-gui/`:
   official PuTTY opens `"PuTTY Configuration"` under `wowbox64.dll`.
-- Do not describe Hangover 11.16 as 32-bit-FEX capable; D3D under this 32-bit
-  path is still untested.
+- A 32-bit Direct3D 9 frame now passes on the same disk
+  (`experiments/wine32-d3d9/`, 3/3, `fnv1a32=7a1f26c5`).
+- Do not describe Hangover 11.16 as 32-bit-FEX capable.
 
 ## Fixture
 

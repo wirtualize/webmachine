@@ -50,6 +50,7 @@ the tests cover.
 | x86-64 Wine 10.0 under Box64 in the same guest | same report: `X64-42` 5/5, median 42.3 s (first 6.7 s), 83.7× native |
 | Wine packages and the x64 prefix survive a guest reboot | same report: data-disk overlay, `dpkg-query` after reboot, `X64-42` in 39.0 s |
 | FEX/Hangover ARM64EC x86-64 Wine startup vs Box64 | **passed**: 8 GiB disk, Hangover 11.16/FEX `X64-42` 5/5 median **66 ms** vs Box64 42.3 s (~641× faster); `experiments/fex/results/2026-11-28T15-00-06Z-fex-hangover.json` |
+| 32-bit Direct3D 9 under Hangover WoW64/Box64 | **passed 3/3, byte-exact**: i386 HAL device, `Present` S_OK, inside `RGB(191,32,32)`, outside `RGB(0,0,64)`, `fnv1a32=7a1f26c5`, llvmpipe/Xvfb, 11–30 s/run; `pnpm test:wine32-d3d9`; `experiments/wine32-d3d9/results/2026-11-28T18-48-43Z-wine32-d3d9.json` |
 | Real Windows GUI app: 32-bit PuTTY under Hangover WoW64 | **passed**: `"PuTTY Configuration"` 450x410 top-level window, process alive, Box64; 64-bit PuTTY page-faults under ARM64EC/FEX; `pnpm test:wine-gui`; `experiments/wine-gui/results/2026-11-28T18-45-09Z-wine-gui.json` |
 | 32-bit i386 PE under Hangover (WoW64) | **passed via Box64**: `X86-32` 5/5 median **683 ms** (18.5× native; earlier 634 ms), 8 GiB disk, `HODLL=wowbox64.dll`. `HODLL=libwow64fex.dll` loads and starts FEX, then crashes `c0000005`; `experiments/wine32/results/2026-11-28T18-28-03Z-wine32.json` |
 | Direct3D 9 device + byte-checked frame under Hangover/wined3d | **passed 3/3 on Mesa llvmpipe, not virgl**: HAL device, `Present` S_OK, inside `RGB(191,32,32)`, outside `RGB(0,0,64)` (clear), `fnv1a32=7a1f26c5` every run; `experiments/d3d9/results/2026-11-28T15-48-41Z-d3d9.json`, `docs/d3d9.md` |
@@ -440,9 +441,10 @@ guest kernel, not VGA text readback without OCR.
      both run. A byte-checked **wined3d D3D9** device/frame now passes on Mesa
      **llvmpipe** (3/3) and now over browser **virgl** (3/3, byte-identical
      `7a1f26c5`, with two guest Mesa overrides). A real 32-bit Windows GUI app
-     (PuTTY) now opens its window under `wowbox64.dll`; the x86-64 build
-     page-faults under ARM64EC/FEX, so arbitrary x86-64 GUI apps are not
-     claimed. D3D11/DXVK only after a Vulkan 1.3 capability check.
+     (PuTTY) now opens its window under `wowbox64.dll`, and an i386 Direct3D 9
+     frame passes 3/3 on the same path. The x86-64 PuTTY build page-faults
+     under ARM64EC/FEX, so arbitrary x86-64 GUI apps are not claimed.
+     D3D11/DXVK only after a Vulkan 1.3 capability check.
   3. First-run cost: a prebuilt Hangover/Wine image or persistent 8 GiB disk
      so prefix/install time is not paid each session.
   4. Damage tracking and 720p+ presentation on the measured hardware path.

@@ -1,8 +1,9 @@
 name: wine-gui
 
-# Real Windows GUI application gate: installs Hangover in a Debian guest
-# (through the 32-bit gate), then opens official 32-bit PuTTY in headless Xvfb
-# and checks for its configuration window. The 64-bit control is recorded.
+# Real 32-bit Windows application gate: installs Hangover in a Debian guest
+# (through the 32-bit gate), opens official 32-bit PuTTY in headless Xvfb,
+# then runs the i386 D3D9 probe on the same disk. The 64-bit PuTTY control is
+# recorded as a crash.
 on:
   workflow_dispatch:
   schedule:
@@ -33,6 +34,8 @@ jobs:
         run: pnpm test:wine32 --fresh --disk 8
       - name: PuTTY GUI gate
         run: pnpm test:wine-gui
+      - name: 32-bit D3D9 gate
+        run: pnpm test:wine32-d3d9
       - name: Upload evidence
         if: always()
         uses: actions/upload-artifact@v7
@@ -40,5 +43,6 @@ jobs:
           name: wine-gui-evidence
           path: |
             experiments/wine-gui/results/
+            experiments/wine32-d3d9/results/
             experiments/wine32/results/
           retention-days: 14

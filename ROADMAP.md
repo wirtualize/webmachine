@@ -147,6 +147,10 @@ separate proprietary/anti-cheat gate).
   the fixture. No GUI/D3D/installer tested. Evidence:
   `experiments/wine32/results/2026-11-28T18-28-03Z-wine32.json`; method and
   blocker in `experiments/wine32/README.md`.
+- [x] 32-bit Direct3D 9 (2026-11-28): the i386 D3D9 probe passes 3/3 under
+  Hangover WoW64/Box64 with Xvfb/llvmpipe — HAL device, `Present`, inside
+  `191,32,32`, outside `0,0,64`, `fnv1a32=7a1f26c5`. `pnpm test:wine32-d3d9`;
+  `experiments/wine32-d3d9/results/2026-11-28T18-48-43Z-wine32-d3d9.json`.
 - [x] Real Windows GUI application (2026-11-28): official 32-bit PuTTY runs
   under Hangover WoW64/`wowbox64.dll` in headless Xvfb and creates a
   `"PuTTY Configuration"` 450x410 window with a live process (`pnpm

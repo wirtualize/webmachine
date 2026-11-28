@@ -1,0 +1,168 @@
+{
+	"schema": 1,
+	"kind": "wine32-d3d9",
+	"gate": "passed",
+	"timestamp": "2026-11-28T18:48:43.396Z",
+	"config": {
+		"display": ":99",
+		"prefix": "/home/user/.wine-hangover",
+		"loader": "HODLL=wowbox64.dll (i386)",
+		"renderer": "GALLIUM_DRIVER=llvmpipe LIBGL_ALWAYS_SOFTWARE=1",
+		"runs": 3
+	},
+	"fixture": {
+		"name": "d3d9-32.exe",
+		"machine": "0x014c",
+		"bytes": 71680,
+		"sha256": "7a663391300dac098dde806cd6dd0d98d9a1ebe3201cd487ac7087ffbc7fdd21",
+		"expectedMachine": "0x014c"
+	},
+	"guest": {
+		"wine": "wine-11.16 (Hangover)",
+		"fixtureSha256": "7a663391300dac098dde806cd6dd0d98d9a1ebe3201cd487ac7087ffbc7fdd21",
+		"glx": "Accelerated: no\nOpenGL renderer string: llvmpipe (LLVM 19.1.7, 128 bits)"
+	},
+	"timings": {
+		"bootMs": 487,
+		"displayInstallMs": 5364,
+		"totalMs": 63333
+	},
+	"runs": [
+		{
+			"exitCode": 0,
+			"ms": 29944,
+			"device": "HAL",
+			"adapter": "NVIDIA GeForce GTX 470",
+			"present": "00000000",
+			"inside": [
+				191,
+				32,
+				32
+			],
+			"outside": [
+				0,
+				0,
+				64
+			],
+			"nonzero": {
+				"lit": 4096,
+				"total": 4096,
+				"pitch": 256,
+				"hash": "7a1f26c5"
+			},
+			"box64": "WowBox64 arm64 v0.4.4 (Hangover 11.16) with Dynarec built on Aug 30 2026 19:41:23",
+			"okToken": true,
+			"ok": true
+		},
+		{
+			"exitCode": 0,
+			"ms": 12337,
+			"device": "HAL",
+			"adapter": "NVIDIA GeForce GTX 470",
+			"present": "00000000",
+			"inside": [
+				191,
+				32,
+				32
+			],
+			"outside": [
+				0,
+				0,
+				64
+			],
+			"nonzero": {
+				"lit": 4096,
+				"total": 4096,
+				"pitch": 256,
+				"hash": "7a1f26c5"
+			},
+			"box64": "WowBox64 arm64 v0.4.4 (Hangover 11.16) with Dynarec built on Aug 30 2026 19:41:23",
+			"okToken": true,
+			"ok": true
+		},
+		{
+			"exitCode": 0,
+			"ms": 11200,
+			"device": "HAL",
+			"adapter": "NVIDIA GeForce GTX 470",
+			"present": "00000000",
+			"inside": [
+				191,
+				32,
+				32
+			],
+			"outside": [
+				0,
+				0,
+				64
+			],
+			"nonzero": {
+				"lit": 4096,
+				"total": 4096,
+				"pitch": 256,
+				"hash": "7a1f26c5"
+			},
+			"box64": "WowBox64 arm64 v0.4.4 (Hangover 11.16) with Dynarec built on Aug 30 2026 19:41:23",
+			"okToken": true,
+			"ok": true
+		}
+	],
+	"commands": [
+		{
+			"label": "wine --version",
+			"command": "wine --version",
+			"ms": 22,
+			"exitCode": 0,
+			"stdout": "wine-11.16 (Hangover)\n",
+			"stderr": ""
+		},
+		{
+			"label": "install Xvfb and Mesa GLX",
+			"command": "sudo env DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends xvfb xauth x11-utils mesa-utils libgl1-mesa-dri libglx-mesa0 libgl1",
+			"ms": 5364,
+			"exitCode": 0,
+			"stdout": "Reading package lists...\nBuilding dependency tree...\nReading state information...\nxvfb is already the newest version (2:21.1.16-1.3+deb13u4).\nxauth is already the newest version (1:1.1.2-1.1).\nx11-utils is already the newest version (7.7+7).\nmesa-utils is already the newest version (9.0.0-2+b2).\nlibgl1-mesa-dri is already the newest version (25.0.7-2+deb13u1).\nlibglx-mesa0 is already the newest version (25.0.7-2+deb13u1).\nlibgl1 is already the newest version (1.7.0-1+b2).\n0 upgraded, 0 newly installed, 0 to remove and 17 not upgraded.\n",
+			"stderr": ""
+		},
+		{
+			"label": "write d3d9-32.exe",
+			"command": "sh -c cat > /home/user/d3d9-32.exe && chmod 0755 /home/user/d3d9-32.exe && sha256sum /home/user/d3d9-32.exe",
+			"ms": 40,
+			"exitCode": 0,
+			"stdout": "7a663391300dac098dde806cd6dd0d98d9a1ebe3201cd487ac7087ffbc7fdd21  /home/user/d3d9-32.exe\n",
+			"stderr": ""
+		},
+		{
+			"label": "start Xvfb + glxinfo",
+			"command": "sh -c pkill -x Xvfb >/dev/null 2>&1 || true; nohup Xvfb :99 -screen 0 320x240x24 -nolisten tcp -ac -noreset >/tmp/xvfb.log 2>&1 & sleep 2; DISPLAY=:99 GALLIUM_DRIVER=llvmpipe LIBGL_ALWAYS_SOFTWARE=1 glxinfo -B 2>&1 | grep -E 'OpenGL renderer|Accelerated'",
+			"ms": 3934,
+			"exitCode": 0,
+			"stdout": "    Accelerated: no\nOpenGL renderer string: llvmpipe (LLVM 19.1.7, 128 bits)\n",
+			"stderr": ""
+		},
+		{
+			"label": "wine d3d9-32 #1",
+			"command": "wine /home/user/d3d9-32.exe",
+			"ms": 29944,
+			"exitCode": 0,
+			"stdout": "device=HAL swvp window=hidden\nadapter=NVIDIA GeForce GTX 470\nvendor=0x10de device=0x06cd driver=9.21.13.9135\npresent hr=0x00000000\nreadback=sysmem-blit\ninside=191,32,32 outside=0,0,64\nnonzero=4096/4096 pitch=256 fnv1a32=7a1f26c5\nD3D9-OK\n",
+			"stderr": "[BOX64] WowBox64 arm64 v0.4.4 (Hangover 11.16) with Dynarec built on Aug 30 2026 19:41:23\n[BOX64] Dynarec for ARM64, with extension: ASIMD AES CRC32 PMULL ATOMICS SHA1 SHA2 FRINT\n"
+		},
+		{
+			"label": "wine d3d9-32 #2",
+			"command": "wine /home/user/d3d9-32.exe",
+			"ms": 12337,
+			"exitCode": 0,
+			"stdout": "device=HAL swvp window=hidden\nadapter=NVIDIA GeForce GTX 470\nvendor=0x10de device=0x06cd driver=9.21.13.9135\npresent hr=0x00000000\nreadback=sysmem-blit\ninside=191,32,32 outside=0,0,64\nnonzero=4096/4096 pitch=256 fnv1a32=7a1f26c5\nD3D9-OK\n",
+			"stderr": "[BOX64] WowBox64 arm64 v0.4.4 (Hangover 11.16) with Dynarec built on Aug 30 2026 19:41:23\n[BOX64] Dynarec for ARM64, with extension: ASIMD AES CRC32 PMULL ATOMICS SHA1 SHA2 FRINT\n"
+		},
+		{
+			"label": "wine d3d9-32 #3",
+			"command": "wine /home/user/d3d9-32.exe",
+			"ms": 11200,
+			"exitCode": 0,
+			"stdout": "device=HAL swvp window=hidden\nadapter=NVIDIA GeForce GTX 470\nvendor=0x10de device=0x06cd driver=9.21.13.9135\npresent hr=0x00000000\nreadback=sysmem-blit\ninside=191,32,32 outside=0,0,64\nnonzero=4096/4096 pitch=256 fnv1a32=7a1f26c5\nD3D9-OK\n",
+			"stderr": "[BOX64] WowBox64 arm64 v0.4.4 (Hangover 11.16) with Dynarec built on Aug 30 2026 19:41:23\n[BOX64] Dynarec for ARM64, with extension: ASIMD AES CRC32 PMULL ATOMICS SHA1 SHA2 FRINT\n"
+		}
+	]
+}
