@@ -9,6 +9,7 @@
 
 import { checkSupport, createKernel, decodeSnapshot, encodeSnapshot } from "unkernel";
 import type {
+	CowDisk,
 	CreateKernelOptions,
 	DiskSpec,
 	DisplayFrame,
@@ -136,6 +137,15 @@ function toProgress(value: unknown): BootProgress {
 	};
 }
 
+function persistenceStatusOf(disk: CowDisk): PersistenceStatus {
+	return {
+		enabled: disk.persistent,
+		...(disk.persistent ? { kind: "indexeddb" as const } : {}),
+		snapshot: disk.persistent,
+		...(disk.notice ? { notice: disk.notice } : {}),
+	};
+}
+
 function toExit(result: ExitResult): MachineExit {
 	return {
 		code: result.code,
@@ -218,6 +228,8 @@ export class WebMachine {
 	private outputReader: ReadableStreamDefaultReader<Uint8Array> | undefined;
 	private restoreSnapshot: KernelSnapshot | undefined;
 	private persistenceLock: HeldLock | undefined;
+	private dataDiskValue: CowDisk | undefined;
+	private kernelModule: WebAssembly.Module | undefined;
 
 	private constructor(spec: MachineSpec) {
 		this.spec = {
@@ -271,19 +283,31 @@ export class WebMachine {
 	}
 
 	/**
-	 * Resume a snapshot taken by `snapshot()` in this session. The same kernel
-	 * build and device configuration are required; persistent disks cannot be
-	 * restored through this API yet (their identity must match the snapshot).
+	 * Resume a snapshot taken by `snapshot()`. The same kernel build and
+	 * device configuration are required. With a persistent disk, pass the
+	 * CowDisk the snapshot sealed (`machine.dataDisk`) or let the SDK reopen
+	 * the same IndexedDB store (`persistence: true`); Unkernel checks the
+	 * disk's identity, write generation and stamp, and rejects a disk that
+	 * moved on instead of resuming it.
+	 *
+	 * Worker mode cannot take an object handle for the disk, so restoring
+	 * with persistence there is refused rather than pretending the disk can
+	 * be checked.
 	 */
 	static async restore(
 		snapshot: KernelSnapshot,
 		spec: MachineSpec = {},
 		options: BootOptions = {},
 	): Promise<WebMachine> {
-		if (spec.persistence) {
-			throw new Error("restore with persistence is not supported yet; boot without it or reattach the same disk");
+		if (spec.persistence && spec.worker) {
+			throw new Error(
+				"restore with persistence in worker mode is not supported: the worker builds the data disk from a spec, so the SDK cannot retain or verify it",
+			);
 		}
-		const machine = new WebMachine({ ...spec, persistence: false });
+		const machine = new WebMachine({
+			...spec,
+			persistence: spec.persistence ?? spec.dataDisk !== undefined,
+		});
 		machine.restoreSnapshot = snapshot;
 		await machine.start(options);
 		return machine;
@@ -303,6 +327,30 @@ export class WebMachine {
 
 	get persistence(): PersistenceStatus {
 		return this.persistenceStatus;
+	}
+
+	/**
+	 * The data disk the SDK opened and handed to Unkernel, when it did (inline
+	 * mode with the bundled kernel). Keep this object to resume a snapshot in
+	 * session without reopening the IndexedDB store. Undefined in worker mode,
+	 * with a custom kernel, or when persistence is off.
+	 */
+	get dataDisk(): CowDisk | undefined {
+		return this.dataDiskValue;
+	}
+
+	/**
+	 * Close the store of the SDK-held data disk. The machine must be stopped.
+	 * The disk cannot be used afterwards; do not call this while a snapshot is
+	 * suspended if you intend to resume it.
+	 */
+	async closeDataDisk(): Promise<void> {
+		if (this.currentState === "running" || this.currentState === "booting") {
+			throw new Error("stop the machine before closing its data disk");
+		}
+		const disk = this.dataDiskValue;
+		this.dataDiskValue = undefined;
+		await disk?.store?.close?.();
 	}
 
 	/** Settles when the guest stops, halts or fails. */
@@ -441,6 +489,14 @@ export class WebMachine {
 			this.setState("running");
 		} catch (error) {
 			this.handle = undefined;
+			if (this.dataDiskValue && this.dataDiskValue !== this.spec.dataDisk) {
+				try {
+					await this.dataDiskValue.store?.close?.();
+				} catch {
+					// Best effort: the boot already failed.
+				}
+				this.dataDiskValue = undefined;
+			}
 			this.releasePersistenceLock();
 			this.setState("failed");
 			throw error;
@@ -572,7 +628,11 @@ export class WebMachine {
 			jit: this.spec.jit,
 			worker: this.spec.worker,
 			...(cpus > 1 ? { cpus } : {}),
-			...(this.spec.kernelUrl ? { kernel: this.spec.kernelUrl } : {}),
+			...(this.kernelModule
+				? { kernel: this.kernelModule }
+				: this.spec.kernelUrl
+					? { kernel: this.spec.kernelUrl }
+					: {}),
 			memoryMiB: clampMemory(this.spec.memoryMiB),
 			memoryFallbackMiB: this.spec.memoryFallbackMiB,
 			display: this.spec.display,
@@ -605,7 +665,7 @@ export class WebMachine {
 		return kernel;
 	}
 
-	private async createPersistenceDisks(options: BootOptions): Promise<Array<DiskSpec | unknown>> {
+	private async createPersistenceDisks(options: BootOptions): Promise<Array<DiskSpec | CowDisk>> {
 		if (!this.spec.persistence) {
 			this.persistenceStatus = { enabled: false };
 			return [];
@@ -633,11 +693,104 @@ export class WebMachine {
 		}
 		// Best effort: reduce the chance of eviction. Never required for correctness.
 		void navigator.storage?.persist?.().catch(() => undefined);
-		// The instance builds the IndexedDB-backed CowDisk from this spec,
-		// seeding it from the kernel's bundled template. Works in worker mode
-		// too, where an inline disk object cannot cross the thread boundary.
-		this.persistenceStatus = { enabled: true, kind: "indexeddb" };
+
+		// A resumed snapshot can pass the exact disk it sealed; reuse it rather
+		// than reopening the store, so its generation is still the snapshot's.
+		if (this.spec.dataDisk) {
+			this.dataDiskValue = this.spec.dataDisk;
+			this.persistenceStatus = persistenceStatusOf(this.spec.dataDisk);
+			return [this.spec.dataDisk];
+		}
+
+		// Worker mode cannot take an object handle, and a custom kernel would
+		// need a second fetch/compile to read its bundled template. Let the
+		// backend build the disk from a spec as before; be explicit that the
+		// SDK cannot hold or verify it.
+		if (this.spec.worker || this.spec.kernelUrl) {
+			this.persistenceStatus = {
+				enabled: true,
+				kind: "indexeddb",
+				snapshot: false,
+				notice: this.spec.worker
+					? "worker mode builds the data disk inside the worker; snapshots with it are not supported"
+					: "a custom kernel builds its data disk from a spec; snapshots with it are not supported",
+			};
+			return [{ kind: "data", template: "bundled" } satisfies DiskSpec];
+		}
+
+		// Inline mode: load the bundled kernel once and open the data disk in
+		// the SDK, so its CowDisk (identity, write generation, store) is
+		// available to snapshot and restore. The compiled module goes back to
+		// createKernel, so the kernel is not fetched or compiled twice.
+		const disk = await this.openBundledDataDisk(options);
+		if (disk) {
+			this.dataDiskValue = disk;
+			this.persistenceStatus = persistenceStatusOf(disk);
+			return [disk];
+		}
+
+		// The dynamic web entry or the bundled template was unavailable. The
+		// backend can still build the disk from the spec, but the SDK cannot
+		// prove its identity for a snapshot.
+		this.persistenceStatus = {
+			enabled: true,
+			kind: "indexeddb",
+			snapshot: false,
+			notice: "the SDK could not open the bundled data disk; the backend builds it from a spec, so snapshots with it are not supported",
+		};
 		return [{ kind: "data", template: "bundled" } satisfies DiskSpec];
+	}
+
+	/**
+	 * Open the persistent data disk inline from the kernel's bundled template.
+	 * Returns undefined when the web entry or bundled template is unavailable
+	 * (the caller falls back to the spec path). A mismatched store is honest:
+	 * a normal boot keeps running on Unkernel's in-memory fallback with the
+	 * reason in `persistence.notice`; a restore rethrows it, because resuming
+	 * the snapshot on another disk would corrupt it.
+	 */
+	private async openBundledDataDisk(options: BootOptions): Promise<CowDisk | undefined> {
+		let web: typeof import("unkernel/web");
+		try {
+			web = await import("unkernel/web");
+		} catch {
+			return undefined;
+		}
+		let module: WebAssembly.Module;
+		try {
+			module = await web.loadKernelModule(web.bundledKernelUrl);
+		} catch {
+			return undefined;
+		}
+		const template = web.bundledBoot(module).datadisk;
+		if (!template) return undefined;
+		if (options.signal?.aborted) throw options.signal.reason ?? new Error("boot aborted");
+
+		try {
+			const disk = await web.openDataDisk({
+				template,
+				onError: (error) => {
+					const message = error instanceof Error ? error.message : String(error);
+					this.persistenceStatus = {
+						...this.persistenceStatus,
+						enabled: false,
+						snapshot: false,
+						notice: `the data disk could not be saved: ${message}`,
+					};
+				},
+			});
+			this.kernelModule = module;
+			return disk;
+		} catch (error) {
+			const reason = error instanceof Error ? `${error.name}: ${error.message}` : String(error);
+			if (this.restoreSnapshot) throw new Error(`persistence: ${reason}`);
+			// Match the spec path: boot a fresh in-memory disk and say why,
+			// rather than failing the page or claiming persistence.
+			const disk = await web.openDataDisk({ template, mode: "snapshot", snapshotLimit: 0 });
+			disk.notice = `${reason}; this tab's /data is a fresh disk in memory (changes are not saved)`;
+			this.kernelModule = module;
+			return disk;
+		}
 	}
 
 	/**
@@ -653,8 +806,10 @@ export class WebMachine {
 			const present = list.some((database) => database.name?.startsWith("kwdisk:"));
 			if (!present) {
 				this.persistenceStatus = {
+					...this.persistenceStatus,
 					enabled: false,
 					kind: "indexeddb",
+					snapshot: false,
 					notice: "the IndexedDB store was not created; guest changes are in-memory",
 				};
 			}
