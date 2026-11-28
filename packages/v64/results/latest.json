@@ -1,8 +1,8 @@
 {
   "schema": 1,
   "proof": "v64-sdk-alpine-x86_64",
-  "started_at": "2026-11-28T12:17:25.474Z",
-  "finished_at": "2026-11-28T12:18:43.570Z",
+  "started_at": "2026-11-28T12:19:49.521Z",
+  "finished_at": "2026-11-28T12:20:53.507Z",
   "gate": "passed",
   "failure": null,
   "budget": {
@@ -23,7 +23,7 @@
     "canvas": {
       "width": 1024,
       "height": 768,
-      "lit": 29199,
+      "lit": 29183,
       "colours": 4
     },
     "frame": {
@@ -39,33 +39,33 @@
       "console_marker": true
     },
     "iso_range": {
-      "range_requests": 656,
-      "range_status_206": 656,
+      "range_requests": 669,
+      "range_status_206": 669,
       "full_iso_requests": 0,
-      "iso_bytes_sent": 51628032
+      "iso_bytes_sent": 52144128
     },
     "stop": {
       "state": "stopped",
       "booted": false,
       "stopped": true,
-      "uptime_ms": 77780.70499998331
+      "uptime_ms": 63665.594999969006
     },
     "page_errors": [],
     "console_errors": []
   },
   "measurements": {
-    "page_boot_wall_ms": 77156,
-    "sdk_boot_ms": 77031.51999998093,
-    "load_ms": 123.1350000500679,
-    "start_to_login_ms": 76646.70499998331,
-    "login_to_shell_ms": 384.8100000023842,
-    "exec_uname_ms": 428.43000000715256,
-    "exec_arith_ms": 101.04000002145767,
-    "exec_exit_ms": 69.62999999523163,
+    "page_boot_wall_ms": 62996,
+    "sdk_boot_ms": 62900.87999999523,
+    "load_ms": 93.65000003576279,
+    "start_to_login_ms": 62524.04500001669,
+    "login_to_shell_ms": 376.82499998807907,
+    "exec_uname_ms": 411.92500001192093,
+    "exec_arith_ms": 103.39499998092651,
+    "exec_exit_ms": 73.00999999046326,
     "canvas": {
       "width": 1024,
       "height": 768,
-      "lit": 29199,
+      "lit": 29183,
       "colours": 4
     }
   },
@@ -97,12 +97,12 @@
       "memoryMiB": 512,
       "cpus": 1,
       "smp": false,
-      "uptimeMs": 77043.78500002623,
+      "uptimeMs": 62920.594999969006,
       "boot": {
-        "loadMs": 123.1350000500679,
-        "startToLoginMs": 76646.70499998331,
-        "loginToShellMs": 384.8100000023842,
-        "bootMs": 77031.51999998093
+        "loadMs": 93.65000003576279,
+        "startToLoginMs": 62524.04500001669,
+        "loginToShellMs": 376.82499998807907,
+        "bootMs": 62900.87999999523
       },
       "serial": {
         "bytes": 499,
@@ -132,12 +132,12 @@
       "memoryMiB": 512,
       "cpus": 1,
       "smp": false,
-      "uptimeMs": 77773.219999969,
+      "uptimeMs": 63652.06999999285,
       "boot": {
-        "loadMs": 123.1350000500679,
-        "startToLoginMs": 76646.70499998331,
-        "loginToShellMs": 384.8100000023842,
-        "bootMs": 77031.51999998093
+        "loadMs": 93.65000003576279,
+        "startToLoginMs": 62524.04500001669,
+        "loginToShellMs": 376.82499998807907,
+        "bootMs": 62900.87999999523
       },
       "serial": {
         "bytes": 1299,
@@ -146,7 +146,7 @@
       "exec": {
         "calls": 3,
         "failures": 0,
-        "lastDurationMs": 69.62999999523163
+        "lastDurationMs": 73.00999999046326
       },
       "iso": {
         "url": "/image/alpine.iso",
@@ -219,7 +219,7 @@
     "serial_log": "packages/v64/results/serial.txt"
   },
   "serial_bytes": 1299,
-  "serial_tail": "\r\nISOLINUX 6.04 6.04-pre1  Copyright (C) 1994-2015 H. Peter Anvin et al\r\nboot: \r\n\r\r\nWelcome to Alpine Linux 3.24\r\n\rKernel 6.18.35-0-virt on x86_64 (/dev/ttyS0)\r\n\r\r\n\rlocalhost login: root\r\nWelcome to Alpine!\r\n\r\nThe Alpine Wiki contains a large amount of how-to guides and general\r\ninformation about administrating Alpine systems.\r\nSee <https://wiki.alpinelinux.org/>.\r\n\r\nYou can setup the system with the command: setup-alpine\r\n\r\nYou may change this message by editing /etc/motd.\r\n\r\nlocalhost:~# \u001b[6nprintf '\\n__WM_BEGIN_WM5c5dc4c19160abd1__\\n'; ( uname -m ) 2>&1; __\r\r\nwm_status=$?; printf '\\n__WM_END_WM5c5dc4c19160abd1__:%s\\n' \"$__wm_status\"\r\n\r\n__WM_BEGIN_WM5c5dc4c19160abd1__\r\nx86_64\r\n\r\n__WM_END_WM5c5dc4c19160abd1__:0\r\nlocalhost:~# \u001b[6nprintf '\\n__WM_BEGIN_WM54d0d84bcece013f__\\n'; ( sh -c 'echo X86-$((\r\r\n6*7))' ) 2>&1; __wm_status=$?; printf '\\n__WM_END_WM54d0d84bcece013f__:%s\\n' \"$_\r\r\n_wm_status\"\r\n\r\n__WM_BEGIN_WM54d0d84bcece013f__\r\nX86-42\r\n\r\n__WM_END_WM54d0d84bcece013f__:0\r\nlocalhost:~# \u001b[6nprintf '\\n__WM_BEGIN_WM4286a54ed14774b8__\\n'; ( sh -c 'exit 7' ) 2>\r\r\n&1; __wm_status=$?; printf '\\n__WM_END_WM4286a54ed14774b8__:%s\\n' \"$__wm_status\"\r\r\n\r\n__WM_BEGIN_WM4286a54ed14774b8__\r\n\r\n__WM_END_WM4286a54ed14774b8__:7\r\nlocalhost:~# \u001b[6necho WM_CONSOLE-$((6*7))\r\nWM_CONSOLE-42\r\nlocalhost:~# \u001b[6n",
+  "serial_tail": "\r\nISOLINUX 6.04 6.04-pre1  Copyright (C) 1994-2015 H. Peter Anvin et al\r\nboot: \r\n\r\r\nWelcome to Alpine Linux 3.24\r\n\rKernel 6.18.35-0-virt on x86_64 (/dev/ttyS0)\r\n\r\r\n\rlocalhost login: root\r\nWelcome to Alpine!\r\n\r\nThe Alpine Wiki contains a large amount of how-to guides and general\r\ninformation about administrating Alpine systems.\r\nSee <https://wiki.alpinelinux.org/>.\r\n\r\nYou can setup the system with the command: setup-alpine\r\n\r\nYou may change this message by editing /etc/motd.\r\n\r\nlocalhost:~# \u001b[6nprintf '\\n__WM_BEGIN_WM8dddbee9dc3bc49a__\\n'; ( uname -m ) 2>&1; __\r\r\nwm_status=$?; printf '\\n__WM_END_WM8dddbee9dc3bc49a__:%s\\n' \"$__wm_status\"\r\n\r\n__WM_BEGIN_WM8dddbee9dc3bc49a__\r\nx86_64\r\n\r\n__WM_END_WM8dddbee9dc3bc49a__:0\r\nlocalhost:~# \u001b[6nprintf '\\n__WM_BEGIN_WM69ed33d2c6274391__\\n'; ( sh -c 'echo X86-$((\r\r\n6*7))' ) 2>&1; __wm_status=$?; printf '\\n__WM_END_WM69ed33d2c6274391__:%s\\n' \"$_\r\r\n_wm_status\"\r\n\r\n__WM_BEGIN_WM69ed33d2c6274391__\r\nX86-42\r\n\r\n__WM_END_WM69ed33d2c6274391__:0\r\nlocalhost:~# \u001b[6nprintf '\\n__WM_BEGIN_WMdd66e85f19f1ec52__\\n'; ( sh -c 'exit 7' ) 2>\r\r\n&1; __wm_status=$?; printf '\\n__WM_END_WMdd66e85f19f1ec52__:%s\\n' \"$__wm_status\"\r\r\n\r\n__WM_BEGIN_WMdd66e85f19f1ec52__\r\n\r\n__WM_END_WMdd66e85f19f1ec52__:7\r\nlocalhost:~# \u001b[6necho WM_CONSOLE-$((6*7))\r\nWM_CONSOLE-42\r\nlocalhost:~# \u001b[6n",
   "page_errors": [],
   "console_errors": []
 }
