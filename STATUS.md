@@ -248,8 +248,10 @@ guest kernel, not VGA text readback without OCR.
   bundled test relay is development-only and must not be exposed publicly.
 - Audio playback is implemented but only verified for one guest program;
   capture/microphone and multi-stream mixing are not supported. The display
-  path is a 2D framebuffer with an optional WebGPU presenter; there is no
-  guest OpenGL/Vulkan acceleration, and worker/SMP mode still uses 2D.
+  path is a 2D framebuffer with an optional WebGPU presenter. Guest OpenGL is
+  opt-in and readback-only via virgl on software WebGL2 here; it is not
+  presented in the page, `gpu`/virtio scanout is unverified, and Vulkan is not
+  wired. Worker/SMP mode still uses 2D.
 - Shared-folder root files persist in IndexedDB across reloads; subdirectories,
   symlinks and worker/SMP mounts are not supported yet.
 - SMP is verified with 2 CPUs and the release SMP kernel; more CPUs are
