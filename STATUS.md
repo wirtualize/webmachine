@@ -531,6 +531,9 @@ pnpm test:cross-browser                 # both engines (6 tests, ~12 s)
 pnpm test:gl                            # optional browser GL/virgl gate
 # hardware GPU: set WM_WEBGPU_ARGS=--enable-unsafe-webgpu,--enable-features=Vulkan,--use-angle=vulkan
 # (plus the host's Vulkan ICD) and rerun test:webgpu, test:gl or bench:display
+# RX 9070 XT (neurovoid): same commands with the RADV ICD; for D3D9-on-hardware-virgl
+#   WM_D3D9_PROFILE=/tmp/wm-d3d9-hw WM_WEBGPU_ARGS=... pnpm test:d3d9-virgl
+#   (needs the repo registered on that machine or a full-access link; see blockers)
 pnpm test:fex --fresh --disk 8          # Wine x86-64 ARM64EC/FEX gate
 pnpm test:wine32 --fresh --disk 8       # 32-bit Hangover/WoW64 gate
 pnpm test:d3d9 --reuse --disk 8         # wined3d D3D9 frame (llvmpipe)
