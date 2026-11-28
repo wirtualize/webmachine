@@ -118,9 +118,13 @@ Research complete: `docs/research/wine.md` (Wine is not an emulator, Proton
 needs Vulkan 1.3, v64's Windows path is a real Windows guest, Steam is a
 separate proprietary/anti-cheat gate).
 
-- [ ] Wine smoke gate in the Unkernel Debian guest: native aarch64 Wine
-  (`cmd /c echo ARM-42`), then x86-64 Wine through Box64 (`X64-42`), with
-  install/prefix/startup times. Stop and diagnose the first failing phase.
+- [x] Wine smoke gate in the Unkernel Debian guest: native aarch64 Wine
+  (`ARM-42`, ~0.53 s startup) and x86-64 Wine through Box64 (`X64-42`,
+  ~42 s median, 79× native) both pass; evidence in `experiments/wine/`.
+- [ ] Compare x86-64 Wine under **FEX** and **Hangover/ARM64EC** against
+  Box64 on startup and a small compute workload; Box64's 79× startup cost is
+  acceptable for a smoke gate but not a Wine architecture decision. Prefer
+  ARM64EC Wine + FEX (only application code emulated) if it can be built.
 - [ ] wined3d + D3D9 sample over guest virgl/WebGL2; D3D11 only after a
   Vulkan/GL capability check.
 - [ ] v64 full-system Windows 8.1 x64 + paravirtual SVGA/WebGPU gate (needs
