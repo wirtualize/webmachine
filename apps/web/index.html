@@ -78,6 +78,13 @@
 						<div class="display-wrap" id="view-display" data-testid="display-view" hidden>
 							<div class="display-stage">
 								<canvas id="display-canvas" tabindex="0" aria-label="Guest framebuffer"></canvas>
+								<canvas
+									id="display-canvas-webgpu"
+									data-testid="display-canvas-webgpu"
+									tabindex="0"
+									aria-label="Guest framebuffer (WebGPU)"
+									hidden
+								></canvas>
 							</div>
 							<div class="display-hint">
 								<span id="display-fps">0 fps</span>

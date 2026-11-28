@@ -466,6 +466,10 @@ body {
 	cursor: crosshair;
 }
 
+.display-wrap canvas[hidden] {
+	display: none;
+}
+
 .display-hint {
 	display: flex;
 	gap: 8px;
