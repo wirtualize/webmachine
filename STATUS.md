@@ -345,7 +345,7 @@ guest kernel, not VGA text readback without OCR.
   0.823 ms/frame, WebGPU page canvas 0.808 ms, offscreen 0.748 ms at 640×480.
   Headed compositor and hardware-GPU validation remain.
 - Next implementation (in priority order):
-  1. `.wmi` signatures and browser-side container loading.
+  1. `.wmi` signatures (browser-side container loading is implemented).
   2. Compare FEX/Hangover against the measured Box64 x86-64 Wine path
      (42.3 s median startup) on the same `ARM-42`/`X64-42` gate before
      building graphics; see `experiments/wine/README.md`.
