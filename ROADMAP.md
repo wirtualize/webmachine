@@ -109,7 +109,9 @@ Research complete; decision in ADR-0002.
 
 ## Phase 5 — Windows and gaming
 
-Research complete: `docs/research/wine.md`.
+Research complete: `docs/research/wine.md` (Wine is not an emulator, Proton
+needs Vulkan 1.3, v64's Windows path is a real Windows guest, Steam is a
+separate proprietary/anti-cheat gate).
 
 - [ ] Wine smoke gate in the Unkernel Debian guest: native aarch64 Wine
   (`cmd /c echo ARM-42`), then x86-64 Wine through Box64 (`X64-42`), with

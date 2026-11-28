@@ -171,7 +171,10 @@ when a second backend or a Rust/WASM device implementation requires it.
   `docs/research/x86-strategy.md` and ADR-0002.
 - **Binaries**: FEX/Box64 are host-native translators; compiling them to wasm
   is constrained by signals, JIT and address space. Direct x86→wasm translation
-  is preferred where measured viable.
+  is preferred where measured viable. Wine/Proton run only inside a guest;
+  browsers lack the Vulkan 1.3 surface DXVK/VKD3D require, and v64's Windows
+  path is a real Windows guest with a paravirtual GPU. See
+  `docs/research/wine.md`.
 - **GPU**: design around WebGPU, not physical GPU emulation. The framebuffer
   presentation path is implemented: `frameView()` avoids the CPU swizzle and
   allocation, and `WebGpuPresenter` uploads the guest's XRGB8888 bytes with
