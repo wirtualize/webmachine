@@ -37,10 +37,11 @@ aarch64, Unkernel, 4 GiB RAM, 8 GiB disk, host networking):
 - Reboot on the same disk: `ARM-42` 3.4 s, `X64-42` 121 ms.
 
 A follow-up 32-bit gate (2026-11-28) runs a real i386 PE (`X86-32`) 5/5 through
-Hangover's `wowbox64.dll` at **634 ms** median (16.7× native). The shipped
-32-bit FEX path is not usable in 11.16: `wow64.dll` hardcodes `wowbox64.dll`,
-and substituting `libwow64fex.dll` crashes with `c0000005`. So "Hangover/FEX"
-is precise for x86-64; 32-bit currently means Hangover/WoW64/Box64.
+Hangover's `HODLL=wowbox64.dll` at **683 ms** median (18.5× native; an earlier
+run measured 634 ms). The documented `HODLL=libwow64fex.dll` does select the
+32-bit FEX DLL, but the runtime crashes with `c0000005` before the fixture, so
+the 32-bit FEX path is unusable in 11.16. "Hangover/FEX" is precise for
+x86-64; 32-bit currently means Hangover/WoW64/Box64.
 
 These are 3 KiB console PEs, not GUI, D3D, audio, installer or real-application
 tests. They prove the loader/startup architecture, not game compatibility.

@@ -50,7 +50,7 @@ the tests cover.
 | x86-64 Wine 10.0 under Box64 in the same guest | same report: `X64-42` 5/5, median 42.3 s (first 6.7 s), 83.7× native |
 | Wine packages and the x64 prefix survive a guest reboot | same report: data-disk overlay, `dpkg-query` after reboot, `X64-42` in 39.0 s |
 | FEX/Hangover ARM64EC x86-64 Wine startup vs Box64 | **passed**: 8 GiB disk, Hangover 11.16/FEX `X64-42` 5/5 median **66 ms** vs Box64 42.3 s (~641× faster); `experiments/fex/results/2026-11-28T15-00-06Z-fex-hangover.json` |
-| 32-bit i386 PE under Hangover (WoW64) | **passed via Box64**: `X86-32` 5/5 median **634 ms** (16.7× native), 8 GiB disk, stock prefix loads `wowbox64.dll`; FEX selection blocked (hardcoded loader; forced DLL crashes `c0000005`); `experiments/wine32/results/2026-11-28T15-23-43Z-wine32.json` |
+| 32-bit i386 PE under Hangover (WoW64) | **passed via Box64**: `X86-32` 5/5 median **683 ms** (18.5× native; earlier 634 ms), 8 GiB disk, `HODLL=wowbox64.dll`. `HODLL=libwow64fex.dll` loads and starts FEX, then crashes `c0000005`; `experiments/wine32/results/2026-11-28T18-28-03Z-wine32.json` |
 | Direct3D 9 device + byte-checked frame under Hangover/wined3d | **passed 3/3 on Mesa llvmpipe, not virgl**: HAL device, `Present` S_OK, inside `RGB(191,32,32)`, outside `RGB(0,0,64)` (clear), `fnv1a32=7a1f26c5` every run; `experiments/d3d9/results/2026-11-28T15-48-41Z-d3d9.json`, `docs/d3d9.md` |
 | D3D9 over the browser page's virgl/WebGL2 | **passed 3/3, byte-exact**: wined3d logs `GL_RENDERER: "virgl (...)"`, HAL device `Red Hat VirtIO GPU`, `Present` S_OK, inside `RGB(191,32,32)`, outside `RGB(0,0,64)`, `fnv1a32=7a1f26c5` (same as llvmpipe), ~1.8 s per run. Needs two guest Mesa overrides: hide `GL_ARB_texture_multisample` and the sRGB extensions (otherwise the readback is linear-to-sRGB encoded). `experiments/d3d9-virgl/README.md`, `docs/d3d9.md` |
 
@@ -203,14 +203,15 @@ measured: native `ARM-42` median **38 ms** (36–41), x86-64 `X64-42` median
 fixture prints `X86-32`; reboot on the same disk ran it in 1283 ms.
 
 `WINEDEBUG=+loaddll` shows `wowbox64.dll` and the `WowBox64 arm64 v0.4.4`
-banner for the 32-bit fixture. **FEX was not exercised for i386:** the prefix
-key `HKLM\Software\Microsoft\Wow64\x86` says `xtajit.dll`, and writing
-`libwow64fex.dll` there (verified by `reg query`) still loads `wowbox64.dll`.
-`wow64.dll` contains the literal `wowbox64.dll`. The optional
-`pnpm probe:wine32-fex-swap` substitutes the shipped FEX DLL for that name; it
-prints `starting FEX (Hangover 11.16) based libwow64fex.dll` and then dies with
-`Unhandled exception code c0000005` at `0x7bdee673`, exit 5. The original DLL is
-restored and hash-verified.
+banner for the 32-bit fixture. **The 32-bit FEX path was selected with
+Hangover's documented switch**, not a registry edit:
+`HODLL=libwow64fex.dll` loads `libwow64fex.dll`, prints `starting FEX
+(Hangover 11.16) based libwow64fex.dll`, and then dies with `Unhandled
+exception code c0000005` at `0x7bdee673`, exit 5. The earlier registry-only
+test did not select it; the HODLL result is the authoritative one. The prefix's
+`Wow64\x86` value (`xtajit.dll`) is recorded only as a control. The optional
+`pnpm probe:wine32-fex-swap` reproduces the crash by substitution and restores
+the DLL, hash-verified.
 
 So 32-bit Windows startup under Hangover is measured and fast via Box64, but
 this release's 32-bit FEX path is unusable; do not claim it. No GUI, D3D,
@@ -494,8 +495,9 @@ guest kernel, not VGA text readback without OCR.
   checks as Firefox (`pnpm test:webkit`, 3/3); no Safari-specific claim.
 - **Firefox**: 159 boots the guest, passes terminal input, snapshots and
   IndexedDB persistence (`pnpm test:firefox`, 3/3). No page errors.
-- **32-bit FEX**: Hangover 11.16's wow64 loader hardcodes `wowbox64.dll`; the
-  forced `libwow64fex.dll` path crashes `c0000005`. 32-bit works via Box64.
+- **32-bit FEX**: `HODLL=libwow64fex.dll` selects FEX in Hangover 11.16, but
+  the 32-bit FEX runtime crashes `c0000005` before the fixture runs. 32-bit
+  works via `wowbox64.dll` (Box64). A newer Hangover/FEX build is needed.
 - Architectural constraints remain: no native virtualization extensions, no
   unrestricted TCP, no arbitrary host code generation.
 

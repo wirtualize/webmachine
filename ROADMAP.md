@@ -139,13 +139,14 @@ separate proprietary/anti-cheat gate).
   Box64 retained as fallback. Evidence:
   `experiments/fex/results/2026-11-28T15-00-06Z-fex-hangover.json`.
 - [x] 32-bit Windows gate (2026-11-28): a real i386 PE (`PE machine
-  0x014c`) prints `X86-32` 5/5 under stock Hangover 11.16 through
-  `wowbox64.dll`, median **634 ms** (16.7× native; x86-64 `X64-42` 62 ms,
-  native `ARM-42` 38 ms) on the 8 GiB disk. The shipped `libwow64fex.dll` is
-  **not selectable**: `wow64.dll` hardcodes `wowbox64.dll`, and forcing the FEX
-  DLL starts FEX then crashes with `c0000005`. No GUI/D3D/installer tested.
-  Evidence: `experiments/wine32/results/2026-11-28T15-23-43Z-wine32.json`;
-  method and blocker in `experiments/wine32/README.md`.
+  0x014c`) prints `X86-32` 5/5 under Hangover 11.16 through
+  `HODLL=wowbox64.dll`, median **683 ms** (18.5× native; earlier run 634 ms;
+  x86-64 `X64-42` 64 ms, native `ARM-42` 37 ms) on the 8 GiB disk. The
+  documented `HODLL=libwow64fex.dll` **does select FEX** — the DLL loads and
+  prints `starting FEX` — but the 32-bit FEX runtime crashes `c0000005` before
+  the fixture. No GUI/D3D/installer tested. Evidence:
+  `experiments/wine32/results/2026-11-28T18-28-03Z-wine32.json`; method and
+  blocker in `experiments/wine32/README.md`.
 - [x] First D3D9 gate (2026-11-28): a 60 KiB x86-64 PE (`PE machine
   0x8664`) creates a D3D9 `HAL` device under Hangover 11.16, clears, draws one
   triangle, `Present`s and reads back the frame 3/3 — inside `RGB(191,32,32)`,

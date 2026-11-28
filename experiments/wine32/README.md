@@ -3,16 +3,16 @@
 This gate answers the one question the FEX/Hangover result left open
 (`experiments/fex/README.md`, ADR-0005): can Hangover run a **real 32-bit x86
 Windows PE**, and what does it cost? Hangover 11.16 ships two i386 emulation
-DLLs — `libwow64fex.dll` (FEX) and `wowbox64.dll` (Box64) — selected by Wine
-through `HKLM\Software\Microsoft\Wow64\x86`. The unmodified prefix points that
-key at `xtajit.dll` (the Windows ARM64 x86 emulator), which Hangover does not
-ship; the gate records that default, then measures each bundled DLL.
+DLLs — `libwow64fex.dll` (FEX) and `wowbox64.dll` (Box64) — selected by
+Hangover's documented `HODLL` environment variable. The gate records the
+`HKLM\Software\Microsoft\Wow64\x86` value as a control (the prefix points it
+at `xtajit.dll`, which Hangover does not ship), but `HODLL` is what each
+measured phase sets.
 
-**Result: a real i386 PE prints `X86-32` 5/5 under Hangover 11.16, but through
-`wowbox64.dll` (Box64), not FEX.** The stock `wow64.dll` hardcodes the i386
-emulator name, so writing `libwow64fex.dll` to the documented
-`Wow64\x86` key is ignored. Forcing the shipped FEX DLL under the hardcoded
-name loads FEX and then crashes (`c0000005`). Details below; no claim is made
+**Result: a real i386 PE prints `X86-32` 5/5 under Hangover 11.16 through
+`wowbox64.dll` (Box64).** `HODLL=libwow64fex.dll` does select FEX — the DLL
+loads and prints `starting FEX (Hangover 11.16)` — but the process then crashes
+with `c0000005` before running the fixture. Details below; no claim is made
 beyond a 3 KiB console fixture and process startup.
 
 ## Measured (2026-11-28, 8 GiB disk, Debian 13 aarch64)
@@ -26,52 +26,56 @@ beyond a 3 KiB console fixture and process startup.
 | Native aarch64 `ARM-42` ×5 | 36–41 ms, **median 38 ms** |
 | x86-64 `X64-42` via `libarm64ecfex.dll` ×5 | 61–80 ms, **median 62 ms** |
 | i386 `X86-32`, unmodified prefix ×1 | 812 ms warm, output correct |
-| i386 `X86-32` via `wowbox64.dll` ×5 | 625–658 ms, **median 634 ms** |
-| i386 `X86-32` ratio vs native | **16.7×** |
-| Reboot, same disk (`ARM-42` / `X64-42` / `X86-32`) | 4583 / 121 / 1283 ms |
-| 32-bit FEX via the `Wow64\x86` key | **not selected** (see blocker) |
-| 32-bit FEX forced under `wowbox64.dll` | starts FEX, then `c0000005`, exit 5 |
+| i386 `X86-32` via `HODLL=wowbox64.dll` ×5 (latest) | 659–754 ms, **median 683 ms** |
+| i386 `X86-32` via `wowbox64.dll` ×5 (earlier run) | 625–658 ms, **median 634 ms** |
+| i386 `X86-32` ratio vs native (latest) | **18.5×** |
+| Reboot, same disk (`ARM-42` / `X64-42` / `X86-32`, latest) | 3210 / 135 / 808 ms |
+| 32-bit FEX via `HODLL=libwow64fex.dll` | loads, starts FEX, then `c0000005`, exit 5 |
 
 Loaders, from `WINEDEBUG=+loaddll`:
 
 - x86-64: `libarm64ecfex.dll`, banner `starting FEX (Hangover 11.16) based
   libarm64ecfex.dll`.
-- i386, both the unmodified prefix and the run after setting
-  `Wow64\x86=libwow64fex.dll`: `wowbox64.dll`, banner `WowBox64 arm64 v0.4.4
-  (Hangover 11.16) with Dynarec`. The fixture prints `X86-32` anyway.
-- The prefix's default key is `xtajit.dll`, which Hangover does not ship; Wine
-  still loads `wowbox64.dll`, so the key is effectively ignored.
+- i386, unmodified default and `HODLL=wowbox64.dll`: `wowbox64.dll`, banner
+  `WowBox64 arm64 v0.4.4 (Hangover 11.16) with Dynarec`, then `X86-32`.
+- i386, `HODLL=libwow64fex.dll`: `libwow64fex.dll`, banner `starting FEX
+  (Hangover 11.16) based libwow64fex.dll`, then the crash below.
+- The prefix's default `Wow64\x86` value is `xtajit.dll`, which Hangover does
+  not ship; without `HODLL`, Wine falls back to `wowbox64.dll`.
 
 ### Exact 32-bit FEX blocker
 
-`strings /usr/lib/wine/aarch64-windows/wow64.dll | grep -i wowbox64` finds the
-literal `wowbox64.dll`; the key value is not consulted by this Hangover build.
-The optional `pnpm probe:wine32-fex-swap` backs up `wowbox64.dll`, copies
-`libwow64fex.dll` over it, restarts `wineserver`, and runs the fixture. Result:
-exit 5, no output, with
+With the documented switch:
 
 ```
+HODLL=libwow64fex.dll WINEDEBUG=+loaddll wine x86-32.exe
+0024:trace:loaddll:build_module Loaded L"C:\\windows\\system32\\libwow64fex.dll" ...
 starting FEX (Hangover 11.16) based libwow64fex.dll
 0024:err:seh:NtRaiseException Unhandled exception code c0000005 flags 0 addr 0x7bdee673
 ```
 
-The original `wowbox64.dll` is restored and SHA-256 verified afterwards. This
-is a forced substitution, not a supported configuration; it shows the shipped
-FEX DLL is reachable but the 32-bit FEX path is not usable in this release.
+Exit 5, no fixture output. So the earlier registry-only explanation was wrong:
+HODLL is honored and does load FEX; the crash is inside the 32-bit FEX runtime
+of this Hangover build, not a loader that ignores the selection. The optional
+`pnpm probe:wine32-fex-swap` (which forces `libwow64fex.dll` over
+`wowbox64.dll` and restores it, SHA-256 verified) reproduces the same crash and
+remains as a diagnostic.
 
-Evidence: `results/2026-11-28T15-23-43Z-wine32.json` (full gate, packages,
-loader hashes, registry, 5-run timings) and
-`results/2026-11-28T15-25-33Z-fex-swap.json` (forced-FEX crash + restore).
+Evidence: `results/2026-11-28T18-28-03Z-wine32.json` (HODLL gate, latest) and
+`results/2026-11-28T15-23-43Z-wine32.json` (earlier 634 ms run), plus
+`results/2026-11-28T15-25-33Z-fex-swap.json` (forced-swap crash + restore).
 The 2.7 GiB disk and the 293 MB tarball are gitignored/not committed.
 
 ### What this means
 
 - **32-bit Windows programs are no longer an unmeasured gap.** A real i386 PE
-  runs under stock Hangover at ~0.63 s per process, 16.7× native startup and
-  ~67× faster than the earlier whole-Wine-under-Box64 x86-64 path (42.3 s).
-- **Hangover's 32-bit FEX path remains unproven.** The only usable i386
-  emulator in this build is Box64. Testing FEX requires a Hangover build whose
-  `wow64.dll` selects it (or fixes for the crash), not a registry change.
+  runs under Hangover at ~0.68 s per process (median 683 ms; 634 ms in the
+  earlier run), 18.5× native startup and ~62× faster than the earlier
+  whole-Wine-under-Box64 x86-64 path (42.3 s).
+- **Hangover's 32-bit FEX path remains unusable.** `HODLL` selects FEX
+  correctly, but this build crashes in the 32-bit FEX runtime (`c0000005`).
+  The only usable i386 emulator in 11.16 is Box64; a newer Hangover/FEX build
+  is required to retest.
 - Next: a real 32-bit application/installer under `wowbox64.dll`; GUI/D3D still
   untested. Do not describe Hangover 11.16 as 32-bit-FEX capable.
 
@@ -119,10 +123,10 @@ pnpm probe:wine32-fex-swap      # ~30 s; restores wowbox64.dll afterwards
 3. `wineboot -u` with `WINEPREFIX=/home/user/.wine-hangover`.
 4. Runs the native `ARM-42` and x86-64 `X64-42` controls ×5 (regression check
    against the FEX gate), with `+loaddll` evidence for `libarm64ecfex.dll`.
-5. Probes `x86-32.exe` with the **unmodified** prefix (expected to fail:
-   `xtajit.dll` is absent), then sets `Wow64\x86` to `libwow64fex.dll`,
-   measures ×5, sets it to `wowbox64.dll`, measures ×5. Each first run uses
-   `WINEDEBUG=+loaddll`.
+5. Probes `x86-32.exe` with the **unmodified** prefix (Box64 fallback), then
+   runs with `HODLL=libwow64fex.dll` ×5 and `HODLL=wowbox64.dll` ×5. The
+   `Wow64\x86` registry value is written as a control and recorded. Each
+   first run uses `WINEDEBUG=+loaddll`.
 6. If both 32-bit paths fail, records exit codes, the exact Wine/loader error,
    `df`, prefix size, registry value and the installed DLL list.
 7. Reboots and re-runs `ARM-42`, `X64-42` and `X86-32` on the same disk.
@@ -135,6 +139,6 @@ A run that cannot print `X86-32` is reported as `blocked`, not passed.
   installer, anti-cheat or real application.
 - Only the two Hangover i386 emulators; no standalone FEX/Box86 rootfs, no
   `wine32`/`libwine:i386` old-WoW64 path.
-- The default `xtajit.dll` failure is expected from the package layout. Setting
-  the registry key is a deliberate, documented configuration step, not a
-  compatibility claim about a stock prefix.
+- The default `xtajit.dll` value is expected from the package layout. `HODLL`
+  and the registry value are explicit configuration, not a compatibility claim
+  about a stock prefix; the FEX path is selected and still crashes.
