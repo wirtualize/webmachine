@@ -428,17 +428,23 @@ test("runs the byte-checked D3D9 frame over virgl in the browser guest", async (
 		report.timings.xvfbStartMs = Date.now() - displayStart;
 
 		// ---- Wine prefix ----------------------------------------------
-		const existingPrefix = await guest("prefix system.reg", "sh", [
+		// A persisted prefix can be truncated if the previous browser context
+		// lost its last IndexedDB writes; system.reg alone is not enough.
+		const prefixState = await guest("prefix state", "sh", [
 			"-c",
-			`test -f ${PREFIX}/system.reg && echo SYSTEM_REG || echo NO_SYSTEM_REG`,
+			`test -f ${PREFIX}/system.reg && test -f "${PREFIX}/drive_c/windows/system32/kernel32.dll" && echo PREFIX_OK || echo PREFIX_BROKEN`,
 		]);
 		const prefixStart = Date.now();
-		let wineboot: ExecRecord = existingPrefix;
-		if (/^SYSTEM_REG$/m.test(existingPrefix.stdout)) {
-			report.guest.prefix = { skipped: true, reason: `${PREFIX}/system.reg already exists` };
+		let wineboot: ExecRecord = prefixState;
+		if (/^PREFIX_OK$/m.test(prefixState.stdout)) {
+			report.guest.prefix = { skipped: true, reason: "system.reg and kernel32.dll are present" };
 			report.timings.prefixMs = 0;
 			console.log("  wineboot skipped: the persistent prefix is initialized");
 		} else {
+			if (/^PREFIX_BROKEN$/m.test(prefixState.stdout)) {
+				console.log("  persisted prefix is incomplete; removing it before wineboot");
+				await guest("reset broken prefix", "sh", ["-c", `rm -rf ${PREFIX}`], { user: "user" });
+			}
 			wineboot = await guest("wineboot -u", "wineboot", ["-u"], {
 				user: "user",
 				env: wineEnv(),
@@ -530,11 +536,32 @@ test("runs the byte-checked D3D9 frame over virgl in the browser guest", async (
 				.join("\n"),
 		};
 
-		const run = await guest(`wine ${SAMPLE}`, "wine", [`/home/user/${SAMPLE}`], {
+		let run = await guest(`wine ${SAMPLE}`, "wine", [`/home/user/${SAMPLE}`], {
 			user: "user",
 			env: wineEnv(),
 			timeoutMs: 900_000,
 		});
+		if (run.exitCode === 32 && /could not load kernel32\.dll/.test(run.stderr)) {
+			console.log("  wine could not load kernel32; rebuilding the prefix and retrying once");
+			await guest("reset prefix for retry", "sh", ["-c", `rm -rf ${PREFIX}`], { user: "user" });
+			const repairStart = Date.now();
+			await guest("wineboot retry", "wineboot", ["-u"], { user: "user", env: wineEnv(), timeoutMs: 600_000 });
+			report.timings.prefixRepairMs = Date.now() - repairStart;
+			// The renderer evidence came from the pre-repair diagnostic, which
+			// failed on the broken prefix: collect it again.
+			const diagnosticRetry = await guest(`wine ${SAMPLE} +d3d retry`, "wine", [`/home/user/${SAMPLE}`], {
+				user: "user",
+				env: wineEnv({ WINEDEBUG: "+d3d" }),
+				timeoutMs: 900_000,
+				extract: 'wined3d_adapter_init_gl_caps GL_RENDERER: "([^"]+)"',
+			});
+			if (diagnosticRetry.extract) report.gl.wined3dRenderer = diagnosticRetry.extract;
+			run = await guest(`wine ${SAMPLE} retry`, "wine", [`/home/user/${SAMPLE}`], {
+				user: "user",
+				env: wineEnv(),
+				timeoutMs: 900_000,
+			});
+		}
 		const parsed = parseSample(run);
 		report.sample.run = { ms: run.ms, ...parsed, stdout: run.stdout, stderr: run.stderr };
 		console.log(
