@@ -37,10 +37,15 @@ linear-to-sRGB encoded).
 
 The gate checks `system.reg` **and** `kernel32.dll`; a truncated prefix is
 removed and rebuilt before the sample. Set `WM_WINEBOOT_TIMEOUT_MS` to extend
-the cold-prefix budget (default 600 s): the shard hardware attempt was stopped
-after 514 s of silent Box64 `wineboot` and recorded as blocked
-(`results/2026-11-28T19-38-20Z-wine32-virgl.json`), even though the same run
-verified `ANGLE (Intel ... UHD 620)` WebGL2. Evidence:
+the cold-prefix budget (default 600 s); the i386 `wineboot` needs ~12 minutes
+under Box64 on the UHD 620. Also put `WM_WINE32_VIRGL_PROFILE` on a large
+filesystem, not `/tmp`: a 2.5 GB Hangover install overflowed shard's tmpfs
+profile, turned the guest disk read-only and aborted dpkg
+(`results/2026-11-28T20-13-11Z-wine32-virgl.json`). With the profile on
+`/home/agent` (153 GiB free), the hardware run passed: `ANGLE (Intel ... UHD
+620)` WebGL2, Wine `virgl (ANGLE (Intel ...))`, inside `191,32,32`, outside
+`0,0,64`, `fnv1a32=7a1f26c5`
+(`results/2026-11-28T20-30-58Z-wine32-virgl.json`). Evidence:
 `results/2026-11-28T19-15-41Z-wine32-virgl.json` (first pass) and
 `results/2026-11-28T19-39-42Z-wine32-virgl.json` (1.3 min warm run).
 
