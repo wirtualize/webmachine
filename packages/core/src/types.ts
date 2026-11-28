@@ -29,7 +29,11 @@ export interface MachineCapabilities {
 	smp: boolean;
 	/** Persistent storage mechanisms the runtime can provide. */
 	persistence: Array<"data-disk">;
-	graphics: Array<"framebuffer" | "virgl">;
+	/**
+	 * Graphics devices this machine has. `framebuffer` is always present;
+	 * `virgl` when `gl` is requested; `virtio-gpu` when `gpu` is requested.
+	 */
+	graphics: Array<"framebuffer" | "virgl" | "virtio-gpu">;
 	network: Array<"wisp" | "direct">;
 	audio: boolean;
 	snapshots: boolean;
@@ -83,6 +87,42 @@ export interface MachineSpec {
 	mounts?: Record<string, unknown>;
 	/** Extra kernel command-line arguments. */
 	cmdline?: string;
+	/**
+	 * Guest OpenGL: the guest's Mesa renders through virglrenderer compiled to
+	 * wasm on one WebGL2 context of this page (browser only; Node logs and
+	 * ignores it). The renderer loads on the guest's first GL use, not at
+	 * boot. The module still needs a distro with Mesa's `virpipe` driver
+	 * (Debian: `mesa-utils libegl-mesa0 libgles2`). Default false.
+	 */
+	gl?: boolean;
+	/**
+	 * A virtio-gpu device: the guest gets `/dev/dri/card0`/`renderD128`
+	 * (driver `virtio_gpu`). With `gl` it has 3D on that renderer; without
+	 * it, KMS with dumb buffers only. Implies a display when `display` is
+	 * not given. Default false.
+	 */
+	gpu?: boolean;
+}
+
+/** Where the guest GL renderer is (`machine.gl`). */
+export interface MachineGlStatus {
+	/** `idle`: not loaded; `loading`; `ready`; `lost` (context dropped); `failed`. */
+	state: "idle" | "loading" | "ready" | "lost" | "failed";
+	/** WebGL2 contexts lost, and new renderers made after a loss. */
+	losses: number;
+	renewals: number;
+	/** True when the renderer was loaded before boot (`gl.eager`). */
+	eager: boolean;
+	/** `performance.now()` when the load started, or null. */
+	startedAt: number | null;
+	/** Module fetch + compile + WebGL2 context + renderer start, in ms. */
+	loadMs: number | null;
+	/** Why it failed, or null. */
+	error: string | null;
+	/** Once ready: the renderer, e.g. `virglrenderer (wasm) on WebGL 2.0 ...`. */
+	what: string | null;
+	/** The page's WebGL2 implementation, once ready. */
+	webgl: string | null;
 }
 
 export interface BootProgress {

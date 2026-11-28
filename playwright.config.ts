@@ -39,7 +39,7 @@ export default defineConfig({
 		{
 			name: "chromium",
 			use: { ...devices["Desktop Chrome"] },
-			testIgnore: /display-webgpu\.spec\.ts/,
+			testIgnore: /(display-webgpu|guest-gl)\.spec\.ts/,
 		},
 		{
 			name: "chromium-webgpu",
@@ -48,6 +48,13 @@ export default defineConfig({
 				...devices["Desktop Chrome"],
 				launchOptions: { args: WEBGPU_ARGS },
 			},
+		},
+		{
+			// Optional, slow guest-GL gate: `pnpm test:gl`. Needs the Debian
+			// image and network through the test Wisp relay.
+			name: "chromium-gl",
+			testMatch: /guest-gl\.spec\.ts/,
+			use: { ...devices["Desktop Chrome"] },
 		},
 	],
 });

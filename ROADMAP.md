@@ -78,7 +78,12 @@ snapshots, headed/hardware WebGPU validation, Firefox/Safari, Wine experiment.
   640×480, `maxChannelDiff` 0, software adapter).
 - [ ] `/dev/fb0` path for 2D and a WebGPU compositor (covered by the above).
 - [ ] 1280×720 presentation and damage tracking; headed GPU compositor test.
-- virgl/WebGL2 path for OpenGL guests; measure versus software.
+- [x] virgl/WebGL2 path for OpenGL guests (`gl: true`, `?gl=1`): real Debian
+  13.7 + Mesa 25.0.7 guest, `eglinfo` renderer `virgl (...)`, GLES 3.0, and a
+  64×64 draw read back non-blank; functional only (readback, not page
+  presentation, no throughput claim). `pnpm test:gl`; see `docs/guest-gl.md`.
+- [ ] Guest-GL performance versus software, virtio-gpu/KMS scanout (`gpu`), and
+  presentation of a GL client's frames.
 - Evaluate Vulkan→WebGPU (wgpu/Naga, vkd3d-proton) with real workloads.
 - Zero-copy frame transport via SharedArrayBuffer; shader/pipeline caches.
 - Benchmarks: frame time, command submission, shader compile, readback.

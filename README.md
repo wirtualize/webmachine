@@ -23,13 +23,22 @@ folder that persists host and guest files.
 pnpm install
 pnpm setup          # optional: fetch the 4 MB Alpine image (gitignored)
 pnpm setup:smp      # optional: fetch the SMP kernel for ?cpus=2
+pnpm setup:debian   # optional: fetch the 78 MB Debian image for ?gl=1
 pnpm dev            # http://localhost:5173
 ```
 
 Without the Alpine image the machine boots Unkernel's base shell (busybox and
 the `kw` tools). With it, you get Alpine, `apk`, and a persistent root overlay.
 URL parameters: `?mem=512`, `?cpus=2`, `?worker=1`, `?jit=0`, `?persist=0`,
-`?distro=none`, `?display=0`, `?sound=0`, `?webgpu=1`.
+`?distro=none`, `?display=0`, `?sound=0`, `?webgpu=1`, `?gl=1`, `?gpu=1`.
+
+`?gl=1` gives the guest Mesa a real OpenGL renderer: virglrenderer compiled to
+wasm on the page's WebGL2, with frames read back to the guest. It needs a
+distro with Mesa packages; the demo prefers the Debian image and installs
+`mesa-utils libegl-mesa0 libgles2` in the guest. This is not a guest desktop
+and nothing from it is presented in the page canvas yet. Verified with
+`eglinfo` (renderer `virgl (...)`, GLES 3.0) and a drawn, non-blank 64×64
+readback; see [docs/guest-gl.md](docs/guest-gl.md).
 
 `?webgpu=1` presents the guest framebuffer with WebGPU (`writeTexture` from the
 guest's native XRGB8888 bytes plus one full-screen draw) when an adapter is
@@ -211,6 +220,7 @@ Read [ARCHITECTURE.md](ARCHITECTURE.md), [ROADMAP.md](ROADMAP.md) and
 pnpm test           # SDK integration: boot, exec, console, frameView (Node)
 pnpm test:browser   # Playwright: Chromium boot, Alpine, persistence, display
 pnpm test:webgpu    # Playwright: WebGPU presenter, readback, fallback (SwiftShader)
+pnpm test:gl        # optional: Debian guest GL on virglrenderer, ~1.3 min
 pnpm test:v64-sdk   # experimental x86-64 backend proof (Alpine, serial exec, VGA)
 pnpm test:v64-demo  # /v64.html browser lab: boot, exec, canvas, Range, keyboard
 pnpm bench          # fresh-page boot and CPU benchmark

@@ -65,8 +65,9 @@ Companion documents: `ARCHITECTURE.md`, `ROADMAP.md` (Phase 3),
    wasm drawing on WebGL2 (GL 2.1 / GLES 3.0; license GPL-2.0-or-later) and a
    Vulkan ICD ("kwvk", API version 1.2 reported, subset implemented) translating
    SPIR-V to WGSL with Naga on WebGPU, frames returned by readback. WebMachine
-   wires neither: `MachineCapabilities.graphics` claims `virgl` but
-   `buildKernelOptions()` never passes `gl`, `gpu` or `vk`. **[code]**
+   wires the GL path now (`gl`/`gpu`; see `docs/guest-gl.md`: Debian + Mesa,
+   `eglinfo` renderer `virgl (...)`, GLES 3.0, a 64×64 frame read back) and
+   still passes no `vk`. **[code]**
 8. **v64’s VMware SVGA → WebGPU path is more than a README claim, but it is not
    a D3D product yet.** The device, levels and GX/virgl/Venus executors exist and
    are documented with explicit deviations; 3D scanout is readback unless its
@@ -552,7 +553,14 @@ struct Header { seq: u32, write: u32, read: u32, width: u32, height: u32,
 
 ## 4. Guest graphics: what is real in 2026
 
-### 4.1 Unkernel virgl → WebGL2 (real, integrated upstream, not wired here)
+### 4.1 Unkernel virgl → WebGL2 (real, integrated upstream; wired opt-in here)
+
+> Status update 2026-11-28: the wiring and the first reproduction exist.
+> `MachineSpec.gl/gpu` forward to Unkernel, `machine.gl` reports the renderer,
+> and `docs/guest-gl.md` records Debian 13.7 + Mesa 25.0.7 with `eglinfo`
+> renderer `virgl (...)`/GLES 3.0 and a 64×64 drawn frame read back
+> (`nonzero=4096`). `pnpm test:gl` is the optional gate. Presentation without
+> readback, `gpu: true`/KMS scanout and performance data remain open.
 
 **[docs]**/**[code]** Unkernel ships virglrenderer **1.3.0** compiled with
 Emscripten to `virgl.wasm` (487 KB) plus `virgl.mjs`, drawing on one
@@ -567,10 +575,10 @@ screenshots, not every frame”.
 
 Measured locally, WebGL2 works in headless Chromium and on this host reports
 ANGLE/SwiftShader with `MAX_TEXTURE_SIZE = 8192`, and
-`texSubImage2D` of a 1080p RGBA buffer costs 1.5–5.0 ms (software). I did **not**
-boot Unkernel’s Debian image with `gl: true` here; the GL-level claims (GL 2.1,
-GLES 3.0, `eglinfo`/`glmark2`) are upstream **[docs]**, and reproducing them is
-part of stage (b).
+`texSubImage2D` of a 1080p RGBA buffer costs 1.5–5.0 ms (software). The GL
+claims (GL 2.1, GLES 3.0, `eglinfo`) are now reproduced in `docs/guest-gl.md`;
+`glmark2` throughput is still not measured (its X11 flavor needs a display and
+the DRM flavor needs the not-yet-exercised `gpu` path).
 
 Limits that matter: WebGL2 has no compute shaders, no GL 4.x, no transform
 feedback in the WebGPU sense, and the wasm renderer translates every GL call.
@@ -685,7 +693,7 @@ robustness2 or push descriptors, because WebGPU has no equivalent. Therefore:
 | Target | Have today | Missing |
 | --- | --- | --- |
 | Linux 2D (framebuffer) | `/dev/fb0` + canvas 2D, 60 fps at 640×480 | WebGPU present, damage tracking, scaling in the compositor, no-copy view |
-| Linux OpenGL 2.1/GLES 3.0 | Unkernel virgl→WebGL2 (upstream) | wiring (`gl`/`gpu`), presentation without readback into the SDK, tests, performance data, GPL notice in the product path |
+| Linux OpenGL 2.1/GLES 3.0 | Unkernel virgl→WebGL2, wired opt-in (`gl`), `machine.gl`, `pnpm test:gl` | presentation without readback, `gpu`/KMS scanout exercised, performance data |
 | Linux OpenGL 3.3–4.3 | v64 virgl43/GX on WebGPU (x86 guest only) | an aarch64 equivalent; WebGL2 caps make GL 4.x impossible in Unkernel; compute/SSBO gaps |
 | Linux Vulkan | Unkernel kwvk (subset), v64 Venus 1.1 | Vulkan 1.3-class features, descriptor arrays, zero-copy WSI, DXVK-class coverage |
 | Windows D3D9 | v64 D9WG via SVGA (claim) | independent reproduction, correctness gate, perf numbers |
@@ -956,8 +964,9 @@ Open questions this report does not answer:
 - Unkernel already ships real guest GPU paths: virglrenderer 1.3.0 → WebGL2
   (GL 2.1 / GLES 3.0, `drawFrame` via `ImageBitmap`, no readback; GPL-2.0+
   module) and kwvk Vulkan (API 1.2 reported, subset implemented; SPIR-V→WGSL
-  via Naga; presentation by readback). WebMachine wires neither, yet reports
-  `graphics: ["framebuffer", "virgl"]`.
+  via Naga; presentation by readback). WebMachine now wires the GL path
+  (`gl`/`gpu`, reproduced in `docs/guest-gl.md`) and still does not wire
+  Vulkan.
 - v64 has real SVGA/virtio-gpu WebGPU devices with frozen capability levels and
   documented deviations, but 3D scanout is one readback per present unless its
   compositor path is used, and its own D3D review (2026-10-29) lists rejected

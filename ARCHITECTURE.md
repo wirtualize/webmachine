@@ -79,6 +79,15 @@ as the stable contract.
    guest's native XRGB8888 bytes through `frameView()` and presents with one
    WebGPU full-screen draw; a 2D canvas remains the fallback. See
    `docs/webgpu-display.md`.
+7. With `gl: true` (`?gl=1` in the demo), the SDK forwards guest GL to
+   Unkernel. The guest's Mesa `virpipe` driver talks over vsock to
+   virglrenderer compiled to wasm on one page WebGL2 context; frames return to
+   the guest by readback. The renderer is lazy (first guest GL use) and
+   `machine.gl` reports its state. This is not display presentation: nothing
+   from it appears in the page canvas. Verified in Debian 13.7 with Mesa
+   25.0.7 (`eglinfo` renderer `virgl (...)`, GLES 3.0) and a real 64×64 draw
+   read back; see `docs/guest-gl.md`. `gpu: true` also exposes virtio-gpu but
+   that device was not exercised.
 
 Measured on the development host (Chromium 159, 256 MiB): SDK boot
 ~125–140 ms; page load to running ~0.4–0.7 s; Alpine prompt immediately after.
@@ -96,7 +105,8 @@ Measured on the development host (Chromium 159, 256 MiB): SDK boot
 | WebGPU presentation | `frameView()` + `writeTexture` + full-screen draw, 2D fallback | implemented, opt-in (`?webgpu=1`) |
 | Input | evdev keyboard/mouse/tablet, forwarded from the canvas | implemented |
 | Audio | ALSA + `/dev/dsp`, Web Audio sink, AudioWorklet | implemented |
-| GPU | virgl over WebGL2, Vulkan→WGSL path | upstream only; not integrated |
+| GPU | guest GL: `virglrenderer` wasm on page WebGL2, vtest over vsock; opt-in `gl` | implemented, opt-in, functional only |
+| virtio-gpu | `/dev/dri`, KMS/3D on the GL renderer; opt-in `gpu` | forwarded, not exercised |
 
 Devices are not abstracted behind a speculative interface yet. The SDK
 contract exists because applications need it; a device ABI will be designed
@@ -181,9 +191,12 @@ when a second backend or a Rust/WASM device implementation requires it.
   `writeTexture` plus one full-screen draw. Measured 0.63–1.25 ms/frame across
   six 600-frame runs (median 0.81) with byte-exact output, against 1.19 ms for
   the allocating 2D path and 0.82 ms for the buffer-reusing 2D path at 640×480
-  on SwiftShader; the 2D canvas stays as the fallback. Next: guest OpenGL via
-  virgl/WebGL2 and only later Vulkan→WGSL. See `docs/research/webgpu.md` and
-  `docs/webgpu-display.md`.
+  on SwiftShader; the 2D canvas stays as the fallback. Guest OpenGL is now
+  wired through Unkernel's virglrenderer wasm path (`gl: true`, opt-in; Debian
+  + Mesa verified, functional only, readback not presentation). Next:
+  virtio-gpu/KMS scanout, a VA-API/Vulkan path and measured guest-GL
+  throughput. See `docs/research/webgpu.md`, `docs/webgpu-display.md` and
+  `docs/guest-gl.md`.
 - **Images**: a `.wmi` container with a manifest, kernel, initramfs, disk
   layers, device config and checksums.
 
@@ -194,5 +207,8 @@ when a second backend or a Rust/WASM device implementation requires it.
 - ADR-0003: SDK-owned persistent data disks and identity-checked snapshots.
 - ADR-0003: persistent-disk snapshots keep the CowDisk in the SDK; restore
   requires a matching store identity and write generation.
+- ADR-0004: guest OpenGL is opt-in (`gl`, `?gl=1`) through Unkernel's
+  GPL-2.0-or-later virglrenderer module; renderer status in `machine.gl`,
+  readback only, separate optional gate.
 - More ADRs go in `docs/decisions/` when a choice is consequential and
   evidence-backed.
