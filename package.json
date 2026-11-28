@@ -36,6 +36,7 @@
     "test:fex": "node experiments/fex/run.mjs",
     "test:wine32": "node experiments/wine32/run.mjs",
     "probe:wine32-fex-swap": "node experiments/wine32/probe-fex-swap.mjs",
+    "test:d3d9": "node experiments/d3d9/run.mjs",
     "clean": "rm -rf packages/*/dist apps/*/dist"
   },
   "devDependencies": {
