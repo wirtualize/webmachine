@@ -1,0 +1,130 @@
+{
+	"schema": 1,
+	"kind": "wine32-d3d9-virgl-hardware",
+	"gate": "blocked",
+	"timestamp": "2026-11-28T19:38:20.879Z",
+	"stoppedAt": "2026-11-28T19:56:22.357921+00:00",
+	"blocker": "wineboot exceeded 514 s under Box64 on the 8 GiB profile",
+	"stopReason": "Operator stopped the test under the user instruction to continue only if close to finishing. The 15-minute cutoff had NOT been reached; active CPU and profile growth did not establish imminent completion.",
+	"config": {
+		"url": "/?distro=debian&gl=1&persist=1&disk=8&mem=2048&display=0",
+		"architecture": "i386 (32-bit)",
+		"loader": "Hangover 11.16 WoW64; HODLL=wowbox64.dll",
+		"profile": "/home/agent/.t3/scratch/2026-11-28-act-as-the-test-sub-29bf22a7/wine32-hardware-profile",
+		"coldProfile": true
+	},
+	"host": {
+		"hostname": "shard",
+		"environmentId": "a3199353-dd7e-435d-9480-42ecd08d5a31",
+		"projectId": "98f9df31-cc20-466c-93ad-12c9dcaab959",
+		"crossOriginIsolated": true,
+		"webgl2": {
+			"version": "WebGL 2.0 (OpenGL ES 3.0 Chromium)",
+			"renderer": "WebKit WebGL",
+			"unmaskedRenderer": "ANGLE (Intel, Vulkan 1.4.335 (Intel(R) UHD Graphics 620 (WHL GT2) (0x00003EA0)), Intel open-source Mesa driver)"
+		},
+		"gpuVerification": {
+			"lspci": "00:02.0 VGA compatible controller: Intel Corporation WhiskeyLake-U GT2 [UHD Graphics 620] (rev 02)",
+			"renderDeviceReadCheck": "sg render -c 'test -r /dev/dri/renderD128 && echo DRM_OK' </dev/null",
+			"renderDeviceReadResult": "DRM_OK",
+			"vulkaninfo": {
+				"deviceName": "Intel(R) UHD Graphics 620 (WHL GT2)",
+				"deviceType": "PHYSICAL_DEVICE_TYPE_INTEGRATED_GPU",
+				"vendorID": "0x8086",
+				"deviceID": "0x3ea0",
+				"apiVersion": "1.4.335",
+				"driverName": "Intel open-source Mesa driver",
+				"driverInfo": "Mesa 26.0.8-1ubuntu0.3"
+			}
+		}
+	},
+	"environment": {
+		"WM_WEBGPU_ARGS": "--enable-unsafe-webgpu,--enable-features=Vulkan,--use-angle=vulkan",
+		"VK_ICD_FILENAMES": "/tmp/opencode/mesa-vk/root/usr/share/vulkan/icd.d/intel_icd.json",
+		"LD_LIBRARY_PATH_prepend": "/tmp/opencode/mesa-vk/root/usr/lib/x86_64-linux-gnu"
+	},
+	"command": "sg render -c '<environment above>; export WM_WINE32_VIRGL_PROFILE=<config.profile>; cd /home/agent/.t3/projects/webmachine && agent-run pnpm exec playwright test --config experiments/wine32-virgl/playwright.config.ts --project chromium-wine32-virgl' </dev/null",
+	"timings": {
+		"bootMs": 1192,
+		"installMs": 97299,
+		"totalMs": 1081504,
+		"aptUpdateMs": 32446,
+		"hangoverDownloadMs": 25021,
+		"hangoverInstallCommandMs": 410302,
+		"wineVersionMs": 59,
+		"winebootNoOutputMsAtStop": 514932,
+		"winebootElapsedBasis": "Elapsed since the last completed command log line; wineboot starts immediately after wine --version. wineboot did not complete, so no completed prefix duration is available."
+	},
+	"lastProgress": {
+		"line": "  wine --version: exit=0 59 ms",
+		"logMtimeUtc": "2026-11-28T19:47:47.426196+00:00",
+		"inspectionAt": "2026-11-28T19:55:56Z",
+		"winebootNoOutputSecondsAtInspection": 489.1,
+		"workerPid": 190416,
+		"runnerPid": 190281,
+		"chromiumPids": [
+			190428,
+			190495
+		],
+		"processesActiveAtInspection": true,
+		"profileSizeAtInspection": "2.8 GiB",
+		"testAndDescendantsTerminated": true
+	},
+	"guestWine": "wine-11.16 (Hangover)",
+	"hangover": {
+		"reused": false,
+		"download": "293099520\nb5493f5903ab3c05f78bf4c03b06ac0005eb26f732437748c1592fefa45e861a  hangover.tar",
+		"sha256Ok": true,
+		"bytesOk": true,
+		"packages": "dependency problems - leaving unconfigured\nSetting up hangover-wowbox64 (11.16) ...\nProcessing triggers for libc-bin (2.41-12+deb13u4) ...\nErrors were encountered while processing:\n hangover-wine\nhangover-libwow64fex 11.16\nhangover-wine 11.16~trixie\nhangover-wowbox64 11.16"
+	},
+	"packageWarning": "The install command exited 0 because its final dpkg-query succeeded; its captured output reports dependency problems and leaves hangover-wine unconfigured. The missing dependency was not captured and was not diagnosed or changed.",
+	"completedCommands": [
+		{
+			"label": "apt-get update",
+			"ms": 32446,
+			"exitCode": 0
+		},
+		{
+			"label": "apt-get install xvfb mesa",
+			"ms": 97299,
+			"exitCode": 0
+		},
+		{
+			"label": "existing Hangover",
+			"ms": 106,
+			"exitCode": 0
+		},
+		{
+			"label": "download Hangover",
+			"ms": 25021,
+			"exitCode": 0
+		},
+		{
+			"label": "install Hangover",
+			"ms": 410302,
+			"exitCode": 0
+		},
+		{
+			"label": "wine --version",
+			"ms": 59,
+			"exitCode": 0
+		}
+	],
+	"sample": {
+		"executed": false,
+		"wined3dRenderer": null,
+		"present": null,
+		"inside": null,
+		"outside": null,
+		"fnv1a32": null
+	},
+	"rawHarnessGateOnTermination": "failed",
+	"rawHarnessErrorOnTermination": "page.evaluate: Target page, context or browser has been closed",
+	"provenance": {
+		"baseCommit": "cfe82cc67d5a8904f4c2279a397149af6226ad91",
+		"temporaryHarnessChanges": "Forward launchOptions, honour WM_WEBGPU_ARGS in the i386 project, and record unmaskedRenderer. Equivalent fixes are already on origin/main (7f0ee03 and f5c6992); no duplicate source changes are committed.",
+		"arm64PassedEvidenceCommit": "2298492d66bd7589e5a3e66b207fe0b1f31a25bd",
+		"log": "/tmp/webmachine-wine32-hardware-20261128.log"
+	}
+}

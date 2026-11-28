@@ -12,6 +12,7 @@ the tests cover.
 ## Verified functionality
 
 Hardware WebGL2 on shard: native ARM64 D3D9 passed on Intel UHD 620 / ANGLE Vulkan, pixels 191,32,32 and 0,0,64, FNV-1a 7a1f26c5; evidence: `experiments/d3d9-virgl/results/2026-11-28T19-30-07Z-d3d9-virgl.json`.
+i386 hardware attempt on shard: blocked after 514 s without wineboot output (operator stop); Intel UHD 620 WebGL2 verified, D3D9 pixels unmeasured; evidence: `experiments/wine32-virgl/results/2026-11-28T19-38-20Z-wine32-virgl.json`.
 
 | Capability | Evidence |
 | --- | --- |
