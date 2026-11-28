@@ -50,6 +50,7 @@ the tests cover.
 | Wine packages and the x64 prefix survive a guest reboot | same report: data-disk overlay, `dpkg-query` after reboot, `X64-42` in 39.0 s |
 | FEX/Hangover ARM64EC x86-64 Wine startup vs Box64 | **passed**: 8 GiB disk, Hangover 11.16/FEX `X64-42` 5/5 median **66 ms** vs Box64 42.3 s (~641× faster); `experiments/fex/results/2026-11-28T15-00-06Z-fex-hangover.json` |
 | 32-bit i386 PE under Hangover (WoW64) | **passed via Box64**: `X86-32` 5/5 median **634 ms** (16.7× native), 8 GiB disk, stock prefix loads `wowbox64.dll`; FEX selection blocked (hardcoded loader; forced DLL crashes `c0000005`); `experiments/wine32/results/2026-11-28T15-23-43Z-wine32.json` |
+| Direct3D 9 device + byte-checked frame under Hangover/wined3d | **passed 3/3 on Mesa llvmpipe, not virgl**: HAL device, `Present` S_OK, inside `RGB(191,32,32)`, outside `RGB(0,0,64)` (clear), `fnv1a32=7a1f26c5` every run; `experiments/d3d9/results/2026-11-28T15-48-41Z-d3d9.json`, `docs/d3d9.md` |
 
 ### Measurements
 
@@ -214,6 +215,35 @@ this release's 32-bit FEX path is unusable; do not claim it. No GUI, D3D,
 audio, installer or real application was exercised. Evidence:
 `experiments/wine32/results/2026-11-28T15-23-43Z-wine32.json`,
 `...15-25-33Z-fex-swap.json`, `experiments/wine32/README.md`.
+
+### D3D9 under wined3d (passed 2026-11-28, llvmpipe — not virgl)
+
+`pnpm test:d3d9 --fresh --disk 8` adds a 60 KiB x86-64 PE (`PE machine
+0x8664`, sha256 `151e9129…ae3ab8`) to the Hangover 11.16 gate. It creates an
+`IDirect3D9` object and a `D3DDEVTYPE_HAL` device on a 64×64 window, clears to
+`RGB(0,0,64)`, draws one fixed-function triangle, calls `Present`, then reads
+the backbuffer with `GetRenderTargetData` + `LockRect`.
+
+Measured: `wine-11.16 (Hangover)`; the four debs installed in 381.6 s and
+`wineboot -u` took 94.5 s (2.5 GiB prefix, 5.2 GiB of 8 GiB used). Xvfb + Mesa
+installed in 45.1 s. Under Xvfb `:99`, `glxinfo -B` reports
+`llvmpipe (LLVM 19.1.7, 128 bits)` and OpenGL
+`4.5 (Compatibility Profile) Mesa 25.0.7-2+deb13u1`, `Accelerated: no`.
+wined3d created the device, `Present` returned `S_OK`, and three runs
+(5198 / 5342 / 5435 ms, median **5342 ms**) each read back inside
+`RGB(191,32,32)` and outside `RGB(0,0,64)` — the exact clear colour — with
+4096/4096 non-zero pixels, pitch 256 and identical `fnv1a32=7a1f26c5`.
+`WINEDEBUG=+d3d9,+d3d` shows the wined3d GL context create/delete; the adapter
+identifier is wined3d's `NVIDIA GeForce GTX 470`.
+
+**This is llvmpipe, not virgl.** The Node harness has no browser WebGL2, so
+Unkernel's virglrenderer host is absent; an explicit
+`GALLIUM_DRIVER=virpipe glxinfo -B` aborts with `lost connection to rendering
+server on 8 read -1 22`. D3D9 over virgl/WebGL2, hardware acceleration,
+D3D11/DXVK, multiple frames, shaders/textures and real applications remain
+unmeasured. Evidence: `experiments/d3d9/results/2026-11-28T15-48-41Z-d3d9.json`,
+`docs/d3d9.md`, `experiments/d3d9/README.md`.
+
 
 ### Experimental x86-64 spike and SDK MVP (verified; not in `packages/core`)
 
@@ -395,8 +425,9 @@ guest kernel, not VGA text readback without OCR.
 - Next implementation (in priority order):
   1. `.wmi` signatures (browser-side container loading is implemented).
   2. Hangover/ARM64EC/FEX is adopted (ADR-0005); x86-64 and i386 console PEs
-     both run. Next is a byte-checked wined3d D3D9 sample through guest
-     virgl/WebGL2, then a real 32-bit installer/application under
+     both run. A byte-checked **wined3d D3D9** device/frame now passes on Mesa
+     **llvmpipe** (3/3, `docs/d3d9.md`). Next: the same sample through the
+     browser page's virgl/WebGL2 host, then a real Windows application under
      `wowbox64.dll`. D3D11/DXVK only after a Vulkan 1.3 capability check.
   3. First-run cost: a prebuilt Hangover/Wine image or persistent 8 GiB disk
      so prefix/install time is not paid each session.
@@ -427,8 +458,8 @@ guest kernel, not VGA text readback without OCR.
   evidence are in `experiments/wine32/`.
 - `feat/fex-wine`: merged into `main`; worktree removed. Hangover/ARM64EC
   harness and the 8 GiB measured result are in `experiments/fex/`; ADR-0005.
-- `feat/wine32`: active worktree; 32-bit Hangover gate in
-  `experiments/wine32/` with i386 fixture, Box64 timing and the FEX blocker.
+- `feat/d3d9`: active worktree; wined3d D3D9 device + byte-checked frame on
+  llvmpipe in `experiments/d3d9/`; `docs/d3d9.md`.
 
 ## Blockers
 
@@ -449,6 +480,7 @@ pnpm setup:debian                       # optional Debian image (GL/Wine gates)
 pnpm test:browser
 pnpm test:wine                          # ~10 min first run; needs network
 pnpm test:wine32 --fresh --disk 8       # 32-bit Hangover gate (~10 min)
+pnpm test:d3d9 --fresh --disk 8         # D3D9/wined3d on llvmpipe (~10 min)
 pnpm bench
 ```
 

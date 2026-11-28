@@ -38,7 +38,9 @@ distro with Mesa packages; the demo prefers the Debian image and installs
 `mesa-utils libegl-mesa0 libgles2` in the guest. This is not a guest desktop
 and nothing from it is presented in the page canvas yet. Verified with
 `eglinfo` (renderer `virgl (...)`, GLES 3.0) and a drawn, non-blank 64×64
-readback; see [docs/guest-gl.md](docs/guest-gl.md).
+readback; see [docs/guest-gl.md](docs/guest-gl.md). Separately, a real
+Direct3D 9 device and frame now pass under Hangover 11.16's wined3d on Mesa
+llvmpipe (not virgl), byte-checked; see [docs/d3d9.md](docs/d3d9.md).
 
 `?webgpu=1` presents the guest framebuffer with WebGPU (`writeTexture` from the
 guest's native XRGB8888 bytes plus one full-screen draw) when an adapter is
