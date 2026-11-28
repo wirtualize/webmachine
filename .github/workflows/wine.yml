@@ -1,0 +1,46 @@
+name: wine
+
+# The Hangover/ARM64EC gate installs ~2.4 GiB inside a Debian guest, creates a
+# Wine prefix and runs five samples. It is too slow for push CI; run it weekly
+# or manually and keep the small JSON evidence.
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: "0 5 * * 1"
+
+concurrency:
+  group: wine-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  hangover:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v7
+      - uses: pnpm/action-setup@v6
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: pnpm
+      - name: Install
+        run: pnpm install --frozen-lockfile
+      - name: Build
+        run: pnpm build
+      - name: Fetch Debian image
+        run: pnpm setup:debian
+      - name: Cache Hangover tarball and guest disk
+        uses: actions/cache@v5
+        with:
+          path: |
+            experiments/fex/.cache
+          key: fex-hangover-11.16-${{ runner.os }}
+      - name: Hangover ARM64EC/FEX gate
+        run: pnpm test:fex --fresh --disk 8
+      - name: Upload evidence
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: wine-fex-evidence
+          path: experiments/fex/results/
+          retention-days: 14
