@@ -213,7 +213,13 @@ test("runs the i386 D3D9 frame over virgl under Hangover WoW64", async ({}, test
 			gl: (window as any).__webmachine.machine.gl,
 			webgl2: (() => {
 				const gl = document.createElement("canvas").getContext("webgl2");
-				return gl ? { version: gl.getParameter(gl.VERSION), renderer: gl.getParameter(gl.RENDERER) } : null;
+				if (!gl) return null;
+				const debug = gl.getExtension("WEBGL_debug_renderer_info");
+				return {
+					version: gl.getParameter(gl.VERSION),
+					renderer: gl.getParameter(gl.RENDERER),
+					unmaskedRenderer: debug ? gl.getParameter(debug.UNMASKED_RENDERER_WEBGL) : null,
+				};
 			})(),
 		}));
 		report.guest.host = host;
