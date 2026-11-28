@@ -1,0 +1,383 @@
+{
+	"schema": 1,
+	"kind": "wine32-d3d9-virgl-hardware",
+	"gate": "passed",
+	"timestamp": "2026-11-28T20:30:58.011Z",
+	"config": {
+		"url": "/?distro=debian&gl=1&persist=1&disk=8&mem=2048&display=0",
+		"display": ":99",
+		"prefix": "/home/user/.wine-hangover",
+		"loader": "HODLL=wowbox64.dll (i386)",
+		"renderer": "GALLIUM_DRIVER=virpipe + MSAA/sRGB extension hides",
+		"architecture": "i386 (32-bit)",
+		"profile": "/home/agent/wm-profiles/wine32-hw-retry3",
+		"coldProfile": true,
+		"winebootTimeoutMs": 1800000,
+		"outerTimeoutMs": 3600000
+	},
+	"fixture": {
+		"name": "d3d9-32.exe",
+		"machine": "0x014c",
+		"bytes": 71680,
+		"sha256": "7a663391300dac098dde806cd6dd0d98d9a1ebe3201cd487ac7087ffbc7fdd21",
+		"installed": "7a663391300dac098dde806cd6dd0d98d9a1ebe3201cd487ac7087ffbc7fdd21  /home/user/d3d9-32.exe"
+	},
+	"hangover": {
+		"reused": false,
+		"download": "293099520\nb5493f5903ab3c05f78bf4c03b06ac0005eb26f732437748c1592fefa45e861a  hangover.tar",
+		"sha256Ok": true,
+		"bytesOk": true,
+		"packages": "dependency problems - leaving unconfigured\nSetting up hangover-wowbox64 (11.16) ...\nProcessing triggers for libc-bin (2.41-12+deb13u4) ...\nErrors were encountered while processing:\n hangover-wine\nhangover-libwow64fex 11.16\nhangover-wine 11.16~trixie\nhangover-wowbox64 11.16"
+	},
+	"guest": {
+		"host": {
+			"crossOriginIsolated": true,
+			"graphics": [
+				"framebuffer",
+				"virgl"
+			],
+			"gl": {
+				"state": "idle",
+				"losses": 0,
+				"renewals": 0,
+				"eager": false,
+				"startedAt": null,
+				"loadMs": null,
+				"error": null,
+				"what": null,
+				"webgl": null
+			},
+			"webgl2": {
+				"version": "WebGL 2.0 (OpenGL ES 3.0 Chromium)",
+				"renderer": "WebKit WebGL",
+				"unmaskedRenderer": "ANGLE (Intel, Vulkan 1.4.335 (Intel(R) UHD Graphics 620 (WHL GT2) (0x00003EA0)), Intel open-source Mesa driver)"
+			}
+		},
+		"wine": "wine-11.16 (Hangover)",
+		"prefix": {
+			"exitCode": 0,
+			"ms": 704867,
+			"stderr": "wine: created the configuration directory '/home/user/.wine-hangover'\n[BOX64] WowBox64 arm64 v0.4.4 (Hangover 11.16) with Dynarec built on Aug 30 2026 19:41:23\n[BOX64] Dynarec for ARM64, with extension: ASIMD AES CRC32 PMULL ATOMICS SHA1 SHA2 FRINT\n[BOX64] WowBox64 arm64 v0.4.4 (Hangover 11.16) with Dynarec built on Aug 30 2026 19:41:23\n[BOX64] Dynarec for ARM64, with extension: ASIMD AES CRC32 PMULL ATOMICS SHA1 SHA2 FRINT\n[BOX64] WowBox64 arm64 v0.4.4 (Hangover 11.16) with Dynarec built on Aug 30 2026 19:41:23\n[BOX64] Dynarec for ARM64, with extension: ASIMD AES CRC32 PMULL ATOMICS SHA1 SHA2 FRINT\n[BOX64] WowBox64 arm64 v0.4.4 (Hangover 11.16) with Dynarec built on Aug 30 2026 19:41:23\n[BOX64] Dynarec for ARM64, with extension: ASIMD AES CRC32 PMULL ATOMICS SHA1 SHA2 FRINT\n"
+		},
+		"wined3dRenderer": "virgl (ANGLE (Intel, Vulkan 1.4.335 (Intel(R) UHD Graphics ...)",
+		"hostGl": {
+			"state": "ready",
+			"losses": 0,
+			"renewals": 0,
+			"eager": false,
+			"startedAt": 598299.125,
+			"loadMs": 222.2249999642372,
+			"error": null,
+			"what": "virglrenderer (wasm) on WebGL 2.0 (OpenGL ES 3.0 Chromium)",
+			"webgl": "ANGLE (Intel, Vulkan 1.4.335 (Intel(R) UHD Graphics 620 (WHL GT2) (0x00003EA0)), Intel open-source Mesa driver)"
+		}
+	},
+	"timings": {
+		"bootMs": 1194,
+		"installMs": 99358,
+		"prefixMs": 704867,
+		"displayMs": 1112,
+		"totalMs": 1328260,
+		"outerElapsedMs": 1368076,
+		"basis": "Harness stage durations; outer elapsed measured with Python time.monotonic_ns, including Playwright startup and cleanup.",
+		"aptUpdateMs": 30555,
+		"mesaXvfbInstallMs": 99357,
+		"hangoverDownloadMs": 25832,
+		"hangoverInstallMs": 435818,
+		"winebootMs": 704845,
+		"sampleDiagnosticMs": 16899,
+		"sampleMs": 11763
+	},
+	"sample": {
+		"exitCode": 0,
+		"device": "HAL",
+		"adapter": "Intel(R) 945G",
+		"present": "00000000",
+		"inside": [
+			191,
+			32,
+			32
+		],
+		"outside": [
+			0,
+			0,
+			64
+		],
+		"nonzero": {
+			"lit": 4096,
+			"total": 4096,
+			"pitch": 256,
+			"hash": "7a1f26c5"
+		},
+		"okToken": true,
+		"box64": "WowBox64 arm64 v0.4.4 (Hangover 11.16) with Dynarec built on Aug 30 2026 19:41:23",
+		"ok": true,
+		"stdout": "device=HAL swvp window=hidden\r\nadapter=Intel(R) 945G\r\nvendor=0x8086 device=0x2772 driver=9.14.10.1504\r\npresent hr=0x00000000\r\nreadback=sysmem-blit\r\ninside=191,32,32 outside=0,0,64\r\nnonzero=4096/4096 pitch=256 fnv1a32=7a1f26c5\r\nD3D9-OK\r\n",
+		"stderr": "[BOX64] WowBox64 arm64 v0.4.4 (Hangover 11.16) with Dynarec built on Aug 30 2026 19:41:23\n[BOX64] Dynarec for ARM64, with extension: ASIMD AES CRC32 PMULL ATOMICS SHA1 SHA2 FRINT\n"
+	},
+	"commands": [
+		{
+			"label": "apt-get update",
+			"ms": 30555,
+			"stdout": "",
+			"stderr": "",
+			"exitCode": 0
+		},
+		{
+			"label": "apt-get install xvfb mesa",
+			"ms": 99357,
+			"stdout": "...[8993 chars omitted]\nver0:arm64 (1.23.1-3) ...\nSelecting previously unselected package libxml2:arm64.\nPreparing to unpack .../07-libxml2_2.12.7+dfsg+really2.9.14-2.1+deb13u3_arm64.deb ...\nUnpacking libxml2:arm64 (2.12.7+dfsg+really2.9.14-2.1+deb13u3) ...\nSelecting previously unselected package libz3-4:arm64.\nPreparing to unpack .../08-libz3-4_4.13.3-1_arm64.deb ...\nUnpacking libz3-4:arm64 (4.13.3-1) ...\nSelecting previously unselected package libllvm19:arm64.\nPreparing to unpack .../09-libllvm19_1%3a19.1.7-3+b1_arm64.deb ...\nUnpacking libllvm19:arm64 (1:19.1.7-3+b1) ...\nSelecting previously unselected package libsensors-config.\nPreparing to unpack .../10-libsensors-config_1%3a3.6.2-2_all.deb ...\nUnpacking libsensors-config (1:3.6.2-2) ...\nSelecting previously unselected package libsensors5:arm64.\nPreparing to unpack .../11-libsensors5_1%3a3.6.2-2_arm64.deb ...\nUnpacking libsensors5:arm64 (1:3.6.2-2) ...\nSelecting previously unselected package libx11-data.\nPreparing to unpack .../12-libx11-data_2%3a1.8.12-1_all.deb ...\nUnpacking libx11-data (2:1.8.12-1) ...\nSelecting previously unselected package libx11-6:arm64.\nPreparing to unpack .../13-libx11-6_2%3a1.8.12-1_arm64.deb ...\nUnpacking libx11-6:arm64 (2:1.8.12-1) ...\nSelecting previously unselected package libx11-xcb1:arm64.\nPreparing to unpack .../14-libx11-xcb1_2%3a1.8.12-1_arm64.deb ...\nUnpacking libx11-xcb1:arm64 (2:1.8.12-1) ...\nSelecting previously unselected package libxcb-dri3-0:arm64.\nPreparing to unpack .../15-libxcb-dri3-0_1.17.0-2+b1_arm64.deb ...\nUnpacking libxcb-dri3-0:arm64 (1.17.0-2+b1) ...\nSelecting previously unselected package libxcb-present0:arm64.\nPreparing to unpack .../16-libxcb-present0_1.17.0-2+b1_arm64.deb ...\nUnpacking libxcb-present0:arm64 (1.17.0-2+b1) ...\nSelecting previously unselected package libxcb-randr0:arm64.\nPreparing to unpack .../17-libxcb-randr0_1.17.0-2+b1_arm64.deb ...\nUnpacking libxcb-randr0:arm64 (1.17.0-2+b1) ...\nSelecting previously unselected package libxcb-sync1:arm64.\nPreparing to unpack .../18-libxcb-sync1_1.17.0-2+b1_arm64.deb ...\nUnpacking libxcb-sync1:arm64 (1.17.0-2+b1) ...\nSelecting previously unselected package libxcb-xfixes0:arm64.\nPreparing to unpack .../19-libxcb-xfixes0_1.17.0-2+b1_arm64.deb ...\nUnpacking libxcb-xfixes0:arm64 (1.17.0-2+b1) ...\nSelecting previously unselected package libxshmfence1:arm64.\nPreparing to unpack .../20-libxshmfence1_1.3.3-1_arm64.deb ...\nUnpacking libxshmfence1:arm64 (1.3.3-1) ...\nSelecting previously unselected package mesa-libgallium:arm64.\nPreparing to unpack .../21-mesa-libgallium_25.0.7-2+deb13u1_arm64.deb ...\nUnpacking mesa-libgallium:arm64 (25.0.7-2+deb13u1) ...\nSelecting previously unselected package libgbm1:arm64.\nPreparing to unpack .../22-libgbm1_25.0.7-2+deb13u1_arm64.deb ...\nUnpacking libgbm1:arm64 (25.0.7-2+deb13u1) ...\nSelecting previously unselected package libegl-mesa0:arm64.\nPreparing to unpack .../23-libegl-mesa0_25.0.7-2+deb13u1_arm64.deb ...\nUnpacking libegl-mesa0:arm64 (25.0.7-2+deb13u1) ...\nSelecting previously unselected package libfontenc1:arm64.\nPreparing to unpack .../24-libfontenc1_1%3a1.1.8-1+b2_arm64.deb ...\nUnpacking libfontenc1:arm64 (1:1.1.8-1+b2) ...\nSelecting previously unselected package libglvnd0:arm64.\nPreparing to unpack .../25-libglvnd0_1.7.0-1+b2_arm64.deb ...\nUnpacking libglvnd0:arm64 (1.7.0-1+b2) ...\nSelecting previously unselected package libxcb-glx0:arm64.\nPreparing to unpack .../26-libxcb-glx0_1.17.0-2+b1_arm64.deb ...\nUnpacking libxcb-glx0:arm64 (1.17.0-2+b1) ...\nSelecting previously unselected package libxext6:arm64.\nPreparing to unpack .../27-libxext6_2%3a1.3.4-1+b3_arm64.deb ...\nUnpacking libxext6:arm64 (2:1.3.4-1+b3) ...\nSelecting previously unselected package libxxf86vm1:arm64.\nPreparing to unpack .../28-libxxf86vm1_1%3a1.1.4-1+b4_arm64.deb ...\nUnpacking libxxf86vm1:arm64 (1:1.1.4-1+b4) ...\nSelecting previously unselected package libvulkan1:arm64.\nPreparing to unpack .../29-libvulkan1_1.4.309.0-1_arm64.deb ...\nUnpacking libvulkan1:arm64 (1.4.309.0-1) ...\nSelecting previously unselected package libgl1-mesa-dri:arm64.\nPreparing to unpack .../30-libgl1-mesa-dri_25.0.7-2+deb13u1_arm64.deb ...\nUnpacking libgl1-mesa-dri:arm64 (25.0.7-2+deb13u1) ...\nSelecting previously unselected package libglx-mesa0:arm64.\nPreparing to unpack .../31-libglx-mesa0_25.0.7-2+deb13u1_arm64.deb ...\nUnpacking libglx-mesa0:arm64 (25.0.7-2+deb13u1) ...\nSelecting previously unselected package libglx0:arm64.\nPreparing to unpack .../32-libglx0_1.7.0-1+b2_arm64.deb ...\nUnpacking libglx0:arm64 (1.7.0-1+b2) ...\nSelecting previously unselected package libgl1:arm64.\nPreparing to unpack .../33-libgl1_1.7.0-1+b2_arm64.deb ...\nUnpacking libgl1:arm64 (1.7.0-1+b2) ...\nSelecting previously unselected package libgles2:arm64.\nPreparing to unpack .../34-libgles2_1.7.0-1+b2_arm64.deb ...\nUnpacking libgles2:arm64 (1.7.0-1+b2) ...\nSelecting previously unselected package x11-common.\nPreparing to unpack .../35-x11-common_1%3a7.7+24+deb13u1_all.deb ...\nUnpacking x11-common (1:7.7+24+deb13u1) ...\nSelecting previously unselected package libice6:arm64.\nPreparing to unpack .../36-libice6_2%3a1.1.1-1_arm64.deb ...\nUnpacking libice6:arm64 (2:1.1.1-1) ...\nSelecting previously unselected package libpixman-1-0:arm64.\nPreparing to unpack .../37-libpixman-1-0_0.44.0-3_arm64.deb ...\nUnpacking libpixman-1-0:arm64 (0.44.0-3) ...\nSelecting previously unselected package libsm6:arm64.\nPreparing to unpack .../38-libsm6_2%3a1.2.6-1_arm64.deb ...\nUnpacking libsm6:arm64 (2:1.2.6-1) ...\nSelecting previously unselected package libunwind8:arm64.\nPreparing to unpack .../39-libunwind8_1.8.1-0.1_arm64.deb ...\nUnpacking libunwind8:arm64 (1.8.1-0.1) ...\nSelecting previously unselected package libwayland-egl1:arm64.\nPreparing to unpack .../40-libwayland-egl1_1.23.1-3_arm64.deb ...\nUnpacking libwayland-egl1:arm64 (1.23.1-3) ...\nSelecting previously unselected package libxt6t64:arm64.\nPreparing to unpack .../41-libxt6t64_1%3a1.2.1-1.2+b2_arm64.deb ...\nUnpacking libxt6t64:arm64 (1:1.2.1-1.2+b2) ...\nSelecting previously unselected package libxmu6:arm64.\nPreparing to unpack .../42-libxmu6_2%3a1.1.3-3+b4_arm64.deb ...\nUnpacking libxmu6:arm64 (2:1.1.3-3+b4) ...\nSelecting previously unselected package libxpm4:arm64.\nPreparing to unpack .../43-libxpm4_1%3a3.5.17-1+deb13u1_arm64.deb ...\nUnpacking libxpm4:arm64 (1:3.5.17-1+deb13u1) ...\nSelecting previously unselected package libxaw7:arm64.\nPreparing to unpack .../44-libxaw7_2%3a1.0.16-1_arm64.deb ...\nUnpacking libxaw7:arm64 (2:1.0.16-1) ...\nSelecting previously unselected package libxcb-xkb1:arm64.\nPreparing to unpack .../45-libxcb-xkb1_1.17.0-2+b1_arm64.deb ...\nUnpacking libxcb-xkb1:arm64 (1.17.0-2+b1) ...\nSelecting previously unselected package libxfont2:arm64.\nPreparing to unpack .../46-libxfont2_1%3a2.0.6-1+deb13u1_arm64.deb ...\nUnpacking libxfont2:arm64 (1:2.0.6-1+deb13u1) ...\nSelecting previously unselected package xkb-data.\nPreparing to unpack .../47-xkb-data_2.42-1_all.deb ...\nUnpacking xkb-data (2.42-1) ...\nSelecting previously unselected package libxkbcommon0:arm64.\nPreparing to unpack .../48-libxkbcommon0_1.7.0-2_arm64.deb ...\nUnpacking libxkbcommon0:arm64 (1.7.0-2) ...\nSelecting previously unselected package libxkbcommon-x11-0:arm64.\nPreparing to unpack .../49-libxkbcommon-x11-0_1.7.0-2_arm64.deb ...\nUnpacking libxkbcommon-x11-0:arm64 (1.7.0-2) ...\nSelecting previously unselected package libxkbfile1:arm64.\nPreparing to unpack .../50-libxkbfile1_1%3a1.1.0-1+b4_arm64.deb ...\nUnpacking libxkbfile1:arm64 (1:1.1.0-1+b4) ...\nSelecting previously unselected package libxmuu1:arm64.\nPreparing to unpack .../51-libxmuu1_2%3a1.1.3-3+b4_arm64.deb ...\nUnpacking libxmuu1:arm64 (2:1.1.3-3+b4) ...\nSelecting previously unselected package libxrender1:arm64.\nPreparing to unpack .../52-libxrender1_1%3a0.9.12-1_arm64.deb ...\nUnpacking libxrender1:arm64 (1:0.9.12-1) ...\nSelecting previously unselected package libxrandr2:arm64.\nPreparing to unpack .../53-libxrandr2_2%3a1.5.4-1+b3_arm64.deb ...\nUnpacking libxrandr2:arm64 (2:1.5.4-1+b3) ...\nSelecting previously unselected package libegl1:arm64.\nPreparing to unpack .../54-libegl1_1.7.0-1+b2_arm64.deb ...\nUnpacking libegl1:arm64 (1.7.0-1+b2) ...\nSelecting previously unselected package mesa-utils-bin:arm64.\nPreparing to unpack .../55-mesa-utils-bin_9.0.0-2+b2_arm64.deb ...\nUnpacking mesa-utils-bin:arm64 (9.0.0-2+b2) ...\nSelecting previously unselected package mesa-utils.\nPreparing to unpack .../56-mesa-utils_9.0.0-2+b2_arm64.deb ...\nUnpacking mesa-utils (9.0.0-2+b2) ...\nSelecting previously unselected package x11-xkb-utils.\nPreparing to unpack .../57-x11-xkb-utils_7.7+9_arm64.deb ...\nUnpacking x11-xkb-utils (7.7+9) ...\nSelecting previously unselected package xauth.\nPreparing to unpack .../58-xauth_1%3a1.1.2-1.1_arm64.deb ...\nUnpacking xauth (1:1.1.2-1.1) ...\nSelecting previously unselected package xserver-common.\nPreparing to unpack .../59-xserver-common_2%3a21.1.16-1.3+deb13u4_all.deb ...\nUnpacking xserver-common (2:21.1.16-1.3+deb13u4) ...\nSelecting previously unselected package xvfb.\nPreparing to unpack .../60-xvfb_2%3a21.1.16-1.3+deb13u4_arm64.deb ...\nUnpacking xvfb (2:21.1.16-1.3+deb13u4) ...\nSetting up libxcb-dri3-0:arm64 (1.17.0-2+b1) ...\nSetting up libpixman-1-0:arm64 (0.44.0-3) ...\nSetting up libwayland-server0:arm64 (1.23.1-3) ...\nSetting up libxcb-xfixes0:arm64 (1.17.0-2+b1) ...\nSetting up libglvnd0:arm64 (1.7.0-1+b2) ...\nSetting up libxcb-glx0:arm64 (1.17.0-2+b1) ...\nSetting up libedit2:arm64 (3.1-20250104-1) ...\nSetting up x11-common (1:7.7+24+deb13u1) ...\nSetting up libsensors-config (1:3.6.2-2) ...\nSetting up xkb-data (2.42-1) ...\nSetting up libunwind8:arm64 (1.8.1-0.1) ...\nSetting up libxcb-xkb1:arm64 (1.17.0-2+b1) ...\nSetting up libxcb-present0:arm64 (1.17.0-2+b1) ...\nSetting up libfontenc1:arm64 (1:1.1.8-1+b2) ...\nSetting up libz3-4:arm64 (4.13.3-1) ...\nSetting up libgles2:arm64 (1.7.0-1+b2) ...\nSetting up libx11-data (2:1.8.12-1) ...\nSetting up libxcb-sync1:arm64 (1.17.0-2+b1) ...\nSetting up libsensors5:arm64 (1:3.6.2-2) ...\nSetting up libvulkan1:arm64 (1.4.309.0-1) ...\nSetting up libxshmfence1:arm64 (1.3.3-1) ...\nSetting up libxcb-randr0:arm64 (1.17.0-2+b1) ...\nSetting up libx11-6:arm64 (2:1.8.12-1) ...\nSetting up libwayland-egl1:arm64 (1.23.1-3) ...\nSetting up libxkbfile1:arm64 (1:1.1.0-1+b4) ...\nSetting up libdrm-common (2.4.124-2) ...\nSetting up libxfont2:arm64 (1:2.0.6-1+deb13u1) ...\nSetting up libxml2:arm64 (2.12.7+dfsg+really2.9.14-2.1+deb13u3) ...\nSetting up libxmuu1:arm64 (2:1.1.3-3+b4) ...\nSetting up libxkbcommon0:arm64 (1.7.0-2) ...\nSetting up libwayland-client0:arm64 (1.23.1-3) ...\nSetting up libllvm19:arm64 (1:19.1.7-3+b1) ...\nSetting up libx11-xcb1:arm64 (2:1.8.12-1) ...\nSetting up libice6:arm64 (2:1.1.1-1) ...\nSetting up libxpm4:arm64 (1:3.5.17-1+deb13u1) ...\nSetting up libxrender1:arm64 (1:0.9.12-1) ...\nSetting up libxext6:arm64 (2:1.3.4-1+b3) ...\nSetting up libxxf86vm1:arm64 (1:1.1.4-1+b4) ...\nSetting up libxkbcommon-x11-0:arm64 (1.7.0-2) ...\nSetting up libxrandr2:arm64 (2:1.5.4-1+b3) ...\nSetting up libdrm2:arm64 (2.4.124-2) ...\nSetting up xauth (1:1.1.2-1.1) ...\nSetting up libdecor-0-0:arm64 (0.2.2-2) ...\nSetting up libsm6:arm64 (2:1.2.6-1) ...\nSetting up libdrm-amdgpu1:arm64 (2.4.124-2) ...\nSetting up mesa-libgallium:arm64 (25.0.7-2+deb13u1) ...\nSetting up libgbm1:arm64 (25.0.7-2+deb13u1) ...\nSetting up libgl1-mesa-dri:arm64 (25.0.7-2+deb13u1) ...\nSetting up libegl-mesa0:arm64 (25.0.7-2+deb13u1) ...\nSetting up libxt6t64:arm64 (1:1.2.1-1.2+b2) ...\nSetting up libegl1:arm64 (1.7.0-1+b2) ...\nSetting up libxmu6:arm64 (2:1.1.3-3+b4) ...\nSetting up libglx-mesa0:arm64 (25.0.7-2+deb13u1) ...\nSetting up libglx0:arm64 (1.7.0-1+b2) ...\nSetting up libxaw7:arm64 (2:1.0.16-1) ...\nSetting up libgl1:arm64 (1.7.0-1+b2) ...\nSetting up mesa-utils-bin:arm64 (9.0.0-2+b2) ...\nSetting up x11-xkb-utils (7.7+9) ...\nSetting up mesa-utils (9.0.0-2+b2) ...\nSetting up xserver-common (2:21.1.16-1.3+deb13u4) ...\nSetting up xvfb (2:21.1.16-1.3+deb13u4) ...\nProcessing triggers for libc-bin (2.41-12+deb13u4) ...\n",
+			"stderr": "Setting up X socket directories... /tmp/.X11-unix /tmp/.ICE-unix.\n",
+			"exitCode": 0
+		},
+		{
+			"label": "existing Hangover",
+			"ms": 117,
+			"stdout": "",
+			"stderr": "",
+			"exitCode": 0
+		},
+		{
+			"label": "download Hangover",
+			"ms": 25832,
+			"stdout": "293099520\nb5493f5903ab3c05f78bf4c03b06ac0005eb26f732437748c1592fefa45e861a  hangover.tar\n",
+			"stderr": "",
+			"exitCode": 0
+		},
+		{
+			"label": "install Hangover",
+			"ms": 435818,
+			"stdout": " dependency problems - leaving unconfigured\nSetting up hangover-wowbox64 (11.16) ...\nProcessing triggers for libc-bin (2.41-12+deb13u4) ...\nErrors were encountered while processing:\n hangover-wine\nhangover-libwow64fex 11.16\nhangover-wine 11.16~trixie\nhangover-wowbox64 11.16\n",
+			"stderr": "",
+			"exitCode": 0
+		},
+		{
+			"label": "wine --version",
+			"ms": 55,
+			"stdout": "wine-11.16 (Hangover)\n",
+			"stderr": "",
+			"exitCode": 0
+		},
+		{
+			"label": "prefix state",
+			"ms": 19,
+			"stdout": "PREFIX_BROKEN\n",
+			"stderr": "",
+			"exitCode": 0
+		},
+		{
+			"label": "reset broken prefix",
+			"ms": 20,
+			"stdout": "",
+			"stderr": "",
+			"exitCode": 0
+		},
+		{
+			"label": "wineboot -u",
+			"ms": 704845,
+			"stdout": "",
+			"stderr": "wine: created the configuration directory '/home/user/.wine-hangover'\n[BOX64] WowBox64 arm64 v0.4.4 (Hangover 11.16) with Dynarec built on Aug 30 2026 19:41:23\n[BOX64] Dynarec for ARM64, with extension: ASIMD AES CRC32 PMULL ATOMICS SHA1 SHA2 FRINT\n[BOX64] WowBox64 arm64 v0.4.4 (Hangover 11.16) with Dynarec built on Aug 30 2026 19:41:23\n[BOX64] Dynarec for ARM64, with extension: ASIMD AES CRC32 PMULL ATOMICS SHA1 SHA2 FRINT\n[BOX64] WowBox64 arm64 v0.4.4 (Hangover 11.16) with Dynarec built on Aug 30 2026 19:41:23\n[BOX64] Dynarec for ARM64, with extension: ASIMD AES CRC32 PMULL ATOMICS SHA1 SHA2 FRINT\n[BOX64] WowBox64 arm64 v0.4.4 (Hangover 11.16) with Dynarec built on Aug 30 2026 19:41:23\n[BOX64] Dynarec for ARM64, with extension: ASIMD AES CRC32 PMULL ATOMICS SHA1 SHA2 FRINT\n",
+			"exitCode": 0
+		},
+		{
+			"label": "prefix probe",
+			"ms": 83,
+			"stdout": "prefix-dir-ok\n2.5G\t/home/user/.wine-hangover\n",
+			"stderr": "",
+			"exitCode": 0
+		},
+		{
+			"label": "start Xvfb",
+			"ms": 1112,
+			"stdout": "1067\n",
+			"stderr": "",
+			"exitCode": 0
+		},
+		{
+			"label": "install fixture",
+			"ms": 379,
+			"stdout": "7a663391300dac098dde806cd6dd0d98d9a1ebe3201cd487ac7087ffbc7fdd21  /home/user/d3d9-32.exe\n",
+			"stderr": "",
+			"exitCode": 0
+		},
+		{
+			"label": "wine d3d9-32.exe +d3d",
+			"ms": 16899,
+			"stdout": "device=HAL swvp window=hidden\r\nadapter=Intel(R) 945G\r\nvendor=0x8086 device=0x2772 driver=9.14.10.1504\r\npresent hr=0x00000000\r\nreadback=sysmem-blit\r\ninside=191,32,32 outside=0,0,64\r\nnonzero=4096/4096 pitch=256 fnv1a32=7a1f26c5\r\nD3D9-OK\r\n",
+			"stderr": "...[324010 chars omitted]\n\n01c0:trace:d3d:adapter_gl_destroy_sampler sampler_gl 020CD360.\n01c0:trace:d3d:wined3d_cs_queue_submit Queuing op WINED3D_CS_OP_CALLBACK at 02142480.\n01e0:trace:d3d:wined3d_cs_execute_next op WINED3D_CS_OP_UNLOAD_RESOURCE at 02142458 executed.\n01c0:trace:d3d:wined3d_cs_queue_submit Queuing op WINED3D_CS_OP_CALLBACK at 02142490.\n01e0:trace:d3d:wined3d_cs_execute_next Executing op WINED3D_CS_OP_UNLOAD_RESOURCE at 02142464.\n01e0:trace:d3d:texture_resource_unload resource 0212FD98.\n01e0:trace:d3d:wined3d_context_gl_acquire device 0212C798, texture 00000000, sub_resource_idx 0.\n01e0:trace:d3d:wined3d_context_gl_enter Entering context 02061AC8, level 1.\n01e0:trace:d3d:wined3d_texture_validate_location texture 0212FD98, sub_resource_idx 0, location WINED3D_LOCATION_DISCARDED.\n01e0:trace:d3d:wined3d_texture_validate_location New locations flags are WINED3D_LOCATION_DISCARDED | WINED3D_LOCATION_DRAWABLE.\n01e0:trace:d3d:wined3d_texture_invalidate_location texture 0212FD98, sub_resource_idx 0, location ~(WINED3D_LOCATION_DISCARDED).\n01e0:trace:d3d:wined3d_texture_invalidate_location New locations flags are WINED3D_LOCATION_DISCARDED.\n01e0:trace:d3d:wined3d_texture_gl_unload_location texture 0212FD98, context 02061AC8, location WINED3D_LOCATION_BUFFER.\n01e0:trace:d3d:wined3d_texture_gl_unload_location texture 0212FD98, context 02061AC8, location WINED3D_LOCATION_TEXTURE_RGB.\n01e0:trace:d3d:wined3d_texture_gl_unload_location texture 0212FD98, context 02061AC8, location WINED3D_LOCATION_TEXTURE_SRGB.\n01e0:trace:d3d:wined3d_texture_gl_unload_location texture 0212FD98, context 02061AC8, location WINED3D_LOCATION_RB_MULTISAMPLE.\n01e0:trace:d3d:wined3d_texture_gl_unload_location texture 0212FD98, context 02061AC8, location WINED3D_LOCATION_RB_RESOLVED.\n01e0:trace:d3d:wined3d_context_gl_release Releasing context 02061AC8, level 1.\n01e0:trace:d3d:wined3d_texture_invalidate_location texture 0212FD98, sub_resource_idx 0, location WINED3D_LOCATION_TEXTURE_RGB | WINED3D_LOCATION_TEXTURE_SRGB.\n01e0:trace:d3d:wined3d_texture_invalidate_location New locations flags are WINED3D_LOCATION_DISCARDED.\n01e0:trace:d3d:wined3d_cs_execute_next op WINED3D_CS_OP_UNLOAD_RESOURCE at 02142464 executed.\n01e0:trace:d3d:wined3d_cs_execute_next Executing op WINED3D_CS_OP_CALLBACK at 02142470.\n01e0:trace:d3d:wined3d_sampler_gl_destroy_object sampler_gl 02042B28.\n01e0:trace:d3d:wined3d_context_gl_acquire device 0212C798, texture 00000000, sub_resource_idx 0.\n01e0:trace:d3d:wined3d_context_gl_enter Entering context 02061AC8, level 1.\n01e0:trace:d3d:wined3d_context_gl_release Releasing context 02061AC8, level 1.\n01e0:trace:d3d:wined3d_cs_execute_next op WINED3D_CS_OP_CALLBACK at 02142470 executed.\n01e0:trace:d3d:wined3d_cs_execute_next Executing op WINED3D_CS_OP_CALLBACK at 02142480.\n01e0:trace:d3d:wined3d_sampler_gl_destroy_object sampler_gl 020CD360.\n01e0:trace:d3d:wined3d_context_gl_acquire device 0212C798, texture 00000000, sub_resource_idx 0.\n01e0:trace:d3d:wined3d_context_gl_enter Entering context 02061AC8, level 1.\n01e0:trace:d3d:wined3d_context_gl_release Releasing context 02061AC8, level 1.\n01e0:trace:d3d:wined3d_cs_execute_next op WINED3D_CS_OP_CALLBACK at 02142480 executed.\n01e0:trace:d3d:wined3d_cs_execute_next Executing op WINED3D_CS_OP_CALLBACK at 02142490.\n01e0:trace:d3d:wined3d_device_gl_delete_opengl_contexts_cs device 0212C798.\n01e0:trace:d3d:wined3d_context_gl_acquire device 0212C798, texture 00000000, sub_resource_idx 0.\n01e0:trace:d3d:wined3d_context_gl_enter Entering context 02061AC8, level 1.\n01e0:trace:d3d:wined3d_fence_create device 0212C798, fence 02041D48.\n01e0:trace:d3d:wined3d_fence_create Created fence 02041CA0.\n01e0:trace:d3d:wined3d_context_gl_acquire device 0212C798, texture 00000000, sub_resource_idx 0.\n01e0:trace:d3d:wined3d_context_gl_enter Entering context 02061AC8, level 2.\n01e0:trace:d3d:wined3d_context_gl_release Releasing context 02061AC8, level 2.\n01e0:trace:d3d:wined3d_fence_test fence 02041CA0, device 0212C798, flags 0.\n01e0:trace:d3d:wined3d_context_gl_enter Entering context 02061AC8, level 2.\n01e0:trace:d3d:wined3d_context_gl_release Releasing context 02061AC8, level 2.\n01e0:trace:d3d:wined3d_fence_wait fence 02041CA0, device 0212C798.\n01e0:trace:d3d:wined3d_context_gl_enter Entering context 02061AC8, level 2.\n01e0:trace:d3d:wined3d_context_gl_release Releasing context 02061AC8, level 2.\n01e0:trace:d3d:wined3d_fence_test fence 02041CA0, device 0212C798, flags 0.\n01e0:trace:d3d:wined3d_context_gl_enter Entering context 02061AC8, level 2.\n01e0:trace:d3d:wined3d_context_gl_release Releasing context 02061AC8, level 2.\n01e0:trace:d3d:wined3d_context_gl_release Releasing context 02061AC8, level 1.\n01e0:trace:d3d:wined3d_context_gl_destroy Destroying context 02061AC8.\n01e0:trace:d3d:device_context_remove Removing context 02061AC8.\n01e0:trace:d3d:wined3d_context_gl_cleanup context_gl 02061AC8.\n01e0:trace:d3d:wined3d_fence_create device 0212C798, fence 02041D48.\n01e0:trace:d3d:wined3d_fence_create Created fence 02041C60.\n01e0:trace:d3d:wined3d_context_gl_acquire device 0212C798, texture 00000000, sub_resource_idx 0.\n01e0:trace:d3d:wined3d_context_gl_enter Entering context 02061AC8, level 1.\n01e0:trace:d3d:wined3d_context_gl_release Releasing context 02061AC8, level 1.\n01e0:trace:d3d:wined3d_fence_test fence 02041C60, device 0212C798, flags 0.\n01e0:trace:d3d:wined3d_context_gl_enter Entering context 02061AC8, level 1.\n01e0:trace:d3d:wined3d_context_gl_release Releasing context 02061AC8, level 1.\n01e0:trace:d3d:wined3d_fence_wait fence 02041C60, device 0212C798.\n01e0:trace:d3d:wined3d_context_gl_enter Entering context 02061AC8, level 1.\n01e0:trace:d3d:wined3d_context_gl_release Releasing context 02061AC8, level 1.\n01e0:trace:d3d:wined3d_fence_test fence 02041C60, device 0212C798, flags 0.\n01e0:trace:d3d:wined3d_context_gl_enter Entering context 02061AC8, level 1.\n01e0:trace:d3d:wined3d_context_gl_release Releasing context 02061AC8, level 1.\n01e0:trace:d3d:wined3d_context_gl_destroy_fbo_entry Destroy FBO 1.\n01e0:trace:d3d:wined3d_context_gl_bind_fbo context_gl 02061AC8, target 0x8d40, fbo 1.\n01e0:trace:d3d:wined3d_context_gl_bind_fbo context_gl 02061AC8, target 0x8d40, fbo 0.\n01e0:trace:d3d:wined3d_cs_execute_next op WINED3D_CS_OP_CALLBACK at 02142490 executed.\n01c0:trace:d3d:wined3d_rendertarget_view_decref 000191C0 decreasing refcount to 0.\n01c0:trace:d3d:adapter_gl_destroy_rendertarget_view view_gl 000191C0.\n01c0:trace:d3d:wined3d_cs_queue_submit Queuing op WINED3D_CS_OP_CALLBACK at 021424A0.\n01c0:trace:d3d:wined3d_texture_decref texture 02042718, swapchain 02042020.\n01e0:trace:d3d:wined3d_cs_execute_next Executing op WINED3D_CS_OP_CALLBACK at 021424A0.\n01e0:trace:d3d:wined3d_view_gl_destroy_object ctx 00013BF0.\n01c0:trace:d3d:wined3d_texture_decref 02042718 decreasing refcount to 1.\n01c0:trace:d3d:state_init_default state 0212DB38, d3d_info 02043B7C.\n01e0:trace:d3d:wined3d_cs_execute_next op WINED3D_CS_OP_CALLBACK at 021424A0 executed.\n01c0:trace:d3d:state_init_default Setting up default texture states for texture Stage 0.\n01c0:trace:d3d:state_init_default Setting up default texture states for texture Stage 1.\n01c0:trace:d3d:state_init_default Setting up default texture states for texture Stage 2.\n01c0:trace:d3d:state_init_default Setting up default texture states for texture Stage 3.\n01c0:trace:d3d:state_init_default Setting up default texture states for texture Stage 4.\n01c0:trace:d3d:state_init_default Setting up default texture states for texture Stage 5.\n01c0:trace:d3d:state_init_default Setting up default texture states for texture Stage 6.\n01c0:trace:d3d:state_init_default Setting up default texture states for texture Stage 7.\n01c0:trace:d3d:wined3d_swapchain_cleanup Destroying swapchain 02042020.\n01c0:trace:d3d:wined3d_swapchain_set_gamma_ramp swapchain 02042020, flags 0, ramp 0204203C.\n01c0:trace:d3d:wined3d_swapchain_get_output swapchain 02042020.\n01c0:trace:d3d:wined3d_output_set_gamma_ramp output 00013DF8, ramp 0204203C.\n01c0:trace:d3d:wined3d_texture_decref texture 0212FD98, swapchain 00000000.\n01c0:trace:d3d:wined3d_texture_decref 0212FD98 decreasing refcount to 0.\n01c0:trace:d3d:adapter_gl_destroy_texture texture_gl 0212FD98.\n01c0:trace:d3d:wined3d_cs_queue_submit Queuing op WINED3D_CS_OP_CALLBACK at 021424B0.\n01c0:trace:d3d:resource_cleanup Cleaning up resource 0212FD98.\n01e0:trace:d3d:wined3d_cs_execute_next Executing op WINED3D_CS_OP_CALLBACK at 021424B0.\n01c0:trace:d3d:device_resource_released device 0212C798, resource 0212FD98, type WINED3D_RTYPE_TEXTURE_2D.\n01e0:trace:d3d:wined3d_texture_destroy_object texture 0212FD98.\n01c0:trace:d3d:device_resource_remove device 0212C798, resource 0212FD98.\n01c0:trace:d3d:device_resource_released Resource released.\n01c0:trace:d3d:wined3d_cs_queue_submit Queuing op WINED3D_CS_OP_CALLBACK at 021424C0.\n01c0:trace:d3d:wined3d_cs_queue_submit Queuing op WINED3D_CS_OP_CALLBACK at 021424D0.\n01c0:trace:d3d:wined3d_texture_decref texture 02042718, swapchain 00000000.\n01e0:trace:d3d:texture_resource_unload resource 0212FD98.\n01e0:trace:d3d:wined3d_cs_execute_next op WINED3D_CS_OP_CALLBACK at 021424B0 executed.\n01e0:trace:d3d:wined3d_cs_execute_next Executing op WINED3D_CS_OP_CALLBACK at 021424C0.\n01e0:trace:d3d:wined3d_resource_destroy_object resource 0212FD98.\n01e0:trace:d3d:wined3d_cs_execute_next op WINED3D_CS_OP_CALLBACK at 021424C0 executed.\n01e0:trace:d3d:wined3d_cs_execute_next Executing op WINED3D_CS_OP_CALLBACK at 021424D0.\n01e0:trace:d3d:wined3d_cs_execute_next op WINED3D_CS_OP_CALLBACK at 021424D0 executed.\n01c0:trace:d3d:wined3d_texture_decref 02042718 decreasing refcount to 0.\n01c0:trace:d3d:adapter_gl_destroy_texture texture_gl 02042718.\n01c0:trace:d3d:wined3d_texture_sub_resources_destroyed sub-resource 0.\n01c0:trace:d3d:wined3d_cs_queue_submit Queuing op WINED3D_CS_OP_CALLBACK at 021424E0.\n01c0:trace:d3d:resource_cleanup Cleaning up resource 02042718.\n01c0:trace:d3d:device_resource_released device 0212C798, resource 02042718, type WINED3D_RTYPE_TEXTURE_2D.\n01c0:trace:d3d:device_resource_remove device 0212C798, resource 02042718.\n01c0:trace:d3d:device_resource_released Resource released.\n01e0:trace:d3d:wined3d_cs_execute_next Executing op WINED3D_CS_OP_CALLBACK at 021424E0.\n01c0:trace:d3d:wined3d_cs_queue_submit Queuing op WINED3D_CS_OP_CALLBACK at 021424F0.\n01c0:trace:d3d:wined3d_cs_queue_submit Queuing op WINED3D_CS_OP_CALLBACK at 02142500.\n01e0:trace:d3d:wined3d_texture_destroy_object texture 02042718.\n01e0:trace:d3d:texture_resource_unload resource 02042718.\n01e0:trace:d3d:wined3d_cs_execute_next op WINED3D_CS_OP_CALLBACK at 021424E0 executed.\n01e0:trace:d3d:wined3d_cs_execute_next Executing op WINED3D_CS_OP_CALLBACK at 021424F0.\n01e0:trace:d3d:wined3d_resource_destroy_object resource 02042718.\n01e0:trace:d3d:wined3d_cs_execute_next op WINED3D_CS_OP_CALLBACK at 021424F0 executed.\n01e0:trace:d3d:wined3d_cs_execute_next Executing op WINED3D_CS_OP_CALLBACK at 02142500.\n01e0:trace:d3d:wined3d_cs_execute_next op WINED3D_CS_OP_CALLBACK at 02142500 executed.\n01c0:trace:d3d:wined3d_stateblock_decref 02055490 decreasing refcount to 0\n01c0:trace:d3d:wined3d_cs_queue_submit Queuing op WINED3D_CS_OP_CALLBACK at 02142510.\n01e0:trace:d3d:wined3d_cs_execute_next Executing op WINED3D_CS_OP_CALLBACK at 02142510.\n01e0:trace:d3d:wined3d_cs_execute_next op WINED3D_CS_OP_CALLBACK at 02142510 executed.\n01c0:trace:d3d:wined3d_device_release_focus_window device 0212C798.\n01c0:trace:d3d:wined3d_device_decref 0212C798 decreasing refcount to 0.\n01c0:trace:d3d:wined3d_cs_queue_submit Queuing op WINED3D_CS_OP_STOP at 02142520.\n01e0:trace:d3d:wined3d_cs_execute_next Executing op WINED3D_CS_OP_STOP at 02142520.\n01e0:trace:d3d:wined3d_cs_run Stopped.\n01c0:trace:d3d:wined3d_state_destroy state 0212DB38.\n01c0:trace:d3d:wined3d_decref 00013A30 decreasing refcount to 1.\n01c0:trace:d3d:wined3d_device_decref Destroyed device 0212C798.\n01c0:trace:d3d:wined3d_decref 00013A30 decreasing refcount to 0.\n01c0:trace:d3d:wined3d_output_cleanup output 00013DF8.\n",
+			"exitCode": 0,
+			"extract": "virgl (ANGLE (Intel, Vulkan 1.4.335 (Intel(R) UHD Graphics ...)"
+		},
+		{
+			"label": "wine d3d9-32.exe",
+			"ms": 11763,
+			"stdout": "device=HAL swvp window=hidden\r\nadapter=Intel(R) 945G\r\nvendor=0x8086 device=0x2772 driver=9.14.10.1504\r\npresent hr=0x00000000\r\nreadback=sysmem-blit\r\ninside=191,32,32 outside=0,0,64\r\nnonzero=4096/4096 pitch=256 fnv1a32=7a1f26c5\r\nD3D9-OK\r\n",
+			"stderr": "[BOX64] WowBox64 arm64 v0.4.4 (Hangover 11.16) with Dynarec built on Aug 30 2026 19:41:23\n[BOX64] Dynarec for ARM64, with extension: ASIMD AES CRC32 PMULL ATOMICS SHA1 SHA2 FRINT\n",
+			"exitCode": 0
+		}
+	],
+	"pageErrors": [],
+	"attempt": "root-filesystem-profile-retry3",
+	"rawHarnessGate": "passed",
+	"host": {
+		"crossOriginIsolated": true,
+		"graphics": [
+			"framebuffer",
+			"virgl"
+		],
+		"gl": {
+			"state": "idle",
+			"losses": 0,
+			"renewals": 0,
+			"eager": false,
+			"startedAt": null,
+			"loadMs": null,
+			"error": null,
+			"what": null,
+			"webgl": null
+		},
+		"webgl2": {
+			"version": "WebGL 2.0 (OpenGL ES 3.0 Chromium)",
+			"renderer": "WebKit WebGL",
+			"unmaskedRenderer": "ANGLE (Intel, Vulkan 1.4.335 (Intel(R) UHD Graphics 620 (WHL GT2) (0x00003EA0)), Intel open-source Mesa driver)"
+		},
+		"hostname": "shard",
+		"environmentId": "a3199353-dd7e-435d-9480-42ecd08d5a31",
+		"projectId": "98f9df31-cc20-466c-93ad-12c9dcaab959"
+	},
+	"environment": {
+		"WM_WEBGPU_ARGS": "--enable-unsafe-webgpu,--enable-features=Vulkan,--use-angle=vulkan",
+		"VK_ICD_FILENAMES": "/tmp/opencode/mesa-vk/root/usr/share/vulkan/icd.d/intel_icd.json",
+		"LD_LIBRARY_PATH_prepend": "/tmp/opencode/mesa-vk/root/usr/lib/x86_64-linux-gnu",
+		"WM_WINEBOOT_TIMEOUT_MS": "1800000",
+		"WM_WINE32_VIRGL_PROFILE": "/home/agent/wm-profiles/wine32-hw-retry3"
+	},
+	"completedCommands": [
+		{
+			"label": "apt-get update",
+			"ms": 30555,
+			"exitCode": 0
+		},
+		{
+			"label": "apt-get install xvfb mesa",
+			"ms": 99357,
+			"exitCode": 0
+		},
+		{
+			"label": "existing Hangover",
+			"ms": 117,
+			"exitCode": 0
+		},
+		{
+			"label": "download Hangover",
+			"ms": 25832,
+			"exitCode": 0
+		},
+		{
+			"label": "install Hangover",
+			"ms": 435818,
+			"exitCode": 0
+		},
+		{
+			"label": "wine --version",
+			"ms": 55,
+			"exitCode": 0
+		},
+		{
+			"label": "prefix state",
+			"ms": 19,
+			"exitCode": 0
+		},
+		{
+			"label": "reset broken prefix",
+			"ms": 20,
+			"exitCode": 0
+		},
+		{
+			"label": "wineboot -u",
+			"ms": 704845,
+			"exitCode": 0
+		},
+		{
+			"label": "prefix probe",
+			"ms": 83,
+			"exitCode": 0
+		},
+		{
+			"label": "start Xvfb",
+			"ms": 1112,
+			"exitCode": 0
+		},
+		{
+			"label": "install fixture",
+			"ms": 379,
+			"exitCode": 0
+		},
+		{
+			"label": "wine d3d9-32.exe +d3d",
+			"ms": 16899,
+			"exitCode": 0
+		},
+		{
+			"label": "wine d3d9-32.exe",
+			"ms": 11763,
+			"exitCode": 0
+		}
+	],
+	"storageDiagnostics": {
+		"preflightAvailableBytes": 163419922432,
+		"diskBefore": "Filesystem                        Type     1B-blocks        Used        Avail Mounted on\n/dev/mapper/ubuntu--vg-ubuntu--lv ext4  247677284352 71601471488 163419922432 /\ntmpfs                             tmpfs  12197224448  8488620032   3708604416 /tmp\n",
+		"diskAfter": "Filesystem                        Type     1B-blocks        Used        Avail Mounted on\n/dev/mapper/ubuntu--vg-ubuntu--lv ext4  247677284352 74120978432 160900415488 /\ntmpfs                             tmpfs  12197224448  8488763392   3708461056 /tmp\n",
+		"profilePathEvidence": {
+			"observedAt": "2026-11-28T20:32:14.454666+00:00",
+			"chromium": [
+				{
+					"pid": 196523,
+					"commandLine": "/home/agent/.cache/ms-playwright/chromium_headless_shell-1255/chrome-headless-shell-linux64/chrome-headless-shell --disable-field-trial-config --disable-background-networking --disable-background-timer-throttling --disable-backgrounding-occluded-windows --disable-back-forward-cache --disable-breakpad --disable-component-extensions-with-background-pages --disable-component-update --no-default-browser-check --disable-default-apps --disable-dev-shm-usage --disable-edgeupdater --disable-extensions --disable-features=AvoidUnnecessaryBeforeUnloadCheckSync,DestroyProfileOnBrowserClose,HttpsUpgrades,HttpsFirstBalancedModeAutoEnable,LensOverlay,MediaRouter,PaintHolding,ThirdPartyStoragePartitioning,AvoidCorsURLLoaderRestartOnRedirect,TcpPortRandomizationWin,OptimizationHints,NetworkTimeServiceQuerying,AimEnabled,PreconnectToSearch,msForceBrowserSignIn,msEdgeUpdateLaunchServicesPreferredVersion --enable-features=CDPScreenshotNewSurface,SkipListAccountsWithoutGaiaCookies --allow-pre-commit-input --disable-hang-monitor --disable-ipc-flooding-protection --disable-popup-blocking --disable-prompt-on-repost --disable-renderer-backgrounding --disable-updater-scheduler --force-color-profile=srgb --metrics-recording-only --no-first-run --password-store=basic --use-mock-keychain --no-service-autorun --disable-search-engine-choice-screen --unsafely-disable-devtools-self-xss-warnings --enable-unsafe-swiftshader --edge-skip-compat-layer-relaunch --disable-stack-profiler --disable-infobars --disable-sync --do-not-de-elevate --headless --hide-scrollbars --mute-audio --blink-settings=primaryHoverType=2,availableHoverTypes=2,primaryPointerType=4,availablePointerTypes=4 --no-sandbox --enable-unsafe-webgpu --enable-features=Vulkan --use-angle=vulkan --user-data-dir=/home/agent/wm-profiles/wine32-hw-retry3 --remote-debugging-pipe about:blank",
+					"profileArg": "--user-data-dir=/home/agent/wm-profiles/wine32-hw-retry3"
+				}
+			],
+			"profileResolved": "/home/agent/wm-profiles/wine32-hw-retry3"
+		},
+		"profileDiskUsage": "3.0G\t/home/agent/wm-profiles/wine32-hw-retry3",
+		"idbPath": "/home/agent/wm-profiles/wine32-hw-retry3/Default/IndexedDB/http_127.0.0.1_4173.indexeddb.leveldb",
+		"idbExists": true,
+		"idbFileCount": 1534,
+		"idbFileBytes": 3033152434,
+		"profileRetained": true,
+		"traceStorageMessages": [],
+		"traceCapture": "Trace retained on failure by the harness; no successful-run trace retained."
+	},
+	"provenance": {
+		"outerStartedAt": "2026-11-28T20:30:56.180476+00:00",
+		"baseCommit": "85122b134328131d76c8dcbaa5553dcba10ed862",
+		"profile": "/home/agent/wm-profiles/wine32-hw-retry3",
+		"coldProfile": true,
+		"preflightAvailableBytes": 163419922432,
+		"diskBefore": "Filesystem                        Type     1B-blocks        Used        Avail Mounted on\n/dev/mapper/ubuntu--vg-ubuntu--lv ext4  247677284352 71601471488 163419922432 /\ntmpfs                             tmpfs  12197224448  8488620032   3708604416 /tmp\n",
+		"renderGroupCommand": "export WM_WEBGPU_ARGS=--enable-unsafe-webgpu,--enable-features=Vulkan,--use-angle=vulkan; export VK_ICD_FILENAMES=/tmp/opencode/mesa-vk/root/usr/share/vulkan/icd.d/intel_icd.json; export LD_LIBRARY_PATH=/tmp/opencode/mesa-vk/root/usr/lib/x86_64-linux-gnu${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}; export WM_WINEBOOT_TIMEOUT_MS=1800000; export WM_WINE32_VIRGL_PROFILE=/home/agent/wm-profiles/wine32-hw-retry3; cd /home/agent/.t3/projects/webmachine && agent-run pnpm exec playwright test --config experiments/wine32-virgl/playwright.config.ts --project chromium-wine32-virgl",
+		"outerTimeoutMs": 3600000,
+		"outerFinishedAt": "2026-11-28T20:53:44.259701+00:00",
+		"outerElapsedMs": 1368076,
+		"runnerExitCode": 0,
+		"diskAfter": "Filesystem                        Type     1B-blocks        Used        Avail Mounted on\n/dev/mapper/ubuntu--vg-ubuntu--lv ext4  247677284352 74120978432 160900415488 /\ntmpfs                             tmpfs  12197224448  8488763392   3708461056 /tmp\n",
+		"branch": "feat/gpu-shard",
+		"command": "timeout --signal=TERM --kill-after=30s 3600s sg render -c <renderGroupCommand> </dev/null",
+		"log": "/tmp/wm-wine32-hw-retry3.log",
+		"logSha256": "d68ce17288cf101c6e5188e6f9827f55febc5fad3811d5883ee5899bd0f9ef06",
+		"rawHarnessReport": "/tmp/wm-wine32-hw-retry3-raw-harness.json",
+		"rawHarnessReportSha256": "172459ad175686fa42ba9954d820309c4db210f5f99b4c96f135b44bb532f4f7",
+		"traces": []
+	},
+	"validation": {
+		"commands": [
+			"pnpm build",
+			"pnpm typecheck",
+			"pnpm test"
+		],
+		"exitCode": 0,
+		"log": "/tmp/wm-wine32-hw-retry3-validation.log",
+		"logSha256": "ce988b76bf5fbbc515d54696bebf40cb08ff08fc541af9ad61cbbaaf03223ca1",
+		"evidenceAssertions": "i386 fixture; runner exit 0; Intel UHD 620 host WebGL2; Wine virgl renderer; exact inside/outside pixels and fnv1a32; root-filesystem profile process evidence; preflight free space >10 GiB"
+	}
+}
