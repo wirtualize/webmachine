@@ -1,0 +1,42 @@
+name: d3d9-virgl
+
+# The D3D9-over-virgl gate installs Wine + Xvfb + Mesa inside a Debian browser
+# guest (8 GiB data disk) and runs one byte-checked ARM64 Direct3D 9 frame.
+# It needs network and takes ~6 minutes cold, so it is not part of push CI.
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: "0 6 * * 1"
+
+concurrency:
+  group: d3d9-virgl-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  virgl:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v7
+      - uses: pnpm/action-setup@v6
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: pnpm
+      - name: Install
+        run: pnpm install --frozen-lockfile
+      - name: Build
+        run: pnpm build
+      - name: Install Chromium
+        run: pnpm exec playwright install chromium
+      - name: Fetch Debian image
+        run: pnpm setup:debian
+      - name: D3D9 over guest virgl
+        run: pnpm test:d3d9-virgl
+      - name: Upload evidence
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: d3d9-virgl-evidence
+          path: experiments/d3d9-virgl/results/
+          retention-days: 14
