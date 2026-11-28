@@ -46,8 +46,8 @@ fresh pages (`tests/bench/boot.mjs`, 20 000-iteration shell loop):
 | 2× 20k shell loops, 2 CPUs parallel | 2263 ms | 1.35× (68% of ideal) |
 | v64 x86_64 spike: emulator start → login | 52.2–52.4 s | — |
 | v64 x86_64 spike: 20k shell loop | 1.84–1.86 s | — |
-| v64 x86_64 SDK: boot → serial shell | 69.1–75.9 s (shared host) | — |
-| v64 x86_64 SDK: `exec(uname -m)` / arithmetic | 0.77–0.86 s / 0.13–0.26 s | — |
+| v64 x86_64 SDK: boot → serial shell | 69.1–77.0 s (shared host, four runs) | — |
+| v64 x86_64 SDK: `exec(uname -m)` / arithmetic | 0.43–0.86 s / 0.10–0.26 s | — |
 
 JIT gives 1.49× on the single-CPU workload. Two guest CPUs run two shell loops
 1.35× faster than one CPU runs them serially; this is a process-level

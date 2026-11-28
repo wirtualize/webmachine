@@ -158,7 +158,7 @@ SDK boot exceeds the declared budget.
 | page timeout | budget + 60 000 | Playwright wait for `window.machine.state === "running"` |
 
 The spike measured 52.2–52.4 s from emulator start to login on an idle host.
-The SDK proof measured **69.1 s and 75.9 s** in two runs on the same shared
+The SDK proof measured **69.1–77.0 s across four runs** on the same shared
 development host (Chromium 159.0.8154.6), so the 180 s budget is deliberately
 generous rather than a claim that boot is always sub-minute. CI needs a declared
 machine class and this budget; do not read the 52 s spike as a guarantee.
@@ -182,14 +182,14 @@ Committed evidence: `packages/v64/results/latest.json`.
 
 | Metric | Result |
 | --- | ---: |
-| SDK boot (emulator start → serial shell ready) | **69.1 s / 75.9 s** (two runs) |
-| Page load → running | 69.3 s / 76.1 s |
-| v64 load (construct → `emulator-loaded`) | 0.13–0.22 s |
-| Start → login prompt | 68.6–75.4 s |
-| Login prompt → shell prompt | 0.54–0.83 s |
-| `exec("uname", ["-m"])` | 0.77–0.86 s, exit 0, `x86_64` |
-| `exec("sh", ["-c", "echo X86-$((6*7))"])` | 0.13–0.26 s, exit 0, `X86-42` |
-| `exec("sh", ["-c", "exit 7"])` | 0.12 s, exit 7 |
+| SDK boot (emulator start → serial shell ready) | **69.1–77.0 s** (four runs) |
+| Page load → running | 69.3–77.2 s |
+| v64 load (construct → `emulator-loaded`) | 0.12–0.25 s |
+| Start → login prompt | 68.6–76.6 s |
+| Login prompt → shell prompt | 0.38–0.83 s |
+| `exec("uname", ["-m"])` | 0.43–0.86 s, exit 0, `x86_64` |
+| `exec("sh", ["-c", "echo X86-$((6*7))"])` | 0.10–0.26 s, exit 0, `X86-42` |
+| `exec("sh", ["-c", "exit 7"])` | 0.07–0.12 s, exit 7 |
 | VGA canvas | 1024×768, 29 199 lit pixels, 4 colours |
 | ISO streaming | 656 HTTP `206` responses, 51 628 032 bytes, 0 whole-file fetches |
 

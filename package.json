@@ -23,7 +23,7 @@
     "setup:smp": "node scripts/fetch-smp.mjs",
     "setup:v64": "node scripts/fetch-v64.mjs",
     "test:v64": "node experiments/v64/run.mjs",
-    "test:v64-sdk": "node packages/v64/test/x86-sdk.mjs",
+    "test:v64-sdk": "pnpm --filter @wirtualize/webmachine-v64 build && node packages/v64/test/x86-sdk.mjs",
     "clean": "rm -rf packages/*/dist apps/*/dist"
   },
   "devDependencies": {

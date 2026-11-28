@@ -272,12 +272,12 @@ calls the package API, and fails unless:
 - the SDK boot is inside the declared 180 s budget; and
 - `stop()` reaches the stopped state.
 
-Measured SDK boot on the shared development host was **69.1 s and 75.9 s** in
-two runs (page 69.3 s / 76.2 s; login prompt 68.6–75.1 s; login → shell
-0.54–0.83 s). The original spike's 52.2 s is the same emulator/ISO/Chromium
-shape on an idle host, not a guarantee; host load moved the number.
-`exec(uname)` took 0.77–0.86 s, the arithmetic call 0.13–0.26 s, and `exit 7`
-0.12 s. Evidence is committed under `packages/v64/results/`.
+Measured SDK boot on the shared development host was **69.1–77.0 s across four
+runs** (page 69.3–77.2 s; login prompt 68.6–76.6 s; login → shell 0.38–0.83 s).
+The original spike's 52.2 s is the same emulator/ISO/Chromium shape on an idle
+host, not a guarantee; host load moved the number. `exec(uname)` took
+0.43–0.86 s, the arithmetic call 0.10–0.26 s, and `exit 7` 0.07–0.12 s.
+Evidence is committed under `packages/v64/results/`.
 
 This is still one CPU, text-mode VGA, a read-only live ISO, no networking,
 audio, persistence, snapshot or graphical desktop. It is not a Windows/DOS

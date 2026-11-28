@@ -16,27 +16,27 @@ You can setup the system with the command: setup-alpine
 
 You may change this message by editing /etc/motd.
 
-localhost:~# [6nprintf '\n__WM_BEGIN_WM1a203ca742407a25__\n'; ( uname -m ) 2>&1; __
-wm_status=$?; printf '\n__WM_END_WM1a203ca742407a25__:%s\n' "$__wm_status"
+localhost:~# [6nprintf '\n__WM_BEGIN_WM5c5dc4c19160abd1__\n'; ( uname -m ) 2>&1; __
+wm_status=$?; printf '\n__WM_END_WM5c5dc4c19160abd1__:%s\n' "$__wm_status"
 
-__WM_BEGIN_WM1a203ca742407a25__
+__WM_BEGIN_WM5c5dc4c19160abd1__
 x86_64
 
-__WM_END_WM1a203ca742407a25__:0
-localhost:~# [6nprintf '\n__WM_BEGIN_WM7ba6786c46dc36de__\n'; ( sh -c 'echo X86-$((
-6*7))' ) 2>&1; __wm_status=$?; printf '\n__WM_END_WM7ba6786c46dc36de__:%s\n' "$_
+__WM_END_WM5c5dc4c19160abd1__:0
+localhost:~# [6nprintf '\n__WM_BEGIN_WM54d0d84bcece013f__\n'; ( sh -c 'echo X86-$((
+6*7))' ) 2>&1; __wm_status=$?; printf '\n__WM_END_WM54d0d84bcece013f__:%s\n' "$_
 _wm_status"
 
-__WM_BEGIN_WM7ba6786c46dc36de__
+__WM_BEGIN_WM54d0d84bcece013f__
 X86-42
 
-__WM_END_WM7ba6786c46dc36de__:0
-localhost:~# [6nprintf '\n__WM_BEGIN_WM65818a40fcdc5dc5__\n'; ( sh -c 'exit 7' ) 2>
-&1; __wm_status=$?; printf '\n__WM_END_WM65818a40fcdc5dc5__:%s\n' "$__wm_status"
+__WM_END_WM54d0d84bcece013f__:0
+localhost:~# [6nprintf '\n__WM_BEGIN_WM4286a54ed14774b8__\n'; ( sh -c 'exit 7' ) 2>
+&1; __wm_status=$?; printf '\n__WM_END_WM4286a54ed14774b8__:%s\n' "$__wm_status"
 
-__WM_BEGIN_WM65818a40fcdc5dc5__
+__WM_BEGIN_WM4286a54ed14774b8__
 
-__WM_END_WM65818a40fcdc5dc5__:7
+__WM_END_WM4286a54ed14774b8__:7
 localhost:~# [6necho WM_CONSOLE-$((6*7))
 WM_CONSOLE-42
 localhost:~# [6n
