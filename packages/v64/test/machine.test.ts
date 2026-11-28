@@ -19,6 +19,7 @@ test("reports honest MVP capabilities before boot", () => {
 		cpus: 1,
 		display: ["text-vga"],
 		persistence: [],
+		acpi: false,
 		network: [],
 		audio: false,
 		snapshots: false,
