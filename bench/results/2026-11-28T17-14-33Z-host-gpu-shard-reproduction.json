@@ -1,0 +1,157 @@
+{
+  "schema": "wm-host-gpu-reproduction/1",
+  "generatedAt": "2026-11-28T17:14:33.599Z",
+  "role": "test sub-agent reproduction of the hardware-GPU claims in commit 74d5569",
+  "branch": "feat/gpu-shard",
+  "headBefore": "74d5569d6ae6089b44aef8be5f67c697bd382d38",
+  "host": {
+    "name": "shard",
+    "kernel": "7.0.0-44-generic",
+    "cpu": "Intel(R) Core(TM) i5-8365U CPU @ 1.60GHz",
+    "threads": 8,
+    "memoryMiB": 23264
+  },
+  "access": {
+    "approval": "escalation adding agent to render(991)/video(44) — already active, not re-requested",
+    "groups": "agent is a member of render and video in /etc/group",
+    "drm": {
+      "renderD128": "opens O_RDWR from a fresh `sg render` context",
+      "card1": "opens O_RDWR only from `sg video` (root:video 0660)"
+    },
+    "note": "A pre-existing shell keeps its old supplementary groups; all GPU commands ran under `sg render -c` (or `sg video` for card1)."
+  },
+  "gpu": {
+    "pci": "00:02.0 VGA compatible controller [0300]: Intel Corporation WhiskeyLake-U GT2 [UHD Graphics 620] [8086:3ea0] (rev 02)",
+    "vulkan": {
+      "deviceName": "Intel(R) UHD Graphics 620 (WHL GT2)",
+      "vendorID": "0x8086",
+      "deviceID": "0x3ea0",
+      "apiVersion": "1.4.335",
+      "driverID": "DRIVER_ID_INTEL_OPEN_SOURCE_MESA",
+      "driverInfo": "Mesa 26.0.8-1ubuntu0.3",
+      "deviceType": "PHYSICAL_DEVICE_TYPE_INTEGRATED_GPU"
+    },
+    "icd": {
+      "VK_ICD_FILENAMES": "/tmp/opencode/mesa-vk/root/usr/share/vulkan/icd.d/intel_icd.json",
+      "LD_LIBRARY_PATH": "/tmp/opencode/mesa-vk/root/usr/lib/x86_64-linux-gnu"
+    }
+  },
+  "commands": [
+    "sg render -c 'python3 /tmp/opencode/gpu/drm_check.py'   # OPEN_OK renderD128",
+    "VK_ICD_FILENAMES=... LD_LIBRARY_PATH=... vulkaninfo --summary",
+    "WM_WEBGPU_ARGS=--enable-unsafe-webgpu,--enable-features=Vulkan,--use-angle=vulkan node scripts/probe-webgpu.mjs --json",
+    "WM_WEBGPU_ARGS=... node tests/bench/display.mjs --frames 600",
+    "WM_WEBGPU_ARGS=... pnpm test:webgpu",
+    "WM_WEBGPU_ARGS=... playwright test --config <temp hardware override> --project chromium-gl"
+  ],
+  "webgpuProbe": {
+    "browser": "159.0.8154.6",
+    "flags": [
+      "--enable-unsafe-webgpu",
+      "--enable-features=Vulkan",
+      "--use-angle=vulkan"
+    ],
+    "adapter": {
+      "vendor": "intel",
+      "architecture": "gen-9",
+      "maxTextureDimension2D": 16384,
+      "maxBufferSize": 4294967292,
+      "maxColorAttachmentBytesPerSample": 128
+    },
+    "preferredCanvasFormat": "rgba8unorm",
+    "pageCanvas": {
+      "ok": true,
+      "format": "rgba8unorm"
+    },
+    "offscreenCanvas": {
+      "ok": true,
+      "format": "rgba8unorm"
+    },
+    "readback": {
+      "width": 16,
+      "height": 16,
+      "maxChannelDiff": 0,
+      "channelsDifferent": 0,
+      "bytesPerRow": 256
+    },
+    "pageErrors": [],
+    "exitCode": 0
+  },
+  "chromiumRenderer": {
+    "webgl2Vendor": "Google Inc. (Intel)",
+    "webgl2Renderer": "ANGLE (Intel, Vulkan 1.4.335 (Intel(R) UHD Graphics 620 (WHL GT2) (0x00003EA0)), Intel open-source Mesa driver)",
+    "note": "chrome://gpu is not reachable in headless; the ANGLE string above is the corroboration that Chromium used the Intel device, not SwiftShader."
+  },
+  "displayBenchmark": {
+    "file": "bench/results/2026-11-28T17-12-06Z-display-webgpu.json",
+    "frames": 600,
+    "width": 640,
+    "height": 480,
+    "mediansMs": {
+      "2d-reuse": {
+        "median": 3.505,
+        "p95": 4.045,
+        "fps": 60
+      },
+      "2d-alloc": {
+        "median": 3.9,
+        "p95": 5.385,
+        "fps": 60
+      },
+      "webgpu": {
+        "median": 2.105,
+        "p95": 2.675,
+        "fps": 60
+      },
+      "webgpu-offscreen": {
+        "median": 2.225,
+        "p95": 2.38,
+        "fps": 60
+      }
+    },
+    "webgpuVs2dReuse": 0.6,
+    "webgpuUploadMs": 1.886,
+    "webgpuDrawMs": 0.199,
+    "verify": {
+      "2d": {
+        "maxChannelDiff": 0,
+        "sampledColors": 104
+      },
+      "webgpu": {
+        "maxChannelDiff": 0,
+        "channelsDifferent": 0,
+        "transparentPixels": 0,
+        "sampledColors": 104
+      }
+    },
+    "pass": true,
+    "notes": []
+  },
+  "tests": {
+    "webgpu": {
+      "command": "pnpm test:webgpu",
+      "result": "6 passed",
+      "adapter": "intel/gen-9 fallback=false format=rgba8unorm"
+    },
+    "guestGlHardware": {
+      "command": "playwright test --project chromium-gl (temp config adding WM_WEBGPU_ARGS; not committed)",
+      "result": "1 passed",
+      "virgl": "virglrenderer (wasm) on WebGL 2.0 (OpenGL ES 3.0 Chromium)",
+      "hostWebgl": "ANGLE (Intel, Vulkan 1.4.335 (Intel(R) UHD Graphics 620 (WHL GT2)), Intel open-source Mesa driver)",
+      "frameReadback": "64x64 nonzero=4096 left=229,51,51 right=51,229,76",
+      "timings": "boot 1128 ms; apt update+install 106639 ms; eglinfo 934 ms; renderer load 201 ms",
+      "note": "chromium-gl has no launchOptions in playwright.config.ts, so the committed gate measures SwiftShader WebGL2; this run overrode args only to exercise hardware."
+    }
+  },
+  "comparisonToPriorRun": {
+    "priorFile": "bench/results/2026-11-28T17-05-00Z-host-gpu-shard.json",
+    "probe": "identical adapter (intel/gen-9), page+offscreen ok, maxChannelDiff 0",
+    "bench": "prior 2d-reuse 3.08 / webgpu 2.16 ms; this run 3.505 / 2.105 ms — same direction (0.67x vs 0.60x), host jitter; both 60 fps"
+  },
+  "interpretation": [
+    "The timed region is CPU upload + submit and 2D CPU work, so a discrete-GPU win is bounded by the 1.2 MiB/frame upload, not rasterisation speed.",
+    "Hardware is slower in absolute terms than SwiftShader for webgpu (2.1 vs ~0.6-1.0 ms) because writeTexture queues to a real driver instead of an in-process software device.",
+    "Both presentation targets (page canvas and OffscreenCanvas) work on this hardware adapter; the headless blank-canvas failure is a SwiftShader-only trap here."
+  ],
+  "blockers": []
+}
