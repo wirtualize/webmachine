@@ -31,6 +31,7 @@ export interface MachineCapabilities {
 	persistence: Array<"data-disk">;
 	graphics: Array<"framebuffer" | "virgl">;
 	network: Array<"wisp" | "direct">;
+	audio: boolean;
 	snapshots: boolean;
 	pty: boolean;
 	exec: boolean;
@@ -57,6 +58,8 @@ export interface MachineSpec {
 	distroUrl?: string;
 	/** Attach the persistent data disk (IndexedDB in browsers). */
 	persistence?: boolean;
+	/** Offer an ALSA sound card; `true` discards PCM, or pass a sink. */
+	sound?: boolean | import("unkernel").SoundSink;
 	/** Guest memory sizes to try if `memoryMiB` cannot be allocated. */
 	memoryFallbackMiB?: number[];
 	/** Networking transport. `none` gives the guest no eth0. */

@@ -2,7 +2,7 @@ import { FitAddon } from "@xterm/addon-fit";
 import { Terminal } from "@xterm/xterm";
 import "@xterm/xterm/css/xterm.css";
 import { VERSION, WebMachine, boot as bootMachine, type BootProgress, type MachineDisplayMode, type MachineState } from "@wirtualize/webmachine";
-import { BTN_LEFT, BTN_MIDDLE, BTN_RIGHT, domCodeToLinux } from "unkernel";
+import { BTN_LEFT, BTN_MIDDLE, BTN_RIGHT, createAudioOut, domCodeToLinux } from "unkernel";
 import "./style.css";
 
 const params = new URLSearchParams(location.search);
@@ -36,6 +36,7 @@ const displayView = $<HTMLDivElement>("#view-display");
 const canvas = $<HTMLCanvasElement>("#display-canvas");
 const fpsEl = $<HTMLSpanElement>("#display-fps");
 const canvasContext = canvas.getContext("2d", { alpha: false });
+const audio = createAudioOut({ holdSeconds: 10 });
 
 const terminal = new Terminal({
 	cursorBlink: true,
@@ -254,6 +255,10 @@ function updateStats(): void {
 	}
 	const persistence = machine.persistence;
 	$("#status-disk").textContent = persistence.enabled ? "indexeddb" : "none";
+	const sound = machine.sound;
+	$("#status-audio").textContent = sound
+		? sound.state.playing ? "playing" : sound.state.open ? "open" : "idle"
+		: audio.state;
 	$("#status-iso").textContent = WebMachine.crossOriginIsolated() ? "isolated" : "no";
 }
 
@@ -291,6 +296,7 @@ async function start(): Promise<void> {
 				distroUrl,
 				persistence: params.get("persist") !== "0",
 				display: params.get("display") === "0" ? false : { width: 640, height: 480 },
+				sound: params.get("sound") === "0" ? false : audio,
 			},
 			{ onProgress: showBootProgress },
 		);
@@ -374,8 +380,11 @@ restartBtn.addEventListener("click", () => void start());
 retryBtn.addEventListener("click", () => void start());
 demoBtn.addEventListener("click", () => {
 	if (!machine) return;
+	audio.resume();
 	machine.write("glimmer\n");
 });
+window.addEventListener("pointerdown", () => audio.resume(), { passive: true });
+window.addEventListener("keydown", () => audio.resume(), { passive: true });
 ttyTab.addEventListener("click", () => setTab("tty"));
 displayTab.addEventListener("click", () => setTab("display"));
 
@@ -451,6 +460,7 @@ resetBtn.addEventListener("click", async () => {
 
 window.addEventListener("pagehide", () => {
 	void machine?.stop().catch(() => undefined);
+	void audio.close().catch(() => undefined);
 });
 
 setState("booting");

@@ -26,6 +26,7 @@ interactive, persistent and programmable.
 - [x] Startup, memory and CPU benchmarks with JIT comparison.
 - [x] Framebuffer demo (`/dev/fb0`), keyboard/mouse forwarding, and a real
   graphical guest program (`glimmer`, 60 fps).
+- [x] Web Audio output for guest ALSA/PCM streams.
 - [ ] Networking in the demo (Wisp), with an explicit opt-in.
 - [x] Snapshot/restore API with measured sizes/times (same session).
 - [ ] Snapshot/restore in the UI, including persistent-disk identity.

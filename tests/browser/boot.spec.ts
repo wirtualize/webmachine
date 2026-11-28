@@ -14,6 +14,7 @@ declare global {
 				capabilities: { guestArch: string; kernelExecution: string; userExecution: string };
 				input?: { keyboardOpen: boolean; mouseOpen: boolean; key(code: number, down: boolean): boolean };
 				displayMode?: { width: number; height: number } | null;
+				sound?: { state: { open: boolean; playing: boolean; format: { rate: number; channels: number } }; playing: boolean } | null;
 			};
 		};
 	}
@@ -137,8 +138,13 @@ test("runs a graphical guest program on the framebuffer", async ({ page }) => {
 
 	await page.getByTestId("display-view").click();
 	await page.keyboard.press("Enter");
-	await page.waitForTimeout(500);
+	await page.waitForTimeout(1500);
 	expect(pageErrors).toEqual([]);
+
+	const sound = await page.evaluate(() => window.__webmachine!.machine.sound ?? null);
+	expect(sound?.state.open).toBe(true);
+	expect(sound?.state.format.rate).toBeGreaterThanOrEqual(8000);
+	await expect(page.locator("#status-audio")).toHaveText(/playing|open/);
 });
 
 test("persists guest files across a page reload", async ({ page }) => {

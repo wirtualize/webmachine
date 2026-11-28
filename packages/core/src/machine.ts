@@ -24,6 +24,7 @@ import type {
 	Pty,
 	PtyOptions,
 	SnapshotOptions,
+	SoundState,
 	Subprocess,
 	SupportReport,
 } from "unkernel";
@@ -183,6 +184,7 @@ export class WebMachine {
 			persistence: ["data-disk"],
 			graphics: ["framebuffer", "virgl"],
 			network: ["wisp", "direct"],
+			audio: true,
 			snapshots: true,
 			pty: true,
 			exec: true,
@@ -256,6 +258,12 @@ export class WebMachine {
 	/** Guest keyboard/mouse/tablet, when the backend offers them. */
 	get input(): MachineInput | undefined {
 		return this.inputHandle;
+	}
+
+	/** Guest sound state, when the backend offers an audio device. */
+	get sound(): { state: SoundState; playing: boolean } | undefined {
+		const sound = this.handle?.sound;
+		return sound ? { state: sound.state, playing: sound.playing } : undefined;
 	}
 
 	get support(): SupportReport | undefined {
@@ -466,6 +474,7 @@ export class WebMachine {
 			memoryMiB: clampMemory(this.spec.memoryMiB),
 			memoryFallbackMiB: this.spec.memoryFallbackMiB,
 			display: this.spec.display,
+			...(this.spec.sound !== undefined ? { sound: this.spec.sound } : {}),
 			...(this.restoreSnapshot ? { restore: this.restoreSnapshot } : {}),
 			onDisplay: (mode) => {
 				this.displayModeValue = mode ? toDisplayMode(mode) : null;

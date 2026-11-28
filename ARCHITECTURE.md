@@ -85,7 +85,7 @@ Measured on the development host (Chromium 159, 256 MiB): SDK boot
 | Network | `kwnet` via direct host sockets (Node) or Wisp proxy | available in SDK; UI **planned** |
 | Framebuffer | `/dev/fb0` (`kwfb`), RGBA frames, canvas at 60 fps | implemented |
 | Input | evdev keyboard/mouse/tablet, forwarded from the canvas | implemented |
-| Audio | ALSA + `/dev/dsp`, Web Audio sink | available; UI **planned** |
+| Audio | ALSA + `/dev/dsp`, Web Audio sink, AudioWorklet | implemented |
 | GPU | virgl over WebGL2, Vulkan→WGSL path | upstream only; not integrated |
 
 Devices are not abstracted behind a speculative interface yet. The SDK
