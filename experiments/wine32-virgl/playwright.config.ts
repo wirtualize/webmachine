@@ -1,4 +1,5 @@
 import { defineConfig, devices } from "@playwright/test";
+import { WEBGPU_ARGS } from "../../tests/browser/webgpu-flags";
 
 /** 32-bit D3D9 over guest virgl: slow, needs network, not part of push CI. */
 const port = Number(process.env.WM_TEST_PORT ?? 4173);
@@ -28,5 +29,15 @@ export default defineConfig({
 			timeout: 30_000,
 		},
 	],
-	projects: [{ name: "chromium-wine32-virgl", use: { ...devices["Desktop Chrome"] } }],
+	projects: [
+		{
+			// Set WM_WEBGPU_ARGS to run the guest on hardware WebGL2; without it
+			// Chromium keeps its deterministic software WebGL2 default.
+			name: "chromium-wine32-virgl",
+			use: {
+				...devices["Desktop Chrome"],
+				...(process.env.WM_WEBGPU_ARGS ? { launchOptions: { args: WEBGPU_ARGS } } : {}),
+			},
+		},
+	],
 });

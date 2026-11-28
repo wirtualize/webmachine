@@ -108,7 +108,13 @@ test("runs the i386 D3D9 frame over virgl under Hangover WoW64", async ({}, test
 
 	const profileDir = process.env.WM_WINE32_VIRGL_PROFILE ?? join(root, "experiments/wine32-virgl/.profile");
 	const baseURL = (testInfo.project.use.baseURL as string | undefined) ?? "http://127.0.0.1:4173";
-	const context = await chromium.launchPersistentContext(profileDir, { headless: true, baseURL });
+	// Forward the project's launchOptions so WM_WEBGPU_ARGS (hardware WebGL2)
+	// reaches this context; without it the gate silently keeps SwiftShader.
+	const context = await chromium.launchPersistentContext(profileDir, {
+		...testInfo.project.use.launchOptions,
+		headless: true,
+		baseURL,
+	});
 	const page = context.pages()[0] ?? (await context.newPage());
 	const pageErrors: string[] = [];
 	page.on("pageerror", (error) => pageErrors.push(error.message));
