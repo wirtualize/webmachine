@@ -50,6 +50,20 @@ fetched, carry Debian's respective licenses.
 | @mercuryworkshop/wisp-js | 0.5.3 | LGPL-3.0-or-later | development/test Wisp relay only; not bundled |
 | pnpm | 12.x | MIT | package manager |
 
+## v64 x86-64 experiment (not vendored)
+
+`experiments/v64/` downloads and builds v64 at a pinned commit; its source,
+Wasm, browser bundle and BIOS are **not committed** (`.cache/` is ignored):
+
+- v64: https://github.com/speedyHKjournalist/v64, BSD-2-Clause, copyright the
+  v86/v64 contributors. The spike harness and server are WebMachine code.
+- SeaBIOS and SeaVGABIOS: LGPLv3, from the v64 `bios/` directory.
+- Alpine Linux 3.24.0 virt x86_64 ISO: downloaded from the official Alpine
+  mirror and SHA-256 verified; not redistributed here. Alpine's own package
+  licenses apply.
+- Closure Compiler (build-time jar, Apache-2.0) is downloaded by the setup
+  script; it is not distributed with WebMachine.
+
 ## Research references (no code incorporated yet)
 
 v86 (BSD-2-Clause), Aero (MIT), FEX-Emu (MIT), Box64 (MIT), QEMU (GPL-2.0),
