@@ -21,14 +21,17 @@ Non-negotiables:
 ## Repository layout
 
 ```
-apps/web                 browser demo (Vite + xterm)
-packages/core            @wirtualize/webmachine SDK and backend adapter
+apps/web                 browser demo (Vite + xterm + WebGPU presenter)
+packages/core            @wirtualize/webmachine SDK and Unkernel adapter
+packages/v64             experimental @wirtualize/webmachine-v64 x86-64 SDK
 packages/cli             `wm` CLI
-tests/browser            Playwright end-to-end tests
-tests/bench              reproducible benchmarks; results in bench/results
+experiments/v64          pinned v64 boot spike (assets are gitignored)
+tests/browser            Playwright end-to-end tests (Chromium + WebGPU)
+tests/bench              reproducible boot/SMP/display benchmarks
+bench/results            committed measurement history
 docs/decisions           architecture decision records
 docs/research            upstream research reports
-scripts                  setup and maintenance scripts
+scripts                  setup, image staging and WebGPU probes
 ```
 
 The primary integration branch is `main`. Feature work uses
@@ -41,9 +44,15 @@ pnpm install
 pnpm build          # tsc for packages; Vite build for the app
 pnpm typecheck
 pnpm test           # Node integration tests (real Linux boot)
-pnpm test:browser   # Playwright (requires Chromium)
+pnpm test:browser   # Playwright (requires Chromium; WM_TEST_PORT/WM_WISP_PORT isolate runs)
 pnpm setup          # fetch Alpine image (optional, 4 MB, gitignored)
+pnpm setup:smp      # fetch the SMP kernel
+pnpm setup:v64      # build pinned v64 + verified Alpine x86_64 ISO
+pnpm test:v64-sdk   # x86-64 SDK proof (about 60-90 s boot)
 pnpm bench          # browser benchmark; writes bench/results/*.json
+pnpm bench:smp      # parallel speedup on two guest CPUs
+pnpm bench:display  # 2D vs WebGPU presentation, byte-verified
+pnpm test:webgpu    # WebGPU presenter/fallback gate (SwiftShader flags)
 ```
 
 Before committing: `pnpm build && pnpm typecheck && pnpm test`, and
