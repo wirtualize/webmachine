@@ -6,14 +6,20 @@
  *   wm boot [--mem 256] [--jit 0] [--distro ./alpine.erofs] [-- command args...]
  *   wm boot --image machine.wmi [-- command args...]
  *   wm image create --name NAME --distro ./alpine.erofs --out machine.wmi
- *   wm image inspect machine.wmi
+ *   wm image pack machine.wmi --out machine.wmi.gz
+ *   wm image inspect machine.wmi[.gz]
+ *   wm image unpack machine.wmi.gz --out ./dir [--force]
  *
+ * `wm image pack` writes a single-file gzip+ustar container; `inspect`,
+ * `unpack` and `boot --image` accept both containers and plain JSON manifests.
  * Without a command `wm boot` gives an interactive console on stdin/stdout.
  */
 import { createHash } from "node:crypto";
-import { copyFile, mkdir, readFile, stat, writeFile } from "node:fs/promises";
+import { constants } from "node:fs";
+import { copyFile, lstat, mkdir, mkdtemp, open, readFile, realpath, rm, stat, writeFile } from "node:fs/promises";
 import { createRequire } from "node:module";
-import { basename, dirname, join, relative, resolve } from "node:path";
+import { tmpdir } from "node:os";
+import { basename, dirname, join, relative, resolve, sep } from "node:path";
 import process from "node:process";
 import {
 	WebMachine,
@@ -25,6 +31,13 @@ import {
 	type WmiManifest,
 } from "@wirtualize/webmachine";
 import { checkSupport } from "unkernel";
+import {
+	isContainer,
+	openContainer,
+	packContainer,
+	sha256Bytes,
+	type OpenedContainer,
+} from "./container.js";
 
 const require = createRequire(import.meta.url);
 const unkernelVersion = (require("unkernel/package.json") as { version: string }).version;
@@ -35,14 +48,18 @@ Usage:
   wm info                       Show backend support and capabilities
   wm boot [options] [-- cmd]    Boot Linux; run a command or open a console
   wm image create [options]     Write a portable .wmi machine definition
+  wm image pack <file> --out <file.wmi>
+                                Pack a manifest and its layers into one file
   wm image inspect <file.wmi>   Validate an image and its layer hashes
+  wm image unpack <file.wmi> --out <dir> [--force]
+                                Extract a packed container safely
   wm --version                  Print the version
 
 Boot options:
   --mem <MiB>                   Guest RAM (default 256; image value if --image)
   --jit <0|1>                   aarch64 JIT tier (default 1)
   --distro <path>               Alpine/Debian erofs image (default base shell)
-  --image <file.wmi>            Boot from a machine definition
+  --image <file.wmi>            Boot from a manifest or packed container
   --quiet                       Do not echo the guest console
 
 Image create options:
@@ -52,11 +69,21 @@ Image create options:
   --mem <MiB>                   Guest RAM recorded in the manifest
   --cpus <n>                    CPUs recorded in the manifest
 
+Image pack options:
+  --out <file.wmi>              Output single-file container (required)
+
+Image unpack options:
+  --out <dir>                   Output directory (required)
+  --force                       Overwrite existing regular files
+
 Examples:
   wm boot -- uname -a
   wm boot --mem 512 -- sh -c 'cat /etc/os-release'
   wm image create --name alpine-dev --distro ./alpine.erofs --out alpine.wmi
-  wm boot --image alpine.wmi -- uname -m
+  wm image pack alpine.wmi --out alpine-dev.wmi
+  wm image inspect alpine-dev.wmi
+  wm image unpack alpine-dev.wmi --out ./alpine-dev
+  wm boot --image alpine-dev.wmi -- uname -m
 `;
 
 interface Parsed {
@@ -218,9 +245,145 @@ async function verifyLayers(manifest: WmiManifest, manifestPath: string): Promis
 	return checks;
 }
 
+interface ExtractEntry {
+	/** Archive-relative path using forward slashes. */
+	path: string;
+	data: Uint8Array;
+}
+
+async function lstatIfExists(path: string) {
+	try {
+		return await lstat(path);
+	} catch (error) {
+		if ((error as NodeJS.ErrnoException).code === "ENOENT") return undefined;
+		throw error;
+	}
+}
+
+async function ensureDirectoryWithin(root: string, target: string): Promise<void> {
+	const nested = relative(root, target);
+	if (nested === ".." || nested.startsWith(`..${sep}`) || nested.startsWith(sep)) {
+		throw new Error(`refusing to write outside ${root}`);
+	}
+	let current = root;
+	for (const segment of nested.split(sep).filter(Boolean)) {
+		current = join(current, segment);
+		const info = await lstatIfExists(current);
+		if (!info) {
+			await mkdir(current);
+			continue;
+		}
+		if (info.isSymbolicLink()) throw new Error(`refusing to extract through symlink: ${current}`);
+		if (!info.isDirectory()) throw new Error(`refusing to extract into non-directory: ${current}`);
+	}
+}
+
+/**
+ * Extract archive entries below `root`, verifying containment and refusing
+ * symlinked parents. Without `force`, existing files are refused with O_EXCL.
+ * The final component is opened with O_NOFOLLOW so a symlink cannot redirect
+ * the write outside the target tree.
+ */
+async function extractEntries(root: string, entries: ExtractEntry[], force: boolean): Promise<void> {
+	const absoluteRoot = resolve(root);
+	await mkdir(absoluteRoot, { recursive: true });
+	const realRoot = await realpath(absoluteRoot);
+	const planned: Array<{ dest: string; data: Uint8Array }> = [];
+	for (const entry of entries) {
+		const segments = entry.path.split("/");
+		const dest = resolve(realRoot, ...segments);
+		if (dest !== realRoot && !dest.startsWith(realRoot + sep)) {
+			throw new Error(`refusing to write outside ${realRoot}: ${entry.path}`);
+		}
+		let parent = realRoot;
+		for (const segment of segments.slice(0, -1)) {
+			parent = join(parent, segment);
+			const info = await lstatIfExists(parent);
+			if (!info) break;
+			if (info.isSymbolicLink()) throw new Error(`refusing to extract through symlink: ${parent}`);
+			if (!info.isDirectory()) throw new Error(`refusing to extract into non-directory: ${parent}`);
+		}
+		const info = await lstatIfExists(dest);
+		if (info) {
+			if (info.isSymbolicLink()) throw new Error(`refusing to overwrite symlink: ${dest}`);
+			if (info.isDirectory()) throw new Error(`refusing to overwrite directory: ${dest}`);
+			if (!force) throw new Error(`target exists: ${dest} (use --force)`);
+		}
+		planned.push({ dest, data: entry.data });
+	}
+	for (const { dest, data } of planned) {
+		await ensureDirectoryWithin(realRoot, dirname(dest));
+		const flags =
+			constants.O_WRONLY |
+			constants.O_CREAT |
+			(constants.O_NOFOLLOW ?? 0) |
+			(force ? constants.O_TRUNC : constants.O_EXCL);
+		const handle = await open(dest, flags, 0o644);
+		try {
+			await handle.writeFile(data);
+		} finally {
+			await handle.close();
+		}
+	}
+}
+
+function containerEntries(archive: OpenedContainer): ExtractEntry[] {
+	return [
+		{ path: "manifest.json", data: archive.manifestBytes },
+		...archive.layers.map(({ archivePath, data }) => ({ path: archivePath, data })),
+	];
+}
+
+async function bootContainer(parsed: Parsed, archive: OpenedContainer): Promise<number> {
+	const manifest = archive.manifest;
+	if (manifest.machine.network && manifest.machine.network !== "none") {
+		console.error("wm: this image requests networking; wm boot cannot supply a relay yet");
+		return 2;
+	}
+	// Unkernel opens layer files lazily, so the extracted tree must outlive
+	// runMachine(). Remove it on every path, including boot and exec failures.
+	const temporary = await mkdtemp(join(tmpdir(), "wm-wmi-"));
+	try {
+		await extractEntries(temporary, containerEntries(archive), true);
+		const layerPath = (role: "distro" | "kernel"): string | undefined => {
+			const found = archive.layers.find((entry) => entry.layer.role === role);
+			return found ? join(temporary, ...found.archivePath.split("/")) : undefined;
+		};
+		const distro = layerPath("distro");
+		const kernel = layerPath("kernel");
+		const memory = Number(parsed.flags.get("mem") ?? manifest.machine.memoryMiB);
+		const cpus = manifest.machine.cpus ?? 1;
+		return await runMachine(
+			{
+				memoryMiB: memory,
+				jit: parsed.flags.get("jit") !== "0",
+				...(distro ? { distro } : {}),
+				...(cpus > 1 ? { cpus } : {}),
+				...(kernel ? { kernelUrl: kernel } : {}),
+				quiet: parsed.flags.get("quiet") === "true",
+			},
+			parsed.command,
+		);
+	} finally {
+		await rm(temporary, { recursive: true, force: true }).catch(() => undefined);
+	}
+}
+
 async function bootImage(imagePath: string, parsed: Parsed): Promise<number> {
 	const file = resolve(imagePath);
-	const manifest = parseWmiManifest(await readFile(file, "utf8"));
+	const bytes = await readFile(file);
+	if (isContainer(bytes)) {
+		let archive: OpenedContainer;
+		try {
+			archive = openContainer(bytes);
+		} catch (error) {
+			console.error(`wm: ${error instanceof Error ? error.message : String(error)}`);
+			return 2;
+		}
+		return bootContainer(parsed, archive);
+	}
+
+	const manifest = parseWmiManifest(bytes.toString("utf8"));
 	const checks = await verifyLayers(manifest, file);
 	const failed = checks.filter((check) => !check.ok);
 	if (failed.length > 0) {
@@ -247,6 +410,7 @@ async function bootImage(imagePath: string, parsed: Parsed): Promise<number> {
 		parsed.command,
 	);
 }
+
 
 async function imageCreate(parsed: Parsed): Promise<number> {
 	const out = parsed.flags.get("out");
@@ -326,10 +490,45 @@ async function imageInspect(parsed: Parsed): Promise<number> {
 		console.error("wm: image inspect needs a .wmi file");
 		return 2;
 	}
-	const manifest = parseWmiManifest(await readFile(file, "utf8"));
-	const checks = parsed.flags.get("no-verify") === "true" ? [] : await verifyLayers(manifest, file);
+	const bytes = await readFile(file);
+	if (isContainer(bytes)) {
+		try {
+			const archive = openContainer(bytes);
+			const entries = archive.entries.map((entry) => ({
+				path: entry.path,
+				type: "file",
+				size: entry.size,
+				sha256: sha256Bytes(entry.data),
+			}));
+			const verification = archive.layers.map(({ layer, archivePath, data }) => ({
+				role: layer.role,
+				path: layer.path,
+				archivePath,
+				size: data.byteLength,
+				sha256: sha256Bytes(data),
+				ok: true,
+			}));
+			console.log(
+				JSON.stringify(
+					{ file, container: true, entries, manifest: archive.manifest, verification, ok: true },
+					null,
+					2,
+				),
+			);
+			return 0;
+		} catch (error) {
+			const message = error instanceof Error ? error.message : String(error);
+			console.log(JSON.stringify({ file, container: true, ok: false, error: message }, null, 2));
+			console.error(`wm: ${message}`);
+			return 1;
+		}
+	}
+
+	const manifest = parseWmiManifest(bytes.toString("utf8"));
+	// Always verify layer hashes; `--no-verify` is intentionally not honored.
+	const checks = await verifyLayers(manifest, file);
 	const ok = checks.every((check) => check.ok);
-	console.log(JSON.stringify({ file, manifest, verification: checks, ok }, null, 2));
+	console.log(JSON.stringify({ file, container: false, manifest, verification: checks, ok }, null, 2));
 	if (!ok) {
 		for (const check of checks.filter((entry) => !entry.ok)) {
 			console.error(`wm: layer ${check.layer.role} ${check.layer.path}: ${check.problem}`);
@@ -338,13 +537,118 @@ async function imageInspect(parsed: Parsed): Promise<number> {
 	return ok ? 0 : 1;
 }
 
+async function imagePack(parsed: Parsed): Promise<number> {
+	const manifestFile = parsed.command[0];
+	const out = parsed.flags.get("out");
+	if (!manifestFile || !out) {
+		console.error("wm: image pack needs <manifest.wmi> --out <file.wmi>");
+		return 2;
+	}
+	if (resolve(out) === resolve(manifestFile)) {
+		throw new Error("image pack --out must differ from the input manifest");
+	}
+	const manifestBytes = await readFile(manifestFile);
+	const manifest = parseWmiManifest(manifestBytes.toString("utf8"));
+	const base = dirname(resolve(manifestFile));
+	const layers: Array<{ path: string; data: Uint8Array }> = [];
+	for (const layer of manifest.layers) {
+		if (layer.path.startsWith("http://") || layer.path.startsWith("https://")) {
+			throw new Error(`layer ${layer.role} ${layer.path}: remote layers cannot be packed into a container`);
+		}
+		if (layer.size === undefined || layer.sha256 === undefined) {
+			throw new Error(`layer ${layer.role} ${layer.path}: size and sha256 are required to pack a container`);
+		}
+		const source = resolve(base, layer.path);
+		const info = await lstatIfExists(source);
+		if (!info?.isFile()) {
+			throw new Error(`layer ${layer.role} ${layer.path}: missing or not a regular file (${source})`);
+		}
+		const data = await readFile(source);
+		if (data.byteLength !== layer.size) {
+			throw new Error(`layer ${layer.role} ${layer.path}: size ${data.byteLength}, expected ${layer.size}`);
+		}
+		const digest = sha256Bytes(data);
+		if (digest !== layer.sha256) {
+			throw new Error(`layer ${layer.role} ${layer.path}: sha256 ${digest}, expected ${layer.sha256}`);
+		}
+		layers.push({ path: layer.path, data });
+	}
+
+	const container = packContainer(manifestBytes, layers);
+	await mkdir(dirname(resolve(out)), { recursive: true });
+	await writeFile(out, container);
+	console.log(
+		JSON.stringify(
+			{
+				written: out,
+				container: true,
+				entries: [
+					{ path: "manifest.json", size: manifestBytes.byteLength, sha256: sha256Bytes(manifestBytes) },
+					...layers.map((layer) => ({
+						path: `layers/${layer.path}`,
+						size: layer.data.byteLength,
+						sha256: sha256Bytes(layer.data),
+					})),
+				],
+			},
+			null,
+			2,
+		),
+	);
+	return 0;
+}
+
+async function imageUnpack(parsed: Parsed): Promise<number> {
+	const file = parsed.command[0];
+	const out = parsed.flags.get("out");
+	if (!file || !out) {
+		console.error("wm: image unpack needs <file.wmi> --out <dir>");
+		return 2;
+	}
+	const bytes = await readFile(file);
+	if (!isContainer(bytes)) {
+		console.error("wm: image unpack needs a packed .wmi container (gzip magic not found)");
+		return 2;
+	}
+	let archive: OpenedContainer;
+	try {
+		archive = openContainer(bytes);
+	} catch (error) {
+		console.error(`wm: ${error instanceof Error ? error.message : String(error)}`);
+		return 1;
+	}
+	try {
+		await extractEntries(out, containerEntries(archive), parsed.flags.get("force") === "true");
+	} catch (error) {
+		console.error(`wm: ${error instanceof Error ? error.message : String(error)}`);
+		return 1;
+	}
+	console.log(
+		JSON.stringify(
+			{
+				written: resolve(out),
+				container: true,
+				manifest: join(resolve(out), "manifest.json"),
+				entries: archive.entries.map((entry) => ({ path: entry.path, size: entry.size })),
+			},
+			null,
+			2,
+		),
+	);
+	return 0;
+}
+
 async function image(args: string[]): Promise<number> {
 	const [subcommand, ...rest] = args;
 	switch (subcommand) {
 		case "create":
 			return imageCreate(parse(rest));
+		case "pack":
+			return imagePack(parse(rest));
 		case "inspect":
 			return imageInspect(parse(rest));
+		case "unpack":
+			return imageUnpack(parse(rest));
 		case undefined:
 		case "help":
 			console.log(HELP);
