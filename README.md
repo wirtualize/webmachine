@@ -126,6 +126,11 @@ Measured here: 63–77 s boot, 1024×768 VGA text output, `exec` 0.1–0.9 s. It
 one CPU, text mode, no disk/network/snapshot/PTY, and **not** Windows or gaming
 support. See `packages/v64/README.md` and ADR-0002.
 
+The browser lab at `/v64.html` (after staging assets) boots the same machine
+with a serial command form and PS/2 keyboard forwarding:
+
+![WebMachine x86-64 lab running Alpine through v64](apps/web/v64-results/demo-page.png)
+
 #### Browser lab: `/v64.html`
 
 The SDK has a separate browser page, `/v64.html`, with a live VGA canvas, the
