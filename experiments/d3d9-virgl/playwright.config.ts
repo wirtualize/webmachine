@@ -1,4 +1,5 @@
 import { defineConfig, devices } from "@playwright/test";
+import { WEBGPU_ARGS } from "../../tests/browser/webgpu-flags";
 
 /**
  * Config for the optional D3D9-over-virgl gate (`pnpm test:d3d9-virgl`).
@@ -37,8 +38,13 @@ export default defineConfig({
 	],
 	projects: [
 		{
+			// Set WM_WEBGPU_ARGS to run the guest on hardware WebGL2; without it
+			// Chromium keeps its deterministic software WebGL2 default.
 			name: "chromium-d3d9-virgl",
-			use: { ...devices["Desktop Chrome"] },
+			use: {
+				...devices["Desktop Chrome"],
+				...(process.env.WM_WEBGPU_ARGS ? { launchOptions: { args: WEBGPU_ARGS } } : {}),
+			},
 		},
 	],
 });
