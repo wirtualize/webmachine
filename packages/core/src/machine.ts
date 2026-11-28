@@ -762,7 +762,7 @@ export class WebMachine {
 					? "worker mode builds the data disk inside the worker; snapshots with it are not supported"
 					: "a custom kernel builds its data disk from a spec; snapshots with it are not supported",
 			};
-			return [{ kind: "data", template: "bundled" } satisfies DiskSpec];
+			return [{ kind: "data", template: "bundled", ...this.dataDiskSize() } satisfies DiskSpec];
 		}
 
 		// Inline mode: load the bundled kernel once and open the data disk in
@@ -785,7 +785,16 @@ export class WebMachine {
 			snapshot: false,
 			notice: "the SDK could not open the bundled data disk; the backend builds it from a spec, so snapshots with it are not supported",
 		};
-		return [{ kind: "data", template: "bundled" } satisfies DiskSpec];
+		return [{ kind: "data", template: "bundled", ...this.dataDiskSize() } satisfies DiskSpec];
+	}
+
+	private dataDiskSize(): { size?: number } {
+		const mib = this.spec.persistenceSizeMiB;
+		if (mib === undefined) return {};
+		if (!Number.isSafeInteger(mib) || mib < 64 || mib > 64 * 1024) {
+			throw new RangeError("persistenceSizeMiB must be an integer between 64 and 65536");
+		}
+		return { size: mib * 1024 * 1024 };
 	}
 
 	/**
@@ -816,6 +825,7 @@ export class WebMachine {
 		try {
 			const disk = await web.openDataDisk({
 				template,
+				...this.dataDiskSize(),
 				onError: (error) => {
 					const message = error instanceof Error ? error.message : String(error);
 					this.persistenceStatus = {

@@ -73,6 +73,11 @@ export interface MachineSpec {
 	/** Attach the persistent data disk (IndexedDB in browsers). */
 	persistence?: boolean;
 	/**
+	 * Requested data-disk size in MiB. Existing disks only grow, never shrink.
+	 * Default: the kernel template's size (4 GiB). Wine/Hangover needs 8 GiB.
+	 */
+	persistenceSizeMiB?: number;
+	/**
 	 * An already-open data disk to use instead of building one from the
 	 * kernel's bundled template (inline browsers only; `persistence` must not
 	 * be false). The caller keeps ownership: the SDK never closes it. This is

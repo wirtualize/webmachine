@@ -1313,6 +1313,7 @@ async function start(): Promise<void> {
 				...(kernelUrl ? { kernelUrl } : {}),
 				...(imageDisk ? { distroDisk: imageDisk } : { distroUrl }),
 				persistence: params.get("persist") !== "0",
+				...(Number(params.get("disk")) > 0 ? { persistenceSizeMiB: Number(params.get("disk")) * 1024 } : {}),
 				display: params.get("display") === "0" ? false : { width: 640, height: 480 },
 				sound: params.get("sound") === "0" ? false : audio,
 				...(glRequested ? { gl: true } : {}),

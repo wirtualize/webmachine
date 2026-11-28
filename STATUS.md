@@ -469,10 +469,11 @@ guest kernel, not VGA text readback without OCR.
 
 ## Blockers
 
-- **Browser D3D9 over virgl**: the 4 GiB IndexedDB overlay turns read-only
-  during the x86-64 Wine install even with 2.7 GiB free; native arm64 Wine also
-  lacks `wine32` for `wineboot`. Next: retry on an 8 GiB browser data disk and
-  require `glxinfo -> virgl (...)` before the sample.
+- **Browser D3D9 over virgl**: the 4 GiB IndexedDB overlay turned read-only
+  during the x86-64 Wine install; native arm64 Wine also lacks `wine32` for
+  `wineboot`. `persistenceSizeMiB`/`?disk=8` now makes the browser data disk 8
+  GiB; the retry still needs a passing `glxinfo -> virgl (...)` before the
+  sample can count.
 - **Windows guest / Steam**: no licensed Windows image, VMware Tools package or
   Steam account/credentials in the repository; the Steam client is proprietary
   and cannot be bundled; kernel anti-cheat is out of scope.
