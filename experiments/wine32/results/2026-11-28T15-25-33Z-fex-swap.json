@@ -1,0 +1,143 @@
+{
+	"schema": 1,
+	"timestamp": "2026-11-28T15:25:33.007Z",
+	"kind": "fex-swap-probe",
+	"gate": "blocked",
+	"config": {
+		"runs": 3,
+		"memoryMiB": 4096,
+		"prefixPath": "/home/user/.wine-hangover",
+		"substitution": "/usr/lib/wine/aarch64-windows/libwow64fex.dll -> /usr/lib/wine/aarch64-windows/wowbox64.dll"
+	},
+	"host": {
+		"node": "v24.22.2",
+		"platform": "linux",
+		"release": "7.0.0-44-generic",
+		"arch": "x64",
+		"cpu": "11th Gen Intel(R) Core(TM) i5-11400F @ 2.60GHz",
+		"unkernel": "0.2.0-261127-3b71fa5",
+		"support": {
+			"ok": true,
+			"wasm": true,
+			"bigint": true,
+			"jspi": true,
+			"memory64": true,
+			"problems": []
+		}
+	},
+	"commands": [
+		{
+			"label": "guest identity",
+			"command": "sh -c uname -m; head -1 /etc/os-release",
+			"ms": 14,
+			"exitCode": 0,
+			"stdout": "aarch64\nPRETTY_NAME=\"Debian GNU/Linux 13 (trixie)\"\n",
+			"stderr": ""
+		},
+		{
+			"label": "recover interrupted substitution",
+			"command": "sudo sh -c if [ -f /usr/lib/wine/aarch64-windows/wowbox64.dll.box64-original ]; then rm -f /usr/lib/wine/aarch64-windows/wowbox64.dll; mv /usr/lib/wine/aarch64-windows/wowbox64.dll.box64-original /usr/lib/wine/aarch64-windows/wowbox64.dll; fi",
+			"ms": 140,
+			"exitCode": 0,
+			"stdout": "",
+			"stderr": ""
+		},
+		{
+			"label": "original dll hash",
+			"command": "sha256sum /usr/lib/wine/aarch64-windows/wowbox64.dll /usr/lib/wine/aarch64-windows/libwow64fex.dll",
+			"ms": 86,
+			"exitCode": 0,
+			"stdout": "58d036888d638f05a72193702f97071aabc9baf7959e7736d48d9c450acc3440  /usr/lib/wine/aarch64-windows/wowbox64.dll\ne1d58bbda509f080518b9910a33209e26a49c7050b97612793c8c2aa18f74ea8  /usr/lib/wine/aarch64-windows/libwow64fex.dll\n",
+			"stderr": ""
+		},
+		{
+			"label": "back up box64 and install fex under its name",
+			"command": "sudo sh -c mv /usr/lib/wine/aarch64-windows/wowbox64.dll /usr/lib/wine/aarch64-windows/wowbox64.dll.box64-original && cp /usr/lib/wine/aarch64-windows/libwow64fex.dll /usr/lib/wine/aarch64-windows/wowbox64.dll",
+			"ms": 80,
+			"exitCode": 0,
+			"stdout": "",
+			"stderr": ""
+		},
+		{
+			"label": "substituted dll hash",
+			"command": "sha256sum /usr/lib/wine/aarch64-windows/wowbox64.dll",
+			"ms": 53,
+			"exitCode": 0,
+			"stdout": "e1d58bbda509f080518b9910a33209e26a49c7050b97612793c8c2aa18f74ea8  /usr/lib/wine/aarch64-windows/wowbox64.dll\n",
+			"stderr": ""
+		},
+		{
+			"label": "wineserver -k after substitution",
+			"command": "wineserver -k",
+			"ms": 5,
+			"exitCode": 1,
+			"stdout": "",
+			"stderr": ""
+		},
+		{
+			"label": "wine x86-32 fex-swap #1",
+			"command": "wine /home/user/x86-32.exe",
+			"ms": 2980,
+			"exitCode": 5,
+			"stdout": "",
+			"stderr": "…[8723 chars omitted]\n32\\\\msvcrt.dll\" at 00006FFFFD8E0000: builtin\n0088:trace:loaddll:build_module Loaded L\"C:\\\\windows\\\\system32\\\\advapi32.dll\" at 00006FFFFE6A0000: builtin\n0088:trace:loaddll:build_module Loaded L\"C:\\\\windows\\\\system32\\\\wevtsvc.dll\" at 00006FFFFC4E0000: builtin\n0088:trace:loaddll:build_module Loaded L\"C:\\\\windows\\\\system32\\\\cryptbase.dll\" at 00006FFFFD7F0000: builtin\n0088:trace:loaddll:build_module Loaded L\"C:\\\\windows\\\\system32\\\\rpcrt4.dll\" at 00006FFFFE920000: builtin\n0054:trace:loaddll:build_module Loaded L\"C:\\\\windows\\\\system32\\\\drivers\\\\nsiproxy.sys\" at 00006FFFFC3F0000: builtin\n0054:trace:loaddll:build_module Loaded L\"C:\\\\windows\\\\system32\\\\dnsapi.dll\" at 00006FFFFC000000: builtin\n0054:trace:loaddll:build_module Loaded L\"C:\\\\windows\\\\system32\\\\nsi.dll\" at 00006FFFFBF10000: builtin\n0054:trace:loaddll:build_module Loaded L\"C:\\\\windows\\\\system32\\\\ws2_32.dll\" at 00006FFFFD630000: builtin\n0054:trace:loaddll:build_module Loaded L\"C:\\\\windows\\\\system32\\\\iphlpapi.dll\" at 00006FFFFC140000: builtin\n0054:trace:loaddll:build_module Loaded L\"C:\\\\windows\\\\system32\\\\drivers\\\\ndis.sys\" at 00006FFFFC300000: builtin\n00a0:trace:loaddll:build_module Loaded L\"C:\\\\windows\\\\system32\\\\winedevice.exe\" at 0000000140000000: builtin\n00a0:trace:loaddll:build_ntdll_module Loaded L\"C:\\\\windows\\\\system32\\\\ntdll.dll\" at 00006FFFFF970000: builtin\n00a0:trace:loaddll:build_module Loaded L\"C:\\\\windows\\\\system32\\\\kernelbase.dll\" at 00006FFFFED90000: builtin\n00a0:trace:loaddll:build_module Loaded L\"C:\\\\windows\\\\system32\\\\kernel32.dll\" at 00006FFFFF640000: builtin\n00a0:trace:loaddll:build_module Loaded L\"C:\\\\windows\\\\system32\\\\ucrtbase.dll\" at 00006FFFFDE90000: builtin\n00a0:trace:loaddll:build_module Loaded L\"C:\\\\windows\\\\system32\\\\sechost.dll\" at 00006FFFFE530000: builtin\n00a0:trace:loaddll:build_module Loaded L\"C:\\\\windows\\\\system32\\\\msvcrt.dll\" at 00006FFFFD8E0000: builtin\n00a0:trace:loaddll:build_module Loaded L\"C:\\\\windows\\\\system32\\\\advapi32.dll\" at 00006FFFFE6A0000: builtin\n00a0:trace:loaddll:build_module Loaded L\"C:\\\\windows\\\\system32\\\\cryptbase.dll\" at 00006FFFFD7F0000: builtin\n00a0:trace:loaddll:build_module Loaded L\"C:\\\\windows\\\\system32\\\\ntoskrnl.exe\" at 00006FFFF8BE0000: builtin\n00a0:trace:loaddll:build_module Loaded L\"C:\\\\windows\\\\system32\\\\rpcrt4.dll\" at 00006FFFFE920000: builtin\n00a8:trace:loaddll:build_module Loaded L\"C:\\\\windows\\\\system32\\\\drivers\\\\hidparse.sys\" at 00006FFFFBCE0000: builtin\n00a8:trace:loaddll:build_module Loaded L\"C:\\\\windows\\\\system32\\\\drivers\\\\winebus.sys\" at 00006FFFFBE00000: builtin\n00a8:trace:loaddll:build_module Loaded L\"C:\\\\windows\\\\system32\\\\cfgmgr32.dll\" at 00006FFFFAB20000: builtin\n00a8:trace:loaddll:build_module Loaded L\"C:\\\\windows\\\\system32\\\\setupapi.dll\" at 00006FFFFACA0000: builtin\n00b4:trace:loaddll:build_module Loaded L\"C:\\\\windows\\\\system32\\\\win32u.dll\" at 00006FFFFC750000: builtin\n00b4:trace:loaddll:build_module Loaded L\"C:\\\\windows\\\\system32\\\\gdi32.dll\" at 00006FFFFC890000: builtin\n00b4:trace:loaddll:build_module Loaded L\"C:\\\\windows\\\\system32\\\\user32.dll\" at 00006FFFFCD20000: builtin\n00b4:trace:loaddll:build_module Loaded L\"C:\\\\windows\\\\system32\\\\drivers\\\\hidclass.sys\" at 00006FFFFBAB0000: builtin\n00b4:trace:loaddll:build_module Loaded L\"C:\\\\windows\\\\system32\\\\drivers\\\\winehid.sys\" at 00006FFFFBBE0000: builtin\n00b4:trace:loaddll:build_module Loaded L\"C:\\\\windows\\\\system32\\\\imm32.dll\" at 00006FFFFC5D0000: builtin\n00a8:trace:loaddll:build_module Loaded L\"C:\\\\windows\\\\system32\\\\drivers\\\\wineusb.sys\" at 00006FFFFB9B0000: builtin\n00a8:trace:loaddll:build_module Loaded L\"C:\\\\windows\\\\system32\\\\drivers\\\\winebth.sys\" at 00006FFFFB850000: builtin\n00a8:err:ntoskrnl:ZwLoadDriver failed to create driver L\"\\\\Registry\\\\Machine\\\\System\\\\CurrentControlSet\\\\Services\\\\winebth\": c00000e5\n003c:fixme:service:scmdatabase_autostart_services Auto-start service L\"winebth\" failed to start: 1359\n002c:trace:loaddll:build_module Loaded L\"C:\\\\windows\\\\system32\\\\shcore.dll\" at 00006FFFFB4E0000: builtin\n002c:trace:loaddll:build_module Loaded L\"C:\\\\windows\\\\system32\\\\win32u.dll\" at 00006FFFFC750000: builtin\n002c:trace:loaddll:build_module Loaded L\"C:\\\\windows\\\\system32\\\\gdi32.dll\" at 00006FFFFC890000: builtin\n002c:trace:loaddll:build_module Loaded L\"C:\\\\windows\\\\system32\\\\user32.dll\" at 00006FFFFCD20000: builtin\n002c:trace:loaddll:build_module Loaded L\"C:\\\\windows\\\\system32\\\\shlwapi.dll\" at 00006FFFFB600000: builtin\n002c:trace:loaddll:build_module Loaded L\"C:\\\\windows\\\\system32\\\\shell32.dll\" at 00006FFFF9AB0000: builtin\n002c:trace:loaddll:build_module Loaded L\"C:\\\\windows\\\\system32\\\\imm32.dll\" at 00006FFFFC5D0000: builtin\n002c:trace:loaddll:build_module Loaded L\"C:\\\\windows\\\\system32\\\\combase.dll\" at 00006FFFFB1C0000: builtin\n002c:trace:loaddll:build_module Loaded L\"C:\\\\windows\\\\system32\\\\coml2.dll\" at 00006FFFF9330000: builtin\n002c:trace:loaddll:build_module Loaded L\"C:\\\\windows\\\\system32\\\\ole32.dll\" at 00006FFFF9470000: builtin\n002c:trace:loaddll:build_module Loaded L\"C:\\\\windows\\\\system32\\\\mpr.dll\" at 00006FFFF8960000: builtin\n002c:trace:loaddll:build_module Loaded L\"C:\\\\windows\\\\system32\\\\wininet.dll\" at 00006FFFF8EC0000: builtin\n0024:trace:loaddll:build_ntdll_module Loaded L\"C:\\\\windows\\\\system32\\\\ntdll.dll\" at 00006FFFFF970000: builtin\n0024:trace:loaddll:build_module Loaded L\"C:\\\\windows\\\\system32\\\\wow64.dll\" at 00006FFFFB720000: builtin\n0024:trace:loaddll:build_module Loaded L\"C:\\\\windows\\\\system32\\\\wowbox64.dll\" at 00006FFFFB3A0000: builtin\n0024:trace:loaddll:build_module Loaded L\"C:\\\\windows\\\\system32\\\\win32u.dll\" at 00006FFFFC750000: builtin\n0024:trace:loaddll:build_module Loaded L\"C:\\\\windows\\\\system32\\\\wow64win.dll\" at 00006FFFFB250000: builtin\nstarting FEX (Hangover 11.16) based libwow64fex.dll\n0024:fixme:process:NtSetInformationProcess (0xffffffffffffffff,0x000007d0,0x7ffffe20f268,0x00000004) stub\n0024:fixme:process:NtSetInformationProcess (0xffffffffffffffff,0x000007d1,0x7ffffe20f268,0x00000008) stub\n0024:err:seh:NtRaiseException Unhandled exception code c0000005 flags 0 addr 0x7bdee673\n"
+		},
+		{
+			"label": "restore wowbox64.dll",
+			"command": "sudo sh -c rm -f /usr/lib/wine/aarch64-windows/wowbox64.dll && mv /usr/lib/wine/aarch64-windows/wowbox64.dll.box64-original /usr/lib/wine/aarch64-windows/wowbox64.dll",
+			"ms": 68,
+			"exitCode": 0,
+			"stdout": "",
+			"stderr": ""
+		},
+		{
+			"label": "hash restored wowbox64.dll",
+			"command": "sha256sum /usr/lib/wine/aarch64-windows/wowbox64.dll",
+			"ms": 53,
+			"exitCode": 0,
+			"stdout": "58d036888d638f05a72193702f97071aabc9baf7959e7736d48d9c450acc3440  /usr/lib/wine/aarch64-windows/wowbox64.dll\n",
+			"stderr": ""
+		},
+		{
+			"label": "sync after restore",
+			"command": "sync",
+			"ms": 7,
+			"exitCode": 0,
+			"stdout": "",
+			"stderr": ""
+		}
+	],
+	"git": {
+		"commit": "8cfda5a86219a1953c28c90284bb1361d7a97ea3",
+		"branch": "feat/wine32"
+	},
+	"guest": "aarch64\nPRETTY_NAME=\"Debian GNU/Linux 13 (trixie)\"",
+	"originalBox64Sha256": "58d036888d638f05a72193702f97071aabc9baf7959e7736d48d9c450acc3440",
+	"fexSha256": "e1d58bbda509f080518b9910a33209e26a49c7050b97612793c8c2aa18f74ea8",
+	"substitutedSha256": "e1d58bbda509f080518b9910a33209e26a49c7050b97612793c8c2aa18f74ea8",
+	"firstRun": {
+		"exitCode": 5,
+		"stdout": "",
+		"evidence": "0054:trace:loaddll:build_module Loaded L\"C:\\\\windows\\\\system32\\\\dnsapi.dll\" at 00006FFFFC000000: builtin\n00a8:err:ntoskrnl:ZwLoadDriver failed to create driver L\"\\\\Registry\\\\Machine\\\\System\\\\CurrentControlSet\\\\Services\\\\winebth\": c00000e5\n002c:trace:loaddll:build_module Loaded L\"C:\\\\windows\\\\system32\\\\combase.dll\" at 00006FFFFB1C0000: builtin\n002c:trace:loaddll:build_module Loaded L\"C:\\\\windows\\\\system32\\\\wininet.dll\" at 00006FFFF8EC0000: builtin\n0024:trace:loaddll:build_module Loaded L\"C:\\\\windows\\\\system32\\\\wowbox64.dll\" at 00006FFFFB3A0000: builtin\nstarting FEX (Hangover 11.16) based libwow64fex.dll\n0024:err:seh:NtRaiseException Unhandled exception code c0000005 flags 0 addr 0x7bdee673",
+		"loadedBox64": true,
+		"loadedLibWow64Fex": true,
+		"fexBanner": "starting FEX (Hangover 11.16) based libwow64fex.dll",
+		"box64Banner": "wowbox64.dll\" at 00006FFFFB3A0000: builtin"
+	},
+	"failure": {
+		"exitCode": 5,
+		"output": "",
+		"evidence": "0054:trace:loaddll:build_module Loaded L\"C:\\\\windows\\\\system32\\\\dnsapi.dll\" at 00006FFFFC000000: builtin\n00a8:err:ntoskrnl:ZwLoadDriver failed to create driver L\"\\\\Registry\\\\Machine\\\\System\\\\CurrentControlSet\\\\Services\\\\winebth\": c00000e5\n002c:trace:loaddll:build_module Loaded L\"C:\\\\windows\\\\system32\\\\combase.dll\" at 00006FFFFB1C0000: builtin\n002c:trace:loaddll:build_module Loaded L\"C:\\\\windows\\\\system32\\\\wininet.dll\" at 00006FFFF8EC0000: builtin\n0024:trace:loaddll:build_module Loaded L\"C:\\\\windows\\\\system32\\\\wowbox64.dll\" at 00006FFFFB3A0000: builtin\nstarting FEX (Hangover 11.16) based libwow64fex.dll\n0024:err:seh:NtRaiseException Unhandled exception code c0000005 flags 0 addr 0x7bdee673"
+	},
+	"startupMs": [],
+	"allLoadedFex": false,
+	"ok": false,
+	"restore": {
+		"exitCode": 0,
+		"stderr": "",
+		"sha256": "58d036888d638f05a72193702f97071aabc9baf7959e7736d48d9c450acc3440",
+		"expectedSha256": "58d036888d638f05a72193702f97071aabc9baf7959e7736d48d9c450acc3440",
+		"ok": true,
+		"synced": true
+	}
+}

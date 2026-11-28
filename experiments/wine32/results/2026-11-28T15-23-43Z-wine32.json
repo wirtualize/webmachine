@@ -1,0 +1,820 @@
+{
+	"schema": 1,
+	"timestamp": "2026-11-28T15:23:43.284Z",
+	"gate": "passed",
+	"config": {
+		"fresh": false,
+		"reuse": true,
+		"reboot": false,
+		"runs": 5,
+		"memoryMiB": 4096,
+		"diskGiB": 8,
+		"prefixPath": "/home/user/.wine-hangover",
+		"limitMs": 120000,
+		"wow64Key": "HKLM\\Software\\Microsoft\\Wow64\\x86"
+	},
+	"host": {
+		"node": "v24.22.2",
+		"platform": "linux",
+		"release": "7.0.0-44-generic",
+		"arch": "x64",
+		"cpu": "11th Gen Intel(R) Core(TM) i5-11400F @ 2.60GHz",
+		"unkernel": "0.2.0-261127-3b71fa5",
+		"support": {
+			"ok": true,
+			"wasm": true,
+			"bigint": true,
+			"jspi": true,
+			"memory64": true,
+			"problems": []
+		}
+	},
+	"guest": {
+		"distro": {
+			"path": "apps/web/public/distros/debian.erofs",
+			"bytes": 77819904,
+			"sha256": "18e863fd85a63b26f1b017ad76f560f169e8dde74619f0378f72bfaae22db30d"
+		},
+		"dataDisk": {
+			"path": "experiments/wine32/.cache/data.img",
+			"size": 8589934592,
+			"allocatedBytes": 6719987712,
+			"created": false,
+			"requestedBytes": 8589934592
+		},
+		"resize": {
+			"skipped": true,
+			"reason": "resize2fs absent; unkernel kw-data grows /data"
+		},
+		"identity": "aarch64\nPRETTY_NAME=\"Debian GNU/Linux 13 (trixie)\"\nNAME=\"Debian GNU/Linux\"\nVERSION_ID=\"13\"\nuid=1000(user) gid=1000(user) groups=1000(user),27(sudo),29(audio),44(video),100(users),101(input)\n1\n               total        used        free      shared  buff/cache   available\nMem:            4023          35        3996           1          17        3988\nFilesystem      Size  Used Avail Use% Mounted on\noverlay         7.9G  5.0G  2.9G  64% /\n/dev/wdb        7.9G  5.0G  2.9G  64% /data",
+		"bootMs": 522
+	},
+	"tarball": {},
+	"packages": [
+		{
+			"name": "hangover-libarm64ecfex",
+			"version": "11.16",
+			"arch": "arm64",
+			"installedMiB": 0
+		},
+		{
+			"name": "hangover-libwow64fex",
+			"version": "11.16",
+			"arch": "arm64",
+			"installedMiB": 0
+		},
+		{
+			"name": "hangover-wine",
+			"version": "11.16~trixie",
+			"arch": "arm64",
+			"installedMiB": 2372.8
+		}
+	],
+	"hangover": {
+		"install": {
+			"skipped": true,
+			"reuse": true
+		},
+		"loader": "-rwxr-xr-x 1 root root   68072 Aug 30 19:42 /usr/bin/wine\n-rwxr-xr-x 1 root root 4751360 Aug 30 19:44 /usr/lib/wine/aarch64-windows/libarm64ecfex.dll\n-rwxr-xr-x 1 root root 4214784 Aug 30 19:44 /usr/lib/wine/aarch64-windows/libwow64fex.dll\n-rwxr-xr-x 1 root root 4676096 Aug 30 19:41 /usr/lib/wine/aarch64-windows/wowbox64.dll\n 7f 45 4c 46 02 01 01 00 00 00 00 00 00 00 00 00\n 03 00 b7 00\n45522fdea5edaf58066d0f265c0b42a4eac361393718625caf4a3639bf9246bf  /usr/lib/wine/aarch64-windows/libarm64ecfex.dll\ne1d58bbda509f080518b9910a33209e26a49c7050b97612793c8c2aa18f74ea8  /usr/lib/wine/aarch64-windows/libwow64fex.dll\n58d036888d638f05a72193702f97071aabc9baf7959e7736d48d9c450acc3440  /usr/lib/wine/aarch64-windows/wowbox64.dll\n-- wow64.dll emulator reference --",
+		"wow64dllHardcodes": "wow64.dll contains the literal name wowbox64.dll",
+		"dllHashes": {
+			"1": "-rwxr-xr-x",
+			"libarm64ecfex.dll": "45522fdea5edaf58066d0f265c0b42a4eac361393718625caf4a3639bf9246bf",
+			"libwow64fex.dll": "e1d58bbda509f080518b9910a33209e26a49c7050b97612793c8c2aa18f74ea8",
+			"wowbox64.dll": "58d036888d638f05a72193702f97071aabc9baf7959e7736d48d9c450acc3440"
+		},
+		"fexStrings": "",
+		"box64Strings": "",
+		"disk": "Filesystem      Size  Used Avail Use% Mounted on\noverlay         7.9G  5.0G  2.9G  64% /\n/dev/wdb        7.9G  5.0G  2.9G  64% /data",
+		"version": "wine-11.16 (Hangover)",
+		"prefix": {
+			"reused": true,
+			"skippedWineboot": true
+		},
+		"prefixSize": "2.3G\t/home/user/.wine-hangover",
+		"defaultWow64": "HKEY_LOCAL_MACHINE\\Software\\Microsoft\\Wow64\\x86\n    (Default)    REG_SZ    xtajit.dll",
+		"wow64Registry": "HKEY_LOCAL_MACHINE\\Software\\Microsoft\\Wow64\\x86\n    (Default)    REG_SZ    wowbox64.dll"
+	},
+	"fixtures": {
+		"files": [
+			{
+				"name": "arm64-42.exe",
+				"machine": "0xaa64",
+				"bytes": 3072,
+				"sha256": "562f0d1edaf1e371e2ccfc1c7dce75a67ff1cb29c53cbd0d0b70b027a8e8df00",
+				"expect": "ARM-42"
+			},
+			{
+				"name": "x64-42.exe",
+				"machine": "0x8664",
+				"bytes": 3072,
+				"sha256": "2625bd569bf60eb76757b751301bb0b062740b35fde6037285cad2a5f9d4d5cf",
+				"expect": "X64-42"
+			},
+			{
+				"name": "x86-32.exe",
+				"machine": "0x014c",
+				"bytes": 3072,
+				"sha256": "cad45f1d9b01cabdf9e71b3c7ca7c0f648b043dc729fe4f972395d95698ab63a",
+				"expect": "X86-32"
+			}
+		]
+	},
+	"native": {
+		"startupMs": [
+			41,
+			38,
+			38,
+			37,
+			36
+		],
+		"startupStats": {
+			"min": 36,
+			"median": 38,
+			"p95": 41,
+			"max": 41
+		},
+		"output": "ARM-42",
+		"ok": true
+	},
+	"x64": {
+		"startupMs": [
+			80,
+			61,
+			69,
+			62,
+			62
+		],
+		"startupStats": {
+			"min": 61,
+			"median": 62,
+			"p95": 80,
+			"max": 80
+		},
+		"output": "X64-42",
+		"ok": true,
+		"loadedArm64ecFex": true,
+		"fexBanner": "starting FEX (Hangover 11.16) based libarm64ecfex.dll",
+		"ratioVsNative": 1.6
+	},
+	"x86": {
+		"defaultProbe": {
+			"exitCode": 0,
+			"ms": 812,
+			"stdout": "X86-32\n",
+			"stderr": "013c:trace:loaddll:build_ntdll_module Loaded L\"C:\\\\windows\\\\system32\\\\ntdll.dll\" at 00006FFFFF970000: builtin\n013c:trace:loaddll:build_module Loaded L\"C:\\\\windows\\\\system32\\\\wow64.dll\" at 00006FFFFC600000: builtin\n013c:trace:loaddll:build_module Loaded L\"C:\\\\windows\\\\system32\\\\wowbox64.dll\" at 000000007A930000: builtin\n013c:trace:loaddll:build_module Loaded L\"C:\\\\windows\\\\system32\\\\win32u.dll\" at 00006FFFFAFC0000: builtin\n013c:trace:loaddll:build_module Loaded L\"C:\\\\windows\\\\system32\\\\wow64win.dll\" at 00006FFFFC4B0000: builtin\n[BOX64] WowBox64 arm64 v0.4.4 (Hangover 11.16) with Dynarec built on Aug 30 2026 19:41:23\n[BOX64] Dynarec for ARM64, with extension: ASIMD AES CRC32 PMULL ATOMICS SHA1 SHA2 FRINT\n013c:trace:loaddll:build_module Loaded L\"Z:\\\\home\\\\user\\\\x86-32.exe\" at 00400000: native\n013c:trace:loaddll:build_ntdll_module Loaded L\"C:\\\\windows\\\\system32\\\\ntdll.dll\" at 7BDA0000: builtin\n013c:trace:loaddll:build_module Loaded L\"C:\\\\windows\\\\system32\\\\kernelbase.dll\" at 7A3B0000: builtin\n013c:trace:loaddll:build_module Loaded L\"C:\\\\windows\\\\system32\\\\kernel32.dll\" at 7A800000: builtin\n",
+			"ok": true,
+			"loadedWowBox64": true,
+			"loadedLibWow64Fex": false,
+			"loadedArm64ecFex": false,
+			"missingXtajit": false
+		},
+		"box64": {
+			"dll": "wowbox64.dll",
+			"registryConfigured": true,
+			"outputOk": true,
+			"emulatorLoaded": true,
+			"ok": true,
+			"runsCompleted": 5,
+			"loadedWowBox64": true,
+			"loadedLibWow64Fex": false,
+			"loadedArm64ecFex": false,
+			"box64Banner": "wowbox64.dll\" at 000000007A930000: builtin",
+			"startupMs": [
+				634,
+				630,
+				625,
+				658,
+				641
+			],
+			"output": "X86-32",
+			"loaddllTail": "X86-32\n\n00f8:trace:loaddll:build_ntdll_module Loaded L\"C:\\\\windows\\\\system32\\\\ntdll.dll\" at 00006FFFFF970000: builtin\n00f8:trace:loaddll:build_module Loaded L\"C:\\\\windows\\\\system32\\\\wow64.dll\" at 00006FFFFB720000: builtin\n00f8:trace:loaddll:build_module Loaded L\"C:\\\\windows\\\\system32\\\\wowbox64.dll\" at 000000007A930000: builtin\n00f8:trace:loaddll:build_module Loaded L\"C:\\\\windows\\\\system32\\\\win32u.dll\" at 00006FFFFC750000: builtin\n00f8:trace:loaddll:build_module Loaded L\"C:\\\\windows\\\\system32\\\\wow64win.dll\" at 00006FFFFB5D0000: builtin\n[BOX64] WowBox64 arm64 v0.4.4 (Hangover 11.16) with Dynarec built on Aug 30 2026 19:41:23\n[BOX64] Dynarec for ARM64, with extension: ASIMD AES CRC32 PMULL ATOMICS SHA1 SHA2 FRINT\n00f8:trace:loaddll:build_module Loaded L\"Z:\\\\home\\\\user\\\\x86-32.exe\" at 00400000: native\n00f8:trace:loaddll:build_ntdll_module Loaded L\"C:\\\\windows\\\\system32\\\\ntdll.dll\" at 7BDA0000: builtin\n00f8:trace:loaddll:build_module Loaded L\"C:\\\\windows\\\\system32\\\\kernelbase.dll\" at 7A3B0000: builtin\n00f8:trace:loaddll:build_module Loaded L\"C:\\\\windows\\\\system32\\\\kernel32.dll\" at 7A800000: builtin\n",
+			"startupStats": {
+				"min": 625,
+				"median": 634,
+				"p95": 658,
+				"max": 658
+			}
+		},
+		"fex": {
+			"dll": "libwow64fex.dll",
+			"registryConfigured": true,
+			"outputOk": true,
+			"emulatorLoaded": false,
+			"ok": false,
+			"runsCompleted": 5,
+			"loadedWowBox64": true,
+			"loadedLibWow64Fex": false,
+			"loadedArm64ecFex": false,
+			"box64Banner": "wowbox64.dll\" at 000000007A930000: builtin",
+			"startupMs": [
+				655,
+				652,
+				642,
+				588,
+				614
+			],
+			"output": "X86-32",
+			"loaddllTail": "X86-32\n\n0164:trace:loaddll:build_ntdll_module Loaded L\"C:\\\\windows\\\\system32\\\\ntdll.dll\" at 00006FFFFF970000: builtin\n0164:trace:loaddll:build_module Loaded L\"C:\\\\windows\\\\system32\\\\wow64.dll\" at 00006FFFFC600000: builtin\n0164:trace:loaddll:build_module Loaded L\"C:\\\\windows\\\\system32\\\\wowbox64.dll\" at 000000007A930000: builtin\n0164:trace:loaddll:build_module Loaded L\"C:\\\\windows\\\\system32\\\\win32u.dll\" at 00006FFFFAFC0000: builtin\n0164:trace:loaddll:build_module Loaded L\"C:\\\\windows\\\\system32\\\\wow64win.dll\" at 00006FFFFC4B0000: builtin\n[BOX64] WowBox64 arm64 v0.4.4 (Hangover 11.16) with Dynarec built on Aug 30 2026 19:41:23\n[BOX64] Dynarec for ARM64, with extension: ASIMD AES CRC32 PMULL ATOMICS SHA1 SHA2 FRINT\n0164:trace:loaddll:build_module Loaded L\"Z:\\\\home\\\\user\\\\x86-32.exe\" at 00400000: native\n0164:trace:loaddll:build_ntdll_module Loaded L\"C:\\\\windows\\\\system32\\\\ntdll.dll\" at 7BDA0000: builtin\n0164:trace:loaddll:build_module Loaded L\"C:\\\\windows\\\\system32\\\\kernelbase.dll\" at 7A3B0000: builtin\n0164:trace:loaddll:build_module Loaded L\"C:\\\\windows\\\\system32\\\\kernel32.dll\" at 7A800000: builtin\n",
+			"selectionBlocker": "libwow64fex.dll was written to HKLM\\Software\\Microsoft\\Wow64\\x86, but +loaddll shows wowbox64.dll; wow64.dll contains the literal name wowbox64.dll",
+			"startupStats": {
+				"min": 588,
+				"median": 642,
+				"p95": 655,
+				"max": 655
+			}
+		},
+		"ok": true,
+		"winningPath": "box64",
+		"blockers": [
+			{
+				"path": "fex",
+				"blocker": "libwow64fex.dll was written to HKLM\\Software\\Microsoft\\Wow64\\x86, but +loaddll shows wowbox64.dll; wow64.dll contains the literal name wowbox64.dll"
+			}
+		]
+	},
+	"comparison": {
+		"box64WineMedianMs": 42300,
+		"box64Source": "experiments/wine/results/2026-11-28T14-09-17Z-wine-smoke.json",
+		"nativeMedianMs": 38,
+		"x64MedianMs": 62,
+		"x86DefaultOk": true,
+		"x86FexMedianMs": 642,
+		"x86Box64MedianMs": 634,
+		"x64RatioVsNative": 1.6,
+		"x86FexRatioVsNative": 16.9,
+		"x86Box64RatioVsNative": 16.7
+	},
+	"persistence": {
+		"exit": {
+			"code": 0,
+			"reason": "halt",
+			"kind": "halt"
+		}
+	},
+	"commands": [
+		{
+			"label": "resize2fs probe",
+			"command": "sh -c command -v resize2fs || true",
+			"ms": 7,
+			"exitCode": 0,
+			"stdout": "",
+			"stderr": "",
+			"signal": null
+		},
+		{
+			"label": "guest identity",
+			"command": "sh -c uname -m; head -3 /etc/os-release; id; nproc; free -m | head -2; df -h / /data",
+			"ms": 44,
+			"exitCode": 0,
+			"stdout": "aarch64\nPRETTY_NAME=\"Debian GNU/Linux 13 (trixie)\"\nNAME=\"Debian GNU/Linux\"\nVERSION_ID=\"13\"\nuid=1000(user) gid=1000(user) groups=1000(user),27(sudo),29(audio),44(video),100(users),101(input)\n1\n               total        used        free      shared  buff/cache   available\nMem:            4023          35        3996           1          17        3988\nFilesystem      Size  Used Avail Use% Mounted on\noverlay         7.9G  5.0G  2.9G  64% /\n/dev/wdb        7.9G  5.0G  2.9G  64% /data\n",
+			"stderr": "",
+			"signal": null
+		},
+		{
+			"label": "apt-get update",
+			"command": "sudo env DEBIAN_FRONTEND=noninteractive apt-get update",
+			"ms": 11976,
+			"exitCode": 0,
+			"stdout": "Hit:1 http://deb.debian.org/debian trixie InRelease\nHit:2 http://deb.debian.org/debian trixie-updates InRelease\nHit:3 http://deb.debian.org/debian-security trixie-security InRelease\nReading package lists...\n",
+			"stderr": "",
+			"signal": null
+		},
+		{
+			"label": "apt-get install curl ca-certificates",
+			"command": "sudo env DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends curl ca-certificates",
+			"ms": 4394,
+			"exitCode": 0,
+			"stdout": "Reading package lists...\nBuilding dependency tree...\nReading state information...\ncurl is already the newest version (8.14.1-2+deb13u7).\nca-certificates is already the newest version (20250419+deb13u1).\n0 upgraded, 0 newly installed, 0 to remove and 17 not upgraded.\n",
+			"stderr": "",
+			"signal": null
+		},
+		{
+			"label": "existing hangover packages",
+			"command": "dpkg-query -W -f=${Package}\\t${Version}\\t${Architecture}\\n hangover-wine hangover-libarm64ecfex hangover-libwow64fex hangover-wowbox64",
+			"ms": 72,
+			"exitCode": 0,
+			"stdout": "hangover-libarm64ecfex\t11.16\tarm64\nhangover-libwow64fex\t11.16\tarm64\nhangover-wine\t11.16~trixie\tarm64\nhangover-wowbox64\t11.16\tarm64\n",
+			"stderr": "",
+			"signal": null
+		},
+		{
+			"label": "package versions",
+			"command": "dpkg-query -W -f=${Package}\\t${Version}\\t${Architecture}\\t${Installed-Size}\\n hangover-wine hangover-libarm64ecfex hangover-libwow64fex hangover-wowbox64",
+			"ms": 74,
+			"exitCode": 0,
+			"stdout": "hangover-libarm64ecfex\t11.16\tarm64\t\nhangover-libwow64fex\t11.16\tarm64\t\nhangover-wine\t11.16~trixie\tarm64\t2429734\nhangover-wowbox64\t11.16\tarm64\t\n",
+			"stderr": "",
+			"signal": null
+		},
+		{
+			"label": "wine loader and emulator DLLs",
+			"command": "sh -c ls -l /usr/bin/wine /usr/lib/wine/aarch64-windows/libarm64ecfex.dll /usr/lib/wine/aarch64-windows/libwow64fex.dll /usr/lib/wine/aarch64-windows/wowbox64.dll; head -c 20 /usr/bin/wine | od -An -tx1; sha256sum /usr/lib/wine/aarch64-windows/libarm64ecfex.dll /usr/lib/wine/aarch64-windows/libwow64fex.dll /usr/lib/wine/aarch64-windows/wowbox64.dll; echo '-- wow64.dll emulator reference --'; strings /usr/lib/wine/aarch64-windows/wow64.dll | grep -m 3 -iE 'wowbox64|libwow64fex|xtajit' || true",
+			"ms": 172,
+			"exitCode": 0,
+			"stdout": "-rwxr-xr-x 1 root root   68072 Aug 30 19:42 /usr/bin/wine\n-rwxr-xr-x 1 root root 4751360 Aug 30 19:44 /usr/lib/wine/aarch64-windows/libarm64ecfex.dll\n-rwxr-xr-x 1 root root 4214784 Aug 30 19:44 /usr/lib/wine/aarch64-windows/libwow64fex.dll\n-rwxr-xr-x 1 root root 4676096 Aug 30 19:41 /usr/lib/wine/aarch64-windows/wowbox64.dll\n 7f 45 4c 46 02 01 01 00 00 00 00 00 00 00 00 00\n 03 00 b7 00\n45522fdea5edaf58066d0f265c0b42a4eac361393718625caf4a3639bf9246bf  /usr/lib/wine/aarch64-windows/libarm64ecfex.dll\ne1d58bbda509f080518b9910a33209e26a49c7050b97612793c8c2aa18f74ea8  /usr/lib/wine/aarch64-windows/libwow64fex.dll\n58d036888d638f05a72193702f97071aabc9baf7959e7736d48d9c450acc3440  /usr/lib/wine/aarch64-windows/wowbox64.dll\n-- wow64.dll emulator reference --\n",
+			"stderr": "sh: 1: strings: not found\n",
+			"signal": null
+		},
+		{
+			"label": "fex dll strings",
+			"command": "sh -c strings /usr/lib/wine/aarch64-windows/libwow64fex.dll | grep -m 4 -iE 'Hangover|FEX|Box64|WowBox' || true",
+			"ms": 10,
+			"exitCode": 0,
+			"stdout": "",
+			"stderr": "sh: 1: strings: not found\n",
+			"signal": null
+		},
+		{
+			"label": "box64 dll strings",
+			"command": "sh -c strings /usr/lib/wine/aarch64-windows/wowbox64.dll | grep -m 4 -iE 'Hangover|FEX|Box64|WowBox' || true",
+			"ms": 10,
+			"exitCode": 0,
+			"stdout": "",
+			"stderr": "sh: 1: strings: not found\n",
+			"signal": null
+		},
+		{
+			"label": "guest disk",
+			"command": "df -h / /data",
+			"ms": 5,
+			"exitCode": 0,
+			"stdout": "Filesystem      Size  Used Avail Use% Mounted on\noverlay         7.9G  5.0G  2.9G  64% /\n/dev/wdb        7.9G  5.0G  2.9G  64% /data\n",
+			"stderr": "",
+			"signal": null
+		},
+		{
+			"label": "write arm64-42.exe",
+			"command": "sh -c cat > /home/user/arm64-42.exe && chmod 0755 /home/user/arm64-42.exe",
+			"inputBytes": 3072,
+			"ms": 10,
+			"exitCode": 0,
+			"stdout": "",
+			"stderr": "",
+			"signal": null
+		},
+		{
+			"label": "write x64-42.exe",
+			"command": "sh -c cat > /home/user/x64-42.exe && chmod 0755 /home/user/x64-42.exe",
+			"inputBytes": 3072,
+			"ms": 10,
+			"exitCode": 0,
+			"stdout": "",
+			"stderr": "",
+			"signal": null
+		},
+		{
+			"label": "write x86-32.exe",
+			"command": "sh -c cat > /home/user/x86-32.exe && chmod 0755 /home/user/x86-32.exe",
+			"inputBytes": 3072,
+			"ms": 8,
+			"exitCode": 0,
+			"stdout": "",
+			"stderr": "",
+			"signal": null
+		},
+		{
+			"label": "wine --version",
+			"command": "wine --version",
+			"env": {
+				"WINEDEBUG": "-all"
+			},
+			"ms": 16,
+			"exitCode": 0,
+			"stdout": "wine-11.16 (Hangover)\n",
+			"stderr": "",
+			"signal": null
+		},
+		{
+			"label": "prefix exists",
+			"command": "sh -c test -d /home/user/.wine-hangover && echo yes || echo no",
+			"ms": 4,
+			"exitCode": 0,
+			"stdout": "yes\n",
+			"stderr": "",
+			"signal": null
+		},
+		{
+			"label": "prefix size",
+			"command": "du -sh /home/user/.wine-hangover",
+			"ms": 100,
+			"exitCode": 0,
+			"stdout": "2.3G\t/home/user/.wine-hangover\n",
+			"stderr": "",
+			"signal": null
+		},
+		{
+			"label": "query default Wow64\\x86",
+			"command": "wine reg query HKLM\\Software\\Microsoft\\Wow64\\x86 /ve",
+			"env": {
+				"WINEPREFIX": "/home/user/.wine-hangover",
+				"WINEDEBUG": "-all",
+				"WINEDLLOVERRIDES": "mscoree,mshtml=",
+				"XDG_RUNTIME_DIR": "/tmp"
+			},
+			"ms": 4073,
+			"exitCode": 0,
+			"stdout": "\nHKEY_LOCAL_MACHINE\\Software\\Microsoft\\Wow64\\x86\n    (Default)    REG_SZ    xtajit.dll\n\n",
+			"stderr": "",
+			"signal": null
+		},
+		{
+			"label": "wine arm64-42.exe #1",
+			"command": "wine /home/user/arm64-42.exe",
+			"env": {
+				"WINEPREFIX": "/home/user/.wine-hangover",
+				"WINEDEBUG": "-all",
+				"WINEDLLOVERRIDES": "mscoree,mshtml=",
+				"XDG_RUNTIME_DIR": "/tmp"
+			},
+			"ms": 41,
+			"exitCode": 0,
+			"stdout": "ARM-42\n",
+			"stderr": "",
+			"signal": null
+		},
+		{
+			"label": "wine arm64-42.exe #2",
+			"command": "wine /home/user/arm64-42.exe",
+			"env": {
+				"WINEPREFIX": "/home/user/.wine-hangover",
+				"WINEDEBUG": "-all",
+				"WINEDLLOVERRIDES": "mscoree,mshtml=",
+				"XDG_RUNTIME_DIR": "/tmp"
+			},
+			"ms": 38,
+			"exitCode": 0,
+			"stdout": "ARM-42\n",
+			"stderr": "",
+			"signal": null
+		},
+		{
+			"label": "wine arm64-42.exe #3",
+			"command": "wine /home/user/arm64-42.exe",
+			"env": {
+				"WINEPREFIX": "/home/user/.wine-hangover",
+				"WINEDEBUG": "-all",
+				"WINEDLLOVERRIDES": "mscoree,mshtml=",
+				"XDG_RUNTIME_DIR": "/tmp"
+			},
+			"ms": 38,
+			"exitCode": 0,
+			"stdout": "ARM-42\n",
+			"stderr": "",
+			"signal": null
+		},
+		{
+			"label": "wine arm64-42.exe #4",
+			"command": "wine /home/user/arm64-42.exe",
+			"env": {
+				"WINEPREFIX": "/home/user/.wine-hangover",
+				"WINEDEBUG": "-all",
+				"WINEDLLOVERRIDES": "mscoree,mshtml=",
+				"XDG_RUNTIME_DIR": "/tmp"
+			},
+			"ms": 37,
+			"exitCode": 0,
+			"stdout": "ARM-42\n",
+			"stderr": "",
+			"signal": null
+		},
+		{
+			"label": "wine arm64-42.exe #5",
+			"command": "wine /home/user/arm64-42.exe",
+			"env": {
+				"WINEPREFIX": "/home/user/.wine-hangover",
+				"WINEDEBUG": "-all",
+				"WINEDLLOVERRIDES": "mscoree,mshtml=",
+				"XDG_RUNTIME_DIR": "/tmp"
+			},
+			"ms": 36,
+			"exitCode": 0,
+			"stdout": "ARM-42\n",
+			"stderr": "",
+			"signal": null
+		},
+		{
+			"label": "wine x64-42.exe #1",
+			"command": "wine /home/user/x64-42.exe",
+			"env": {
+				"WINEPREFIX": "/home/user/.wine-hangover",
+				"WINEDEBUG": "+loaddll",
+				"WINEDLLOVERRIDES": "mscoree,mshtml=",
+				"XDG_RUNTIME_DIR": "/tmp"
+			},
+			"ms": 80,
+			"exitCode": 0,
+			"stdout": "X64-42\n",
+			"stderr": "0114:trace:loaddll:build_module Loaded L\"Z:\\\\home\\\\user\\\\x64-42.exe\" at 0000000140000000: native\n0114:trace:loaddll:build_ntdll_module Loaded L\"C:\\\\windows\\\\system32\\\\ntdll.dll\" at 00006FFFFF970000: builtin\n0114:trace:loaddll:build_module Loaded L\"C:\\\\windows\\\\system32\\\\libarm64ecfex.dll\" at 00006FFFFC370000: builtin\nstarting FEX (Hangover 11.16) based libarm64ecfex.dll\n0114:fixme:process:NtSetInformationProcess (0xffffffffffffffff,0x000007d0,0x7fffff20cf58,0x00000004) stub\n0114:fixme:process:NtSetInformationProcess (0xffffffffffffffff,0x000007d1,0x7fffff20cf58,0x00000008) stub\n0114:trace:loaddll:build_module Loaded L\"C:\\\\windows\\\\system32\\\\kernelbase.dll\" at 00006FFFFED90000: builtin\n0114:trace:loaddll:build_module Loaded L\"C:\\\\windows\\\\system32\\\\kernel32.dll\" at 00006FFFFF640000: builtin\n",
+			"signal": null
+		},
+		{
+			"label": "wine x64-42.exe #2",
+			"command": "wine /home/user/x64-42.exe",
+			"env": {
+				"WINEPREFIX": "/home/user/.wine-hangover",
+				"WINEDEBUG": "-all",
+				"WINEDLLOVERRIDES": "mscoree,mshtml=",
+				"XDG_RUNTIME_DIR": "/tmp"
+			},
+			"ms": 61,
+			"exitCode": 0,
+			"stdout": "X64-42\n",
+			"stderr": "starting FEX (Hangover 11.16) based libarm64ecfex.dll\n",
+			"signal": null
+		},
+		{
+			"label": "wine x64-42.exe #3",
+			"command": "wine /home/user/x64-42.exe",
+			"env": {
+				"WINEPREFIX": "/home/user/.wine-hangover",
+				"WINEDEBUG": "-all",
+				"WINEDLLOVERRIDES": "mscoree,mshtml=",
+				"XDG_RUNTIME_DIR": "/tmp"
+			},
+			"ms": 69,
+			"exitCode": 0,
+			"stdout": "X64-42\n",
+			"stderr": "starting FEX (Hangover 11.16) based libarm64ecfex.dll\n",
+			"signal": null
+		},
+		{
+			"label": "wine x64-42.exe #4",
+			"command": "wine /home/user/x64-42.exe",
+			"env": {
+				"WINEPREFIX": "/home/user/.wine-hangover",
+				"WINEDEBUG": "-all",
+				"WINEDLLOVERRIDES": "mscoree,mshtml=",
+				"XDG_RUNTIME_DIR": "/tmp"
+			},
+			"ms": 62,
+			"exitCode": 0,
+			"stdout": "X64-42\n",
+			"stderr": "starting FEX (Hangover 11.16) based libarm64ecfex.dll\n",
+			"signal": null
+		},
+		{
+			"label": "wine x64-42.exe #5",
+			"command": "wine /home/user/x64-42.exe",
+			"env": {
+				"WINEPREFIX": "/home/user/.wine-hangover",
+				"WINEDEBUG": "-all",
+				"WINEDLLOVERRIDES": "mscoree,mshtml=",
+				"XDG_RUNTIME_DIR": "/tmp"
+			},
+			"ms": 62,
+			"exitCode": 0,
+			"stdout": "X64-42\n",
+			"stderr": "starting FEX (Hangover 11.16) based libarm64ecfex.dll\n",
+			"signal": null
+		},
+		{
+			"label": "wine x86-32 default",
+			"command": "wine /home/user/x86-32.exe",
+			"env": {
+				"WINEPREFIX": "/home/user/.wine-hangover",
+				"WINEDEBUG": "+loaddll",
+				"WINEDLLOVERRIDES": "mscoree,mshtml=",
+				"XDG_RUNTIME_DIR": "/tmp"
+			},
+			"ms": 812,
+			"exitCode": 0,
+			"stdout": "X86-32\n",
+			"stderr": "013c:trace:loaddll:build_ntdll_module Loaded L\"C:\\\\windows\\\\system32\\\\ntdll.dll\" at 00006FFFFF970000: builtin\n013c:trace:loaddll:build_module Loaded L\"C:\\\\windows\\\\system32\\\\wow64.dll\" at 00006FFFFC600000: builtin\n013c:trace:loaddll:build_module Loaded L\"C:\\\\windows\\\\system32\\\\wowbox64.dll\" at 000000007A930000: builtin\n013c:trace:loaddll:build_module Loaded L\"C:\\\\windows\\\\system32\\\\win32u.dll\" at 00006FFFFAFC0000: builtin\n013c:trace:loaddll:build_module Loaded L\"C:\\\\windows\\\\system32\\\\wow64win.dll\" at 00006FFFFC4B0000: builtin\n[BOX64] WowBox64 arm64 v0.4.4 (Hangover 11.16) with Dynarec built on Aug 30 2026 19:41:23\n[BOX64] Dynarec for ARM64, with extension: ASIMD AES CRC32 PMULL ATOMICS SHA1 SHA2 FRINT\n013c:trace:loaddll:build_module Loaded L\"Z:\\\\home\\\\user\\\\x86-32.exe\" at 00400000: native\n013c:trace:loaddll:build_ntdll_module Loaded L\"C:\\\\windows\\\\system32\\\\ntdll.dll\" at 7BDA0000: builtin\n013c:trace:loaddll:build_module Loaded L\"C:\\\\windows\\\\system32\\\\kernelbase.dll\" at 7A3B0000: builtin\n013c:trace:loaddll:build_module Loaded L\"C:\\\\windows\\\\system32\\\\kernel32.dll\" at 7A800000: builtin\n",
+			"signal": null
+		},
+		{
+			"label": "set Wow64\\x86 = libwow64fex.dll",
+			"command": "wine reg add HKLM\\Software\\Microsoft\\Wow64\\x86 /ve /d libwow64fex.dll /f",
+			"env": {
+				"WINEPREFIX": "/home/user/.wine-hangover",
+				"WINEDEBUG": "-all",
+				"WINEDLLOVERRIDES": "mscoree,mshtml=",
+				"XDG_RUNTIME_DIR": "/tmp"
+			},
+			"ms": 534,
+			"exitCode": 0,
+			"stdout": "reg: The operation completed successfully\n",
+			"stderr": "",
+			"signal": null
+		},
+		{
+			"label": "query Wow64\\x86",
+			"command": "wine reg query HKLM\\Software\\Microsoft\\Wow64\\x86 /ve",
+			"env": {
+				"WINEPREFIX": "/home/user/.wine-hangover",
+				"WINEDEBUG": "-all",
+				"WINEDLLOVERRIDES": "mscoree,mshtml=",
+				"XDG_RUNTIME_DIR": "/tmp"
+			},
+			"ms": 519,
+			"exitCode": 0,
+			"stdout": "\nHKEY_LOCAL_MACHINE\\Software\\Microsoft\\Wow64\\x86\n    (Default)    REG_SZ    libwow64fex.dll\n\n",
+			"stderr": "",
+			"signal": null
+		},
+		{
+			"label": "wine x86-32 fex #1",
+			"command": "wine /home/user/x86-32.exe",
+			"env": {
+				"WINEPREFIX": "/home/user/.wine-hangover",
+				"WINEDEBUG": "+loaddll",
+				"WINEDLLOVERRIDES": "mscoree,mshtml=",
+				"XDG_RUNTIME_DIR": "/tmp"
+			},
+			"ms": 655,
+			"exitCode": 0,
+			"stdout": "X86-32\n",
+			"stderr": "0164:trace:loaddll:build_ntdll_module Loaded L\"C:\\\\windows\\\\system32\\\\ntdll.dll\" at 00006FFFFF970000: builtin\n0164:trace:loaddll:build_module Loaded L\"C:\\\\windows\\\\system32\\\\wow64.dll\" at 00006FFFFC600000: builtin\n0164:trace:loaddll:build_module Loaded L\"C:\\\\windows\\\\system32\\\\wowbox64.dll\" at 000000007A930000: builtin\n0164:trace:loaddll:build_module Loaded L\"C:\\\\windows\\\\system32\\\\win32u.dll\" at 00006FFFFAFC0000: builtin\n0164:trace:loaddll:build_module Loaded L\"C:\\\\windows\\\\system32\\\\wow64win.dll\" at 00006FFFFC4B0000: builtin\n[BOX64] WowBox64 arm64 v0.4.4 (Hangover 11.16) with Dynarec built on Aug 30 2026 19:41:23\n[BOX64] Dynarec for ARM64, with extension: ASIMD AES CRC32 PMULL ATOMICS SHA1 SHA2 FRINT\n0164:trace:loaddll:build_module Loaded L\"Z:\\\\home\\\\user\\\\x86-32.exe\" at 00400000: native\n0164:trace:loaddll:build_ntdll_module Loaded L\"C:\\\\windows\\\\system32\\\\ntdll.dll\" at 7BDA0000: builtin\n0164:trace:loaddll:build_module Loaded L\"C:\\\\windows\\\\system32\\\\kernelbase.dll\" at 7A3B0000: builtin\n0164:trace:loaddll:build_module Loaded L\"C:\\\\windows\\\\system32\\\\kernel32.dll\" at 7A800000: builtin\n",
+			"signal": null
+		},
+		{
+			"label": "wine x86-32 fex #2",
+			"command": "wine /home/user/x86-32.exe",
+			"env": {
+				"WINEPREFIX": "/home/user/.wine-hangover",
+				"WINEDEBUG": "-all",
+				"WINEDLLOVERRIDES": "mscoree,mshtml=",
+				"XDG_RUNTIME_DIR": "/tmp"
+			},
+			"ms": 652,
+			"exitCode": 0,
+			"stdout": "X86-32\n",
+			"stderr": "[BOX64] WowBox64 arm64 v0.4.4 (Hangover 11.16) with Dynarec built on Aug 30 2026 19:41:23\n[BOX64] Dynarec for ARM64, with extension: ASIMD AES CRC32 PMULL ATOMICS SHA1 SHA2 FRINT\n",
+			"signal": null
+		},
+		{
+			"label": "wine x86-32 fex #3",
+			"command": "wine /home/user/x86-32.exe",
+			"env": {
+				"WINEPREFIX": "/home/user/.wine-hangover",
+				"WINEDEBUG": "-all",
+				"WINEDLLOVERRIDES": "mscoree,mshtml=",
+				"XDG_RUNTIME_DIR": "/tmp"
+			},
+			"ms": 642,
+			"exitCode": 0,
+			"stdout": "X86-32\n",
+			"stderr": "[BOX64] WowBox64 arm64 v0.4.4 (Hangover 11.16) with Dynarec built on Aug 30 2026 19:41:23\n[BOX64] Dynarec for ARM64, with extension: ASIMD AES CRC32 PMULL ATOMICS SHA1 SHA2 FRINT\n",
+			"signal": null
+		},
+		{
+			"label": "wine x86-32 fex #4",
+			"command": "wine /home/user/x86-32.exe",
+			"env": {
+				"WINEPREFIX": "/home/user/.wine-hangover",
+				"WINEDEBUG": "-all",
+				"WINEDLLOVERRIDES": "mscoree,mshtml=",
+				"XDG_RUNTIME_DIR": "/tmp"
+			},
+			"ms": 588,
+			"exitCode": 0,
+			"stdout": "X86-32\n",
+			"stderr": "[BOX64] WowBox64 arm64 v0.4.4 (Hangover 11.16) with Dynarec built on Aug 30 2026 19:41:23\n[BOX64] Dynarec for ARM64, with extension: ASIMD AES CRC32 PMULL ATOMICS SHA1 SHA2 FRINT\n",
+			"signal": null
+		},
+		{
+			"label": "wine x86-32 fex #5",
+			"command": "wine /home/user/x86-32.exe",
+			"env": {
+				"WINEPREFIX": "/home/user/.wine-hangover",
+				"WINEDEBUG": "-all",
+				"WINEDLLOVERRIDES": "mscoree,mshtml=",
+				"XDG_RUNTIME_DIR": "/tmp"
+			},
+			"ms": 614,
+			"exitCode": 0,
+			"stdout": "X86-32\n",
+			"stderr": "[BOX64] WowBox64 arm64 v0.4.4 (Hangover 11.16) with Dynarec built on Aug 30 2026 19:41:23\n[BOX64] Dynarec for ARM64, with extension: ASIMD AES CRC32 PMULL ATOMICS SHA1 SHA2 FRINT\n",
+			"signal": null
+		},
+		{
+			"label": "wineserver -k after fex",
+			"command": "wineserver -k",
+			"env": {
+				"WINEPREFIX": "/home/user/.wine-hangover",
+				"WINEDEBUG": "-all",
+				"WINEDLLOVERRIDES": "mscoree,mshtml=",
+				"XDG_RUNTIME_DIR": "/tmp"
+			},
+			"ms": 506,
+			"exitCode": 0,
+			"stdout": "",
+			"stderr": "",
+			"signal": null
+		},
+		{
+			"label": "set Wow64\\x86 = wowbox64.dll",
+			"command": "wine reg add HKLM\\Software\\Microsoft\\Wow64\\x86 /ve /d wowbox64.dll /f",
+			"env": {
+				"WINEPREFIX": "/home/user/.wine-hangover",
+				"WINEDEBUG": "-all",
+				"WINEDLLOVERRIDES": "mscoree,mshtml=",
+				"XDG_RUNTIME_DIR": "/tmp"
+			},
+			"ms": 3159,
+			"exitCode": 0,
+			"stdout": "reg: The operation completed successfully\n",
+			"stderr": "",
+			"signal": null
+		},
+		{
+			"label": "query Wow64\\x86",
+			"command": "wine reg query HKLM\\Software\\Microsoft\\Wow64\\x86 /ve",
+			"env": {
+				"WINEPREFIX": "/home/user/.wine-hangover",
+				"WINEDEBUG": "-all",
+				"WINEDLLOVERRIDES": "mscoree,mshtml=",
+				"XDG_RUNTIME_DIR": "/tmp"
+			},
+			"ms": 487,
+			"exitCode": 0,
+			"stdout": "\nHKEY_LOCAL_MACHINE\\Software\\Microsoft\\Wow64\\x86\n    (Default)    REG_SZ    wowbox64.dll\n\n",
+			"stderr": "",
+			"signal": null
+		},
+		{
+			"label": "wine x86-32 box64 #1",
+			"command": "wine /home/user/x86-32.exe",
+			"env": {
+				"WINEPREFIX": "/home/user/.wine-hangover",
+				"WINEDEBUG": "+loaddll",
+				"WINEDLLOVERRIDES": "mscoree,mshtml=",
+				"XDG_RUNTIME_DIR": "/tmp"
+			},
+			"ms": 634,
+			"exitCode": 0,
+			"stdout": "X86-32\n",
+			"stderr": "00f8:trace:loaddll:build_ntdll_module Loaded L\"C:\\\\windows\\\\system32\\\\ntdll.dll\" at 00006FFFFF970000: builtin\n00f8:trace:loaddll:build_module Loaded L\"C:\\\\windows\\\\system32\\\\wow64.dll\" at 00006FFFFB720000: builtin\n00f8:trace:loaddll:build_module Loaded L\"C:\\\\windows\\\\system32\\\\wowbox64.dll\" at 000000007A930000: builtin\n00f8:trace:loaddll:build_module Loaded L\"C:\\\\windows\\\\system32\\\\win32u.dll\" at 00006FFFFC750000: builtin\n00f8:trace:loaddll:build_module Loaded L\"C:\\\\windows\\\\system32\\\\wow64win.dll\" at 00006FFFFB5D0000: builtin\n[BOX64] WowBox64 arm64 v0.4.4 (Hangover 11.16) with Dynarec built on Aug 30 2026 19:41:23\n[BOX64] Dynarec for ARM64, with extension: ASIMD AES CRC32 PMULL ATOMICS SHA1 SHA2 FRINT\n00f8:trace:loaddll:build_module Loaded L\"Z:\\\\home\\\\user\\\\x86-32.exe\" at 00400000: native\n00f8:trace:loaddll:build_ntdll_module Loaded L\"C:\\\\windows\\\\system32\\\\ntdll.dll\" at 7BDA0000: builtin\n00f8:trace:loaddll:build_module Loaded L\"C:\\\\windows\\\\system32\\\\kernelbase.dll\" at 7A3B0000: builtin\n00f8:trace:loaddll:build_module Loaded L\"C:\\\\windows\\\\system32\\\\kernel32.dll\" at 7A800000: builtin\n",
+			"signal": null
+		},
+		{
+			"label": "wine x86-32 box64 #2",
+			"command": "wine /home/user/x86-32.exe",
+			"env": {
+				"WINEPREFIX": "/home/user/.wine-hangover",
+				"WINEDEBUG": "-all",
+				"WINEDLLOVERRIDES": "mscoree,mshtml=",
+				"XDG_RUNTIME_DIR": "/tmp"
+			},
+			"ms": 630,
+			"exitCode": 0,
+			"stdout": "X86-32\n",
+			"stderr": "[BOX64] WowBox64 arm64 v0.4.4 (Hangover 11.16) with Dynarec built on Aug 30 2026 19:41:23\n[BOX64] Dynarec for ARM64, with extension: ASIMD AES CRC32 PMULL ATOMICS SHA1 SHA2 FRINT\n",
+			"signal": null
+		},
+		{
+			"label": "wine x86-32 box64 #3",
+			"command": "wine /home/user/x86-32.exe",
+			"env": {
+				"WINEPREFIX": "/home/user/.wine-hangover",
+				"WINEDEBUG": "-all",
+				"WINEDLLOVERRIDES": "mscoree,mshtml=",
+				"XDG_RUNTIME_DIR": "/tmp"
+			},
+			"ms": 625,
+			"exitCode": 0,
+			"stdout": "X86-32\n",
+			"stderr": "[BOX64] WowBox64 arm64 v0.4.4 (Hangover 11.16) with Dynarec built on Aug 30 2026 19:41:23\n[BOX64] Dynarec for ARM64, with extension: ASIMD AES CRC32 PMULL ATOMICS SHA1 SHA2 FRINT\n",
+			"signal": null
+		},
+		{
+			"label": "wine x86-32 box64 #4",
+			"command": "wine /home/user/x86-32.exe",
+			"env": {
+				"WINEPREFIX": "/home/user/.wine-hangover",
+				"WINEDEBUG": "-all",
+				"WINEDLLOVERRIDES": "mscoree,mshtml=",
+				"XDG_RUNTIME_DIR": "/tmp"
+			},
+			"ms": 658,
+			"exitCode": 0,
+			"stdout": "X86-32\n",
+			"stderr": "[BOX64] WowBox64 arm64 v0.4.4 (Hangover 11.16) with Dynarec built on Aug 30 2026 19:41:23\n[BOX64] Dynarec for ARM64, with extension: ASIMD AES CRC32 PMULL ATOMICS SHA1 SHA2 FRINT\n",
+			"signal": null
+		},
+		{
+			"label": "wine x86-32 box64 #5",
+			"command": "wine /home/user/x86-32.exe",
+			"env": {
+				"WINEPREFIX": "/home/user/.wine-hangover",
+				"WINEDEBUG": "-all",
+				"WINEDLLOVERRIDES": "mscoree,mshtml=",
+				"XDG_RUNTIME_DIR": "/tmp"
+			},
+			"ms": 641,
+			"exitCode": 0,
+			"stdout": "X86-32\n",
+			"stderr": "[BOX64] WowBox64 arm64 v0.4.4 (Hangover 11.16) with Dynarec built on Aug 30 2026 19:41:23\n[BOX64] Dynarec for ARM64, with extension: ASIMD AES CRC32 PMULL ATOMICS SHA1 SHA2 FRINT\n",
+			"signal": null
+		}
+	],
+	"git": {
+		"commit": "8cfda5a86219a1953c28c90284bb1361d7a97ea3"
+	},
+	"reuse": {
+		"requested": true,
+		"packages": "hangover-libarm64ecfex\t11.16\tarm64\nhangover-libwow64fex\t11.16\tarm64\nhangover-wine\t11.16~trixie\tarm64\nhangover-wowbox64\t11.16\tarm64",
+		"allPresent": true
+	}
+}

@@ -134,6 +134,14 @@ separate proprietary/anti-cheat gate).
   ADR-0005 adopts Hangover/ARM64EC as the preferred x86-64 Wine path, with
   Box64 retained as fallback. Evidence:
   `experiments/fex/results/2026-11-28T15-00-06Z-fex-hangover.json`.
+- [x] 32-bit Windows gate (2026-11-28): a real i386 PE (`PE machine
+  0x014c`) prints `X86-32` 5/5 under stock Hangover 11.16 through
+  `wowbox64.dll`, median **634 ms** (16.7× native; x86-64 `X64-42` 62 ms,
+  native `ARM-42` 38 ms) on the 8 GiB disk. The shipped `libwow64fex.dll` is
+  **not selectable**: `wow64.dll` hardcodes `wowbox64.dll`, and forcing the FEX
+  DLL starts FEX then crashes with `c0000005`. No GUI/D3D/installer tested.
+  Evidence: `experiments/wine32/results/2026-11-28T15-23-43Z-wine32.json`;
+  method and blocker in `experiments/wine32/README.md`.
 - [ ] First graphics gate: boot Debian with Unkernel guest GL (virgl→WebGL2)
   and a display, record the GL version Wine reports, then run a minimal
   wined3d D3D9 sample and byte-check its frames. D3D11/DXVK only after a

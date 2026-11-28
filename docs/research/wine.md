@@ -972,5 +972,19 @@ under `libarm64ecfex.dll` median **66 ms** (1.8× native). Box64's median was
 D3D, 32-bit or real-application result. See ADR-0005 and
 `experiments/fex/results/2026-11-28T15-00-06Z-fex-hangover.json`.
 
+### 32-bit follow-up (2026-11-28): i386 runs via Box64, not FEX
+
+A 3 KiB i386 PE (`PE machine 0x014c`, prints `X86-32`) was added and measured
+on the same Hangover install. Stock Hangover 11.16 runs it 5/5 through
+`wowbox64.dll` at a **634 ms** median (16.7× native `ARM-42`; exit 0), with
+`X86-32` correct. Writing `libwow64fex.dll` to
+`HKLM\Software\Microsoft\Wow64\x86` does not change the loaded DLL:
+`wow64.dll` contains the literal name `wowbox64.dll`. Forcing the shipped FEX
+DLL under that name prints `starting FEX (Hangover 11.16) based
+libwow64fex.dll` and then raises `c0000005` (exit 5). The 32-bit FEX path is
+therefore unproven/blocked in 11.16; the Box64 WoW64 path is the working one.
+Evidence: `experiments/wine32/results/2026-11-28T15-23-43Z-wine32.json` and
+`...15-25-33Z-fex-swap.json`, method in `experiments/wine32/README.md`.
+
 The next gate is a byte-checked wined3d D3D9 sample through Unkernel guest
 virgl/WebGL2, then D3D11/DXVK only after a Vulkan 1.3-class surface exists.
