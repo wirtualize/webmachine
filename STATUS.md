@@ -427,9 +427,12 @@ guest kernel, not VGA text readback without OCR.
   1. `.wmi` signatures (browser-side container loading is implemented).
   2. Hangover/ARM64EC/FEX is adopted (ADR-0005); x86-64 and i386 console PEs
      both run. A byte-checked **wined3d D3D9** device/frame now passes on Mesa
-     **llvmpipe** (3/3, `docs/d3d9.md`). Next: the same sample through the
-     browser page's virgl/WebGL2 host, then a real Windows application under
-     `wowbox64.dll`. D3D11/DXVK only after a Vulkan 1.3 capability check.
+     **llvmpipe** (3/3, `docs/d3d9.md`). The browser virgl attempt is blocked
+     by the 4 GiB overlay turning read-only during the x86-64 Wine install
+     (native arm64 Wine also lacks wine32); retry on an 8 GiB browser disk and
+     require `glxinfo -> virgl (...)` before running the sample. Then a real
+     Windows application under `wowbox64.dll`. D3D11/DXVK only after a Vulkan
+     1.3 capability check.
   3. First-run cost: a prebuilt Hangover/Wine image or persistent 8 GiB disk
      so prefix/install time is not paid each session.
   4. Headed/hardware WebGPU validation, damage tracking, 720p+ presentation.
