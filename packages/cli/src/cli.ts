@@ -16,7 +16,7 @@
  */
 import { createHash } from "node:crypto";
 import { constants } from "node:fs";
-import { copyFile, lstat, mkdir, mkdtemp, open, readFile, realpath, rm, stat, writeFile } from "node:fs/promises";
+import { access, copyFile, lstat, mkdir, mkdtemp, open, readFile, realpath, rm, stat, writeFile } from "node:fs/promises";
 import { createRequire } from "node:module";
 import { tmpdir } from "node:os";
 import { basename, dirname, join, relative, resolve, sep } from "node:path";
@@ -46,6 +46,7 @@ const HELP = `wm ${VERSION} — Wirtualize WebMachine
 
 Usage:
   wm info                       Show backend support and capabilities
+  wm doctor                     Check runtime support and optional assets
   wm boot [options] [-- cmd]    Boot Linux; run a command or open a console
   wm image create [options]     Write a portable .wmi machine definition
   wm image pack <file> --out <file.wmi>
@@ -152,6 +153,56 @@ async function info(): Promise<void> {
 			2,
 		),
 	);
+}
+
+interface DoctorCheck {
+	name: string;
+	ok: boolean;
+	required: boolean;
+	detail: string;
+}
+
+async function fileCheck(root: string, name: string, relative: string, required: boolean, hint: string): Promise<DoctorCheck> {
+	try {
+		await access(`${root}/${relative}`);
+		return { name, ok: true, required, detail: relative };
+	} catch {
+		return { name, ok: false, required, detail: `${relative} missing; ${hint}` };
+	}
+}
+
+async function doctor(parsed: Parsed): Promise<number> {
+	const root = parsed.flags.get("root") ?? process.cwd();
+	const support = await checkSupport();
+	const checks: DoctorCheck[] = [
+		{
+			name: "node",
+			ok: Number(process.versions.node.split(".")[0]) >= 24,
+			required: true,
+			detail: `Node ${process.version}`,
+		},
+		{
+			name: "wasm-support",
+			ok: support.ok,
+			required: true,
+			detail: support.ok ? "JSPI and required wasm features present" : support.problems.join("; "),
+		},
+		await fileCheck(root, "alpine-image", "apps/web/public/distros/alpine.erofs", false, "run `pnpm setup`"),
+		await fileCheck(root, "smp-kernel", "apps/web/public/kernels/unkernel-smp.wasm", false, "run `pnpm setup:smp`"),
+		await fileCheck(root, "v64-cache", "experiments/v64/.cache/artifacts.json", false, "run `pnpm setup:v64`"),
+		await fileCheck(root, "v64-demo-assets", "apps/web/public/v64/manifest.json", false, "run `pnpm setup:v64-demo`"),
+	];
+	const failedRequired = checks.filter((check) => check.required && !check.ok);
+	const payload = { root, ok: failedRequired.length === 0, checks };
+	if (parsed.flags.get("json") === "true") {
+		console.log(JSON.stringify(payload, null, 2));
+	} else {
+		for (const check of checks) {
+			console.log(`${check.ok ? "ok  " : check.required ? "FAIL" : "warn"}  ${check.name.padEnd(18)} ${check.detail}`);
+		}
+		console.log(`\n${payload.ok ? "runtime ready" : "runtime not ready"}`);
+	}
+	return payload.ok ? 0 : 1;
 }
 
 interface BootRequest {
@@ -686,6 +737,8 @@ async function main(): Promise<number> {
 		case "info":
 			await info();
 			return 0;
+		case "doctor":
+			return doctor(parse(rest));
 		case "boot":
 			return boot(parse(rest));
 		case "image":
