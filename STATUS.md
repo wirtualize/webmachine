@@ -37,6 +37,7 @@ the tests cover.
 | JIT vs interpreter | `bench/results/*.json` |
 | Support detection and clear boot failure | `checkSupport()` gate in `WebMachine.start()` |
 | v64 x86-64 SDK backend boots Alpine and execs through `V64Machine` | `pnpm test:v64-sdk`; `packages/v64/results/latest.json` |
+| v64 proof runs in scheduled/manual CI | GitHub Actions `x86` workflow, first run passed in 3m54s with cached build/ISO |
 
 ### Measurements
 
