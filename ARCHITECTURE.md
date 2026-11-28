@@ -110,8 +110,11 @@ when a second backend or a Rust/WASM device implementation requires it.
   `WebMachine.restore()` resumes it in the same session. With a persistent
   disk the disk identity must match, which the current spec-built disk path
   cannot yet guarantee; restore therefore rejects `persistence` for now.
-- **Planned**: OPFS-backed images, export/import of `.wmi` images, checksums,
-  snapshot/restore in the UI, disk size management.
+- `.wmi/1` machine definitions: a validated JSON manifest with backend/device
+  configuration and size/SHA-256-checked sidecar layers; `wm image` creates and
+  inspects them, `wm boot --image` verifies and boots.
+- **Planned**: OPFS-backed images, single-file `.wmi` packaging, signatures,
+  browser-side image loading, snapshot/restore in the UI, disk size management.
 
 ## 5. Browser constraints and how they shape the design
 

@@ -42,7 +42,10 @@ Next immediate work: network opt-in, framebuffer panel, snapshots, Firefox.
 
 - Backend/device interfaces informed by a second backend (likely x86).
 - Multiple concurrent machines, resource limits and isolation; SMP backend.
-- Portable `.wmi` machine images with manifests and checksums.
+- [x] `.wmi/1` machine definitions: schema, path validation, layer sizes and
+  checksums, `wm image create|inspect`, `wm boot --image` (manifest + sidecar
+  layers; single-file packaging still pending).
+- [ ] Single-file `.wmi` container, signatures and browser-side loading.
 - Snapshots, restore and migration between tabs/devices.
 - Observability: structured logs, counters, profile export, error taxonomy.
 - SDK stability: semver, API docs, typed events, cancellation everywhere.

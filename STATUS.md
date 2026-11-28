@@ -25,6 +25,7 @@ the tests cover.
 | Real HTTP from the guest through a Wisp relay | Playwright “reaches the network through an opt-in Wisp proxy” (`example.com`, DHCP `10.0.2.15`) |
 | Network is off unless requested | same test asserts no `eth0` without the option |
 | One tab owns the persistent disk | Playwright “keeps the persistent disk to one tab” |
+| Portable `.wmi` machine definitions | 8 CLI tests: create/inspect, tamper rejection, path traversal, sidecar copy, real boot |
 | Snapshot and restore (same session, no persistent disk) | Node test “snapshots and restores a machine” (134 MB in 13 ms; restore 52 ms) |
 | JIT vs interpreter | `bench/results/*.json` |
 | Support detection and clear boot failure | `checkSupport()` gate in `WebMachine.start()` |
@@ -87,6 +88,9 @@ snapshot, persistence, networking, graphical desktop or Windows claim. See
   explicit notice. Persistence status is verified against the actual store.
 - SMP: a `cpus` option, SMP-kernel asset detection, worker-mode requirement
   enforced, and a 2-CPU browser test.
+- `.wmi/1` machine definitions with schema/path validation, layer SHA-256
+  checks, `wm image create|inspect` and `wm boot --image`; 8 CLI tests cover
+  hash tampering, path traversal, sidecar copies and a real base-shell boot.
 - Playwright browser tests, Node integration tests, benchmark harness.
 - Governance docs and ADR-0001.
 
@@ -124,7 +128,7 @@ snapshot, persistence, networking, graphical desktop or Windows claim. See
      `exec`, canvas input, stats, snapshot/disk tests; the boot spike is
      already merged. See ADR-0002.
   2. Snapshot/restore in the UI, including persistent-disk identity.
-  3. `.wmi` portable image manifest + `wm image` tooling.
+  3. Single-file `.wmi` packaging, signatures and browser-side image loading.
   4. Firefox/Safari validation on a host with the required libraries.
   5. Parallel SMP benchmark (2 CPUs) rather than the current single-thread loop.
 

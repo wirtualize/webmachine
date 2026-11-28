@@ -63,7 +63,12 @@ pnpm build
 pnpm exec wm info
 pnpm exec wm boot -- uname -a
 pnpm exec wm boot --mem 512 --distro ./alpine.erofs   # interactive shell
+pnpm exec wm image create --name dev --distro ./alpine.erofs --out dev.wmi
+pnpm exec wm image inspect dev.wmi
+pnpm exec wm boot --image dev.wmi -- uname -m
 ```
+
+Portable `.wmi` machine definitions are documented in [docs/wmi.md](docs/wmi.md).
 
 ## How it works
 
