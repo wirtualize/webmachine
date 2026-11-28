@@ -1,0 +1,58 @@
+import assert from "node:assert/strict";
+import test from "node:test";
+
+import { checkV64Support, V64Machine, V64UnsupportedError } from "../dist/index.js";
+
+test("reports honest MVP capabilities before boot", () => {
+	const machine = new V64Machine();
+	assert.equal(machine.state, "created");
+	assert.equal(machine.booted, false);
+	assert.equal(machine.stopped, false);
+	assert.equal(machine.memoryMiB, 512);
+	assert.equal(machine.cpus, 1);
+	assert.equal(machine.error, null);
+	assert.deepEqual(machine.capabilities, {
+		backend: "v64",
+		guestArch: "x86_64",
+		execution: "full-system-emulation",
+		smp: false,
+		cpus: 1,
+		display: ["text-vga"],
+		persistence: [],
+		network: [],
+		audio: false,
+		snapshots: false,
+		pty: false,
+		exec: true,
+		runtimeResize: false,
+	});
+	assert.throws(() => machine.write("echo nope\n"), /not running/);
+});
+
+test("rejects unsupported CPU counts and invalid specs", () => {
+	assert.throws(() => new V64Machine({ cpus: 2 }), V64UnsupportedError);
+	assert.throws(() => new V64Machine({ memoryMiB: 8 }), /memoryMiB/);
+	assert.throws(() => new V64Machine({ display: { width: 0, height: 768 } }), /display.width/);
+	assert.throws(() => new V64Machine({ display: { width: 1024, height: -1 } }), /display.height/);
+	assert.throws(() => new V64Machine({ bootTimeoutMs: 0 }), /bootTimeoutMs/);
+});
+
+test("exec rejects before a machine is booted", async () => {
+	const machine = new V64Machine();
+	await assert.rejects(() => machine.exec("uname", ["-m"]), /running machine with a ready serial shell/);
+});
+
+test("start fails with explicit reasons outside a browser", async () => {
+	const machine = new V64Machine();
+	await assert.rejects(() => machine.start(), /v64 cannot start here/);
+	assert.equal(machine.state, "created");
+});
+
+test("support detection names every missing prerequisite", () => {
+	const report = checkV64Support({});
+	assert.equal(report.supported, false);
+	assert.ok(report.reasons.some((reason) => reason.includes("browser document")));
+	assert.ok(report.reasons.some((reason) => reason.includes("WebAssembly")));
+	assert.ok(report.reasons.some((reason) => reason.includes("libv86.js")));
+	assert.ok(report.reasons.some((reason) => reason.includes("getRandomValues")));
+});
