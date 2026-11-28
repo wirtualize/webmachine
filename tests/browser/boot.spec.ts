@@ -204,6 +204,27 @@ test("runs a graphical guest program on the framebuffer", async ({ page }) => {
 	await expect(page.locator("#status-audio")).toHaveText(/playing|open/);
 });
 
+test("runs two independent worker machines at the same time", async ({ page }) => {
+	await page.goto("/?distro=none&persist=0");
+	await waitForRunning(page);
+	const result = await page.evaluate(async () => {
+		const { WebMachine } = window.__webmachine!;
+		const [a, b] = await Promise.all([
+			WebMachine.boot({ worker: true, memoryMiB: 64, persistence: false }),
+			WebMachine.boot({ worker: true, memoryMiB: 64, persistence: false }),
+		]);
+		const [ra, rb] = await Promise.all([
+			a.exec("sh", ["-c", "echo A-$((6*7))"]),
+			b.exec("sh", ["-c", "echo B-$((6*7))"]),
+		]);
+		await Promise.all([a.stop(), b.stop()]);
+		return { a: ra.stdout.trim(), b: rb.stdout.trim(), states: [a.state, b.state] };
+	});
+	expect(result.a).toBe("A-42");
+	expect(result.b).toBe("B-42");
+	expect(result.states).toEqual(["stopped", "stopped"]);
+});
+
 test("shares files between host and guest over 9p", async ({ page }) => {
 	await page.goto("/?distro=none&persist=0");
 	await waitForRunning(page);

@@ -49,7 +49,8 @@ WebGPU validation, Firefox/Safari.
 ## Phase 2 — Runtime infrastructure
 
 - Backend/device interfaces informed by a second backend (likely x86).
-- Multiple concurrent machines, resource limits and isolation; SMP backend.
+- [x] Two independent worker-backed machines in one page (API-level test).
+- [ ] Multiple-machine UI, resource limits, scheduling and isolation; SMP backend.
 - [x] `.wmi/1` machine definitions: schema, path validation, layer sizes and
   checksums, `wm image create|inspect`, `wm boot --image` (manifest + sidecar
   layers).

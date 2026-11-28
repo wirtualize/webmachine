@@ -32,6 +32,7 @@ the tests cover.
 | UI suspend/resume (in-memory snapshot) | Playwright “suspends and resumes a machine in memory” (guest file survives) |
 | Durable suspend across reload | Playwright “resumes a saved snapshot after a page reload” (encoded ~16 MB for 128 MiB guest, IndexedDB) |
 | Host↔guest shared folder over 9p | Playwright “shares files between host and guest over 9p” (both directions) |
+| Two independent worker machines at once | Playwright “runs two independent worker machines at the same time” (A-42/B-42, both stopped cleanly) |
 | Snapshot and restore (same session, no persistent disk) | Node test “snapshots and restores a machine” (134 MB in 13 ms; restore 52 ms) |
 | JIT vs interpreter | `bench/results/*.json` |
 | Support detection and clear boot failure | `checkSupport()` gate in `WebMachine.start()` |
@@ -147,6 +148,8 @@ yet behind the shared `Machine` contract. See `packages/v64/README.md`,
 - Shared folder: a MemoryFs is mounted at `/mnt/work` over 9p; the demo can
   upload host files, list/download guest files, sees guest writes live, and
   persists root files in IndexedDB across reloads.
+- Concurrent machines: two independent worker-backed machines boot and execute
+  programs in parallel in one page; the demo still presents one at a time.
 - Experimental `@wirtualize/webmachine-v64`: full-system x86-64 boot, serial
   console/replay, honest serial-shell `exec`, stats, VGA PNG/frame access,
   harness/server reuse and a Playwright proof. Not in `packages/core` yet.
