@@ -151,10 +151,11 @@ separate proprietary/anti-cheat gate).
   Hangover WoW64/Box64 with Xvfb/llvmpipe — HAL device, `Present`, inside
   `191,32,32`, outside `0,0,64`, `fnv1a32=7a1f26c5`. `pnpm test:wine32-d3d9`;
   `experiments/wine32-d3d9/results/2026-11-28T18-48-43Z-wine32-d3d9.json`.
-- [x] Real Windows GUI application (2026-11-28): official 32-bit PuTTY runs
+- [x] Real Windows applications (2026-11-28): official 32-bit PuTTY runs
   under Hangover WoW64/`wowbox64.dll` in headless Xvfb and creates a
-  `"PuTTY Configuration"` 450x410 window with a live process (`pnpm
-  test:wine-gui`, 34 s warm). The 64-bit build page-faults under ARM64EC/FEX
+  `"PuTTY Configuration"` 450x410 window; the 7-Zip 24.08 installer completes
+  silently (8.5 s) and `7zFM.exe` opens a `"7-Zip"` 592x416 window (`pnpm
+  test:wine-gui`, ~40 s warm). The 64-bit build page-faults under ARM64EC/FEX
   (`c0000005`/page fault at `0x1400D48B2`), so this is not a general x86-64
   GUI claim. Evidence:
   `experiments/wine-gui/results/2026-11-28T18-45-09Z-wine-gui.json`.

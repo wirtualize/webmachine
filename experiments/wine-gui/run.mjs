@@ -39,15 +39,23 @@ const PUTTY64 = {
 	path: "/home/user/putty64.exe",
 	sha256: "d01fdb5aae8f112526040a39b0bfb9e27d813003178645e65f8d1cfdb2a26c87",
 };
+// Real installer + GUI: NSIS /S install, then 7zFM.exe from Program Files (x86).
+const SEVENZIP = {
+	url: "https://www.7-zip.org/a/7z2408.exe",
+	path: "/home/user/7z2408.exe",
+	sha256: "faa87251336d864b877a5e6c3e9c9a5e250318be2fdfc8a42ceadb3a956e0405",
+	gui: "/home/user/.wine-hangover/drive_c/Program Files (x86)/7-Zip/7zFM.exe",
+};
 
 const startedAt = new Date();
 const report = {
 	schema: 1,
-	kind: "wine-gui-putty",
+	kind: "wine-gui-apps",
 	gate: "failed",
 	timestamp: startedAt.toISOString(),
 	config: { display: DISPLAY, prefix, loader: "HODLL=wowbox64.dll (i386)" },
 	app: { name: "PuTTY", builds: { x86: PUTTY32, x64: PUTTY64 } },
+	sevenzip: { installer: SEVENZIP },
 	timings: {},
 	commands: [],
 	guests: {},
@@ -239,9 +247,63 @@ async function main() {
 	};
 	console.log(`  x64 control: ${report.evidence.x64.pageFault ?? (report.evidence.x64.processAlive ? "process alive" : "no output")}`);
 
+	const sevenZipDownload = await fetchApp(SEVENZIP);
+	report.sevenzip.installer.download = sevenZipDownload;
+	if (!sevenZipDownload.matchesPin) throw new Error(`7-Zip installer SHA-256 ${sevenZipDownload.sha256} does not match the pin`);
+	const installStart = Date.now();
+	const installer = await run("install 7-Zip /S", "wine", [SEVENZIP.path, "/S"], {
+		user: "user",
+		env: wineEnv({ HODLL: "wowbox64.dll" }),
+		timeout: 300_000,
+	});
+	report.timings.sevenZipInstallMs = Date.now() - installStart;
+	const installed = await run("list 7-Zip install", "sh", [
+		"-c",
+		`ls -l '${SEVENZIP.gui}' '${SEVENZIP.gui.replace("/7zFM.exe", "/7z.dll")}' 2>&1`,
+	]);
+	report.sevenzip.installed =
+		/7zFM\.exe/.test(installed.stdout) && /7z\.dll/.test(installed.stdout);
+
+	const sevenScript = [
+		`wine '${SEVENZIP.gui}' >/tmp/7zfm.log 2>&1 &`,
+		"pid=$!",
+		"found=''",
+		"for i in $(seq 1 30); do",
+		`  tree=$(DISPLAY=${DISPLAY} xwininfo -root -tree 2>&1 || true)`,
+		"  if printf '%s' \"$tree\" | grep -q '\"7-Zip\"'; then found=yes; break; fi",
+		"  sleep 1",
+		"done",
+		"echo \"found=$found\"",
+		"printf '%s\\n' \"$tree\" | head -30",
+		"echo '--- process ---'",
+		"ps -o pid,stat,comm,args -p $pid 2>&1 || true",
+		"echo '--- log ---'",
+		"tail -15 /tmp/7zfm.log 2>&1",
+		"kill $pid 2>/dev/null || true",
+		"wineserver -k 2>/dev/null || true",
+	].join("\n");
+	const sevenGui = await run("launch 7-Zip x86 under Box64", "sh", ["-c", sevenScript], {
+		user: "user",
+		env: wineEnv({ HODLL: "wowbox64.dll", WINEDEBUG: "err+all" }),
+		timeout: 240_000,
+	});
+	const sevenText = `${sevenGui.stdout}\n${sevenGui.stderr}`;
+	report.evidence.sevenzip = {
+		installerExit: installer.exitCode,
+		installed: report.sevenzip.installed,
+		foundWindow: /found=yes/.test(sevenText),
+		windowLines: sevenText.split("\n").filter((line) => /7-Zip|7zFM|7zfm/.test(line)).slice(0, 8),
+		process: sevenText.split("\n").find((line) => /^\s*\d+\s+\S+\s+7zFM\.exe/.test(line))?.trim(),
+		box64Banner: /WowBox64[^\n]*/.exec(sevenText)?.[0],
+	};
+	console.log(`  7-Zip: installed=${report.evidence.sevenzip.installed} window=${report.evidence.sevenzip.foundWindow} installer=${installer.exitCode}`);
+
 	if (!report.evidence.x86.foundWindow) {
 		report.gate = "blocked";
 		report.blocker = "PuTTY x86 did not create a 'PuTTY Configuration' window under Hangover/Box64";
+	} else if (!report.evidence.sevenzip.installed || !report.evidence.sevenzip.foundWindow) {
+		report.gate = "blocked";
+		report.blocker = "7-Zip did not install or did not create its '7-Zip' window under Hangover/Box64";
 	} else {
 		report.gate = "passed";
 	}
