@@ -18,13 +18,13 @@ const isolationHeaders = {
  * would duplicate a 6 GB image and fill the disk. The lab page only needs the
  * dev/preview server.
  */
-function windowsIso(): Plugin {
-	const file = process.env.WM_WIN10_ISO ?? "/home/agent/assets/win10-22h2.iso";
+function windowsIso(route: string, env: string, fallback: string): Plugin {
+	const file = process.env[env] ?? fallback;
 	const handler = (req: IncomingMessage, res: ServerResponse, next: (error?: unknown) => void): void => {
-		if (!req.url || !req.url.startsWith("/win10.iso")) return next();
+		if (!req.url || !req.url.startsWith(route)) return next();
 		if (!existsSync(file)) {
 			res.statusCode = 404;
-			res.end(`win10.iso not staged (expected ${file}; set WM_WIN10_ISO)`);
+			res.end(`${route} not staged (expected ${file}; set ${env})`);
 			return;
 		}
 		const size = statSync(file).size;
@@ -54,7 +54,7 @@ function windowsIso(): Plugin {
 		else createReadStream(file).pipe(res);
 	};
 	return {
-		name: "windows-iso",
+		name: `iso:${route}`,
 		configureServer(server) {
 			server.middlewares.use(handler);
 		},
@@ -65,7 +65,10 @@ function windowsIso(): Plugin {
 }
 
 export default defineConfig({
-	plugins: [windowsIso()],
+	plugins: [
+		windowsIso("/win10.iso", "WM_WIN10_ISO", "/home/agent/assets/win10-22h2.iso"),
+		windowsIso("/win81.iso", "WM_WIN81_ISO", "/home/agent/assets/win81-eval-ja.iso"),
+	],
 	server: {
 		headers: isolationHeaders,
 		port: 5173,
