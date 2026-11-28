@@ -145,8 +145,13 @@ booted. Evidence:
 `results/2026-11-28T18-21-31Z-d3d9-virgl.json` and
 `results/2026-11-28T18-22-15Z-d3d9-virgl.json` (3/3, same hash). A cold run
 from an empty browser profile also passed (`18-46-40Z`): 255 s Wine install,
-27 s prefix, 2.4 s sample, 326 s total. The older `18-11`/`18-15` reports are
-kept as the blocked sRGB state before the second override.
+27 s prefix, 2.4 s sample, 326 s total. The gate was also rerun on shard with
+**hardware** WebGL2 (Intel UHD 620, ANGLE/Vulkan, Mesa 26.0.8): host WebGL2
+`ANGLE (Intel, Vulkan 1.4.335 (UHD 620 ...))`, Wine
+`virgl (ANGLE (Intel, ...))`, same `fnv1a32=7a1f26c5`, 4.49 s sample, 443 s
+cold (`results/2026-11-28T19-30-07Z-d3d9-virgl.json`). The older
+`18-11`/`18-15` reports are kept as the blocked sRGB state before the second
+override.
 
 ## What was not measured
 
