@@ -81,6 +81,7 @@ A `wm` CLI drives the same runtime from a terminal:
 ```bash
 pnpm build
 pnpm exec wm info
+pnpm exec wm doctor             # runtime + optional browser assets
 pnpm exec wm boot -- uname -a
 pnpm exec wm boot --mem 512 --distro ./alpine.erofs   # interactive shell
 pnpm exec wm image create --name dev --distro ./alpine.erofs --out dev.wmi
