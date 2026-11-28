@@ -226,9 +226,9 @@ Unkernel-style boot.
 | x86-64 full-system | experimental v64 lab; text VGA, one CPU, 63–90 s boot |
 | Wine (aarch64) | measured: `ARM-42` in ~0.51 s; 64-bit-only prefixes |
 | Wine x86-64 | Hangover 11.16 ARM64EC/FEX: `X64-42` in **66 ms** median (Box64 fallback: 42 s); console fixtures only |
-| Wine 32-bit | Hangover WoW64/Box64: `X86-32` in **634 ms** median; 32-bit FEX blocked in 11.16 |
+| Wine 32-bit | Hangover WoW64/Box64: `X86-32` in **683 ms** median, and real 32-bit PuTTY opens its GUI window; 32-bit FEX crashed in 11.16 |
 | Direct3D 9 | one byte-checked clear+triangle frame under Hangover/wined3d on llvmpipe and over guest virgl (3/3, same hash) |
-| Windows / Steam / DXVK / 3D games | not supported; Vulkan 1.3 and assets are blockers |
+| Windows / Steam / DXVK / 3D games | experimental Wine/ARM64EC only; 64-bit GUI apps can crash; Vulkan 1.3 and assets are blockers |
 
 Read [ARCHITECTURE.md](ARCHITECTURE.md), [ROADMAP.md](ROADMAP.md) and
 [STATUS.md](STATUS.md). Current measurements are in `bench/results/`.

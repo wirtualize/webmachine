@@ -76,8 +76,10 @@ The 2.7 GiB disk and the 293 MB tarball are gitignored/not committed.
   correctly, but this build crashes in the 32-bit FEX runtime (`c0000005`).
   The only usable i386 emulator in 11.16 is Box64; a newer Hangover/FEX build
   is required to retest.
-- Next: a real 32-bit application/installer under `wowbox64.dll`; GUI/D3D still
-  untested. Do not describe Hangover 11.16 as 32-bit-FEX capable.
+- A real 32-bit GUI application is now covered by `experiments/wine-gui/`:
+  official PuTTY opens `"PuTTY Configuration"` under `wowbox64.dll`.
+- Do not describe Hangover 11.16 as 32-bit-FEX capable; D3D under this 32-bit
+  path is still untested.
 
 ## Fixture
 

@@ -1,0 +1,44 @@
+name: wine-gui
+
+# Real Windows GUI application gate: installs Hangover in a Debian guest
+# (through the 32-bit gate), then opens official 32-bit PuTTY in headless Xvfb
+# and checks for its configuration window. The 64-bit control is recorded.
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: "0 7 * * 1"
+
+concurrency:
+  group: wine-gui-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  putty:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v7
+      - uses: pnpm/action-setup@v6
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: pnpm
+      - name: Install
+        run: pnpm install --frozen-lockfile
+      - name: Build
+        run: pnpm build
+      - name: Fetch Debian image
+        run: pnpm setup:debian
+      - name: Install Hangover (32-bit gate disk)
+        run: pnpm test:wine32 --fresh --disk 8
+      - name: PuTTY GUI gate
+        run: pnpm test:wine-gui
+      - name: Upload evidence
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: wine-gui-evidence
+          path: |
+            experiments/wine-gui/results/
+            experiments/wine32/results/
+          retention-days: 14

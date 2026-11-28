@@ -147,6 +147,13 @@ separate proprietary/anti-cheat gate).
   the fixture. No GUI/D3D/installer tested. Evidence:
   `experiments/wine32/results/2026-11-28T18-28-03Z-wine32.json`; method and
   blocker in `experiments/wine32/README.md`.
+- [x] Real Windows GUI application (2026-11-28): official 32-bit PuTTY runs
+  under Hangover WoW64/`wowbox64.dll` in headless Xvfb and creates a
+  `"PuTTY Configuration"` 450x410 window with a live process (`pnpm
+  test:wine-gui`, 34 s warm). The 64-bit build page-faults under ARM64EC/FEX
+  (`c0000005`/page fault at `0x1400D48B2`), so this is not a general x86-64
+  GUI claim. Evidence:
+  `experiments/wine-gui/results/2026-11-28T18-45-09Z-wine-gui.json`.
 - [x] First D3D9 gate (2026-11-28): a 60 KiB x86-64 PE (`PE machine
   0x8664`) creates a D3D9 `HAL` device under Hangover 11.16, clears, draws one
   triangle, `Present`s and reads back the frame 3/3 — inside `RGB(191,32,32)`,

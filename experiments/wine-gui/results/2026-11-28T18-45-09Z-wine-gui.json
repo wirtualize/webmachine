@@ -1,0 +1,155 @@
+{
+	"schema": 1,
+	"kind": "wine-gui-putty",
+	"gate": "passed",
+	"timestamp": "2026-11-28T18:45:09.850Z",
+	"config": {
+		"display": ":99",
+		"prefix": "/home/user/.wine-hangover",
+		"loader": "HODLL=wowbox64.dll (i386)"
+	},
+	"app": {
+		"name": "PuTTY",
+		"builds": {
+			"x86": {
+				"url": "https://the.earth.li/~sgtatham/putty/latest/w32/putty.exe",
+				"path": "/home/user/putty32.exe",
+				"sha256": "4c70267ca03a00ea761ec358498b990a7221decb36eace9b7dbe6a751be0fb3b",
+				"download": {
+					"sha256": "4c70267ca03a00ea761ec358498b990a7221decb36eace9b7dbe6a751be0fb3b",
+					"matchesPin": true,
+					"exitCode": 0
+				}
+			},
+			"x64": {
+				"url": "https://the.earth.li/~sgtatham/putty/latest/w64/putty.exe",
+				"path": "/home/user/putty64.exe",
+				"sha256": "d01fdb5aae8f112526040a39b0bfb9e27d813003178645e65f8d1cfdb2a26c87",
+				"download": {
+					"sha256": "d01fdb5aae8f112526040a39b0bfb9e27d813003178645e65f8d1cfdb2a26c87",
+					"matchesPin": true,
+					"exitCode": 0
+				}
+			}
+		}
+	},
+	"timings": {
+		"bootMs": 458,
+		"displayInstallMs": 4190,
+		"guiMs": 9915,
+		"totalMs": 34413
+	},
+	"commands": [
+		{
+			"label": "wine --version",
+			"command": "wine --version",
+			"env": {
+				"WINEPREFIX": "/home/user/.wine-hangover",
+				"WINEDEBUG": "-all",
+				"WINEDLLOVERRIDES": "mscoree,mshtml=",
+				"XDG_RUNTIME_DIR": "/tmp",
+				"DISPLAY": ":99"
+			},
+			"ms": 6,
+			"exitCode": 0,
+			"stdout": "wine-11.16 (Hangover)\n",
+			"stderr": ""
+		},
+		{
+			"label": "installed Hangover packages",
+			"command": "dpkg-query -W -f=${Package}\\t${Version}\\t${Architecture}\\n hangover-wine hangover-wowbox64 hangover-libwow64fex",
+			"ms": 75,
+			"exitCode": 0,
+			"stdout": "hangover-libwow64fex\t11.16\tarm64\nhangover-wine\t11.16~trixie\tarm64\nhangover-wowbox64\t11.16\tarm64\n",
+			"stderr": ""
+		},
+		{
+			"label": "install Xvfb and EGL",
+			"command": "sudo env DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends xvfb xauth x11-utils libegl1 libgl1 libgles2",
+			"ms": 4190,
+			"exitCode": 0,
+			"stdout": "Reading package lists...\nBuilding dependency tree...\nReading state information...\nxvfb is already the newest version (2:21.1.16-1.3+deb13u4).\nxauth is already the newest version (1:1.1.2-1.1).\nx11-utils is already the newest version (7.7+7).\nlibegl1 is already the newest version (1.7.0-1+b2).\nlibgl1 is already the newest version (1.7.0-1+b2).\nlibgles2 is already the newest version (1.7.0-1+b2).\n0 upgraded, 0 newly installed, 0 to remove and 17 not upgraded.\n",
+			"stderr": ""
+		},
+		{
+			"label": "start Xvfb",
+			"command": "sh -c pkill -x Xvfb >/dev/null 2>&1 || true; nohup Xvfb :99 -screen 0 800x600x24 -nolisten tcp -ac -noreset >/tmp/xvfb.log 2>&1 & sleep 2; DISPLAY=:99 xdpyinfo >/dev/null 2>&1 && echo X_OK || echo X_FAIL",
+			"ms": 2050,
+			"exitCode": 0,
+			"stdout": "X_OK\n",
+			"stderr": ""
+		},
+		{
+			"label": "download https://the.earth.li/~sgtatham/putty/latest/w32/putty.exe",
+			"command": "sh -c curl -fsSL --max-time 180 -o /home/user/putty32.exe 'https://the.earth.li/~sgtatham/putty/latest/w32/putty.exe' && chmod 0755 /home/user/putty32.exe && sha256sum /home/user/putty32.exe",
+			"ms": 985,
+			"exitCode": 0,
+			"stdout": "4c70267ca03a00ea761ec358498b990a7221decb36eace9b7dbe6a751be0fb3b  /home/user/putty32.exe\n",
+			"stderr": ""
+		},
+		{
+			"label": "download https://the.earth.li/~sgtatham/putty/latest/w64/putty.exe",
+			"command": "sh -c curl -fsSL --max-time 180 -o /home/user/putty64.exe 'https://the.earth.li/~sgtatham/putty/latest/w64/putty.exe' && chmod 0755 /home/user/putty64.exe && sha256sum /home/user/putty64.exe",
+			"ms": 932,
+			"exitCode": 0,
+			"stdout": "d01fdb5aae8f112526040a39b0bfb9e27d813003178645e65f8d1cfdb2a26c87  /home/user/putty64.exe\n",
+			"stderr": ""
+		},
+		{
+			"label": "launch PuTTY x86 under Box64",
+			"command": "sh -c wine /home/user/putty32.exe >/tmp/putty32.log 2>&1 &\npid=$!\nfound=''\nfor i in $(seq 1 30); do\n  tree=$(DISPLAY=:99 xwininfo -root -tree 2>&1 || true)\n  if printf '%s' \"$tree\" | grep -q 'PuTTY Configuration'; then found=yes; break; fi\n  sleep 1\ndone\necho \"found=$found\"\nprintf '%s\\n' \"$tree\" | head -40\necho '--- process ---'\nps -o pid,stat,comm,args -p $pid 2>&1 || true\necho '--- log ---'\ntail -20 /tmp/putty32.log 2>&1\nkill $pid 2>/dev/null || true\nwineserver -k 2>/dev/null || true",
+			"env": {
+				"WINEPREFIX": "/home/user/.wine-hangover",
+				"WINEDEBUG": "err+all",
+				"WINEDLLOVERRIDES": "mscoree,mshtml=",
+				"XDG_RUNTIME_DIR": "/tmp",
+				"DISPLAY": ":99",
+				"HODLL": "wowbox64.dll"
+			},
+			"ms": 9915,
+			"exitCode": 0,
+			"stdout": "found=yes\n\nxwininfo: Window id: 0x21f (the root window) (has no name)\n\n  Root window id: 0x21f (the root window) (has no name)\n  Parent window id: 0x0 (none)\n     13 children:\n     0xa0000a (has no name): (\"putty32.exe\" \"putty32.exe\")  99x54+507+254  +507+254\n     0xa00009 (has no name): (\"putty32.exe\" \"putty32.exe\")  1x1+0+0  +0+0\n     0xa00008 \"PuTTY Configuration\": (\"putty32.exe\" \"putty32.exe\")  450x410+175+108  +175+108\n     0xa00006 \"PuTTY: hidden timing window\": (\"putty32.exe\" \"putty32.exe\")  111x66+4+30  +4+30\n     0xa00007 \"Default IME\": (\"putty32.exe\" \"putty32.exe\")  1x1+0+0  +0+0\n     0x600003 (has no name): ()  1x1+0+0  +0+0\n     0x400009 (has no name): (\"explorer.exe\" \"explorer.exe\")  1x1+0+0  +0+0\n     0x400008 (has no name): (\"explorer.exe\" \"explorer.exe\")  1x1+0+0  +0+0\n     0x400007 (has no name): (\"explorer.exe\" \"explorer.exe\")  1x1+0+0  +0+0\n     0x400006 (has no name): (\"explorer.exe\" \"explorer.exe\")  1x1+0+0  +0+0\n     0x400004 (has no name): (\"explorer.exe\" \"explorer.exe\")  160x20+3+29  +3+29\n     0x400005 \"Default IME\": (\"explorer.exe\" \"explorer.exe\")  1x1+0+0  +0+0\n     0x400003 (has no name): ()  1x1+0+0  +0+0\n--- process ---\n  PID STAT COMMAND         COMMAND\n  151 R<   putty32.exe     /home/user/putty32.exe\n--- log ---\n00ac:err:ntoskrnl:ZwLoadDriver failed to create driver L\"\\\\Registry\\\\Machine\\\\System\\\\CurrentControlSet\\\\Services\\\\winebth\": c00000e5\n003c:fixme:service:scmdatabase_autostart_services Auto-start service L\"winebth\" failed to start: 1359\n[BOX64] WowBox64 arm64 v0.4.4 (Hangover 11.16) with Dynarec built on Aug 30 2026 19:41:23\n[BOX64] Dynarec for ARM64, with extension: ASIMD AES CRC32 PMULL ATOMICS SHA1 SHA2 FRINT\n0024:fixme:win:create_window_handle DPI context 0x22 not implemented\n0024:fixme:win:create_window_handle DPI context 0x22 not implemented\n0024:fixme:win:create_window_handle DPI context 0x22 not implemented\n0024:fixme:win:create_window_handle DPI context 0x22 not implemented\n0024:fixme:win:create_window_handle DPI context 0x22 not implemented\n0024:fixme:win:create_window_handle DPI context 0x22 not implemented\n0024:fixme:win:create_window_handle DPI context 0x22 not implemented\n0024:fixme:secur32:GetUserNameExW NameFormat 8 not implemented\n0024:fixme:secur32:GetUserNameExW NameFormat 8 not implemented\n0024:fixme:win:create_window_handle DPI context 0x22 not implemented\n",
+			"stderr": ""
+		},
+		{
+			"label": "launch PuTTY x64 under ARM64EC/FEX",
+			"command": "sh -c wine /home/user/putty64.exe >/tmp/putty64.log 2>&1 &\npid=$!\nsleep 15\necho '--- process ---'\nps -o pid,stat,comm,args -p $pid 2>&1 || true\necho '--- log ---'\ntail -10 /tmp/putty64.log 2>&1\nkill $pid 2>/dev/null || true\nwineserver -k 2>/dev/null || true",
+			"env": {
+				"WINEPREFIX": "/home/user/.wine-hangover",
+				"WINEDEBUG": "err+all",
+				"WINEDLLOVERRIDES": "mscoree,mshtml=",
+				"XDG_RUNTIME_DIR": "/tmp",
+				"DISPLAY": ":99",
+				"HODLL64": "libarm64ecfex.dll"
+			},
+			"ms": 15800,
+			"exitCode": 0,
+			"stdout": "--- process ---\n  PID STAT COMMAND         COMMAND\n  274 S<l  putty64.exe     /home/user/putty64.exe\n--- log ---\n00a4:err:ntoskrnl:ZwLoadDriver failed to create driver L\"\\\\Registry\\\\Machine\\\\System\\\\CurrentControlSet\\\\Services\\\\winebth\": c00000e5\n003c:fixme:service:scmdatabase_autostart_services Auto-start service L\"winebth\" failed to start: 1359\nstarting FEX (Hangover 11.16) based libarm64ecfex.dll\n0024:fixme:process:NtSetInformationProcess (0xffffffffffffffff,0x000007d0,0x7ffffe30cf58,0x00000004) stub\n0024:fixme:process:NtSetInformationProcess (0xffffffffffffffff,0x000007d1,0x7ffffe30cf58,0x00000008) stub\nwine: Unhandled page fault on read access to 0000000000457785 at address 00000001400D48B2 (thread 0024), starting debugger...\n",
+			"stderr": ""
+		}
+	],
+	"guests": {
+		"wine": "wine-11.16 (Hangover)",
+		"packages": "hangover-libwow64fex\t11.16\tarm64\nhangover-wine\t11.16~trixie\tarm64\nhangover-wowbox64\t11.16\tarm64"
+	},
+	"evidence": {
+		"x86": {
+			"foundWindow": true,
+			"windowLines": [
+				"     0xa0000a (has no name): (\"putty32.exe\" \"putty32.exe\")  99x54+507+254  +507+254",
+				"     0xa00009 (has no name): (\"putty32.exe\" \"putty32.exe\")  1x1+0+0  +0+0",
+				"     0xa00008 \"PuTTY Configuration\": (\"putty32.exe\" \"putty32.exe\")  450x410+175+108  +175+108",
+				"     0xa00006 \"PuTTY: hidden timing window\": (\"putty32.exe\" \"putty32.exe\")  111x66+4+30  +4+30",
+				"     0xa00007 \"Default IME\": (\"putty32.exe\" \"putty32.exe\")  1x1+0+0  +0+0",
+				"  151 R<   putty32.exe     /home/user/putty32.exe"
+			],
+			"process": "151 R<   putty32.exe     /home/user/putty32.exe",
+			"box64Banner": "WowBox64 arm64 v0.4.4 (Hangover 11.16) with Dynarec built on Aug 30 2026 19:41:23"
+		},
+		"x64": {
+			"fexBanner": "starting FEX (Hangover 11.16) based libarm64ecfex.dll",
+			"pageFault": "Unhandled page fault on read access to 0000000000457785 at address 00000001400D48B2 (thread 0024), starting debugger...",
+			"processAlive": true
+		}
+	}
+}
