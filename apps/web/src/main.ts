@@ -2,7 +2,7 @@ import { FitAddon } from "@xterm/addon-fit";
 import { Terminal } from "@xterm/xterm";
 import "@xterm/xterm/css/xterm.css";
 import { VERSION, WebMachine, boot as bootMachine, type BootProgress, type MachineDisplayMode, type MachineState } from "@wirtualize/webmachine";
-import { BTN_LEFT, BTN_MIDDLE, BTN_RIGHT, createAudioOut, domCodeToLinux } from "unkernel";
+import { BTN_LEFT, BTN_MIDDLE, BTN_RIGHT, createAudioOut, domCodeToLinux, type KernelSnapshot } from "unkernel";
 import "./style.css";
 
 const params = new URLSearchParams(location.search);
@@ -28,6 +28,7 @@ const restartBtn = $<HTMLButtonElement>("#btn-restart");
 const resetBtn = $<HTMLButtonElement>("#btn-reset");
 const retryBtn = $<HTMLButtonElement>("#btn-retry");
 const demoBtn = $<HTMLButtonElement>("#btn-demo");
+const suspendBtn = $<HTMLButtonElement>("#btn-suspend");
 const ttyTab = $<HTMLButtonElement>("#tab-tty");
 const displayTab = $<HTMLButtonElement>("#tab-display");
 const displayModeEl = $<HTMLSpanElement>("#display-mode");
@@ -80,6 +81,10 @@ let machine: WebMachine | undefined;
 let generation = 0;
 let booting = false;
 let activeTab: "tty" | "display" = "tty";
+let suspendedSnapshot: KernelSnapshot | undefined;
+let currentDistroUrl: string | undefined;
+let currentWisp = false;
+let suspendRequested = false;
 let displayRaf: number | undefined;
 let displayFrames = 0;
 let fpsWindowStart = 0;
@@ -280,6 +285,105 @@ function updateStats(): void {
 
 window.setInterval(updateStats, 1000);
 
+function attachMachine(created: WebMachine): void {
+	machine = created;
+	terminal.write(created.consoleText());
+	created.onOutput((text) => terminal.write(text));
+	created.on("state", (state) => {
+		if (machine !== created) return;
+		setState(state);
+		if (state === "stopped" && suspendRequested && stateLabel) stateLabel.textContent = "suspended";
+		if (state === "running") {
+			hideBootProgress();
+			performance.mark("wm-running");
+		}
+	});
+	created.on("display", (mode) => {
+		if (machine === created) onDisplayMode(mode);
+	});
+	created.on("exit", (exit) => {
+		if (machine !== created || suspendRequested) return;
+		terminal.write(`\r\n\x1b[38;5;245m[machine exited: ${exit.kind ?? "halt"} ${exit.code}]\x1b[0m\r\n`);
+	});
+
+	demoBtn.hidden = !created.kernel.distro;
+	if (created.displayMode) onDisplayMode(created.displayMode);
+
+	const suspendable =
+		!created.persistence.enabled &&
+		!currentWisp &&
+		!created.spec.worker &&
+		(created.stats()?.cpus ?? 1) === 1;
+	suspendBtn.hidden = !suspendable;
+	suspendBtn.textContent = "suspend";
+	suspendBtn.disabled = false;
+
+	setState(created.state);
+	hideBootProgress();
+	if (activeTab === "display") canvas.focus();
+	else terminal.focus();
+	terminal.scrollToBottom();
+
+	const persistence = created.persistence;
+	if (persistence.notice) toast(`persistence unavailable: ${persistence.notice}`);
+	updateStats();
+
+	window.__webmachine = { machine: created, WebMachine, version: VERSION };
+}
+
+async function toggleSuspend(): Promise<void> {
+	if (suspendedSnapshot) return resumeMachine();
+	const current = machine;
+	if (!current || current.state !== "running") return;
+	if (current.persistence.enabled) {
+		toast("suspend needs an in-memory disk; boot with ?persist=0");
+		return;
+	}
+	suspendBtn.disabled = true;
+	suspendRequested = true;
+	try {
+		const snapshot = await current.snapshot({ stop: true });
+		suspendedSnapshot = snapshot;
+		if (machine === current) machine = undefined;
+		setState("stopped");
+		if (stateLabel) stateLabel.textContent = "suspended";
+		stopDisplayLoop();
+		setTab("tty");
+		suspendBtn.hidden = false;
+		suspendBtn.textContent = "resume";
+		suspendBtn.disabled = false;
+		toast("machine suspended in memory");
+	} catch (error) {
+		toast(`suspend failed: ${error instanceof Error ? error.message : String(error)}`);
+		suspendBtn.disabled = false;
+	} finally {
+		suspendRequested = false;
+	}
+}
+
+async function resumeMachine(): Promise<void> {
+	const snapshot = suspendedSnapshot;
+	if (!snapshot) return;
+	suspendBtn.disabled = true;
+	try {
+		const created = await WebMachine.restore(snapshot, {
+			display: params.get("display") === "0" ? false : { width: 640, height: 480 },
+			sound: params.get("sound") === "0" ? false : audio,
+			network: "none",
+			...(currentDistroUrl ? { distroUrl: currentDistroUrl } : {}),
+		});
+		suspendedSnapshot = undefined;
+		attachMachine(created);
+		terminal.write("\r\n\x1b[38;5;150m[resumed]\x1b[0m\r\n");
+		toast("machine resumed");
+	} catch (error) {
+		toast(`resume failed: ${error instanceof Error ? error.message : String(error)}`);
+		suspendBtn.disabled = false;
+		suspendBtn.textContent = "resume";
+		console.error("[webmachine] resume", error);
+	}
+}
+
 async function start(): Promise<void> {
 	if (booting) return;
 	booting = true;
@@ -290,6 +394,9 @@ async function start(): Promise<void> {
 	showBootProgress({ stage: "boot" });
 	setState("booting");
 	resetDisplay();
+	suspendedSnapshot = undefined;
+	suspendBtn.hidden = true;
+	suspendBtn.textContent = "suspend";
 	terminal.reset();
 	terminal.write(`\x1b[38;5;150mwebmachine\x1b[0m \x1b[38;5;245mv${VERSION} · unkernel backend · aarch64\x1b[0m\r\n\r\n`);
 
@@ -301,8 +408,10 @@ async function start(): Promise<void> {
 		if (gen !== generation) return;
 
 		const distroUrl = await resolveDistro();
+		currentDistroUrl = distroUrl;
 		const memoryMiB = Number(params.get("mem") ?? 256);
 		const wispUrl = params.get("wisp") ?? undefined;
+		currentWisp = Boolean(wispUrl);
 		const requestedCpus = Number(params.get("cpus") ?? 1);
 		let cpus = Number.isInteger(requestedCpus) && requestedCpus > 1 ? Math.min(requestedCpus, 8) : 1;
 		let kernelUrl: string | undefined;
@@ -337,43 +446,7 @@ async function start(): Promise<void> {
 			return;
 		}
 
-		machine = created;
-		terminal.write(created.consoleText());
-		created.onOutput((text) => terminal.write(text));
-		created.on("state", (state) => {
-			if (machine !== created) return;
-			setState(state);
-			if (state === "running") {
-				hideBootProgress();
-				performance.mark("wm-running");
-			}
-		});
-		created.on("display", (mode) => {
-			if (machine === created) onDisplayMode(mode);
-		});
-		created.on("exit", (exit) => {
-			if (machine !== created) return;
-			terminal.write(`\r\n\x1b[38;5;245m[machine exited: ${exit.kind ?? "halt"} ${exit.code}]\x1b[0m\r\n`);
-		});
-
-		demoBtn.hidden = !created.kernel.distro;
-		if (created.displayMode) onDisplayMode(created.displayMode);
-
-		setState(created.state);
-		hideBootProgress();
-		if (activeTab === "display") canvas.focus();
-		else terminal.focus();
-		terminal.scrollToBottom();
-
-		const persistence = created.persistence;
-		if (persistence.notice) toast(`persistence unavailable: ${persistence.notice}`);
-		updateStats();
-
-		window.__webmachine = {
-			machine: created,
-			WebMachine,
-			version: VERSION,
-		};
+		attachMachine(created);
 		window.__wmTimings = {
 			bootStart: bootStartedAt,
 			running: performance.now(),
@@ -409,6 +482,7 @@ resizeObserver.observe(terminalEl);
 
 restartBtn.addEventListener("click", () => void start());
 retryBtn.addEventListener("click", () => void start());
+suspendBtn.addEventListener("click", () => void toggleSuspend());
 demoBtn.addEventListener("click", () => {
 	if (!machine) return;
 	audio.resume();

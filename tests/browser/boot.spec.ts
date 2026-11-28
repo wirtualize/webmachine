@@ -203,6 +203,21 @@ test("runs a graphical guest program on the framebuffer", async ({ page }) => {
 	await expect(page.locator("#status-audio")).toHaveText(/playing|open/);
 });
 
+test("suspends and resumes a machine in memory", async ({ page }) => {
+	await page.goto("/?distro=none&persist=0&mem=128");
+	await waitForRunning(page);
+	await page.evaluate(() => window.__webmachine!.machine.exec("sh", ["-c", "echo suspend-mark > /tmp/wm-suspend"]));
+
+	await page.getByRole("button", { name: "suspend" }).click();
+	await expect(page.getByTestId("machine-state")).toContainText("suspended", { timeout: 30_000 });
+	await expect(page.getByRole("button", { name: "resume" })).toBeVisible();
+
+	await page.getByRole("button", { name: "resume" }).click();
+	await waitForRunning(page);
+	const restored = await page.evaluate(() => window.__webmachine!.machine.exec("cat", ["/tmp/wm-suspend"]));
+	expect(restored.stdout.trim()).toBe("suspend-mark");
+});
+
 test("persists guest files across a page reload", async ({ page }) => {
 	test.skip(!existsSync(alpineImage), "Alpine image absent; run `pnpm setup`");
 	test.setTimeout(240_000);

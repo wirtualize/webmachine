@@ -26,6 +26,7 @@ the tests cover.
 | Network is off unless requested | same test asserts no `eth0` without the option |
 | One tab owns the persistent disk | Playwright “keeps the persistent disk to one tab” |
 | Portable `.wmi` machine definitions | 8 CLI tests: create/inspect, tamper rejection, path traversal, sidecar copy, real boot |
+| UI suspend/resume (in-memory snapshot) | Playwright “suspends and resumes a machine in memory” (guest file survives) |
 | Snapshot and restore (same session, no persistent disk) | Node test “snapshots and restores a machine” (134 MB in 13 ms; restore 52 ms) |
 | JIT vs interpreter | `bench/results/*.json` |
 | Support detection and clear boot failure | `checkSupport()` gate in `WebMachine.start()` |
@@ -91,6 +92,8 @@ snapshot, persistence, networking, graphical desktop or Windows claim. See
 - `.wmi/1` machine definitions with schema/path validation, layer SHA-256
   checks, `wm image create|inspect` and `wm boot --image`; 8 CLI tests cover
   hash tampering, path traversal, sidecar copies and a real base-shell boot.
+- Demo suspend/resume: snapshot to memory, verified state transition, resuming
+  the same guest with its files intact.
 - Playwright browser tests, Node integration tests, benchmark harness.
 - Governance docs and ADR-0001.
 
@@ -106,8 +109,9 @@ snapshot, persistence, networking, graphical desktop or Windows claim. See
 - SMP is verified with 2 CPUs and the release SMP kernel; more CPUs are
   untested. The measured parallel speedup is 1.35× (68% of ideal) on two
   shell loops; SMP adds boot time and worker transport overhead.
-- Snapshots are same-session only, are not surfaced in the UI, and cannot be
-  combined with the persistent disk yet (disk identity must match).
+- Snapshots are same-session only and cannot be combined with the persistent
+  disk yet (disk identity must match); the UI hides suspend in that case and
+  for worker/SMP or Wisp-enabled machines.
 - Boot time measured only in Chromium. Firefox could not be launched on this
   host (missing GTK system libraries, no sudo); Safari is not available. This
   is a validation gap, not a known product failure.

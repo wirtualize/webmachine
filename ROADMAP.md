@@ -29,7 +29,8 @@ interactive, persistent and programmable.
 - [x] Web Audio output for guest ALSA/PCM streams.
 - [x] Networking in the demo (Wisp), explicit opt-in, verified end-to-end.
 - [x] Snapshot/restore API with measured sizes/times (same session).
-- [ ] Snapshot/restore in the UI, including persistent-disk identity.
+- [x] UI suspend/resume for in-memory machines, verified with a guest file.
+- [ ] Snapshot with persistent-disk identity; streaming/compressed snapshots.
 - [ ] Package the SDK and CLI; document embedding and hosting headers.
 - [x] SMP machine with 2 CPUs (SMP kernel bundle + workers); measured
   1.35× parallel speedup on two shell loops.
