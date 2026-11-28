@@ -1,0 +1,173 @@
+{
+	"schema": 1,
+	"kind": "wine32-d3d9-virgl",
+	"gate": "passed",
+	"timestamp": "2026-11-28T19:39:42.684Z",
+	"config": {
+		"url": "/?distro=debian&gl=1&persist=1&disk=8&mem=2048&display=0",
+		"display": ":99",
+		"prefix": "/home/user/.wine-hangover",
+		"loader": "HODLL=wowbox64.dll (i386)",
+		"renderer": "GALLIUM_DRIVER=virpipe + MSAA/sRGB extension hides"
+	},
+	"fixture": {
+		"name": "d3d9-32.exe",
+		"machine": "0x014c",
+		"bytes": 71680,
+		"sha256": "7a663391300dac098dde806cd6dd0d98d9a1ebe3201cd487ac7087ffbc7fdd21",
+		"installed": "7a663391300dac098dde806cd6dd0d98d9a1ebe3201cd487ac7087ffbc7fdd21  /home/user/d3d9-32.exe"
+	},
+	"hangover": {
+		"reused": true,
+		"packages": "hangover-libwow64fex 11.16\nhangover-wine 11.16~trixie\nhangover-wowbox64 11.16"
+	},
+	"guest": {
+		"host": {
+			"crossOriginIsolated": true,
+			"graphics": [
+				"framebuffer",
+				"virgl"
+			],
+			"gl": {
+				"state": "idle",
+				"losses": 0,
+				"renewals": 0,
+				"eager": false,
+				"startedAt": null,
+				"loadMs": null,
+				"error": null,
+				"what": null,
+				"webgl": null
+			},
+			"webgl2": {
+				"version": "WebGL 2.0 (OpenGL ES 3.0 Chromium)",
+				"renderer": "WebKit WebGL"
+			}
+		},
+		"wine": "wine-11.16 (Hangover)",
+		"prefix": {
+			"skipped": true,
+			"reason": "system.reg and kernel32.dll are present"
+		},
+		"wined3dRenderer": "virgl (ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Sub...)",
+		"hostGl": {
+			"state": "ready",
+			"losses": 0,
+			"renewals": 0,
+			"eager": false,
+			"startedAt": 60007.110000014305,
+			"loadMs": 123.4899999499321,
+			"error": null,
+			"what": "virglrenderer (wasm) on WebGL 2.0 (OpenGL ES 3.0 Chromium)",
+			"webgl": "ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Subzero) (0x0000C0DE)), SwiftShader driver)"
+		}
+	},
+	"timings": {
+		"bootMs": 20229,
+		"installMs": 5448,
+		"prefixMs": 0,
+		"displayMs": 1055,
+		"totalMs": 74665
+	},
+	"sample": {
+		"exitCode": 0,
+		"device": "HAL",
+		"adapter": "Red Hat VirtIO GPU",
+		"present": "00000000",
+		"inside": [
+			191,
+			32,
+			32
+		],
+		"outside": [
+			0,
+			0,
+			64
+		],
+		"nonzero": {
+			"lit": 4096,
+			"total": 4096,
+			"pitch": 256,
+			"hash": "7a1f26c5"
+		},
+		"okToken": true,
+		"box64": "WowBox64 arm64 v0.4.4 (Hangover 11.16) with Dynarec built on Aug 30 2026 19:41:23",
+		"ok": true,
+		"stdout": "device=HAL swvp window=hidden\r\nadapter=Red Hat VirtIO GPU\r\nvendor=0x1af4 device=0x1010 driver=9.14.0.0\r\npresent hr=0x00000000\r\nreadback=sysmem-blit\r\ninside=191,32,32 outside=0,0,64\r\nnonzero=4096/4096 pitch=256 fnv1a32=7a1f26c5\r\nD3D9-OK\r\n",
+		"stderr": "[BOX64] WowBox64 arm64 v0.4.4 (Hangover 11.16) with Dynarec built on Aug 30 2026 19:41:23\n[BOX64] Dynarec for ARM64, with extension: ASIMD AES CRC32 PMULL ATOMICS SHA1 SHA2 FRINT\n"
+	},
+	"commands": [
+		{
+			"label": "apt-get update",
+			"ms": 15432,
+			"stdout": "",
+			"stderr": "",
+			"exitCode": 0
+		},
+		{
+			"label": "apt-get install xvfb mesa",
+			"ms": 5448,
+			"stdout": "Reading package lists...\nBuilding dependency tree...\nReading state information...\nxvfb is already the newest version (2:21.1.16-1.3+deb13u4).\nxauth is already the newest version (1:1.1.2-1.1).\nmesa-utils is already the newest version (9.0.0-2+b2).\nlibgl1-mesa-dri is already the newest version (25.0.7-2+deb13u1).\nlibglx-mesa0 is already the newest version (25.0.7-2+deb13u1).\nlibgl1 is already the newest version (1.7.0-1+b2).\ncurl is already the newest version (8.14.1-2+deb13u7).\nca-certificates is already the newest version (20250419+deb13u1).\nYou might want to run 'apt --fix-broken install' to correct these.\nThe following packages have unmet dependencies:\n hangover-wine : Depends: libasound2t64 (>= 1.0.16) but it is not going to be installed\n                 Depends: libavcodec61 (>= 7:7.1.5)\n                 Depends: libavformat61 (>= 7:7.1.5)\n                 Depends: libavutil59 (>= 7:7.1.5) but it is not going to be installed\n                 Depends: libglib2.0-0t64 (>= 2.80.0) but it is not going to be installed\n                 Depends: libgphoto2-6t64 (>= 2.5.10) but it is not going to be installed\n                 Depends: libgphoto2-port12t64 (>= 2.5.10) but it is not going to be installed\n                 Depends: libgstreamer-plugins-base1.0-0 (>= 1.18.0) but it is not going to be installed\n                 Depends: libgstreamer1.0-0 (>= 1.14.0) but it is not going to be installed\n                 Depends: libpulse0 (>= 0.99.1) but it is not going to be installed\n                 Depends: libsane1 (>= 1.0.27) but it is not going to be installed\n                 Depends: libusb-1.0-0 (>= 2:1.0.21) but it is not going to be installed\n                 Depends: libxkbregistry0 (>= 1.0.0) but it is not going to be installed\n                 Depends: libncurses6 but it is not going to be installed or\n                          libncurses5 but it is not installable or\n                          libncurses but it is not installable\n",
+			"stderr": "E: Unmet dependencies. Try 'apt --fix-broken install' with no packages (or specify a solution).\nE: The following information from --solver 3.0 may provide additional context:\n   Unmet dependencies. Try 'apt --fix-broken install' with no packages (or specify a solution).\n",
+			"exitCode": 100
+		},
+		{
+			"label": "existing Hangover",
+			"ms": 80,
+			"stdout": "hangover-libwow64fex 11.16\nhangover-wine 11.16~trixie\nhangover-wowbox64 11.16\n",
+			"stderr": "",
+			"exitCode": 0
+		},
+		{
+			"label": "wine --version",
+			"ms": 24,
+			"stdout": "wine-11.16 (Hangover)\n",
+			"stderr": "",
+			"exitCode": 0
+		},
+		{
+			"label": "prefix state",
+			"ms": 21,
+			"stdout": "PREFIX_OK\n",
+			"stderr": "",
+			"exitCode": 0
+		},
+		{
+			"label": "prefix probe",
+			"ms": 136,
+			"stdout": "prefix-dir-ok\n2.5G\t/home/user/.wine-hangover\n",
+			"stderr": "",
+			"exitCode": 0
+		},
+		{
+			"label": "start Xvfb",
+			"ms": 1055,
+			"stdout": "165\n",
+			"stderr": "",
+			"exitCode": 0
+		},
+		{
+			"label": "install fixture",
+			"ms": 77,
+			"stdout": "7a663391300dac098dde806cd6dd0d98d9a1ebe3201cd487ac7087ffbc7fdd21  /home/user/d3d9-32.exe\n",
+			"stderr": "",
+			"exitCode": 0
+		},
+		{
+			"label": "wine d3d9-32.exe +d3d",
+			"ms": 24852,
+			"stdout": "device=HAL swvp window=hidden\r\nadapter=Red Hat VirtIO GPU\r\nvendor=0x1af4 device=0x1010 driver=9.14.0.0\r\npresent hr=0x00000000\r\nreadback=sysmem-blit\r\ninside=191,32,32 outside=0,0,64\r\nnonzero=4096/4096 pitch=256 fnv1a32=7a1f26c5\r\nD3D9-OK\r\n",
+			"stderr": "...[299469 chars omitted]\nexecuted.\n0120:trace:d3d:wined3d_cs_execute_next Executing op WINED3D_CS_OP_UNLOAD_RESOURCE at 0214245C.\n0120:trace:d3d:texture_resource_unload resource 02042608.\n0120:trace:d3d:wined3d_context_gl_acquire device 02125718, texture 00000000, sub_resource_idx 0.\n0120:trace:d3d:wined3d_context_gl_enter Entering context 02129E30, level 1.\n0120:trace:d3d:wined3d_texture_validate_location texture 02042608, sub_resource_idx 0, location WINED3D_LOCATION_DISCARDED.\n0120:trace:d3d:wined3d_texture_validate_location New locations flags are WINED3D_LOCATION_DISCARDED | WINED3D_LOCATION_DRAWABLE.\n0120:trace:d3d:wined3d_texture_invalidate_location texture 02042608, sub_resource_idx 0, location ~(WINED3D_LOCATION_DISCARDED).\n0120:trace:d3d:wined3d_texture_invalidate_location New locations flags are WINED3D_LOCATION_DISCARDED.\n0120:trace:d3d:wined3d_texture_gl_unload_location texture 02042608, context 02129E30, location WINED3D_LOCATION_BUFFER.\n0120:trace:d3d:wined3d_texture_gl_unload_location texture 02042608, context 02129E30, location WINED3D_LOCATION_TEXTURE_RGB.\n0120:trace:d3d:wined3d_texture_gl_unload_location texture 02042608, context 02129E30, location WINED3D_LOCATION_TEXTURE_SRGB.\n0120:trace:d3d:wined3d_texture_gl_unload_location texture 02042608, context 02129E30, location WINED3D_LOCATION_RB_MULTISAMPLE.\n0120:trace:d3d:wined3d_texture_gl_unload_location texture 02042608, context 02129E30, location WINED3D_LOCATION_RB_RESOLVED.\n0120:trace:d3d:wined3d_context_gl_release Releasing context 02129E30, level 1.\n0120:trace:d3d:wined3d_texture_invalidate_location texture 02042608, sub_resource_idx 0, location WINED3D_LOCATION_TEXTURE_RGB | WINED3D_LOCATION_TEXTURE_SRGB.\n0120:trace:d3d:wined3d_texture_invalidate_location New locations flags are WINED3D_LOCATION_DISCARDED.\n0120:trace:d3d:wined3d_cs_execute_next op WINED3D_CS_OP_UNLOAD_RESOURCE at 0214245C executed.\n0120:trace:d3d:wined3d_cs_execute_next Executing op WINED3D_CS_OP_CALLBACK at 02142468.\n0120:trace:d3d:wined3d_sampler_gl_destroy_object sampler_gl 0212EEA0.\n0120:trace:d3d:wined3d_context_gl_acquire device 02125718, texture 00000000, sub_resource_idx 0.\n0120:trace:d3d:wined3d_context_gl_enter Entering context 02129E30, level 1.\n0120:trace:d3d:wined3d_context_gl_release Releasing context 02129E30, level 1.\n0120:trace:d3d:wined3d_cs_execute_next op WINED3D_CS_OP_CALLBACK at 02142468 executed.\n0120:trace:d3d:wined3d_cs_execute_next Executing op WINED3D_CS_OP_CALLBACK at 02142478.\n0120:trace:d3d:wined3d_sampler_gl_destroy_object sampler_gl 0212F2A8.\n0120:trace:d3d:wined3d_context_gl_acquire device 02125718, texture 00000000, sub_resource_idx 0.\n0120:trace:d3d:wined3d_context_gl_enter Entering context 02129E30, level 1.\n0120:trace:d3d:wined3d_context_gl_release Releasing context 02129E30, level 1.\n0120:trace:d3d:wined3d_cs_execute_next op WINED3D_CS_OP_CALLBACK at 02142478 executed.\n0120:trace:d3d:wined3d_cs_execute_next Executing op WINED3D_CS_OP_CALLBACK at 02142488.\n0120:trace:d3d:wined3d_device_gl_delete_opengl_contexts_cs device 02125718.\n0120:trace:d3d:wined3d_context_gl_acquire device 02125718, texture 00000000, sub_resource_idx 0.\n0120:trace:d3d:wined3d_context_gl_enter Entering context 02129E30, level 1.\n0120:trace:d3d:wined3d_fence_create device 02125718, fence 02041C88.\n0120:trace:d3d:wined3d_fence_create Created fence 02042288.\n0120:trace:d3d:wined3d_context_gl_acquire device 02125718, texture 00000000, sub_resource_idx 0.\n0120:trace:d3d:wined3d_context_gl_enter Entering context 02129E30, level 2.\n0120:trace:d3d:wined3d_context_gl_alloc_fence Allocated sync object in context 02129E30.\n0120:trace:d3d:wined3d_context_gl_release Releasing context 02129E30, level 2.\n0120:trace:d3d:wined3d_fence_test fence 02042348, device 02125718, flags 0.\n0120:trace:d3d:wined3d_context_gl_enter Entering context 02129E30, level 2.\n0120:trace:d3d:wined3d_context_gl_release Releasing context 02129E30, level 2.\n0120:trace:d3d:wined3d_fence_test fence 02042288, device 02125718, flags 0.\n0120:trace:d3d:wined3d_context_gl_enter Entering context 02129E30, level 2.\n0120:trace:d3d:wined3d_context_gl_release Releasing context 02129E30, level 2.\n0120:trace:d3d:wined3d_fence_wait fence 02042288, device 02125718.\n0120:trace:d3d:wined3d_context_gl_enter Entering context 02129E30, level 2.\n0120:trace:d3d:wined3d_context_gl_release Releasing context 02129E30, level 2.\n0120:trace:d3d:wined3d_fence_test fence 02042348, device 02125718, flags 0.\n0120:trace:d3d:wined3d_context_gl_enter Entering context 02129E30, level 2.\n0120:trace:d3d:wined3d_context_gl_release Releasing context 02129E30, level 2.\n0120:trace:d3d:wined3d_context_gl_release Releasing context 02129E30, level 1.\n0120:trace:d3d:wined3d_context_gl_destroy Destroying context 02129E30.\n0120:trace:d3d:device_context_remove Removing context 02129E30.\n0120:trace:d3d:wined3d_context_gl_cleanup context_gl 02129E30.\n0120:trace:d3d:wined3d_fence_create device 02125718, fence 02041C88.\n0120:trace:d3d:wined3d_fence_create Created fence 02042248.\n0120:trace:d3d:wined3d_context_gl_acquire device 02125718, texture 00000000, sub_resource_idx 0.\n0120:trace:d3d:wined3d_context_gl_enter Entering context 02129E30, level 1.\n0120:trace:d3d:wined3d_context_gl_release Releasing context 02129E30, level 1.\n0120:trace:d3d:wined3d_fence_test fence 02042288, device 02125718, flags 0.\n0120:trace:d3d:wined3d_context_gl_enter Entering context 02129E30, level 1.\n0120:trace:d3d:wined3d_context_gl_release Releasing context 02129E30, level 1.\n0120:trace:d3d:wined3d_fence_wait fence 02042248, device 02125718.\n0120:trace:d3d:wined3d_context_gl_enter Entering context 02129E30, level 1.\n0120:trace:d3d:wined3d_context_gl_release Releasing context 02129E30, level 1.\n0120:trace:d3d:wined3d_fence_test fence 02042248, device 02125718, flags 0.\n0120:trace:d3d:wined3d_context_gl_enter Entering context 02129E30, level 1.\n0120:trace:d3d:wined3d_context_gl_release Releasing context 02129E30, level 1.\n0120:trace:d3d:wined3d_context_gl_destroy_fbo_entry Destroy FBO 1.\n0120:trace:d3d:wined3d_context_gl_bind_fbo context_gl 02129E30, target 0x8d40, fbo 1.\n0120:trace:d3d:wined3d_context_gl_bind_fbo context_gl 02129E30, target 0x8d40, fbo 0.\n0120:trace:d3d:wined3d_cs_execute_next op WINED3D_CS_OP_CALLBACK at 02142488 executed.\n0024:trace:d3d:wined3d_rendertarget_view_decref 000191C0 decreasing refcount to 0.\n0024:trace:d3d:adapter_gl_destroy_rendertarget_view view_gl 000191C0.\n0024:trace:d3d:wined3d_cs_queue_submit Queuing op WINED3D_CS_OP_CALLBACK at 02142498.\n0024:trace:d3d:wined3d_texture_decref texture 02042818, swapchain 02129738.\n0120:trace:d3d:wined3d_cs_execute_next Executing op WINED3D_CS_OP_CALLBACK at 02142498.\n0120:trace:d3d:wined3d_view_gl_destroy_object ctx 00013BF0.\n0024:trace:d3d:wined3d_texture_decref 02042818 decreasing refcount to 1.\n0024:trace:d3d:state_init_default state 02126AB8, d3d_info 02043B7C.\n0024:trace:d3d:state_init_default Setting up default texture states for texture Stage 0.\n0120:trace:d3d:wined3d_cs_execute_next op WINED3D_CS_OP_CALLBACK at 02142498 executed.\n0024:trace:d3d:state_init_default Setting up default texture states for texture Stage 1.\n0024:trace:d3d:state_init_default Setting up default texture states for texture Stage 2.\n0024:trace:d3d:state_init_default Setting up default texture states for texture Stage 3.\n0024:trace:d3d:state_init_default Setting up default texture states for texture Stage 4.\n0024:trace:d3d:state_init_default Setting up default texture states for texture Stage 5.\n0024:trace:d3d:state_init_default Setting up default texture states for texture Stage 6.\n0024:trace:d3d:state_init_default Setting up default texture states for texture Stage 7.\n0024:trace:d3d:wined3d_swapchain_cleanup Destroying swapchain 02129738.\n0024:trace:d3d:wined3d_swapchain_set_gamma_ramp swapchain 02129738, flags 0, ramp 02129754.\n0024:trace:d3d:wined3d_swapchain_get_output swapchain 02129738.\n0024:trace:d3d:wined3d_output_set_gamma_ramp output 00013DF8, ramp 02129754.\n0024:trace:d3d:wined3d_texture_decref texture 02042608, swapchain 00000000.\n0024:trace:d3d:wined3d_texture_decref 02042608 decreasing refcount to 0.\n0024:trace:d3d:adapter_gl_destroy_texture texture_gl 02042608.\n0024:trace:d3d:wined3d_cs_queue_submit Queuing op WINED3D_CS_OP_CALLBACK at 021424A8.\n0024:trace:d3d:resource_cleanup Cleaning up resource 02042608.\n0120:trace:d3d:wined3d_cs_execute_next Executing op WINED3D_CS_OP_CALLBACK at 021424A8.\n0024:trace:d3d:device_resource_released device 02125718, resource 02042608, type WINED3D_RTYPE_TEXTURE_2D.\n0120:trace:d3d:wined3d_texture_destroy_object texture 02042608.\n0024:trace:d3d:device_resource_remove device 02125718, resource 02042608.\n0120:trace:d3d:texture_resource_unload resource 02042608.\n0024:trace:d3d:device_resource_released Resource released.\n0024:trace:d3d:wined3d_cs_queue_submit Queuing op WINED3D_CS_OP_CALLBACK at 021424B8.\n0024:trace:d3d:wined3d_cs_queue_submit Queuing op WINED3D_CS_OP_CALLBACK at 021424C8.\n0120:trace:d3d:wined3d_cs_execute_next op WINED3D_CS_OP_CALLBACK at 021424A8 executed.\n0120:trace:d3d:wined3d_cs_execute_next Executing op WINED3D_CS_OP_CALLBACK at 021424B8.\n0120:trace:d3d:wined3d_resource_destroy_object resource 02042608.\n0120:trace:d3d:wined3d_cs_execute_next op WINED3D_CS_OP_CALLBACK at 021424B8 executed.\n0120:trace:d3d:wined3d_cs_execute_next Executing op WINED3D_CS_OP_CALLBACK at 021424C8.\n0120:trace:d3d:wined3d_cs_execute_next op WINED3D_CS_OP_CALLBACK at 021424C8 executed.\n0024:trace:d3d:wined3d_texture_decref texture 02042818, swapchain 00000000.\n0024:trace:d3d:wined3d_texture_decref 02042818 decreasing refcount to 0.\n0024:trace:d3d:adapter_gl_destroy_texture texture_gl 02042818.\n0024:trace:d3d:wined3d_texture_sub_resources_destroyed sub-resource 0.\n0024:trace:d3d:wined3d_cs_queue_submit Queuing op WINED3D_CS_OP_CALLBACK at 021424D8.\n0024:trace:d3d:resource_cleanup Cleaning up resource 02042818.\n0120:trace:d3d:wined3d_cs_execute_next Executing op WINED3D_CS_OP_CALLBACK at 021424D8.\n0024:trace:d3d:device_resource_released device 02125718, resource 02042818, type WINED3D_RTYPE_TEXTURE_2D.\n0024:trace:d3d:device_resource_remove device 02125718, resource 02042818.\n0120:trace:d3d:wined3d_texture_destroy_object texture 02042818.\n0024:trace:d3d:device_resource_released Resource released.\n0120:trace:d3d:texture_resource_unload resource 02042818.\n0024:trace:d3d:wined3d_cs_queue_submit Queuing op WINED3D_CS_OP_CALLBACK at 021424E8.\n0120:trace:d3d:wined3d_cs_execute_next op WINED3D_CS_OP_CALLBACK at 021424D8 executed.\n0024:trace:d3d:wined3d_cs_queue_submit Queuing op WINED3D_CS_OP_CALLBACK at 021424F8.\n0120:trace:d3d:wined3d_cs_execute_next Executing op WINED3D_CS_OP_CALLBACK at 021424E8.\n0120:trace:d3d:wined3d_resource_destroy_object resource 02042818.\n0120:trace:d3d:wined3d_cs_execute_next op WINED3D_CS_OP_CALLBACK at 021424E8 executed.\n0120:trace:d3d:wined3d_cs_execute_next Executing op WINED3D_CS_OP_CALLBACK at 021424F8.\n0120:trace:d3d:wined3d_cs_execute_next op WINED3D_CS_OP_CALLBACK at 021424F8 executed.\n0024:trace:d3d:wined3d_stateblock_decref 0204F280 decreasing refcount to 0\n0024:trace:d3d:wined3d_cs_queue_submit Queuing op WINED3D_CS_OP_CALLBACK at 02142508.\n0120:trace:d3d:wined3d_cs_execute_next Executing op WINED3D_CS_OP_CALLBACK at 02142508.\n0120:trace:d3d:wined3d_cs_execute_next op WINED3D_CS_OP_CALLBACK at 02142508 executed.\n0024:trace:d3d:wined3d_device_release_focus_window device 02125718.\n0024:trace:d3d:wined3d_device_decref 02125718 decreasing refcount to 0.\n0024:trace:d3d:wined3d_cs_queue_submit Queuing op WINED3D_CS_OP_STOP at 02142518.\n0120:trace:d3d:wined3d_cs_execute_next Executing op WINED3D_CS_OP_STOP at 02142518.\n0120:trace:d3d:wined3d_cs_run Stopped.\n0024:trace:d3d:wined3d_state_destroy state 02126AB8.\n0024:trace:d3d:wined3d_decref 00013A30 decreasing refcount to 1.\n0024:trace:d3d:wined3d_device_decref Destroyed device 02125718.\n0024:trace:d3d:wined3d_decref 00013A30 decreasing refcount to 0.\n0024:trace:d3d:wined3d_output_cleanup output 00013DF8.\n",
+			"exitCode": 0,
+			"extract": "virgl (ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Sub...)"
+		},
+		{
+			"label": "wine d3d9-32.exe",
+			"ms": 7086,
+			"stdout": "device=HAL swvp window=hidden\r\nadapter=Red Hat VirtIO GPU\r\nvendor=0x1af4 device=0x1010 driver=9.14.0.0\r\npresent hr=0x00000000\r\nreadback=sysmem-blit\r\ninside=191,32,32 outside=0,0,64\r\nnonzero=4096/4096 pitch=256 fnv1a32=7a1f26c5\r\nD3D9-OK\r\n",
+			"stderr": "[BOX64] WowBox64 arm64 v0.4.4 (Hangover 11.16) with Dynarec built on Aug 30 2026 19:41:23\n[BOX64] Dynarec for ARM64, with extension: ASIMD AES CRC32 PMULL ATOMICS SHA1 SHA2 FRINT\n",
+			"exitCode": 0
+		}
+	],
+	"pageErrors": []
+}

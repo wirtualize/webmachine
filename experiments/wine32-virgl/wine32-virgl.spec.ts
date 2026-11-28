@@ -270,10 +270,24 @@ test("runs the i386 D3D9 frame over virgl under Hangover WoW64", async ({}, test
 		const wineVersion = await guest("wine --version", "wine", ["--version"], { env: wineEnv() });
 		report.guest.wine = (wineVersion.stdout || wineVersion.stderr).trim();
 
+		const prefixState = await guest("prefix state", "sh", [
+			"-c",
+			`test -f ${PREFIX}/system.reg && test -f "${PREFIX}/drive_c/windows/system32/kernel32.dll" && echo PREFIX_OK || echo PREFIX_BROKEN`,
+		]);
 		const prefixStart = Date.now();
-		const wineboot = await guest("wineboot -u", "wineboot", ["-u"], { user: "user", env: wineEnv(), timeoutMs: 600_000 });
-		report.timings.prefixMs = Date.now() - prefixStart;
-		report.guest.prefix = { exitCode: wineboot.exitCode, ms: report.timings.prefixMs, stderr: wineboot.stderr };
+		if (/^PREFIX_OK$/m.test(prefixState.stdout)) {
+			report.guest.prefix = { skipped: true, reason: "system.reg and kernel32.dll are present" };
+			report.timings.prefixMs = 0;
+			console.log("  wineboot skipped: the persistent prefix is initialized");
+		} else {
+			if (/^PREFIX_BROKEN$/m.test(prefixState.stdout)) {
+				console.log("  persisted prefix is incomplete; removing it before wineboot");
+				await guest("reset broken prefix", "sh", ["-c", `rm -rf ${PREFIX}`], { user: "user" });
+			}
+			const wineboot = await guest("wineboot -u", "wineboot", ["-u"], { user: "user", env: wineEnv(), timeoutMs: 600_000 });
+			report.timings.prefixMs = Date.now() - prefixStart;
+			report.guest.prefix = { exitCode: wineboot.exitCode, ms: report.timings.prefixMs, stderr: wineboot.stderr };
+		}
 		const prefixProbe = await guest("prefix probe", "sh", ["-c", `test -d ${PREFIX} && echo prefix-dir-ok; du -sh ${PREFIX}`]);
 		if (!/prefix-dir-ok/.test(prefixProbe.stdout)) throw new Error(`wine prefix missing: ${truncate(prefixProbe.stdout, 500)}`);
 

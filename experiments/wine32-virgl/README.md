@@ -31,11 +31,14 @@ linear-to-sRGB encoded).
 | --- | ---: |
 | Boot (`?gl=1&persist=1&disk=8&mem=2048`) | 9.0 s |
 | Reused profile: Hangover download/install | skipped |
-| `wineboot -u` on the persisted prefix | 487 s (re-ran services) |
-| i386 D3D9 sample | 6.6 s |
-| Whole warm run | 9.0 min |
+| Persisted prefix (`kernel32.dll` present) | reused, `wineboot` skipped |
+| i386 D3D9 sample | 6.6–7.1 s |
+| Whole warm run | 1.3 min |
 
-Evidence: `results/2026-11-28T19-15-41Z-wine32-virgl.json`.
+The gate checks `system.reg` **and** `kernel32.dll`; a truncated prefix is
+removed and rebuilt before the sample. Evidence:
+`results/2026-11-28T19-15-41Z-wine32-virgl.json` (first pass) and
+`results/2026-11-28T19-39-42Z-wine32-virgl.json` (1.3 min warm run).
 
 ## Reproduce
 
