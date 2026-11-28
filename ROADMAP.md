@@ -62,7 +62,9 @@ snapshots, headed/hardware WebGPU validation, Firefox/Safari, Wine experiment.
 - [x] Single-file `.wmi` container: deterministic gzip+ustar, `wm image
   pack|inspect|unpack`, verified layer hashes, and boot from a container with
   temporary extraction (unsigned).
-- [ ] Signatures and browser-side image loading.
+- [x] Browser-side single-file `.wmi` loading (gzip/tar validation, WebCrypto
+  layer checks, in-memory read-only distro device).
+- [ ] Image signatures and a self-contained kernel layer in the browser.
 - Snapshots, restore and migration between tabs/devices.
 - Observability: structured logs, counters, profile export, error taxonomy.
 - SDK stability: semver, API docs, typed events, cancellation everywhere.

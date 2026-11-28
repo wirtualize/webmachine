@@ -144,6 +144,19 @@ there, so practical image size is bounded by available RAM as well as the
 table above. There is no streaming extraction yet. Images that fit the limits
 but exceed free memory fail rather than being partially extracted.
 
+## Load in the browser
+
+The demo's **open image** action reads a single-file `.wmi` container,
+decompresses it with `DecompressionStream`, validates the tar (bounds, paths,
+checksums, duplicate/unreferenced entries), checks the embedded layer sizes and
+SHA-256 with WebCrypto, and boots the distro layer through an in-memory
+read-only `BlockDevice`. No HTTP Range server is needed.
+
+The browser loader currently supports the `unkernel` backend and an embedded
+`distro` layer. Kernel layers, remote layers and sidecar-only JSON manifests
+must be staged by the CLI/server path instead; errors are explicit. Invalid
+files leave the running machine untouched.
+
 ## Guarantees and limits
 
 - Schema and path validation reject malformed manifests and path traversal.

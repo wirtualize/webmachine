@@ -30,6 +30,8 @@ the tests cover.
 | Network is off unless requested | same test asserts no `eth0` without the option |
 | One tab owns the persistent disk | Playwright “keeps the persistent disk to one tab” |
 | Portable `.wmi` machine definitions and containers | 15 CLI tests: create/pack/inspect/unpack, tamper and path rejection, sidecar copy, boot from both forms |
+| Browser loads a single-file `.wmi` and boots its embedded distro | Playwright “boots a single-file .wmi container loaded in the browser” (WebCrypto SHA-256, in-memory block device) |
+| Invalid `.wmi` upload is rejected without disturbing the machine | Playwright “rejects an invalid .wmi upload…” |
 | UI suspend/resume (in-memory snapshot) | Playwright “suspends and resumes a machine in memory” (guest file survives) |
 | Durable suspend across reload | Playwright “resumes a saved snapshot after a page reload” (encoded ~16 MB for 128 MiB guest, IndexedDB) |
 | Host↔guest shared folder over 9p | Playwright “shares files between host and guest over 9p” (both directions) |
@@ -255,6 +257,9 @@ guest kernel, not VGA text readback without OCR.
   layout, `wm image pack|inspect|unpack`, archive bounds/checksum validation,
   size/SHA-256 verification from the archive, safe extraction, and transparent
   temporary extraction for `wm boot --image`.
+- Browser image loading: the demo verifies an uploaded container and boots its
+  distro through a read-only in-memory BlockDevice; invalid uploads are
+  rejected without touching the running machine.
 - Demo suspend/resume: snapshot to memory, verified state transition, resuming
   the same guest with its files intact. Snapshots are also encoded and stored
   in IndexedDB, so a machine can be resumed after a page reload. With the

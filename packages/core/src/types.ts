@@ -64,6 +64,12 @@ export interface MachineSpec {
 	 * Without one, the bundled base shell boots (busybox + kw tools).
 	 */
 	distroUrl?: string;
+	/**
+	 * An already-open distro disk (a BlockDevice), e.g. a layer read from a
+	 * browser `.wmi` container. Takes precedence over `distroUrl`. Read-only
+	 * in practice; the caller keeps ownership.
+	 */
+	distroDisk?: import("unkernel").DistroSource;
 	/** Attach the persistent data disk (IndexedDB in browsers). */
 	persistence?: boolean;
 	/**

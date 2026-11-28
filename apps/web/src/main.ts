@@ -4,6 +4,8 @@ import "@xterm/xterm/css/xterm.css";
 import { VERSION, WebMachine, boot as bootMachine, type BootProgress, type MachineDisplayMode, type MachineState } from "@wirtualize/webmachine";
 import { BTN_LEFT, BTN_MIDDLE, BTN_RIGHT, MemoryFs, createAudioOut, domCodeToLinux, type CowDisk } from "unkernel";
 import { WebGpuPresenter } from "./present-webgpu";
+import { openWmiContainer } from "./wmi-container";
+import type { DistroSource } from "unkernel";
 import "./style.css";
 
 const params = new URLSearchParams(location.search);
@@ -33,6 +35,8 @@ const suspendBtn = $<HTMLButtonElement>("#btn-suspend");
 const resumeSavedBtn = $<HTMLButtonElement>("#btn-resume-saved");
 const webgpuBtn = $<HTMLButtonElement>("#btn-webgpu");
 const filesBtn = $<HTMLButtonElement>("#btn-files");
+const imageBtn = $<HTMLButtonElement>("#btn-image");
+const imageInput = $<HTMLInputElement>("#image-input");
 const filesPanel = $<HTMLElement>("#files-panel");
 const filesList = $<HTMLUListElement>("#files-list");
 const filesEmpty = $<HTMLSpanElement>("#files-empty");
@@ -285,6 +289,9 @@ let suspendedDisk: CowDisk | undefined;
 let suspendedPersistent = false;
 let savedSnapshot: SavedSnapshot | undefined;
 let currentDistroUrl: string | undefined;
+let imageDisk: DistroSource | undefined;
+let imageName: string | undefined;
+let imageMemoryMiB: number | undefined;
 let currentWisp = false;
 let suspendRequested = false;
 let displayRaf: number | undefined;
@@ -1088,7 +1095,7 @@ function restoreSpec(persistent = false, disk?: CowDisk) {
 		mounts: { "/mnt/work": workFs },
 		...(glRequested ? { gl: true } : {}),
 		...(gpuRequested ? { gpu: true } : {}),
-		...(currentDistroUrl ? { distroUrl: currentDistroUrl } : {}),
+		...(imageDisk ? { distroDisk: imageDisk } : currentDistroUrl ? { distroUrl: currentDistroUrl } : {}),
 		...(persistent ? { persistence: true } : {}),
 		...(disk ? { dataDisk: disk } : {}),
 	};
@@ -1272,9 +1279,9 @@ async function start(): Promise<void> {
 		}
 		if (gen !== generation) return;
 
-		const distroUrl = await resolveDistro();
+		const distroUrl = imageDisk ? undefined : await resolveDistro();
 		currentDistroUrl = distroUrl;
-		const memoryMiB = Number(params.get("mem") ?? 256);
+		const memoryMiB = Number(params.get("mem") ?? imageMemoryMiB ?? 256);
 		const wispUrl = params.get("wisp") ?? undefined;
 		currentWisp = Boolean(wispUrl);
 		const requestedCpus = Number(params.get("cpus") ?? 1);
@@ -1287,7 +1294,11 @@ async function start(): Promise<void> {
 				toast("SMP kernel missing; run `pnpm setup:smp`. Booting with one CPU.");
 			}
 		}
-		const source = distroUrl ? distroUrl.split("/").pop() ?? "distro" : "base shell (busybox)";
+		const source = imageName
+			? `image: ${imageName}`
+			: distroUrl
+				? distroUrl.split("/").pop() ?? "distro"
+				: "base shell (busybox)";
 		sourceEl.textContent = cpus > 1 ? `${source} · ${cpus} cpu` : source;
 		const workerMode = params.get("worker") === "1" || cpus > 1;
 		const created = await bootMachine(
@@ -1300,7 +1311,7 @@ async function start(): Promise<void> {
 				cpus,
 				...(workerMode ? {} : { mounts: { "/mnt/work": workFs } }),
 				...(kernelUrl ? { kernelUrl } : {}),
-				distroUrl,
+				...(imageDisk ? { distroDisk: imageDisk } : { distroUrl }),
 				persistence: params.get("persist") !== "0",
 				display: params.get("display") === "0" ? false : { width: 640, height: 480 },
 				sound: params.get("sound") === "0" ? false : audio,
@@ -1355,6 +1366,24 @@ suspendBtn.addEventListener("click", () => void toggleSuspend());
 resumeSavedBtn.addEventListener("click", () => void resumeSaved());
 webgpuBtn.addEventListener("click", () => enableWebGpu());
 filesBtn.addEventListener("click", () => toggleFiles());
+imageBtn.addEventListener("click", () => imageInput.click());
+imageInput.addEventListener("change", async () => {
+	const file = imageInput.files?.[0];
+	imageInput.value = "";
+	if (!file) return;
+	try {
+		toast(`reading ${file.name}…`);
+		const image = await openWmiContainer(new Uint8Array(await file.arrayBuffer()));
+		imageDisk = image.distro.disk;
+		imageName = image.manifest.name;
+		imageMemoryMiB = image.manifest.machine.memoryMiB;
+		toast(`loaded ${imageName} (${image.manifest.machine.arch}); booting`);
+		await start();
+	} catch (error) {
+		toast(`image rejected: ${error instanceof Error ? error.message : String(error)}`);
+		console.error("[webmachine] image", error);
+	}
+});
 filesClose.addEventListener("click", () => toggleFiles(false));
 filesUpload.addEventListener("click", () => fileInput.click());
 fileInput.addEventListener("change", async () => {

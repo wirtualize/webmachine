@@ -1,4 +1,7 @@
-import { existsSync } from "node:fs";
+import { execFileSync } from "node:child_process";
+import { existsSync, mkdtempSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { expect, test } from "@playwright/test";
 
 interface TestMachine {
@@ -221,6 +224,50 @@ test("runs a graphical guest program on the framebuffer", async ({ page }) => {
 	expect(sound?.state.open).toBe(true);
 	expect(sound?.state.format.rate).toBeGreaterThanOrEqual(8000);
 	await expect(page.locator("#status-audio")).toHaveText(/playing|open/);
+});
+
+test("boots a single-file .wmi container loaded in the browser", async ({ page }) => {
+	test.skip(!existsSync(alpineImage), "Alpine image absent; run `pnpm setup`");
+	const dir = mkdtempSync(join(tmpdir(), "wm-browser-wmi-"));
+	const manifest = join(dir, "browser.wmi");
+	const packed = join(dir, "browser-packed.wmi");
+	try {
+		execFileSync(
+			process.execPath,
+			["packages/cli/dist/cli.js", "image", "create", "--name", "browser-image", "--distro", alpineImage, "--out", manifest],
+			{ cwd: process.cwd(), stdio: "pipe" },
+		);
+		execFileSync(
+			process.execPath,
+			["packages/cli/dist/cli.js", "image", "pack", manifest, "--out", packed],
+			{ cwd: process.cwd(), stdio: "pipe" },
+		);
+
+		await page.goto("/?persist=0");
+		await waitForRunning(page);
+		await page.setInputFiles('[data-testid="image-input"]', packed);
+		await expect.poll(() => page.locator("#machine-source").textContent(), { timeout: 60_000 }).toContain("browser-image");
+		await expect(page.getByTestId("machine-state")).toHaveAttribute("data-state", "running", { timeout: 60_000 });
+
+		const release = await page.evaluate(() => window.__webmachine!.machine.exec("cat", ["/etc/alpine-release"]));
+		expect(release.stdout.trim()).toMatch(/^3\.\d+/);
+	} finally {
+		rmSync(dir, { recursive: true, force: true });
+	}
+});
+
+test("rejects an invalid .wmi upload without disturbing the running machine", async ({ page }) => {
+	await page.goto("/?distro=none&persist=0");
+	await waitForRunning(page);
+	await page.setInputFiles('[data-testid="image-input"]', {
+		name: "broken.wmi",
+		mimeType: "application/gzip",
+		buffer: Buffer.from("this is not a gzip container"),
+	});
+	await expect(page.locator("#toast")).toContainText("image rejected");
+	await expect(page.getByTestId("machine-state")).toHaveAttribute("data-state", "running");
+	const pwd = await page.evaluate(() => window.__webmachine!.machine.exec("pwd"));
+	expect(pwd.exitCode).toBe(0);
 });
 
 test("runs two independent worker machines at the same time", async ({ page }) => {

@@ -439,6 +439,11 @@ export class WebMachine {
 		return typeof globalThis.crossOriginIsolated === "boolean" && globalThis.crossOriginIsolated;
 	}
 
+	/** The distro image Unkernel read, if any. */
+	get distro() {
+		return this.handle?.distro;
+	}
+
 	/** The raw Unkernel handle. An escape hatch, not the stable API. */
 	get kernel(): KernelHandle {
 		return this.requireHandle();
@@ -694,7 +699,8 @@ export class WebMachine {
 				options.onProgress?.(mapped);
 			},
 		};
-		if (this.spec.distroUrl) kernel.distro = this.spec.distroUrl;
+		if (this.spec.distroDisk) kernel.distro = this.spec.distroDisk;
+		else if (this.spec.distroUrl) kernel.distro = this.spec.distroUrl;
 		if (this.spec.cmdline) kernel.cmdline = this.spec.cmdline;
 		if (disks.length > 0) kernel.disks = disks as DiskSpec[];
 		if (this.spec.mounts) kernel.mounts = this.spec.mounts as CreateKernelOptions["mounts"];
