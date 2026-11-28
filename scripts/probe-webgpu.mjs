@@ -5,7 +5,7 @@
  *   node scripts/probe-webgpu.mjs [--json] [--headful]
  *
  * Launches headless Chromium with the SwiftShader Vulkan flag set this
- * repository's tests use:
+ * repository's tests use (override with WM_WEBGPU_ARGS for hardware):
  *
  *   --enable-unsafe-webgpu
  *   --use-angle=swiftshader
@@ -25,13 +25,20 @@
 import { createServer } from "node:http";
 import { chromium } from "@playwright/test";
 
-const FLAGS = [
-	"--enable-unsafe-webgpu",
-	"--use-angle=swiftshader",
-	"--enable-unsafe-swiftshader",
-	"--use-vulkan=swiftshader",
-	"--enable-features=Vulkan",
-];
+// Software by default (deterministic CI adapter). Set WM_WEBGPU_ARGS
+// (comma-separated) to measure a real GPU, e.g.
+// --enable-unsafe-webgpu,--enable-features=Vulkan,--use-angle=vulkan
+const FLAGS = process.env.WM_WEBGPU_ARGS
+	? process.env.WM_WEBGPU_ARGS.split(",")
+			.map((flag) => flag.trim())
+			.filter(Boolean)
+	: [
+			"--enable-unsafe-webgpu",
+			"--use-angle=swiftshader",
+			"--enable-unsafe-swiftshader",
+			"--use-vulkan=swiftshader",
+			"--enable-features=Vulkan",
+		];
 
 const asJson = process.argv.includes("--json");
 const headful = process.argv.includes("--headful");

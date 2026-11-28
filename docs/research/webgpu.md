@@ -987,3 +987,33 @@ throwaway probe already showed the expected results: 0.63 ms/frame versus
 browser test as `tests/browser/display-webgpu.spec.ts`, with the SwiftShader
 flag set documented so CI is deterministic and does not mistake a blank headless
 canvas for a broken presenter.
+
+## Hardware GPU run (shard, 2026-11-28)
+
+The CI flag set above is software on purpose, but it is not the only way to run
+the probe and the display benchmark. All three entry points now honour
+`WM_WEBGPU_ARGS` (comma-separated) so a real GPU can be measured without
+patching files:
+
+```sh
+export VK_ICD_FILENAMES=/path/to/intel_icd.json   # only if the host has no system ICD
+export LD_LIBRARY_PATH=/path/to/mesa/lib           # same condition
+export WM_WEBGPU_ARGS=--enable-unsafe-webgpu,--enable-features=Vulkan,--use-angle=vulkan
+node scripts/probe-webgpu.mjs
+node tests/bench/display.mjs
+pnpm test:webgpu
+```
+
+Both `--enable-features=Vulkan` and `--use-angle=vulkan` are required. With
+only `--enable-features=Vulkan` (or neither), Dawn falls back to the bundled
+SwiftShader adapter even when a native ICD is visible, and the page canvas then
+fails with `OperationError: A valid external Instance reference no longer
+exists` — the same failure mode a headless software canvas has.
+
+On an Intel UHD 620 (Mesa 26.0.8 ANV, Vulkan 1.4.335) at 640×480, 600 frames,
+headless: `2d-reuse` 3.08 ms, `2d-alloc` 3.91 ms, WebGPU page canvas 2.16 ms
+(upload 1.92 + draw 0.20), WebGPU OffscreenCanvas 2.11 ms, `maxChannelDiff = 0`.
+The timed region is CPU upload + submit, so the SwiftShader medians (0.63–0.98
+ms) are *lower*: an in-process software driver skips the hardware queue round
+trip. Numbers and adapter strings are in
+`bench/results/2026-11-28T17-05-00Z-host-gpu-shard.json`.
