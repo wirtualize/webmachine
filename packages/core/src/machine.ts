@@ -38,6 +38,7 @@ import type {
 	MachineDisplayMode,
 	MachineExit,
 	MachineFrame,
+	MachineGlStatus,
 	MachineInput,
 	MachineInputState,
 	MachineSpec,
@@ -190,7 +191,9 @@ function makeInput(evdev: Evdev): MachineInput {
 export class WebMachine {
 	static readonly version = VERSION;
 
-	readonly spec: Required<Pick<MachineSpec, "backend" | "jit" | "worker" | "persistence" | "network" | "display">> &
+	readonly spec: Required<
+		Pick<MachineSpec, "backend" | "jit" | "worker" | "persistence" | "network" | "display" | "gl" | "gpu">
+	> &
 		MachineSpec;
 	readonly capabilities: MachineCapabilities;
 
@@ -240,6 +243,8 @@ export class WebMachine {
 			persistence: spec.persistence ?? false,
 			network: spec.network ?? "none",
 			display: spec.display ?? true,
+			gl: spec.gl ?? false,
+			gpu: spec.gpu ?? false,
 		};
 		this.capabilities = {
 			backend: "unkernel",
@@ -248,7 +253,11 @@ export class WebMachine {
 			userExecution: "emulated-jit",
 			smp: true,
 			persistence: ["data-disk"],
-			graphics: ["framebuffer"],
+			graphics: [
+				"framebuffer",
+				...(this.spec.gl ? (["virgl"] as const) : []),
+				...(this.spec.gpu ? (["virtio-gpu"] as const) : []),
+			],
 			network: ["wisp", "direct"],
 			audio: true,
 			snapshots: true,
@@ -399,6 +408,28 @@ export class WebMachine {
 		return sound ? { state: sound.state, playing: sound.playing } : undefined;
 	}
 
+	/**
+	 * Guest GL renderer state when `gl` was requested, else undefined. `idle`
+	 * means the guest has not used GL yet (the renderer loads then); `ready`
+	 * means it is loaded. `kernel.gl` is the escape hatch for `ready`,
+	 * `loaded`, `stats` and the virtio-gpu side.
+	 */
+	get gl(): MachineGlStatus | undefined {
+		const status = this.handle?.gl?.status;
+		if (!status) return undefined;
+		return {
+			state: status.state,
+			losses: status.losses,
+			renewals: status.renewals,
+			eager: status.eager,
+			startedAt: status.startedAt,
+			loadMs: status.loadMs,
+			error: status.error,
+			what: status.what,
+			webgl: status.webgl,
+		};
+	}
+
 	get support(): SupportReport | undefined {
 		return this.bootSupport;
 	}
@@ -460,6 +491,14 @@ export class WebMachine {
 			if (options.signal?.aborted) throw options.signal.reason ?? new Error("boot aborted");
 			const handle = await createKernel(kernelOptions as CreateKernelOptions);
 			this.handle = handle;
+			if (this.spec.gl && !handle.gl) {
+				// No WebGL2 on this platform (Node) or the backend ignored `gl`:
+				// do not keep claiming a renderer this machine does not have.
+				this.capabilities.graphics = [
+					"framebuffer",
+					...(this.spec.gpu ? (["virtio-gpu"] as const) : []),
+				];
+			}
 			this.inputHandle = handle.evdev ? makeInput(handle.evdev) : undefined;
 			if (handle.display?.mode) {
 				this.displayModeValue = toDisplayMode(handle.display.mode);
@@ -636,6 +675,8 @@ export class WebMachine {
 			memoryMiB: clampMemory(this.spec.memoryMiB),
 			memoryFallbackMiB: this.spec.memoryFallbackMiB,
 			display: this.spec.display,
+			...(this.spec.gl ? { gl: true } : {}),
+			...(this.spec.gpu ? { gpu: true } : {}),
 			...(this.spec.sound !== undefined ? { sound: this.spec.sound } : {}),
 			...(this.restoreSnapshot ? { restore: this.restoreSnapshot } : {}),
 			onDisplay: (mode) => {

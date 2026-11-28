@@ -28,6 +28,19 @@ test("boots real Linux and executes programs", async (t) => {
 	assert.match(machine.consoleText(), /unkernel base shell/);
 });
 
+test("accepts the guest GL opt-in and reports it cannot provide one in Node", async (t) => {
+	// Node has no WebGL2, so Unkernel logs and ignores `gl`. The option is
+	// still part of the spec, and the SDK must not claim a renderer it lacks.
+	const machine = await WebMachine.boot({ memoryMiB: 128, gl: true, display: false });
+	t.after(async () => {
+		await machine.stop().catch(() => undefined);
+	});
+
+	assert.equal(machine.spec.gl, true);
+	assert.equal(machine.gl, undefined);
+	assert.deepEqual(machine.capabilities.graphics, ["framebuffer"]);
+});
+
 test("shares an interactive console and keeps history", async (t) => {
 	const machine = await WebMachine.boot({ memoryMiB: 128 });
 	t.after(async () => {

@@ -24,6 +24,7 @@ export type {
 	MachineDisplayMode,
 	MachineExit,
 	MachineFrame,
+	MachineGlStatus,
 	MachineInput,
 	MachineInputState,
 	MachineSpec,
