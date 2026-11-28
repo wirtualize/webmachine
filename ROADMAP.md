@@ -142,11 +142,18 @@ separate proprietary/anti-cheat gate).
   DLL starts FEX then crashes with `c0000005`. No GUI/D3D/installer tested.
   Evidence: `experiments/wine32/results/2026-11-28T15-23-43Z-wine32.json`;
   method and blocker in `experiments/wine32/README.md`.
-- [ ] First graphics gate: boot Debian with Unkernel guest GL (virgl→WebGL2)
-  and a display, record the GL version Wine reports, then run a minimal
-  wined3d D3D9 sample and byte-check its frames. D3D11/DXVK only after a
-  Vulkan/GL capability check; the current guest exposes GL 2.1 / GLES 3.0
-  class and a Vulkan 1.2-reporting subset, not Vulkan 1.3.
+- [x] First D3D9 gate (2026-11-28): a 60 KiB x86-64 PE (`PE machine
+  0x8664`) creates a D3D9 `HAL` device under Hangover 11.16, clears, draws one
+  triangle, `Present`s and reads back the frame 3/3 — inside `RGB(191,32,32)`,
+  outside `RGB(0,0,64)`, `fnv1a32=7a1f26c5` every run. **Renderer is Mesa
+  `llvmpipe` under Xvfb, not virgl**; `virpipe` fails with
+  `lost connection to rendering server on 8 read -1 22`. Evidence:
+  `experiments/d3d9/results/2026-11-28T15-48-41Z-d3d9.json`, `docs/d3d9.md`.
+- [ ] D3D9 through the browser page's **virgl/WebGL2** host: run the same
+  byte-checked sample with Unkernel `gl: true` (Node has no WebGL2, so this
+  needs a Playwright gate). D3D11/DXVK only after a real Vulkan 1.3 capability
+  check; the current guest exposes GL 2.1 / GLES 3.0 class and a Vulkan
+  1.2-reporting subset.
 - [ ] v64 full-system Windows 8.1 x64 + paravirtual SVGA/WebGPU gate (needs
   user-supplied licensed image; not reproducible in this repository yet).
 - [ ] DXVK/VKD3D-Proton only on a real Vulkan 1.3-class surface; currently

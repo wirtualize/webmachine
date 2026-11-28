@@ -1,0 +1,543 @@
+{
+	"schema": 1,
+	"timestamp": "2026-11-28T15:48:41.506Z",
+	"gate": "passed",
+	"config": {
+		"fresh": false,
+		"reuse": true,
+		"reboot": false,
+		"runs": 3,
+		"memoryMiB": 4096,
+		"diskGiB": 8,
+		"prefixPath": "/home/user/.wine-hangover",
+		"display": ":99",
+		"limitMs": 120000
+	},
+	"host": {
+		"node": "v24.22.2",
+		"platform": "linux",
+		"release": "7.0.0-44-generic",
+		"arch": "x64",
+		"cpu": "11th Gen Intel(R) Core(TM) i5-11400F @ 2.60GHz",
+		"unkernel": "0.2.0-261127-3b71fa5",
+		"support": {
+			"ok": true,
+			"wasm": true,
+			"bigint": true,
+			"jspi": true,
+			"memory64": true,
+			"problems": []
+		}
+	},
+	"guest": {
+		"distro": {
+			"path": "apps/web/public/distros/debian.erofs",
+			"bytes": 77819904,
+			"sha256": "18e863fd85a63b26f1b017ad76f560f169e8dde74619f0378f72bfaae22db30d"
+		},
+		"dataDisk": {
+			"path": "experiments/d3d9/.cache/data.img",
+			"size": 8589934592,
+			"allocatedBytes": 6639177728,
+			"created": false,
+			"requestedBytes": 8589934592
+		},
+		"resize": {
+			"skipped": true,
+			"reason": "resize2fs absent; unkernel kw-data grows /data"
+		},
+		"identity": "aarch64\nPRETTY_NAME=\"Debian GNU/Linux 13 (trixie)\"\nNAME=\"Debian GNU/Linux\"\nVERSION_ID=\"13\"\nuid=1000(user) gid=1000(user) groups=1000(user),27(sudo),29(audio),44(video),100(users),101(input)\n1\n               total        used        free      shared  buff/cache   available\nMem:            4023          35        3996           1          17        3988\nFilesystem      Size  Used Avail Use% Mounted on\noverlay         7.9G  5.2G  2.8G  66% /\n/dev/wdb        7.9G  5.2G  2.8G  66% /data",
+		"bootMs": 471
+	},
+	"tarball": {},
+	"packages": [
+		{
+			"name": "hangover-libarm64ecfex",
+			"version": "11.16",
+			"arch": "arm64",
+			"installedMiB": 0
+		},
+		{
+			"name": "hangover-libwow64fex",
+			"version": "11.16",
+			"arch": "arm64",
+			"installedMiB": 0
+		},
+		{
+			"name": "hangover-wine",
+			"version": "11.16~trixie",
+			"arch": "arm64",
+			"installedMiB": 2372.8
+		}
+	],
+	"hangover": {
+		"install": {
+			"skipped": true,
+			"reuse": true
+		},
+		"loader": "-rwxr-xr-x 1 root root   68072 Aug 30 19:42 /usr/bin/wine\n-rwxr-xr-x 1 root root 4751360 Aug 30 19:44 /usr/lib/wine/aarch64-windows/libarm64ecfex.dll\n 7f 45 4c 46 02 01 01 00 00 00 00 00 00 00 00 00\n 03 00 b7 00\n45522fdea5edaf58066d0f265c0b42a4eac361393718625caf4a3639bf9246bf  /usr/lib/wine/aarch64-windows/libarm64ecfex.dll\n/usr/lib/wine/aarch64-windows/d3d9.dll\n/usr/lib/wine/aarch64-windows/wined3d.dll",
+		"disk": "Filesystem      Size  Used Avail Use% Mounted on\noverlay         7.9G  5.2G  2.8G  66% /\n/dev/wdb        7.9G  5.2G  2.8G  66% /data",
+		"version": "wine-11.16 (Hangover)",
+		"prefix": {
+			"reused": true,
+			"skippedWineboot": true
+		},
+		"prefixSize": "2.3G\t/home/user/.wine-hangover"
+	},
+	"fixture": {
+		"name": "d3d9-64.exe",
+		"machine": "0x8664",
+		"bytes": 59904,
+		"sha256": "151e91290f782868ba271877082a3479188e7920a420fa0b13d7194dc4ae3ab8"
+	},
+	"display": {
+		"install": {
+			"ms": 4086,
+			"exitCode": 0,
+			"stderr": ""
+		},
+		"packages": "libgl1\t1.7.0-1+b2\tarm64\nlibgl1-mesa-dri\t25.0.7-2+deb13u1\tarm64\nlibglx-mesa0\t25.0.7-2+deb13u1\tarm64\nmesa-utils\t9.0.0-2+b2\tarm64\nxauth\t1:1.1.2-1.1\tarm64\nxvfb\t2:21.1.16-1.3+deb13u4\tarm64",
+		"startPid": "190"
+	},
+	"gl": {
+		"glxinfo": "name of display: :99\ndisplay: :99  screen: 0\ndirect rendering: Yes\nExtended renderer info (GLX_MESA_query_renderer):\n    Vendor: Mesa (0xffffffff)\n    Device: llvmpipe (LLVM 19.1.7, 128 bits) (0xffffffff)\n    Version: 25.0.7\n    Accelerated: no\n    Video memory: 4023MB\n    Unified memory: yes\n    Preferred profile: core (0x1)\n    Max core profile version: 4.5\n    Max compat profile version: 4.5\n    Max GLES1 profile version: 1.1\n    Max GLES[23] profile version: 3.2\nMemory info (GL_ATI_meminfo):\n    VBO free memory - total: 63 MB, largest block: 63 MB\n    VBO free aux. memory - total: 3950 MB, largest block: 3950 MB\n    Texture free memory - total: 63 MB, largest block: 63 MB\n    Texture free aux. memory - total: 3950 MB, largest block: 3950 MB\n    Renderbuffer free memory - total: 63 MB, largest block: 63 MB\n    Renderbuffer free aux. memory - total: 3950 MB, largest block: 3950 MB\nMemory info (GL_NVX_gpu_memory_info):\n    Dedicated video memory: 4294346722 MB\n    Total available memory: 4294350745 MB\n    Currently available dedicated video memory: 63 MB\nOpenGL vendor string: Mesa\nOpenGL renderer string: llvmpipe (LLVM 19.1.7, 128 bits)\nOpenGL core profile version string: 4.5 (Core Profile) Mesa 25.0.7-2+deb13u1\nOpenGL core profile shading language version string: 4.50\nOpenGL core profile context flags: (none)\nOpenGL core profile profile mask: core profile\n\nOpenGL version string: 4.5 (Compatibility Profile) Mesa 25.0.7-2+deb13u1\nOpenGL shading language version string: 4.50\nOpenGL context flags: (none)\nOpenGL profile mask: compatibility profile\n\nOpenGL ES profile version string: OpenGL ES 3.2 Mesa 25.0.7-2+deb13u1\nOpenGL ES profile shading language version string: OpenGL ES GLSL ES 3.20",
+		"glxinfoStderr": "",
+		"renderer": "llvmpipe (LLVM 19.1.7, 128 bits)",
+		"version": "4.5 (Compatibility Profile) Mesa 25.0.7-2+deb13u1",
+		"virpipe": {
+			"exitCode": 134,
+			"stdout": "",
+			"stderr": "lost connection to rendering server on 8 read -1 22\nAborted\n",
+			"available": false
+		}
+	},
+	"sample": {
+		"runs": [
+			{
+				"exitCode": 0,
+				"ms": 5198,
+				"present": "00000000",
+				"device": "HAL",
+				"window": "hidden",
+				"adapter": "NVIDIA GeForce GTX 470",
+				"inside": [
+					191,
+					32,
+					32
+				],
+				"outside": [
+					0,
+					0,
+					64
+				],
+				"nonzero": {
+					"lit": 4096,
+					"total": 4096,
+					"pitch": 256,
+					"fnv1a32": "7a1f26c5"
+				},
+				"okToken": true,
+				"pixelChecks": {
+					"outsideIsClear": true,
+					"insideDiffers": true,
+					"nonblank": true,
+					"presentSucceeded": true
+				},
+				"ok": true
+			},
+			{
+				"exitCode": 0,
+				"ms": 5342,
+				"present": "00000000",
+				"device": "HAL",
+				"window": "hidden",
+				"adapter": "NVIDIA GeForce GTX 470",
+				"inside": [
+					191,
+					32,
+					32
+				],
+				"outside": [
+					0,
+					0,
+					64
+				],
+				"nonzero": {
+					"lit": 4096,
+					"total": 4096,
+					"pitch": 256,
+					"fnv1a32": "7a1f26c5"
+				},
+				"okToken": true,
+				"pixelChecks": {
+					"outsideIsClear": true,
+					"insideDiffers": true,
+					"nonblank": true,
+					"presentSucceeded": true
+				},
+				"ok": true
+			},
+			{
+				"exitCode": 0,
+				"ms": 5435,
+				"present": "00000000",
+				"device": "HAL",
+				"window": "hidden",
+				"adapter": "NVIDIA GeForce GTX 470",
+				"inside": [
+					191,
+					32,
+					32
+				],
+				"outside": [
+					0,
+					0,
+					64
+				],
+				"nonzero": {
+					"lit": 4096,
+					"total": 4096,
+					"pitch": 256,
+					"fnv1a32": "7a1f26c5"
+				},
+				"okToken": true,
+				"pixelChecks": {
+					"outsideIsClear": true,
+					"insideDiffers": true,
+					"nonblank": true,
+					"presentSucceeded": true
+				},
+				"ok": true
+			}
+		],
+		"diagnostic": {
+			"exitCode": 0,
+			"ms": 10318,
+			"parsed": {
+				"exitCode": 0,
+				"ms": 10318,
+				"present": "00000000",
+				"device": "HAL",
+				"window": "hidden",
+				"adapter": "NVIDIA GeForce GTX 470",
+				"inside": [
+					191,
+					32,
+					32
+				],
+				"outside": [
+					0,
+					0,
+					64
+				],
+				"nonzero": {
+					"lit": 4096,
+					"total": 4096,
+					"pitch": 256,
+					"fnv1a32": "7a1f26c5"
+				},
+				"okToken": true,
+				"pixelChecks": {
+					"outsideIsClear": true,
+					"insideDiffers": true,
+					"nonblank": true,
+					"presentSucceeded": true
+				},
+				"ok": true
+			},
+			"wined3dLines": "011c:trace:d3d:wined3d_texture_destroy_object texture 0000000000EC71E0.\n0024:trace:d3d:wined3d_cs_queue_submit Queuing op WINED3D_CS_OP_CALLBACK at 0000000000EF38F8.\n0024:trace:d3d:wined3d_cs_queue_submit Queuing op WINED3D_CS_OP_CALLBACK at 0000000000EF3918.\n011c:trace:d3d:wined3d_cs_execute_next op WINED3D_CS_OP_CALLBACK at 0000000000EF38D8 executed.\n0024:trace:d3d:wined3d_texture_decref texture 0000000000EC7480, swapchain 0000000000000000.\n011c:trace:d3d:wined3d_cs_execute_next Executing op WINED3D_CS_OP_CALLBACK at 0000000000EF38F8.\n0024:trace:d3d:wined3d_texture_decref 0000000000EC7480 decreasing refcount to 0.\n011c:trace:d3d:wined3d_resource_destroy_object resource 0000000000EC71E0.\n0024:trace:d3d:wined3d_texture_sub_resources_destroyed sub-resource 0.\n011c:trace:d3d:wined3d_cs_execute_next op WINED3D_CS_OP_CALLBACK at 0000000000EF38F8 executed.\n0024:trace:d3d:wined3d_cs_queue_submit Queuing op WINED3D_CS_OP_CALLBACK at 0000000000EF3938.\n011c:trace:d3d:wined3d_cs_execute_next Executing op WINED3D_CS_OP_CALLBACK at 0000000000EF3918.\n0024:trace:d3d:device_resource_released device 0000000000EBFB90, resource 0000000000EC7480, type WINED3D_RTYPE_TEXTURE_2D.\n011c:trace:d3d:wined3d_cs_execute_next op WINED3D_CS_OP_CALLBACK at 0000000000EF3918 executed.\n0024:trace:d3d:wined3d_cs_queue_submit Queuing op WINED3D_CS_OP_CALLBACK at 0000000000EF3958.\n011c:trace:d3d:wined3d_cs_execute_next Executing op WINED3D_CS_OP_CALLBACK at 0000000000EF3938.\n0024:trace:d3d:wined3d_cs_queue_submit Queuing op WINED3D_CS_OP_CALLBACK at 0000000000EF3978.\n011c:trace:d3d:wined3d_texture_destroy_object texture 0000000000EC7480.\n0024:trace:d3d:wined3d_stateblock_decref 0000000000DFFE60 decreasing refcount to 0\n0024:trace:d3d:wined3d_cs_queue_submit Queuing op WINED3D_CS_OP_CALLBACK at 0000000000EF3998.\n011c:trace:d3d:wined3d_cs_execute_next op WINED3D_CS_OP_CALLBACK at 0000000000EF3938 executed.\n0024:trace:d3d:wined3d_device_release_focus_window device 0000000000EBFB90.\n011c:trace:d3d:wined3d_cs_execute_next Executing op WINED3D_CS_OP_CALLBACK at 0000000000EF3958.\n0024:trace:d3d:wined3d_device_decref 0000000000EBFB90 decreasing refcount to 0.\n011c:trace:d3d:wined3d_resource_destroy_object resource 0000000000EC7480.\n0024:trace:d3d:wined3d_cs_queue_submit Queuing op WINED3D_CS_OP_STOP at 0000000000EF39B8.\n011c:trace:d3d:wined3d_cs_execute_next op WINED3D_CS_OP_CALLBACK at 0000000000EF3958 executed.\n011c:trace:d3d:wined3d_cs_execute_next Executing op WINED3D_CS_OP_CALLBACK at 0000000000EF3978.\n011c:trace:d3d:wined3d_cs_execute_next op WINED3D_CS_OP_CALLBACK at 0000000000EF3978 executed.\n011c:trace:d3d:wined3d_cs_execute_next Executing op WINED3D_CS_OP_CALLBACK at 0000000000EF3998.\n011c:trace:d3d:wined3d_cs_execute_next op WINED3D_CS_OP_CALLBACK at 0000000000EF3998 executed.\n011c:trace:d3d:wined3d_cs_execute_next Executing op WINED3D_CS_OP_STOP at 0000000000EF39B8.\n011c:trace:d3d:wined3d_cs_run Stopped.\n0024:trace:d3d:wined3d_state_destroy state 0000000000EC2250.\n0024:trace:d3d:wined3d_decref 00007FFFFF243550 decreasing refcount to 1.\n0024:trace:d3d:wined3d_device_decref Destroyed device 0000000000EBFB90.\n0024:trace:d3d9:d3d9_Release 0000000000DF26D0 decreasing refcount to 1.\n0024:trace:d3d9:d3d9_Release 0000000000DF26D0 decreasing refcount to 0.\n0024:trace:d3d:wined3d_decref 00007FFFFF243550 decreasing refcount to 0.\n0024:trace:d3d:wined3d_output_cleanup output 00007FFFFF242F90."
+		},
+		"startupMs": [
+			5198,
+			5342,
+			5435
+		],
+		"startupStats": {
+			"min": 5198,
+			"median": 5342,
+			"p95": 5435,
+			"max": 5435
+		},
+		"ok": true,
+		"first": {
+			"exitCode": 0,
+			"ms": 5198,
+			"present": "00000000",
+			"device": "HAL",
+			"window": "hidden",
+			"adapter": "NVIDIA GeForce GTX 470",
+			"inside": [
+				191,
+				32,
+				32
+			],
+			"outside": [
+				0,
+				0,
+				64
+			],
+			"nonzero": {
+				"lit": 4096,
+				"total": 4096,
+				"pitch": 256,
+				"fnv1a32": "7a1f26c5"
+			},
+			"okToken": true,
+			"pixelChecks": {
+				"outsideIsClear": true,
+				"insideDiffers": true,
+				"nonblank": true,
+				"presentSucceeded": true
+			},
+			"ok": true
+		}
+	},
+	"persistence": {
+		"exit": {
+			"code": 0,
+			"reason": "halt",
+			"kind": "halt"
+		}
+	},
+	"commands": [
+		{
+			"label": "resize2fs probe",
+			"command": "sh -c command -v resize2fs || true",
+			"ms": 5,
+			"exitCode": 0,
+			"stdout": "",
+			"stderr": "",
+			"signal": null
+		},
+		{
+			"label": "guest identity",
+			"command": "sh -c uname -m; head -3 /etc/os-release; id; nproc; free -m | head -2; df -h / /data",
+			"ms": 42,
+			"exitCode": 0,
+			"stdout": "aarch64\nPRETTY_NAME=\"Debian GNU/Linux 13 (trixie)\"\nNAME=\"Debian GNU/Linux\"\nVERSION_ID=\"13\"\nuid=1000(user) gid=1000(user) groups=1000(user),27(sudo),29(audio),44(video),100(users),101(input)\n1\n               total        used        free      shared  buff/cache   available\nMem:            4023          35        3996           1          17        3988\nFilesystem      Size  Used Avail Use% Mounted on\noverlay         7.9G  5.2G  2.8G  66% /\n/dev/wdb        7.9G  5.2G  2.8G  66% /data\n",
+			"stderr": "",
+			"signal": null
+		},
+		{
+			"label": "apt-get update",
+			"command": "sudo env DEBIAN_FRONTEND=noninteractive apt-get update",
+			"ms": 11884,
+			"exitCode": 0,
+			"stdout": "Hit:1 http://deb.debian.org/debian trixie InRelease\nHit:2 http://deb.debian.org/debian trixie-updates InRelease\nHit:3 http://deb.debian.org/debian-security trixie-security InRelease\nReading package lists...\n",
+			"stderr": "",
+			"signal": null
+		},
+		{
+			"label": "apt-get install curl ca-certificates",
+			"command": "sudo env DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends curl ca-certificates",
+			"ms": 4212,
+			"exitCode": 0,
+			"stdout": "Reading package lists...\nBuilding dependency tree...\nReading state information...\ncurl is already the newest version (8.14.1-2+deb13u7).\nca-certificates is already the newest version (20250419+deb13u1).\n0 upgraded, 0 newly installed, 0 to remove and 17 not upgraded.\n",
+			"stderr": "",
+			"signal": null
+		},
+		{
+			"label": "existing hangover packages",
+			"command": "dpkg-query -W -f=${Package}\\t${Version}\\n hangover-wine hangover-libarm64ecfex hangover-libwow64fex hangover-wowbox64",
+			"ms": 70,
+			"exitCode": 0,
+			"stdout": "hangover-libarm64ecfex\t11.16\nhangover-libwow64fex\t11.16\nhangover-wine\t11.16~trixie\nhangover-wowbox64\t11.16\n",
+			"stderr": "",
+			"signal": null
+		},
+		{
+			"label": "package versions",
+			"command": "dpkg-query -W -f=${Package}\\t${Version}\\t${Architecture}\\t${Installed-Size}\\n hangover-wine hangover-libarm64ecfex hangover-libwow64fex hangover-wowbox64",
+			"ms": 79,
+			"exitCode": 0,
+			"stdout": "hangover-libarm64ecfex\t11.16\tarm64\t\nhangover-libwow64fex\t11.16\tarm64\t\nhangover-wine\t11.16~trixie\tarm64\t2429734\nhangover-wowbox64\t11.16\tarm64\t\n",
+			"stderr": "",
+			"signal": null
+		},
+		{
+			"label": "wine loader",
+			"command": "sh -c ls -l /usr/bin/wine /usr/lib/wine/aarch64-windows/libarm64ecfex.dll; head -c 20 /usr/bin/wine | od -An -tx1; sha256sum /usr/lib/wine/aarch64-windows/libarm64ecfex.dll; ls /usr/lib/wine/aarch64-windows/d3d9.dll /usr/lib/wine/aarch64-windows/wined3d.dll 2>&1 || true",
+			"ms": 89,
+			"exitCode": 0,
+			"stdout": "-rwxr-xr-x 1 root root   68072 Aug 30 19:42 /usr/bin/wine\n-rwxr-xr-x 1 root root 4751360 Aug 30 19:44 /usr/lib/wine/aarch64-windows/libarm64ecfex.dll\n 7f 45 4c 46 02 01 01 00 00 00 00 00 00 00 00 00\n 03 00 b7 00\n45522fdea5edaf58066d0f265c0b42a4eac361393718625caf4a3639bf9246bf  /usr/lib/wine/aarch64-windows/libarm64ecfex.dll\n/usr/lib/wine/aarch64-windows/d3d9.dll\n/usr/lib/wine/aarch64-windows/wined3d.dll\n",
+			"stderr": "",
+			"signal": null
+		},
+		{
+			"label": "guest disk",
+			"command": "df -h / /data",
+			"ms": 5,
+			"exitCode": 0,
+			"stdout": "Filesystem      Size  Used Avail Use% Mounted on\noverlay         7.9G  5.2G  2.8G  66% /\n/dev/wdb        7.9G  5.2G  2.8G  66% /data\n",
+			"stderr": "",
+			"signal": null
+		},
+		{
+			"label": "apt-get install xvfb mesa",
+			"command": "sudo env DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends xvfb xauth mesa-utils libgl1-mesa-dri libglx-mesa0 libgl1",
+			"ms": 4086,
+			"exitCode": 0,
+			"stdout": "Reading package lists...\nBuilding dependency tree...\nReading state information...\nxvfb is already the newest version (2:21.1.16-1.3+deb13u4).\nxauth is already the newest version (1:1.1.2-1.1).\nmesa-utils is already the newest version (9.0.0-2+b2).\nlibgl1-mesa-dri is already the newest version (25.0.7-2+deb13u1).\nlibglx-mesa0 is already the newest version (25.0.7-2+deb13u1).\nlibgl1 is already the newest version (1.7.0-1+b2).\n0 upgraded, 0 newly installed, 0 to remove and 17 not upgraded.\n",
+			"stderr": "",
+			"signal": null
+		},
+		{
+			"label": "gl package versions",
+			"command": "dpkg-query -W -f=${Package}\\t${Version}\\t${Architecture}\\n xvfb xauth mesa-utils libgl1-mesa-dri libglx-mesa0 libgl1",
+			"ms": 71,
+			"exitCode": 0,
+			"stdout": "libgl1\t1.7.0-1+b2\tarm64\nlibgl1-mesa-dri\t25.0.7-2+deb13u1\tarm64\nlibglx-mesa0\t25.0.7-2+deb13u1\tarm64\nmesa-utils\t9.0.0-2+b2\tarm64\nxauth\t1:1.1.2-1.1\tarm64\nxvfb\t2:21.1.16-1.3+deb13u4\tarm64\n",
+			"stderr": "",
+			"signal": null
+		},
+		{
+			"label": "wine --version",
+			"command": "wine --version",
+			"env": {
+				"WINEDEBUG": "-all"
+			},
+			"ms": 5,
+			"exitCode": 0,
+			"stdout": "wine-11.16 (Hangover)\n",
+			"stderr": "",
+			"signal": null
+		},
+		{
+			"label": "prefix exists",
+			"command": "sh -c test -d /home/user/.wine-hangover && echo yes || echo no",
+			"ms": 4,
+			"exitCode": 0,
+			"stdout": "yes\n",
+			"stderr": "",
+			"signal": null
+		},
+		{
+			"label": "prefix size",
+			"command": "du -sh /home/user/.wine-hangover",
+			"ms": 42,
+			"exitCode": 0,
+			"stdout": "2.3G\t/home/user/.wine-hangover\n",
+			"stderr": "",
+			"signal": null
+		},
+		{
+			"label": "write sample",
+			"command": "sh -c cat > /home/user/d3d9-64.exe && chmod 0755 /home/user/d3d9-64.exe",
+			"inputBytes": 59904,
+			"ms": 12,
+			"exitCode": 0,
+			"stdout": "",
+			"stderr": "",
+			"signal": null
+		},
+		{
+			"label": "start Xvfb",
+			"command": "sh -c pkill -x Xvfb >/dev/null 2>&1 || true; nohup Xvfb :99 -screen 0 320x240x24 -nolisten tcp -ac -noreset >/tmp/xvfb.log 2>&1 & echo $!",
+			"ms": 30,
+			"exitCode": 0,
+			"stdout": "190\n",
+			"stderr": "",
+			"signal": null
+		},
+		{
+			"label": "glxinfo -B (1)",
+			"command": "sh -c DISPLAY=:99 LIBGL_ALWAYS_SOFTWARE=1 GALLIUM_DRIVER=llvmpipe glxinfo -B",
+			"ms": 33,
+			"exitCode": 255,
+			"stdout": "",
+			"stderr": "Error: unable to open display :99\n",
+			"signal": null
+		},
+		{
+			"label": "glxinfo -B (2)",
+			"command": "sh -c DISPLAY=:99 LIBGL_ALWAYS_SOFTWARE=1 GALLIUM_DRIVER=llvmpipe glxinfo -B",
+			"ms": 996,
+			"exitCode": 0,
+			"stdout": "name of display: :99\ndisplay: :99  screen: 0\ndirect rendering: Yes\nExtended renderer info (GLX_MESA_query_renderer):\n    Vendor: Mesa (0xffffffff)\n    Device: llvmpipe (LLVM 19.1.7, 128 bits) (0xffffffff)\n    Version: 25.0.7\n    Accelerated: no\n    Video memory: 4023MB\n    Unified memory: yes\n    Preferred profile: core (0x1)\n    Max core profile version: 4.5\n    Max compat profile version: 4.5\n    Max GLES1 profile version: 1.1\n    Max GLES[23] profile version: 3.2\nMemory info (GL_ATI_meminfo):\n    VBO free memory - total: 63 MB, largest block: 63 MB\n    VBO free aux. memory - total: 3950 MB, largest block: 3950 MB\n    Texture free memory - total: 63 MB, largest block: 63 MB\n    Texture free aux. memory - total: 3950 MB, largest block: 3950 MB\n    Renderbuffer free memory - total: 63 MB, largest block: 63 MB\n    Renderbuffer free aux. memory - total: 3950 MB, largest block: 3950 MB\nMemory info (GL_NVX_gpu_memory_info):\n    Dedicated video memory: 4294346722 MB\n    Total available memory: 4294350745 MB\n    Currently available dedicated video memory: 63 MB\nOpenGL vendor string: Mesa\nOpenGL renderer string: llvmpipe (LLVM 19.1.7, 128 bits)\nOpenGL core profile version string: 4.5 (Core Profile) Mesa 25.0.7-2+deb13u1\nOpenGL core profile shading language version string: 4.50\nOpenGL core profile context flags: (none)\nOpenGL core profile profile mask: core profile\n\nOpenGL version string: 4.5 (Compatibility Profile) Mesa 25.0.7-2+deb13u1\nOpenGL shading language version string: 4.50\nOpenGL context flags: (none)\nOpenGL profile mask: compatibility profile\n\nOpenGL ES profile version string: OpenGL ES 3.2 Mesa 25.0.7-2+deb13u1\nOpenGL ES profile shading language version string: OpenGL ES GLSL ES 3.20\n\n",
+			"stderr": "",
+			"signal": null
+		},
+		{
+			"label": "virpipe probe (expected unavailable)",
+			"command": "sh -c DISPLAY=:99 GALLIUM_DRIVER=virpipe glxinfo -B",
+			"ms": 184,
+			"exitCode": 134,
+			"stdout": "",
+			"stderr": "lost connection to rendering server on 8 read -1 22\nAborted\n",
+			"signal": null
+		},
+		{
+			"label": "wine d3d9-64.exe +d3d9,+d3d",
+			"command": "wine /home/user/d3d9-64.exe",
+			"env": {
+				"WINEPREFIX": "/home/user/.wine-hangover",
+				"WINEDEBUG": "+d3d9,+d3d",
+				"WINEDLLOVERRIDES": "mscoree,mshtml=",
+				"XDG_RUNTIME_DIR": "/tmp",
+				"DISPLAY": ":99"
+			},
+			"ms": 10318,
+			"exitCode": 0,
+			"stdout": "device=HAL swvp window=hidden\nadapter=NVIDIA GeForce GTX 470\nvendor=0x10de device=0x06cd driver=9.21.13.9135\npresent hr=0x00000000\ninside=191,32,32 outside=0,0,64\nnonzero=4096/4096 pitch=256 fnv1a32=7a1f26c5\nD3D9-OK\n",
+			"stderr": "…[528717 chars omitted]\n40 decreasing refcount to 1.\n0024:trace:d3d:wined3d_blend_state_decref 00007FFFFF24D660 decreasing refcount to 0.\n0024:trace:d3d:wined3d_cs_queue_submit Queuing op WINED3D_CS_OP_CALLBACK at 0000000000EF3808.\n0024:trace:d3d:wined3d_depth_stencil_state_decref 0000000000ECFF40 decreasing refcount to 1.\n0024:trace:d3d:wined3d_device_uninit_3d Unloading resource 0000000000EC7480.\n0024:trace:d3d:wined3d_cs_queue_submit Queuing op WINED3D_CS_OP_UNLOAD_RESOURCE at 0000000000EF3828.\n0024:trace:d3d:wined3d_device_uninit_3d Unloading resource 0000000000EC71E0.\n0024:trace:d3d:wined3d_cs_queue_submit Queuing op WINED3D_CS_OP_UNLOAD_RESOURCE at 0000000000EF3840.\n0024:trace:d3d:adapter_gl_uninit_3d device 0000000000EBFB90.\n0024:trace:d3d:wined3d_sampler_decref 0000000000ECF5A0 decreasing refcount to 0.\n0024:trace:d3d:adapter_gl_destroy_sampler sampler_gl 0000000000ECF5A0.\n0024:trace:d3d:wined3d_cs_queue_submit Queuing op WINED3D_CS_OP_CALLBACK at 0000000000EF3858.\n0024:trace:d3d:wined3d_sampler_decref 0000000000ECFC00 decreasing refcount to 0.\n0024:trace:d3d:adapter_gl_destroy_sampler sampler_gl 0000000000ECFC00.\n0024:trace:d3d:wined3d_cs_queue_submit Queuing op WINED3D_CS_OP_CALLBACK at 0000000000EF3878.\n0024:trace:d3d:wined3d_cs_queue_submit Queuing op WINED3D_CS_OP_CALLBACK at 0000000000EF3898.\n011c:trace:d3d:wined3d_cs_execute_next Executing op WINED3D_CS_OP_CALLBACK at 0000000000EF36D8.\n011c:trace:d3d:wined3d_buffer_destroy_object buffer 00007FFFFF24D7B0.\n011c:trace:d3d:wined3d_cs_execute_next op WINED3D_CS_OP_CALLBACK at 0000000000EF36D8 executed.\n011c:trace:d3d:wined3d_cs_execute_next Executing op WINED3D_CS_OP_CALLBACK at 0000000000EF36F8.\n011c:trace:d3d:wined3d_resource_destroy_object resource 00007FFFFF24D7B0.\n011c:trace:d3d:wined3d_cs_execute_next op WINED3D_CS_OP_CALLBACK at 0000000000EF36F8 executed.\n011c:trace:d3d:wined3d_cs_execute_next Executing op WINED3D_CS_OP_CALLBACK at 0000000000EF3718.\n011c:trace:d3d:wined3d_cs_execute_next op WINED3D_CS_OP_CALLBACK at 0000000000EF3718 executed.\n011c:trace:d3d:wined3d_cs_execute_next Executing op WINED3D_CS_OP_CALLBACK at 0000000000EF3738.\n011c:trace:d3d:wined3d_buffer_destroy_object buffer 00007FFFFF24D900.\n011c:trace:d3d:wined3d_cs_execute_next op WINED3D_CS_OP_CALLBACK at 0000000000EF3738 executed.\n011c:trace:d3d:wined3d_cs_execute_next Executing op WINED3D_CS_OP_CALLBACK at 0000000000EF3758.\n011c:trace:d3d:wined3d_resource_destroy_object resource 00007FFFFF24D900.\n011c:trace:d3d:wined3d_cs_execute_next op WINED3D_CS_OP_CALLBACK at 0000000000EF3758 executed.\n011c:trace:d3d:wined3d_cs_execute_next Executing op WINED3D_CS_OP_CALLBACK at 0000000000EF3778.\n011c:trace:d3d:wined3d_cs_execute_next op WINED3D_CS_OP_CALLBACK at 0000000000EF3778 executed.\n011c:trace:d3d:wined3d_cs_execute_next Executing op WINED3D_CS_OP_RESET_STATE at 0000000000EF3798.\n011c:trace:d3d:state_init_default state 0000000000EF0058, d3d_info 0000000000DF3B04.\n011c:trace:d3d:state_init_default Setting up default texture states for texture Stage 0.\n011c:trace:d3d:state_init_default Setting up default texture states for texture Stage 1.\n011c:trace:d3d:state_init_default Setting up default texture states for texture Stage 2.\n011c:trace:d3d:state_init_default Setting up default texture states for texture Stage 3.\n011c:trace:d3d:state_init_default Setting up default texture states for texture Stage 4.\n011c:trace:d3d:state_init_default Setting up default texture states for texture Stage 5.\n011c:trace:d3d:state_init_default Setting up default texture states for texture Stage 6.\n011c:trace:d3d:state_init_default Setting up default texture states for texture Stage 7.\n011c:trace:d3d:wined3d_cs_execute_next op WINED3D_CS_OP_RESET_STATE at 0000000000EF3798 executed.\n011c:trace:d3d:wined3d_cs_execute_next Executing op WINED3D_CS_OP_CALLBACK at 0000000000EF37A8.\n011c:trace:d3d:wined3d_buffer_destroy_object buffer 00007FFFFF24D3C0.\n011c:trace:d3d:wined3d_context_gl_acquire device 0000000000EBFB90, texture 0000000000000000, sub_resource_idx 0.\n011c:trace:d3d:wined3d_context_gl_enter Entering context 0000000000EC7720, level 1.\n011c:trace:d3d:wined3d_buffer_gl_unload_location buffer 00007FFFFF24D3C0, context 0000000000EC7720, location WINED3D_LOCATION_BUFFER.\n011c:trace:d3d:wined3d_context_gl_destroy_bo context_gl 0000000000EC7720, bo 0000000000E9C730.\n011c:trace:d3d:wined3d_allocator_chunk_gl_unmap chunk_gl 0000000000E9CF50, context_gl 0000000000EC7720.\n011c:trace:d3d:adapter_adjust_mapped_memory Adjusted mapped adapter memory by -67108864 to 0.\n011c:trace:d3d:wined3d_context_gl_destroy_allocator_block Freed block 0000000000E9F850.\n011c:trace:d3d:wined3d_context_gl_release Releasing context 0000000000EC7720, level 1.\n011c:trace:d3d:wined3d_cs_execute_next op WINED3D_CS_OP_CALLBACK at 0000000000EF37A8 executed.\n011c:trace:d3d:wined3d_cs_execute_next Executing op WINED3D_CS_OP_CALLBACK at 0000000000EF37C8.\n011c:trace:d3d:wined3d_resource_destroy_object resource 00007FFFFF24D3C0.\n011c:trace:d3d:wined3d_cs_execute_next op WINED3D_CS_OP_CALLBACK at 0000000000EF37C8 executed.\n011c:trace:d3d:wined3d_cs_execute_next Executing op WINED3D_CS_OP_CALLBACK at 0000000000EF37E8.\n011c:trace:d3d:wined3d_cs_execute_next op WINED3D_CS_OP_CALLBACK at 0000000000EF37E8 executed.\n011c:trace:d3d:wined3d_cs_execute_next Executing op WINED3D_CS_OP_CALLBACK at 0000000000EF3808.\n011c:trace:d3d:wined3d_blend_state_destroy_object object 00007FFFFF24D660.\n011c:trace:d3d:wined3d_cs_execute_next op WINED3D_CS_OP_CALLBACK at 0000000000EF3808 executed.\n011c:trace:d3d:wined3d_cs_execute_next Executing op WINED3D_CS_OP_UNLOAD_RESOURCE at 0000000000EF3828.\n011c:trace:d3d:texture_resource_unload resource 0000000000EC7480.\n011c:trace:d3d:wined3d_context_gl_acquire device 0000000000EBFB90, texture 0000000000000000, sub_resource_idx 0.\n011c:trace:d3d:wined3d_context_gl_enter Entering context 0000000000EC7720, level 1.\n011c:trace:d3d:wined3d_texture_validate_location texture 0000000000EC7480, sub_resource_idx 0, location WINED3D_LOCATION_DISCARDED.\n011c:trace:d3d:wined3d_texture_validate_location New locations flags are WINED3D_LOCATION_DISCARDED | WINED3D_LOCATION_TEXTURE_RGB.\n011c:trace:d3d:wined3d_texture_invalidate_location texture 0000000000EC7480, sub_resource_idx 0, location ~(WINED3D_LOCATION_DISCARDED).\n011c:trace:d3d:wined3d_texture_invalidate_location New locations flags are WINED3D_LOCATION_DISCARDED.\n011c:trace:d3d:wined3d_texture_gl_unload_location texture 0000000000EC7480, context 0000000000EC7720, location WINED3D_LOCATION_BUFFER.\n011c:trace:d3d:wined3d_texture_gl_unload_location texture 0000000000EC7480, context 0000000000EC7720, location WINED3D_LOCATION_TEXTURE_RGB.\n011c:trace:d3d:wined3d_texture_gl_unload_location texture 0000000000EC7480, context 0000000000EC7720, location WINED3D_LOCATION_TEXTURE_SRGB.\n011c:trace:d3d:wined3d_texture_gl_unload_location texture 0000000000EC7480, context 0000000000EC7720, location WINED3D_LOCATION_RB_MULTISAMPLE.\n011c:trace:d3d:wined3d_texture_gl_unload_location texture 0000000000EC7480, context 0000000000EC7720, location WINED3D_LOCATION_RB_RESOLVED.\n011c:trace:d3d:wined3d_context_gl_release Releasing context 0000000000EC7720, level 1.\n011c:trace:d3d:wined3d_texture_invalidate_location texture 0000000000EC7480, sub_resource_idx 0, location WINED3D_LOCATION_TEXTURE_RGB | WINED3D_LOCATION_TEXTURE_SRGB.\n011c:trace:d3d:wined3d_texture_invalidate_location New locations flags are WINED3D_LOCATION_DISCARDED.\n011c:trace:d3d:wined3d_cs_execute_next op WINED3D_CS_OP_UNLOAD_RESOURCE at 0000000000EF3828 executed.\n011c:trace:d3d:wined3d_cs_execute_next Executing op WINED3D_CS_OP_UNLOAD_RESOURCE at 0000000000EF3840.\n011c:trace:d3d:texture_resource_unload resource 0000000000EC71E0.\n011c:trace:d3d:wined3d_context_gl_acquire device 0000000000EBFB90, texture 0000000000000000, sub_resource_idx 0.\n011c:trace:d3d:wined3d_context_gl_enter Entering context 0000000000EC7720, level 1.\n011c:trace:d3d:wined3d_texture_validate_location texture 0000000000EC71E0, sub_resource_idx 0, location WINED3D_LOCATION_DISCARDED.\n011c:trace:d3d:wined3d_texture_validate_location New locations flags are WINED3D_LOCATION_DISCARDED | WINED3D_LOCATION_DRAWABLE.\n011c:trace:d3d:wined3d_texture_invalidate_location texture 0000000000EC71E0, sub_resource_idx 0, location ~(WINED3D_LOCATION_DISCARDED).\n011c:trace:d3d:wined3d_texture_invalidate_location New locations flags are WINED3D_LOCATION_DISCARDED.\n011c:trace:d3d:wined3d_texture_gl_unload_location texture 0000000000EC71E0, context 0000000000EC7720, location WINED3D_LOCATION_BUFFER.\n011c:trace:d3d:wined3d_texture_gl_unload_location texture 0000000000EC71E0, context 0000000000EC7720, location WINED3D_LOCATION_TEXTURE_RGB.\n011c:trace:d3d:wined3d_texture_gl_unload_location texture 0000000000EC71E0, context 0000000000EC7720, location WINED3D_LOCATION_TEXTURE_SRGB.\n011c:trace:d3d:wined3d_texture_gl_unload_location texture 0000000000EC71E0, context 0000000000EC7720, location WINED3D_LOCATION_RB_MULTISAMPLE.\n011c:trace:d3d:wined3d_texture_gl_unload_location texture 0000000000EC71E0, context 0000000000EC7720, location WINED3D_LOCATION_RB_RESOLVED.\n011c:trace:d3d:wined3d_context_gl_release Releasing context 0000000000EC7720, level 1.\n011c:trace:d3d:wined3d_texture_invalidate_location texture 0000000000EC71E0, sub_resource_idx 0, location WINED3D_LOCATION_TEXTURE_RGB | WINED3D_LOCATION_TEXTURE_SRGB.\n011c:trace:d3d:wined3d_texture_invalidate_location New locations flags are WINED3D_LOCATION_DISCARDED.\n011c:trace:d3d:wined3d_cs_execute_next op WINED3D_CS_OP_UNLOAD_RESOURCE at 0000000000EF3840 executed.\n011c:trace:d3d:wined3d_cs_execute_next Executing op WINED3D_CS_OP_CALLBACK at 0000000000EF3858.\n011c:trace:d3d:wined3d_sampler_gl_destroy_object sampler_gl 0000000000ECF5A0.\n011c:trace:d3d:wined3d_context_gl_acquire device 0000000000EBFB90, texture 0000000000000000, sub_resource_idx 0.\n011c:trace:d3d:wined3d_context_gl_enter Entering context 0000000000EC7720, level 1.\n011c:trace:d3d:wined3d_context_gl_release Releasing context 0000000000EC7720, level 1.\n011c:trace:d3d:wined3d_cs_execute_next op WINED3D_CS_OP_CALLBACK at 0000000000EF3858 executed.\n011c:trace:d3d:wined3d_cs_execute_next Executing op WINED3D_CS_OP_CALLBACK at 0000000000EF3878.\n011c:trace:d3d:wined3d_sampler_gl_destroy_object sampler_gl 0000000000ECFC00.\n011c:trace:d3d:wined3d_context_gl_acquire device 0000000000EBFB90, texture 0000000000000000, sub_resource_idx 0.\n011c:trace:d3d:wined3d_context_gl_enter Entering context 0000000000EC7720, level 1.\n011c:trace:d3d:wined3d_context_gl_release Releasing context 0000000000EC7720, level 1.\n011c:trace:d3d:wined3d_cs_execute_next op WINED3D_CS_OP_CALLBACK at 0000000000EF3878 executed.\n011c:trace:d3d:wined3d_cs_execute_next Executing op WINED3D_CS_OP_CALLBACK at 0000000000EF3898.\n011c:trace:d3d:wined3d_device_gl_delete_opengl_contexts_cs device 0000000000EBFB90.\n011c:trace:d3d:wined3d_context_gl_acquire device 0000000000EBFB90, texture 0000000000000000, sub_resource_idx 0.\n011c:trace:d3d:wined3d_context_gl_enter Entering context 0000000000EC7720, level 1.\n011c:trace:d3d:wined3d_fence_create device 0000000000EBFB90, fence 0000000000DF20F8.\n011c:trace:d3d:wined3d_fence_create Created fence 0000000000DF1FA0.\n011c:trace:d3d:wined3d_context_gl_acquire device 0000000000EBFB90, texture 0000000000000000, sub_resource_idx 0.\n011c:trace:d3d:wined3d_context_gl_enter Entering context 0000000000EC7720, level 2.\n011c:trace:d3d:wined3d_context_gl_release Releasing context 0000000000EC7720, level 2.\n011c:trace:d3d:wined3d_fence_test fence 0000000000DF1FA0, device 0000000000EBFB90, flags 0.\n011c:trace:d3d:wined3d_context_gl_enter Entering context 0000000000EC7720, level 2.\n011c:trace:d3d:wined3d_context_gl_release Releasing context 0000000000EC7720, level 2.\n011c:trace:d3d:wined3d_allocator_gl_destroy_chunk chunk 0000000000E9CF50.\n011c:trace:d3d:wined3d_context_gl_acquire device 0000000000EBFB90, texture 0000000000000000, sub_resource_idx 0.\n011c:trace:d3d:wined3d_context_gl_enter Entering context 0000000000EC7720, level 2.\n011c:trace:d3d:wined3d_allocator_gl_destroy_chunk Freed buffer 1.\n011c:trace:d3d:wined3d_context_gl_release Releasing context 0000000000EC7720, level 2.\n011c:trace:d3d:wined3d_context_gl_release Releasing context 0000000000EC7720, level 1.\n011c:trace:d3d:wined3d_context_gl_destroy Destroying context 0000000000EC7720.\n011c:trace:d3d:device_context_remove Removing context 0000000000EC7720.\n011c:trace:d3d:wined3d_context_gl_cleanup context_gl 0000000000EC7720.\n011c:trace:d3d:wined3d_fence_create device 0000000000EBFB90, fence 0000000000DF20F8.\n011c:trace:d3d:wined3d_fence_create Created fence 0000000000DF1F40.\n011c:trace:d3d:wined3d_context_gl_acquire device 0000000000EBFB90, texture 0000000000000000, sub_resource_idx 0.\n011c:trace:d3d:wined3d_context_gl_enter Entering context 0000000000EC7720, level 1.\n011c:trace:d3d:wined3d_context_gl_release Releasing context 0000000000EC7720, level 1.\n011c:trace:d3d:wined3d_fence_test fence 0000000000DF1F40, device 0000000000EBFB90, flags 0.\n011c:trace:d3d:wined3d_context_gl_enter Entering context 0000000000EC7720, level 1.\n011c:trace:d3d:wined3d_context_gl_release Releasing context 0000000000EC7720, level 1.\n011c:trace:d3d:wined3d_context_gl_destroy_fbo_entry Destroy FBO 1.\n011c:trace:d3d:wined3d_context_gl_bind_fbo context_gl 0000000000EC7720, target 0x8d40, fbo 1.\n011c:trace:d3d:wined3d_context_gl_bind_fbo context_gl 0000000000EC7720, target 0x8d40, fbo 0.\n011c:trace:d3d:wined3d_cs_execute_next op WINED3D_CS_OP_CALLBACK at 0000000000EF3898 executed.\n0024:trace:d3d:wined3d_rendertarget_view_decref 0000000000ECFCA0 decreasing refcount to 0.\n0024:trace:d3d:adapter_gl_destroy_rendertarget_view view_gl 0000000000ECFCA0.\n0024:trace:d3d:wined3d_cs_queue_submit Queuing op WINED3D_CS_OP_CALLBACK at 0000000000EF38B8.\n0024:trace:d3d:wined3d_texture_decref texture 0000000000EC7480, swapchain 0000000000EC6AA0.\n0024:trace:d3d:wined3d_texture_decref 0000000000EC7480 decreasing refcount to 1.\n011c:trace:d3d:wined3d_cs_execute_next Executing op WINED3D_CS_OP_CALLBACK at 0000000000EF38B8.\n0024:trace:d3d:state_init_default state 0000000000EC2250, d3d_info 0000000000DF3B04.\n011c:trace:d3d:wined3d_view_gl_destroy_object ctx 0000000000DF2810.\n0024:trace:d3d:state_init_default Setting up default texture states for texture Stage 0.\n0024:trace:d3d:state_init_default Setting up default texture states for texture Stage 1.\n011c:trace:d3d:wined3d_cs_execute_next op WINED3D_CS_OP_CALLBACK at 0000000000EF38B8 executed.\n0024:trace:d3d:state_init_default Setting up default texture states for texture Stage 2.\n0024:trace:d3d:state_init_default Setting up default texture states for texture Stage 3.\n0024:trace:d3d:state_init_default Setting up default texture states for texture Stage 4.\n0024:trace:d3d:state_init_default Setting up default texture states for texture Stage 5.\n0024:trace:d3d:state_init_default Setting up default texture states for texture Stage 6.\n0024:trace:d3d:state_init_default Setting up default texture states for texture Stage 7.\n0024:trace:d3d:wined3d_swapchain_cleanup Destroying swapchain 0000000000EC6AA0.\n0024:trace:d3d:wined3d_swapchain_set_gamma_ramp swapchain 0000000000EC6AA0, flags 0, ramp 0000000000EC6AD8.\n0024:trace:d3d:wined3d_swapchain_get_output swapchain 0000000000EC6AA0.\n0024:trace:d3d:wined3d_output_set_gamma_ramp output 00007FFFFF242F90, ramp 0000000000EC6AD8.\n0024:trace:d3d:wined3d_texture_decref texture 0000000000EC71E0, swapchain 0000000000000000.\n0024:trace:d3d:wined3d_texture_decref 0000000000EC71E0 decreasing refcount to 0.\n0024:trace:d3d:adapter_gl_destroy_texture texture_gl 0000000000EC71E0.\n0024:trace:d3d:wined3d_cs_queue_submit Queuing op WINED3D_CS_OP_CALLBACK at 0000000000EF38D8.\n0024:trace:d3d:resource_cleanup Cleaning up resource 0000000000EC71E0.\n011c:trace:d3d:wined3d_cs_execute_next Executing op WINED3D_CS_OP_CALLBACK at 0000000000EF38D8.\n0024:trace:d3d:device_resource_released device 0000000000EBFB90, resource 0000000000EC71E0, type WINED3D_RTYPE_TEXTURE_2D.\n0024:trace:d3d:device_resource_remove device 0000000000EBFB90, resource 0000000000EC71E0.\n011c:trace:d3d:wined3d_texture_destroy_object texture 0000000000EC71E0.\n0024:trace:d3d:device_resource_released Resource released.\n011c:trace:d3d:texture_resource_unload resource 0000000000EC71E0.\n0024:trace:d3d:wined3d_cs_queue_submit Queuing op WINED3D_CS_OP_CALLBACK at 0000000000EF38F8.\n0024:trace:d3d:wined3d_cs_queue_submit Queuing op WINED3D_CS_OP_CALLBACK at 0000000000EF3918.\n011c:trace:d3d:wined3d_cs_execute_next op WINED3D_CS_OP_CALLBACK at 0000000000EF38D8 executed.\n0024:trace:d3d:wined3d_texture_decref texture 0000000000EC7480, swapchain 0000000000000000.\n011c:trace:d3d:wined3d_cs_execute_next Executing op WINED3D_CS_OP_CALLBACK at 0000000000EF38F8.\n0024:trace:d3d:wined3d_texture_decref 0000000000EC7480 decreasing refcount to 0.\n011c:trace:d3d:wined3d_resource_destroy_object resource 0000000000EC71E0.\n0024:trace:d3d:adapter_gl_destroy_texture texture_gl 0000000000EC7480.\n0024:trace:d3d:wined3d_texture_sub_resources_destroyed sub-resource 0.\n011c:trace:d3d:wined3d_cs_execute_next op WINED3D_CS_OP_CALLBACK at 0000000000EF38F8 executed.\n0024:trace:d3d:wined3d_cs_queue_submit Queuing op WINED3D_CS_OP_CALLBACK at 0000000000EF3938.\n011c:trace:d3d:wined3d_cs_execute_next Executing op WINED3D_CS_OP_CALLBACK at 0000000000EF3918.\n0024:trace:d3d:resource_cleanup Cleaning up resource 0000000000EC7480.\n0024:trace:d3d:device_resource_released device 0000000000EBFB90, resource 0000000000EC7480, type WINED3D_RTYPE_TEXTURE_2D.\n011c:trace:d3d:wined3d_cs_execute_next op WINED3D_CS_OP_CALLBACK at 0000000000EF3918 executed.\n0024:trace:d3d:device_resource_remove device 0000000000EBFB90, resource 0000000000EC7480.\n0024:trace:d3d:device_resource_released Resource released.\n0024:trace:d3d:wined3d_cs_queue_submit Queuing op WINED3D_CS_OP_CALLBACK at 0000000000EF3958.\n011c:trace:d3d:wined3d_cs_execute_next Executing op WINED3D_CS_OP_CALLBACK at 0000000000EF3938.\n0024:trace:d3d:wined3d_cs_queue_submit Queuing op WINED3D_CS_OP_CALLBACK at 0000000000EF3978.\n011c:trace:d3d:wined3d_texture_destroy_object texture 0000000000EC7480.\n0024:trace:d3d:wined3d_stateblock_decref 0000000000DFFE60 decreasing refcount to 0\n011c:trace:d3d:texture_resource_unload resource 0000000000EC7480.\n0024:trace:d3d:wined3d_cs_queue_submit Queuing op WINED3D_CS_OP_CALLBACK at 0000000000EF3998.\n011c:trace:d3d:wined3d_cs_execute_next op WINED3D_CS_OP_CALLBACK at 0000000000EF3938 executed.\n0024:trace:d3d:wined3d_device_release_focus_window device 0000000000EBFB90.\n011c:trace:d3d:wined3d_cs_execute_next Executing op WINED3D_CS_OP_CALLBACK at 0000000000EF3958.\n0024:trace:d3d:wined3d_device_decref 0000000000EBFB90 decreasing refcount to 0.\n011c:trace:d3d:wined3d_resource_destroy_object resource 0000000000EC7480.\n0024:trace:d3d:wined3d_cs_queue_submit Queuing op WINED3D_CS_OP_STOP at 0000000000EF39B8.\n011c:trace:d3d:wined3d_cs_execute_next op WINED3D_CS_OP_CALLBACK at 0000000000EF3958 executed.\n011c:trace:d3d:wined3d_cs_execute_next Executing op WINED3D_CS_OP_CALLBACK at 0000000000EF3978.\n011c:trace:d3d:wined3d_cs_execute_next op WINED3D_CS_OP_CALLBACK at 0000000000EF3978 executed.\n011c:trace:d3d:wined3d_cs_execute_next Executing op WINED3D_CS_OP_CALLBACK at 0000000000EF3998.\n011c:trace:d3d:wined3d_cs_execute_next op WINED3D_CS_OP_CALLBACK at 0000000000EF3998 executed.\n011c:trace:d3d:wined3d_cs_execute_next Executing op WINED3D_CS_OP_STOP at 0000000000EF39B8.\n011c:trace:d3d:wined3d_cs_run Stopped.\n0024:trace:d3d:wined3d_state_destroy state 0000000000EC2250.\n0024:trace:d3d:wined3d_decref 00007FFFFF243550 decreasing refcount to 1.\n0024:trace:d3d:wined3d_device_decref Destroyed device 0000000000EBFB90.\n0024:trace:d3d9:d3d9_Release 0000000000DF26D0 decreasing refcount to 1.\n0024:trace:d3d9:d3d9_Release 0000000000DF26D0 decreasing refcount to 0.\n0024:trace:d3d:wined3d_decref 00007FFFFF243550 decreasing refcount to 0.\n0024:trace:d3d:wined3d_output_cleanup output 00007FFFFF242F90.\n",
+			"signal": null
+		},
+		{
+			"label": "wine d3d9-64.exe #1",
+			"command": "wine /home/user/d3d9-64.exe",
+			"env": {
+				"WINEPREFIX": "/home/user/.wine-hangover",
+				"WINEDEBUG": "-all",
+				"WINEDLLOVERRIDES": "mscoree,mshtml=",
+				"XDG_RUNTIME_DIR": "/tmp",
+				"DISPLAY": ":99"
+			},
+			"ms": 5198,
+			"exitCode": 0,
+			"stdout": "device=HAL swvp window=hidden\nadapter=NVIDIA GeForce GTX 470\nvendor=0x10de device=0x06cd driver=9.21.13.9135\npresent hr=0x00000000\ninside=191,32,32 outside=0,0,64\nnonzero=4096/4096 pitch=256 fnv1a32=7a1f26c5\nD3D9-OK\n",
+			"stderr": "starting FEX (Hangover 11.16) based libarm64ecfex.dll\n",
+			"signal": null
+		},
+		{
+			"label": "wine d3d9-64.exe #2",
+			"command": "wine /home/user/d3d9-64.exe",
+			"env": {
+				"WINEPREFIX": "/home/user/.wine-hangover",
+				"WINEDEBUG": "-all",
+				"WINEDLLOVERRIDES": "mscoree,mshtml=",
+				"XDG_RUNTIME_DIR": "/tmp",
+				"DISPLAY": ":99"
+			},
+			"ms": 5342,
+			"exitCode": 0,
+			"stdout": "device=HAL swvp window=hidden\nadapter=NVIDIA GeForce GTX 470\nvendor=0x10de device=0x06cd driver=9.21.13.9135\npresent hr=0x00000000\ninside=191,32,32 outside=0,0,64\nnonzero=4096/4096 pitch=256 fnv1a32=7a1f26c5\nD3D9-OK\n",
+			"stderr": "starting FEX (Hangover 11.16) based libarm64ecfex.dll\n",
+			"signal": null
+		},
+		{
+			"label": "wine d3d9-64.exe #3",
+			"command": "wine /home/user/d3d9-64.exe",
+			"env": {
+				"WINEPREFIX": "/home/user/.wine-hangover",
+				"WINEDEBUG": "-all",
+				"WINEDLLOVERRIDES": "mscoree,mshtml=",
+				"XDG_RUNTIME_DIR": "/tmp",
+				"DISPLAY": ":99"
+			},
+			"ms": 5435,
+			"exitCode": 0,
+			"stdout": "device=HAL swvp window=hidden\nadapter=NVIDIA GeForce GTX 470\nvendor=0x10de device=0x06cd driver=9.21.13.9135\npresent hr=0x00000000\ninside=191,32,32 outside=0,0,64\nnonzero=4096/4096 pitch=256 fnv1a32=7a1f26c5\nD3D9-OK\n",
+			"stderr": "starting FEX (Hangover 11.16) based libarm64ecfex.dll\n",
+			"signal": null
+		}
+	],
+	"git": {
+		"commit": "5bc42f71a04742269fb1a01d907772b83aad6042",
+		"branch": "feat/d3d9"
+	},
+	"reuse": {
+		"requested": true,
+		"packages": "hangover-libarm64ecfex\t11.16\nhangover-libwow64fex\t11.16\nhangover-wine\t11.16~trixie\nhangover-wowbox64\t11.16",
+		"allPresent": true
+	}
+}
