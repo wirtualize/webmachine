@@ -288,9 +288,12 @@ async function start(): Promise<void> {
 		sourceEl.textContent = distroUrl ? distroUrl.split("/").pop() ?? "distro" : "base shell (busybox)";
 
 		const memoryMiB = Number(params.get("mem") ?? 256);
+		const wispUrl = params.get("wisp") ?? undefined;
 		const created = await bootMachine(
 			{
 				memoryMiB: Number.isFinite(memoryMiB) ? memoryMiB : 256,
+				network: wispUrl ? "wisp" : "none",
+				...(wispUrl ? { wispUrl } : {}),
 				jit: params.get("jit") !== "0",
 				worker: params.get("worker") === "1",
 				distroUrl,

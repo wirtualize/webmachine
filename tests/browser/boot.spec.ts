@@ -15,6 +15,7 @@ declare global {
 				input?: { keyboardOpen: boolean; mouseOpen: boolean; key(code: number, down: boolean): boolean };
 				displayMode?: { width: number; height: number } | null;
 				sound?: { state: { open: boolean; playing: boolean; format: { rate: number; channels: number } }; playing: boolean } | null;
+				persistence: { enabled: boolean; notice?: string };
 			};
 		};
 	}
@@ -85,6 +86,45 @@ test("boots a distribution and runs its userspace", async ({ page }) => {
 	await expect
 		.poll(() => page.evaluate(() => window.__webmachine!.machine.consoleText()), { timeout: 20_000 })
 		.toMatch(/alpine|localhost/i);
+});
+
+test("reaches the network through an opt-in Wisp proxy", async ({ page }) => {
+	test.skip(!existsSync(alpineImage), "Alpine image absent; run `pnpm setup`");
+
+	// Without a network option the guest must have no eth0.
+	await page.goto("/?persist=0");
+	await waitForRunning(page);
+	const offline = await page.evaluate(() => window.__webmachine!.machine.exec("sh", ["-c", "ip link show eth0"]));
+	expect(offline.exitCode).not.toBe(0);
+
+	await page.goto("/?persist=0&wisp=ws://127.0.0.1:6001");
+	await waitForRunning(page);
+	const online = await page.evaluate(() =>
+		window.__webmachine!.machine.exec("sh", [
+			"-c",
+			"ip -4 addr show eth0 | grep inet; wget -qO- -T 20 http://example.com | head -3",
+		]),
+	);
+	expect(online.exitCode).toBe(0);
+	expect(online.stdout).toContain("10.0.2.15");
+	expect(online.stdout).toContain("Example Domain");
+});
+
+test("keeps the persistent disk to one tab", async ({ page }) => {
+	await page.goto("/?distro=none&persist=1");
+	await waitForRunning(page);
+	expect(await page.evaluate(() => window.__webmachine!.machine.persistence.enabled)).toBe(true);
+
+	const second = await page.context().newPage();
+	try {
+		await second.goto("/?distro=none&persist=1");
+		await second.waitForFunction(() => window.__webmachine?.machine?.state === "running", undefined, { timeout: 90_000 });
+		const persistence = await second.evaluate(() => window.__webmachine!.machine.persistence);
+		expect(persistence.enabled).toBe(false);
+		expect(persistence.notice).toMatch(/another tab/i);
+	} finally {
+		await second.close();
+	}
 });
 
 test("runs the kernel in a worker on a cross-origin isolated page", async ({ page }) => {

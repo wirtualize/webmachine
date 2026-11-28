@@ -21,6 +21,8 @@ the tests cover.
 | Framebuffer + evdev input, real 60 fps guest game | Playwright “runs a graphical guest program on the framebuffer” |
 | Kernel in a Web Worker on a cross-origin isolated page | Playwright “runs the kernel in a worker…” |
 | Guest audio through Web Audio | Playwright checks `glimmer` opened the PCM (22 050 Hz, stereo) and played |
+| Real HTTP from the guest through a Wisp relay | Playwright “reaches the network through an opt-in Wisp proxy” (`example.com`, DHCP `10.0.2.15`) |
+| Network is off unless requested | same test asserts no `eth0` without the option |
 | Snapshot and restore (same session, no persistent disk) | Node test “snapshots and restores a machine” (134 MB in 13 ms; restore 52 ms) |
 | JIT vs interpreter | `bench/results/*.json` |
 | Support detection and clear boot failure | `checkSupport()` gate in `WebMachine.start()` |
@@ -54,16 +56,23 @@ host-specific; the harness checks the computed result and fails otherwise.
   keyboard/mouse/wheel forwarding, and a one-click `glimmer` demo.
 - Web Audio sink (`createAudioOut`), autoplay gesture handling, live audio
   state in the status bar; `glimmer` plays through it.
+- Opt-in guest networking through a Wisp WebSocket relay, with Linux DHCP and
+  DNS; a local test relay runs under Playwright.
+- One-tab IndexedDB lock (Web Locks, BroadcastChannel fallback) held for the
+  machine's lifetime; the second tab boots with an in-memory disk and an
+  explicit notice. Persistence status is verified against the actual store.
 - Playwright browser tests, Node integration tests, benchmark harness.
 - Governance docs and ADR-0001.
 
 ## Known limitations
 
 - Only the aarch64 Unkernel backend. No x86, Windows, GPU or games yet.
-- No networking in the demo UI (SDK has a Wisp hook). Audio playback is
-  implemented but only verified for one guest program; capture/microphone and
-  multi-stream mixing are not supported. The display path is a 2D framebuffer,
-  not WebGPU or virgl yet.
+- Networking requires an external Wisp relay and has Wisp's limits: no
+  half-close, placeholder DNS addresses, no IPv6/UDP/inbound connections. The
+  bundled test relay is development-only and must not be exposed publicly.
+- Audio playback is implemented but only verified for one guest program;
+  capture/microphone and multi-stream mixing are not supported. The display
+  path is a 2D framebuffer, not WebGPU or virgl yet.
 - Worker mode is verified for a single CPU; SMP (`cpus > 1`) and the SMP
   kernel bundle are not integrated or tested.
 - Snapshots are same-session only, are not surfaced in the UI, and cannot be

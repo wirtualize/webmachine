@@ -24,7 +24,15 @@ pnpm dev            # http://localhost:5173
 Without the Alpine image the machine boots Unkernel's base shell (busybox and
 the `kw` tools). With it, you get Alpine, `apk`, and a persistent root overlay.
 URL parameters: `?mem=512`, `?jit=0`, `?worker=1`, `?persist=0`,
-`?distro=none`.
+`?distro=none`, `?display=0`, `?sound=0`.
+
+Networking is opt-in and needs a Wisp relay (the browser cannot open raw
+sockets):
+
+```bash
+pnpm wisp                  # local relay on ws://127.0.0.1:6001
+# then open http://localhost:5173/?wisp=ws://127.0.0.1:6001
+```
 
 ## Programmatic use
 

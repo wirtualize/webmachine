@@ -17,10 +17,12 @@
     "test:browser": "playwright test",
     "test:all": "pnpm typecheck && pnpm test && pnpm test:browser",
     "bench": "node tests/bench/boot.mjs",
+    "wisp": "wisp-js-server -P 6001 -L NONE",
     "setup": "node scripts/fetch-distro.mjs",
     "clean": "rm -rf packages/*/dist apps/*/dist"
   },
   "devDependencies": {
+    "@mercuryworkshop/wisp-js": "^0.5.3",
     "@playwright/test": "1.65.1",
     "@types/node": "^24.10.1",
     "typescript": "^5.9.3"

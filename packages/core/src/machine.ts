@@ -47,6 +47,57 @@ export const VERSION = "0.1.0";
 export const SPEC_VERSION = "0.1";
 
 const CONSOLE_HISTORY_CHARS = 256 * 1024;
+const PERSISTENCE_LOCK = "kwdisk:kwdata";
+
+interface HeldLock {
+	release(): void;
+	how: string;
+}
+
+/**
+ * Hold the data disk for this page's lifetime, if no other tab does. Web
+ * Locks in secure contexts; a BroadcastChannel probe otherwise. The caller
+ * must release it when the machine exits.
+ */
+async function acquirePersistenceLock(): Promise<HeldLock | null> {
+	const locks = typeof navigator !== "undefined" ? navigator.locks : undefined;
+	if (locks?.request) {
+		return new Promise<HeldLock | null>((resolve) => {
+			let release: (() => void) | undefined;
+			locks
+				.request(PERSISTENCE_LOCK, { ifAvailable: true }, async (lock) => {
+					if (!lock) {
+						resolve(null);
+						return;
+					}
+					const held = new Promise<void>((done) => {
+						release = done;
+					});
+					resolve({ how: "Web Locks", release: () => release?.() });
+					await held;
+				})
+				.catch(() => resolve(null));
+		});
+	}
+	if (typeof BroadcastChannel !== "function") return { how: "none", release: () => undefined };
+
+	const channel = new BroadcastChannel(PERSISTENCE_LOCK);
+	let others = false;
+	channel.onmessage = (event: MessageEvent) => {
+		if (event.data?.type === "held") others = true;
+		else if (event.data?.type === "probe") channel.postMessage({ type: "held" });
+	};
+	channel.postMessage({ type: "probe" });
+	await new Promise((resolve) => setTimeout(resolve, 300));
+	if (others) {
+		channel.close();
+		return null;
+	}
+	return {
+		how: "BroadcastChannel",
+		release: () => channel.close(),
+	};
+}
 
 export interface MachineEventMap {
 	state: (state: MachineState) => void;
@@ -164,6 +215,7 @@ export class WebMachine {
 	private readonly decoder = new TextDecoder();
 	private outputReader: ReadableStreamDefaultReader<Uint8Array> | undefined;
 	private restoreSnapshot: KernelSnapshot | undefined;
+	private persistenceLock: HeldLock | undefined;
 
 	private constructor(spec: MachineSpec) {
 		this.spec = {
@@ -329,6 +381,7 @@ export class WebMachine {
 			this.handle = handle;
 			this.inputHandle = handle.evdev ? makeInput(handle.evdev) : undefined;
 			if (handle.display?.mode) this.displayModeValue = toDisplayMode(handle.display.mode);
+			if (this.persistenceStatus.enabled) await this.verifyPersistence();
 			// `output` replays everything since boot (last 1 MiB) and then goes
 			// live, so attaching after createKernel resolves loses nothing.
 			this.outputReader = handle.output.getReader();
@@ -337,6 +390,7 @@ export class WebMachine {
 			void handle.exited.then((exit) => {
 				this.exitResult = toExit(exit);
 				this.handle = undefined;
+				this.releasePersistenceLock();
 				this.inputHandle = undefined;
 				this.outputReader = undefined;
 				this.displayModeValue = null;
@@ -350,6 +404,7 @@ export class WebMachine {
 			this.setState("running");
 		} catch (error) {
 			this.handle = undefined;
+			this.releasePersistenceLock();
 			this.setState("failed");
 			throw error;
 		}
@@ -381,6 +436,7 @@ export class WebMachine {
 		this.setState("stopping");
 		const exit = await handle.stop({ code: 0, reason: "requested" });
 		this.exitResult = toExit(exit);
+		this.releasePersistenceLock();
 		this.setState("stopped");
 		this.resolveExit(this.exitResult);
 		return this.exitResult;
@@ -511,11 +567,58 @@ export class WebMachine {
 			this.persistenceStatus = { enabled: false, notice: "browser persistence requires a browser" };
 			return [];
 		}
+		const lock = await acquirePersistenceLock();
+		if (!lock) {
+			this.persistenceStatus = {
+				enabled: false,
+				kind: "indexeddb",
+				notice: "another tab holds the persistent disk; this machine uses an in-memory disk",
+			};
+			options.onProgress?.({ stage: "persistence-unavailable" });
+			return [];
+		}
+		this.persistenceLock = lock;
+		if (typeof indexedDB === "undefined") {
+			this.releasePersistenceLock();
+			this.persistenceStatus = { enabled: false, notice: "IndexedDB is unavailable; the disk is in-memory only" };
+			options.onProgress?.({ stage: "persistence-unavailable" });
+			return [];
+		}
+		// Best effort: reduce the chance of eviction. Never required for correctness.
+		void navigator.storage?.persist?.().catch(() => undefined);
 		// The instance builds the IndexedDB-backed CowDisk from this spec,
 		// seeding it from the kernel's bundled template. Works in worker mode
 		// too, where an inline disk object cannot cross the thread boundary.
 		this.persistenceStatus = { enabled: true, kind: "indexeddb" };
 		return [{ kind: "data", template: "bundled" } satisfies DiskSpec];
+	}
+
+	/**
+	 * The instance built the disk from a spec, so its CowDisk.notice is not
+	 * exposed here. Check that the IndexedDB database actually appeared; if
+	 * it did not, do not claim durable storage.
+	 */
+	private async verifyPersistence(): Promise<void> {
+		const databases = indexedDB.databases?.bind(indexedDB);
+		if (!databases) return;
+		try {
+			const list = await databases();
+			const present = list.some((database) => database.name?.startsWith("kwdisk:"));
+			if (!present) {
+				this.persistenceStatus = {
+					enabled: false,
+					kind: "indexeddb",
+					notice: "the IndexedDB store was not created; guest changes are in-memory",
+				};
+			}
+		} catch {
+			// Cannot verify; keep the optimistic status but do not fail boot.
+		}
+	}
+
+	private releasePersistenceLock(): void {
+		this.persistenceLock?.release();
+		this.persistenceLock = undefined;
 	}
 
 	async [Symbol.asyncDispose](): Promise<void> {

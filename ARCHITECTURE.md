@@ -82,7 +82,7 @@ Measured on the development host (Chromium 159, 256 MiB): SDK boot
 | Terminal sessions | vsock + `kwtty`, pty or pipes | implemented |
 | Disk | `kwblk` virtio-like block device; IndexedDB overlay | implemented |
 | Filesystem sharing | 9p over vsock (`mounts`) | available in SDK, not surfaced in UI |
-| Network | `kwnet` via direct host sockets (Node) or Wisp proxy | available in SDK; UI **planned** |
+| Network | `kwnet` via direct host sockets (Node) or Wisp proxy; DHCP/DNS in the guest | implemented, opt-in |
 | Framebuffer | `/dev/fb0` (`kwfb`), RGBA frames, canvas at 60 fps | implemented |
 | Input | evdev keyboard/mouse/tablet, forwarded from the canvas | implemented |
 | Audio | ALSA + `/dev/dsp`, Web Audio sink, AudioWorklet | implemented |
@@ -96,8 +96,11 @@ when a second backend or a Rust/WASM device implementation requires it.
 
 - Root filesystem: read-only distro image + overlay. With a data disk, each
   distro's changes live under `/data/distros/<name>/`.
-- Data disk: copy-on-write blocks, IndexedDB store, one-tab lock, generation
-  counters, flush/sync semantics. `sync()` waits for disk flushes.
+- Data disk: copy-on-write blocks, IndexedDB store, generation counters,
+  flush/sync semantics. `sync()` waits for disk flushes. The SDK holds the
+  one-tab lock (`navigator.locks`, BroadcastChannel fallback) for the
+  machine's lifetime; a second tab boots with an in-memory disk and an
+  explicit `persistence.notice`, never a silent second writer.
 - Verified: a file written in Alpine survives a full page reload (Playwright
   test `persists guest files across a page reload`).
 - Snapshot/restore: `snapshot({ stop: true })` copies guest memory and device
@@ -127,7 +130,10 @@ when a second backend or a Rust/WASM device implementation requires it.
 - The wasm sandbox plus browser origin isolation is the primary boundary.
 - The SDK does not `eval` guest data or inject it into the DOM; terminal
   output goes through xterm's parser.
-- No network device is attached unless requested.
+- No network device is attached unless requested. The demo enables it only
+  with an explicit `?wisp=ws://…` URL; the relay is a separate trust boundary
+  that sees destination host names and plain HTTP, while guest TLS stays
+  end-to-end.
 - COOP/COEP increases isolation but can break embeds; it is a deployment
   requirement, not a security guarantee by itself.
 - **Planned**: image signature/checksum policy, explicit capability grants,

@@ -27,7 +27,7 @@ interactive, persistent and programmable.
 - [x] Framebuffer demo (`/dev/fb0`), keyboard/mouse forwarding, and a real
   graphical guest program (`glimmer`, 60 fps).
 - [x] Web Audio output for guest ALSA/PCM streams.
-- [ ] Networking in the demo (Wisp), with an explicit opt-in.
+- [x] Networking in the demo (Wisp), explicit opt-in, verified end-to-end.
 - [x] Snapshot/restore API with measured sizes/times (same session).
 - [ ] Snapshot/restore in the UI, including persistent-disk identity.
 - [ ] Package the SDK and CLI; document embedding and hosting headers.

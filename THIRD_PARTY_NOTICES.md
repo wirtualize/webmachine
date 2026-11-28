@@ -47,6 +47,7 @@ fetched, carry Debian's respective licenses.
 | Vite | 7.x | MIT | dev server and bundler |
 | TypeScript | 5.9.x | Apache-2.0 | compiler |
 | Playwright | 1.65.1 | Apache-2.0 | browser tests |
+| @mercuryworkshop/wisp-js | 0.5.3 | LGPL-3.0-or-later | development/test Wisp relay only; not bundled |
 | pnpm | 12.x | MIT | package manager |
 
 ## Research references (no code incorporated yet)
