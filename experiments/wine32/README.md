@@ -61,6 +61,15 @@ of this Hangover build, not a loader that ignores the selection. The optional
 `wowbox64.dll` and restores it, SHA-256 verified) reproduces the same crash and
 remains as a diagnostic.
 
+A newer FEX does not fix it on its own: the CI `wine_dll_artifacts` build from
+FEX commit `d663eb8` (2026-11-27; `libwow64fex.dll` SHA-256 `a6776979…fe2f7`,
+Unix helper `6ac84387…e06e9`) was copied over the Hangover 11.16 pair and
+selected with `HODLL=libwow64fex.dll`. It crashes at the same address
+(`c0000005`, `0x7bdee673`), while the same build's `libarm64ecfex` still runs
+`X64-42`. The originals were restored and hash-verified. So the 32-bit failure
+is not merely a stale FEX DLL; it needs matched Wine/WoW64 integration (as the
+Steam Frame research recommends), not a swap.
+
 Evidence: `results/2026-11-28T18-28-03Z-wine32.json` (HODLL gate, latest) and
 `results/2026-11-28T15-23-43Z-wine32.json` (earlier 634 ms run), plus
 `results/2026-11-28T15-25-33Z-fex-swap.json` (forced-swap crash + restore).

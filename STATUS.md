@@ -503,8 +503,10 @@ guest kernel, not VGA text readback without OCR.
 - **Firefox**: 159 boots the guest, passes terminal input, snapshots and
   IndexedDB persistence (`pnpm test:firefox`, 3/3). No page errors.
 - **32-bit FEX**: `HODLL=libwow64fex.dll` selects FEX in Hangover 11.16, but
-  the 32-bit FEX runtime crashes `c0000005` before the fixture runs. 32-bit
-  works via `wowbox64.dll` (Box64). A newer Hangover/FEX build is needed.
+  the 32-bit FEX runtime crashes `c0000005` before the fixture runs. A newer
+  FEX CI build (2611, 2026-11-27) also crashes at the same address while its
+  x86-64 DLL still works, so a DLL swap is not enough; matched Wine/WoW64
+  integration is needed. 32-bit works via `wowbox64.dll` (Box64).
 - Architectural constraints remain: no native virtualization extensions, no
   unrestricted TCP, no arbitrary host code generation.
 
