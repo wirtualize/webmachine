@@ -1,15 +1,25 @@
 # `.wmi` machine definitions (format `wmi/1`)
 
-A `.wmi` file is a portable, reviewable JSON machine definition for
-WebMachine. It records the backend, guest architecture, memory, CPU and device
-configuration, the kernel build, and content-addressed references to disk
-layers.
+A `.wmi` file is a portable machine definition for WebMachine. It records the
+backend, guest architecture, memory, CPU and device configuration, the kernel
+build, and content-addressed references to disk layers.
 
-**It is not a self-contained container yet.** In v1, layers live beside the
-manifest (or at an HTTPS URL). A later format can package the same fields into
-one archive without changing the meaning of the manifest.
+There are two on-disk forms with the same `wmi/1` manifest:
 
-## Example
+- **Sidecar** — a JSON manifest plus layer files beside it (or HTTPS URLs).
+  Human-reviewable and layer-reusable.
+- **Container** — one gzip-compressed ustar archive containing `manifest.json`
+  and every local layer. Self-contained and portable as a single file.
+
+`wm image inspect` and `wm boot --image` detect the form by the gzip magic
+(`1f 8b`). A plain JSON file keeps working exactly as before.
+
+**Containers are unsigned.** SHA-256 verification detects corruption and
+tampering relative to the manifest, but it does not prove who created the
+image. A manifest and its hashes can be replaced together. Signatures are not
+implemented.
+
+## Manifest example
 
 ```json
 {
@@ -42,35 +52,110 @@ one archive without changing the meaning of the manifest.
 }
 ```
 
-## Create, inspect, boot
+## Commands
 
 ```bash
 pnpm build
+
+# Sidecar manifest (copies the distro beside the manifest if needed).
 pnpm exec wm image create --name alpine-dev \
   --distro ./apps/web/public/distros/alpine.erofs \
   --out ./alpine-dev.wmi --mem 512
-pnpm exec wm image inspect ./alpine-dev.wmi
-pnpm exec wm boot --image ./alpine-dev.wmi -- uname -m
+
+# Single-file container: manifest + all local layers, verified before packing.
+pnpm exec wm image pack ./alpine-dev.wmi --out ./alpine-dev.wmi.gz
+
+# Validate structure, manifest and layer hashes without writing anything.
+pnpm exec wm image inspect ./alpine-dev.wmi.gz
+
+# Safe extraction; refuses existing files unless --force.
+pnpm exec wm image unpack ./alpine-dev.wmi.gz --out ./alpine-dev --force
+
+# Boot directly from a container (unpacked to a private temp dir, then removed).
+pnpm exec wm boot --image ./alpine-dev.wmi.gz -- uname -m
 ```
 
-`wm image create` copies a distro layer into the manifest's directory when it
-is not already there, computes its size and SHA-256, and writes relative layer
-paths so the directory can be moved. `wm image inspect` validates the schema,
-relative paths (no `..`, no absolute paths), layer sizes and checksums; it
-exits non-zero on a mismatch. `wm boot --image` verifies the same before
-booting.
+`wm image create` computes each local layer's size and SHA-256 and writes
+relative layer paths so the manifest directory can be moved. `wm image inspect`
+validates the schema; for sidecars it checks paths, sizes and checksums relative
+to the manifest, and for containers it also validates the archive.
 
-An image with no layers boots the bundled base shell. A `kernel` layer may
-reference the SMP bundle, and `cpus > 1` enables it in `wm boot`.
+`wm image pack` requires `size` and `sha256` for every layer, rejects remote
+(`http`/`https`) layers, and refuses missing, non-regular, resized or
+tampered files. It stores the manifest bytes unchanged.
+
+`wm image unpack` verifies the whole archive and every layer before writing.
+It writes `manifest.json` and `layers/<layer.path>` beneath `--out`, matching
+the container layout. The extracted manifest is unchanged, so its layer paths
+are still relative to the original sidecar location; use the container with
+`wm boot --image` or move the extracted layers to reconstruct a sidecar tree.
+
+`wm boot --image` verifies a container, unpacks it to a private
+`wm-wmi-*` directory under the OS temp dir, boots, and removes the directory on
+success, failure and normal signal-driven shutdown. An image with no layers
+boots the bundled base shell. A `kernel` layer may reference the SMP bundle,
+and `cpus > 1` enables it.
+
+## Container layout
+
+A container is `gzip(ustar)`:
+
+```
+manifest.json              exact bytes of the `wmi/1` manifest
+layers/<layer.path>        one regular file per local manifest layer
+```
+
+`<layer.path>` is the manifest's relative layer path, so `layers/alpine.erofs`
+corresponds to `"path": "alpine.erofs"`. No other top-level entries are
+allowed, and every archive layer must be referenced by the manifest. Layers
+are stored uncompressed inside the tar; gzip compresses the whole archive.
+
+Container metadata is deterministic: regular files only, mode `0644`,
+uid/gid `0`, empty uname/gname, mtime `0`, no link targets. `pack` writes the
+manifest first and layers sorted by archive path, then gzip level 9. Identical
+input produces identical bytes on the same Node/zlib build and platform; the
+gzip OS byte and deflate output are not promised across zlib versions.
+
+## Validation and limits
+
+Reading is strict and rejects the following with a non-zero exit and a clear
+error:
+
+- absolute paths, `..`, empty path segments, backslashes and control characters
+- symlinks, hardlinks, directories and device entries (only regular files)
+- duplicate entry names, duplicate/unreferenced layers and unknown entries
+- truncated headers/data/end markers, bad tar checksums and non-ustar headers
+- non-deterministic metadata, non-octal size fields and out-of-bounds sizes
+- missing `size`/`sha256`, size mismatches and SHA-256 mismatches
+- malformed manifests (the existing schema and relative-path validation)
+
+Hard caps:
+
+| Limit | Value |
+| --- | --- |
+| archive entries (including `manifest.json`) | 512 |
+| archive path length | 255 UTF-8 bytes |
+| embedded manifest | 1 MiB |
+| one layer, declared or actual | 1 GiB |
+| total uncompressed archive | 2 GiB (also the gunzip output cap) |
+
+Inspect, unpack and boot decompress the archive into memory and verify hashes
+there, so practical image size is bounded by available RAM as well as the
+table above. There is no streaming extraction yet. Images that fit the limits
+but exceed free memory fail rather than being partially extracted.
 
 ## Guarantees and limits
 
 - Schema and path validation reject malformed manifests and path traversal.
-- Layer integrity is checked against declared size/SHA-256.
-- Remote HTTPS layers are accepted by the schema; `inspect` does not fetch
-  them, and `wm boot --image` passes a remote distro/kernel URL through.
+- Layer integrity is checked against declared size/SHA-256 in both sidecars and
+  containers; container inspection never trusts tar boundaries.
+- Extraction refuses to follow symlinked parents or write outside `--out`;
+  existing files require `--force`.
+- Remote HTTPS layers are accepted by the sidecar schema; `inspect` does not
+  fetch them, and `wm boot --image` passes a remote distro/kernel URL through.
+  `wm image pack` refuses them because a container must embed its layers.
 - The manifest does not embed credentials, game images or copyrighted OS
   images; layer provenance and distribution are the caller's responsibility.
-- Not yet implemented: single-file packaging, signatures, compression,
-  multi-layer disambiguation, migration/reboot policy, and browser-side image
-  loading. Those are tracked in `ROADMAP.md`.
+- Not yet implemented: signatures/authentication, streaming or random-access
+  container reads, multi-layer disambiguation, migration/reboot policy, and
+  browser-side image loading. Those are tracked in `ROADMAP.md`.

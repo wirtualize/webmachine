@@ -30,6 +30,8 @@ interactive, persistent and programmable.
 - [x] Networking in the demo (Wisp), explicit opt-in, verified end-to-end.
 - [x] Snapshot/restore API with measured sizes/times (same session).
 - [x] UI suspend/resume for in-memory machines, verified with a guest file.
+- [x] Host↔guest shared folder over 9p (upload/list/download, both directions).
+- [ ] Persist shared-folder contents (IndexedDB/OPFS); mounts in worker mode.
 - [ ] Snapshot with persistent-disk identity; streaming/compressed snapshots.
 - [ ] Package the SDK and CLI; document embedding and hosting headers.
 - [x] SMP machine with 2 CPUs (SMP kernel bundle + workers); measured
@@ -37,7 +39,8 @@ interactive, persistent and programmable.
 - [ ] Test on Firefox and Safari (JSPI availability varies).
 - [ ] Publish an architecture diagram and a 2-minute demo recording.
 
-Next immediate work: network opt-in, framebuffer panel, snapshots, Firefox.
+Next immediate work: v64 SDK backend, WebGPU presentation, persistent/compressed
+snapshots, browser-side image loading, Firefox/Safari validation.
 
 ## Phase 2 — Runtime infrastructure
 
@@ -45,8 +48,11 @@ Next immediate work: network opt-in, framebuffer panel, snapshots, Firefox.
 - Multiple concurrent machines, resource limits and isolation; SMP backend.
 - [x] `.wmi/1` machine definitions: schema, path validation, layer sizes and
   checksums, `wm image create|inspect`, `wm boot --image` (manifest + sidecar
-  layers; single-file packaging still pending).
-- [ ] Single-file `.wmi` container, signatures and browser-side loading.
+  layers).
+- [x] Single-file `.wmi` container: deterministic gzip+ustar, `wm image
+  pack|inspect|unpack`, verified layer hashes, and boot from a container with
+  temporary extraction (unsigned).
+- [ ] Signatures and browser-side image loading.
 - Snapshots, restore and migration between tabs/devices.
 - Observability: structured logs, counters, profile export, error taxonomy.
 - SDK stability: semver, API docs, typed events, cancellation everywhere.
