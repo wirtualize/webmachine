@@ -1,0 +1,645 @@
+{
+	"schema": 1,
+	"timestamp": "2026-11-28T14:09:17.321Z",
+	"gate": "passed",
+	"config": {
+		"phase": "both",
+		"memoryMiB": 4096,
+		"runs": 5,
+		"nativePrefix": "/home/user/.wine-arm64",
+		"x64Prefix": "/home/user/.wine-x64",
+		"x64LimitMs": 120000
+	},
+	"host": {
+		"node": "v24.22.2",
+		"platform": "linux",
+		"release": "7.0.0-44-generic",
+		"arch": "x64",
+		"cpu": "11th Gen Intel(R) Core(TM) i5-11400F @ 2.60GHz",
+		"unkernel": "0.2.0-261127-3b71fa5",
+		"support": {
+			"ok": true,
+			"wasm": true,
+			"bigint": true,
+			"jspi": true,
+			"memory64": true,
+			"problems": []
+		}
+	},
+	"guest": {
+		"distro": {
+			"path": "apps/web/public/distros/debian.erofs",
+			"bytes": 77819904,
+			"sha256": "18e863fd85a63b26f1b017ad76f560f169e8dde74619f0378f72bfaae22db30d"
+		},
+		"dataDisk": {
+			"path": "experiments/wine/.cache/data.img",
+			"size": 4294967296,
+			"blocks": 547,
+			"created": true,
+			"allocatedBytes": 2244608
+		},
+		"identity": "aarch64\nPRETTY_NAME=\"Debian GNU/Linux 13 (trixie)\"\nNAME=\"Debian GNU/Linux\"\nVERSION_ID=\"13\"\nuid=1000(user) gid=1000(user) groups=1000(user),27(sudo),29(audio),44(video),100(users),101(input)\n1\n               total        used        free      shared  buff/cache   available\nMem:            4023          35        3995           1          17        3987",
+		"bootMs": 466
+	},
+	"native": {
+		"ok": true,
+		"aptUpdateMs": 19017,
+		"aptUpdateExit": 0,
+		"install": {
+			"ms": 127864,
+			"versions": [
+				{
+					"name": "libwine",
+					"version": "10.0~repack-6",
+					"arch": "arm64",
+					"installedMiB": 515.4
+				},
+				{
+					"name": "wine",
+					"version": "10.0~repack-6",
+					"arch": "all",
+					"installedMiB": 0.1
+				},
+				{
+					"name": "wine64",
+					"version": "10.0~repack-6",
+					"arch": "arm64",
+					"installedMiB": 0.8
+				}
+			]
+		},
+		"loader": {
+			"path": "/usr/lib/wine/wine64",
+			"packageArch": "arm64",
+			"header": "7f 45 4c 46 02 01 01 00 00 00 00 00 00 00 00 00\n 03 00 b7 00"
+		},
+		"version": {
+			"exitCode": 0,
+			"output": "wine-10.0 (Debian 10.0~repack-6)",
+			"ms": 8
+		},
+		"prefix": {
+			"ms": 27166,
+			"exitCode": 0,
+			"stderr": "wine: created the configuration directory '/home/user/.wine-arm64'\nwine: failed to open L\"C:\\\\windows\\\\syswow64\\\\rundll32.exe\": c0000135\n"
+		},
+		"prefixSize": "543M\t/home/user/.wine-arm64",
+		"disk": "Filesystem      Size  Used Avail Use% Mounted on\noverlay         4.0G  1.3G  2.7G  32% /\n/dev/wdb        4.0G  1.3G  2.7G  32% /data",
+		"startupMs": [
+			506,
+			515,
+			499,
+			496,
+			525
+		],
+		"startupStats": {
+			"min": 496,
+			"median": 506,
+			"p95": 525,
+			"max": 525
+		},
+		"output": "ARM-42"
+	},
+	"x64": {
+		"ok": true,
+		"aptUpdateMs": 28378,
+		"aptUpdateExit": 0,
+		"install": {
+			"ms": 223744,
+			"versions": [
+				{
+					"name": "box64",
+					"version": "0.3.4+dfsg-1",
+					"arch": "arm64",
+					"installedMiB": 22.9
+				},
+				{
+					"name": "libwine",
+					"version": "10.0~repack-6",
+					"arch": "amd64",
+					"installedMiB": 725.4
+				},
+				{
+					"name": "libwine",
+					"version": "10.0~repack-6",
+					"arch": "arm64",
+					"installedMiB": 515.4
+				},
+				{
+					"name": "wine",
+					"version": "10.0~repack-6",
+					"arch": "all",
+					"installedMiB": 0.1
+				},
+				{
+					"name": "wine64",
+					"version": "10.0~repack-6",
+					"arch": "amd64",
+					"installedMiB": 0.7
+				}
+			]
+		},
+		"box64Version": "[BOX64] Box64 with Dynarec v0.3.4 nogit built on Apr 24 2025 09:54:47",
+		"loader": {
+			"packageArch": "amd64",
+			"detail": "-rwxr-xr-x 1 root root  14792 Jun 26  2025 /usr/lib/wine/wine64\n-rwxr-xr-x 1 root root 697640 Jun 26  2025 /usr/lib/wine/wineserver64\n 7f 45 4c 46 02 01 01 00 00 00 00 00 00 00 00 00\n 03 00 3e 00"
+		},
+		"version": {
+			"exitCode": 0,
+			"output": "wine-10.0 (Debian 10.0~repack-6)",
+			"ms": 148
+		},
+		"prefix": {
+			"ms": 154470,
+			"exitCode": 0,
+			"stderr": "wine: created the configuration directory '/home/user/.wine-x64'\nwine: failed to open L\"C:\\\\windows\\\\syswow64\\\\rundll32.exe\": c0000135\n"
+		},
+		"prefixSize": "772M\t/home/user/.wine-x64",
+		"startupMs": [
+			6655,
+			44689,
+			42333,
+			42555,
+			41694
+		],
+		"startupStats": {
+			"min": 6655,
+			"median": 42333,
+			"p95": 44689,
+			"max": 44689
+		},
+		"output": "X64-42",
+		"ratio": 83.7,
+		"exceededLimit": false
+	},
+	"persistence": {
+		"ok": true,
+		"exit": {
+			"code": 0,
+			"reason": "halt",
+			"kind": "halt"
+		},
+		"rebootBootMs": 413,
+		"rebootWallMs": 414,
+		"distroOverlay": "overlay on / type overlay (rw,relatime,lowerdir=/kw/layer:/kw/distro,upperdir=/data/distros/debian/upper,workdir=/data/distros/debian/work)\n/data/distros/debian\n3.0G\t/data/distros/debian",
+		"dataTree": "Filesystem      Size  Used Avail Use% Mounted on\n/dev/wdb        4.0G  3.0G  925M  77% /data\ntotal 28\ndrwxr-xr-x 4 root root  4096 Nov 28 14:09 .\ndrwxr-xr-x 1 root root  4096 Nov 28 14:13 ..\ndrwxr-xr-x 3 root root  4096 Nov 28 14:09 distros\ndrwx------ 2 root root 16384 Jan  1  2026 lost+found\ntotal 12\ndrwxr-xr-x 3 root root 4096 Nov 28 14:09 .\ndrwxr-xr-x 4 root root 4096 Nov 28 14:09 ..\ndrwxr-xr-x 4 root root 4096 Nov 28 14:09 debian",
+		"versions": [
+			{
+				"name": "box64",
+				"version": "0.3.4+dfsg-1",
+				"arch": "arm64",
+				"installedMiB": 22.9
+			},
+			{
+				"name": "libwine",
+				"version": "10.0~repack-6",
+				"arch": "amd64",
+				"installedMiB": 725.4
+			},
+			{
+				"name": "libwine",
+				"version": "10.0~repack-6",
+				"arch": "arm64",
+				"installedMiB": 515.4
+			},
+			{
+				"name": "wine",
+				"version": "10.0~repack-6",
+				"arch": "all",
+				"installedMiB": 0.1
+			},
+			{
+				"name": "wine64",
+				"version": "10.0~repack-6",
+				"arch": "amd64",
+				"installedMiB": 0.7
+			}
+		],
+		"x64StartupMs": 38984
+	},
+	"commands": [
+		{
+			"label": "guest identity",
+			"command": "sh -c uname -m; head -3 /etc/os-release; id; nproc; free -m | head -2",
+			"ms": 38,
+			"exitCode": 0,
+			"stdout": "aarch64\nPRETTY_NAME=\"Debian GNU/Linux 13 (trixie)\"\nNAME=\"Debian GNU/Linux\"\nVERSION_ID=\"13\"\nuid=1000(user) gid=1000(user) groups=1000(user),27(sudo),29(audio),44(video),100(users),101(input)\n1\n               total        used        free      shared  buff/cache   available\nMem:            4023          35        3995           1          17        3987\n",
+			"stderr": ""
+		},
+		{
+			"label": "apt-get update",
+			"command": "sudo env DEBIAN_FRONTEND=noninteractive apt-get update",
+			"ms": 19017,
+			"exitCode": 0,
+			"stdout": "Get:1 http://deb.debian.org/debian trixie InRelease [140 kB]\nGet:2 http://deb.debian.org/debian trixie-updates InRelease [47.3 kB]\nGet:3 http://deb.debian.org/debian-security trixie-security InRelease [43.4 kB]\nGet:4 http://deb.debian.org/debian trixie/main arm64 Packages [9615 kB]\nGet:5 http://deb.debian.org/debian-security trixie-security/main arm64 Packages [312 kB]\nFetched 10.2 MB in 7s (1372 kB/s)\nReading package lists...\n",
+			"stderr": ""
+		},
+		{
+			"label": "dpkg wine check",
+			"command": "dpkg-query -W wine",
+			"ms": 34,
+			"exitCode": 1,
+			"stdout": "",
+			"stderr": "dpkg-query: no packages found matching wine\n"
+		},
+		{
+			"label": "apt-get install wine",
+			"command": "sudo env DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends wine",
+			"ms": 127864,
+			"exitCode": 0,
+			"stdout": "…[41122 chars omitted]\n64 (3.12.1-1+deb13u1) ...\nSetting up fontconfig (2.15.0-2.3) ...\nRegenerating fonts cache... done.\nSetting up librabbitmq4:arm64 (0.15.0-1+deb13u2) ...\nSetting up libsodium23:arm64 (1.0.18-1+deb13u1) ...\nSetting up libogg0:arm64 (1.3.5-3+b2) ...\nSetting up liblerc4:arm64 (4.0.0+ds-5) ...\nSetting up libspeex1:arm64 (1.2.1-3) ...\nSetting up libshine3:arm64 (3.1.1-2+b2) ...\nSetting up libx264-164:arm64 (2:0.164.3108+git31e19f9-2+b1) ...\nSetting up libtwolame0:arm64 (0.4.0-2+b2) ...\nSetting up libdatrie1:arm64 (0.2.13-3+b1) ...\nSetting up libgsm1:arm64 (1.0.22-1+b2) ...\nSetting up libcodec2-1.2:arm64 (1.2.0-3) ...\nSetting up libgdk-pixbuf2.0-common (2.42.12+dfsg-4+deb13u1) ...\nSetting up libdeflate0:arm64 (1.23-2) ...\nSetting up xkb-data (2.42-1) ...\nSetting up libmpg123-0t64:arm64 (1.32.10-1+deb13u1) ...\nSetting up libgomp1:arm64 (14.2.0-19) ...\nSetting up libabsl20240722:arm64 (20240722.0-4) ...\nSetting up libcjson1:arm64 (1.7.18-3.1+deb13u1) ...\nSetting up libxvidcore4:arm64 (2:1.3.7-1+b2) ...\nSetting up libz-mingw-w64 (1.3.1+dfsg-2) ...\nSetting up libjbig0:arm64 (2.1-6.1+b2) ...\nSetting up libsnappy1v5:arm64 (1.2.2-1) ...\nSetting up liborc-0.4-0t64:arm64 (1:0.4.41-1) ...\nSetting up libasound2-data (1.2.14-1+deb13u1) ...\nSetting up libpgm-5.3-0t64:arm64 (5.3.128~dfsg-2.1+b1) ...\nSetting up libtheoraenc1:arm64 (1.2.0~alpha1+dfsg-6) ...\nSetting up libglib2.0-0t64:arm64 (2.84.4-3~deb13u5) ...\nNo schema files found: doing nothing.\nSetting up libasound2t64:arm64 (1.2.14-1+deb13u1) ...\nSetting up libjpeg62-turbo:arm64 (1:2.1.5-4) ...\nSetting up libva2:arm64 (2.22.0-3) ...\nSetting up libx11-data (2:1.8.12-1) ...\nSetting up libsvtav1enc2:arm64 (2.3.0+dfsg-1) ...\nSetting up libfribidi0:arm64 (1.0.16-1) ...\nSetting up libopus0:arm64 (1.5.2-2) ...\nSetting up libexif12:arm64 (0.6.25-1+deb13u1) ...\nSetting up libimagequant0:arm64 (2.18.0-1+b2) ...\nSetting up libvorbis0a:arm64 (1.3.7-3) ...\nSetting up libflac14:arm64 (1.5.0+ds-2) ...\nSetting up libgav1-1:arm64 (0.19.0-3+b1) ...\nSetting up libpcsclite1:arm64 (2.3.3-1) ...\nSetting up libcapi20-3t64:arm64 (1:3.27-3.2+b1) ...\nSetting up libltdl7:arm64 (2.5.4-4) ...\nSetting up libssh-4:arm64 (0.11.5-0+deb13u1) ...\nSetting up libwebp7:arm64 (1.5.0-0.1) ...\nSetting up libnuma1:arm64 (2.0.19-1) ...\nSetting up libvpx9:arm64 (1.15.0-2.1+deb13u1) ...\nSetting up libsrt1.5-gnutls:arm64 (1.5.4-1+deb13u1) ...\nSetting up libdav1d7:arm64 (1.5.1-1) ...\nSetting up ocl-icd-libopencl1:arm64 (2.3.3-1) ...\nSetting up libasyncns0:arm64 (0.8-6+b5) ...\nSetting up libtiff6:arm64 (4.7.0-3+deb13u3) ...\nSetting up librav1e0.7:arm64 (0.7.1-9+b2) ...\nSetting up libopenjp2-7:arm64 (2.5.3-2.1~deb13u2) ...\nSetting up libpcap0.8t64:arm64 (1.10.5-2) ...\nSetting up libx11-6:arm64 (2:1.8.12-1) ...\nSetting up libharfbuzz0b:arm64 (10.2.0-1+deb13u1) ...\nSetting up libthai-data (0.1.29-2) ...\nSetting up libwayland-egl1:arm64 (1.23.1-3) ...\nSetting up libusb-1.0-0:arm64 (2:1.0.28-1) ...\nSetting up libmbedcrypto16:arm64 (3.6.6-0.1~deb13u1) ...\nSetting up libde265-0:arm64 (1.0.15-1+deb13u2) ...\nSetting up libx265-215:arm64 (4.1-2) ...\nSetting up libwebpmux3:arm64 (1.5.0-0.1) ...\nSetting up libdrm-common (2.4.124-2) ...\nSetting up libyuv0:arm64 (0.0.1904.20250204-1) ...\nSetting up libjxl0.11:arm64 (0.11.2-0.1~deb13u3) ...\nSetting up libxml2:arm64 (2.12.7+dfsg+really2.9.14-2.1+deb13u3) ...\nSetting up iso-codes (4.18.0-1) ...\nSetting up libzvbi-common (0.2.44-1) ...\nSetting up libgstreamer1.0-0:arm64 (1.26.2-2) ...\nSetcap worked! gst-ptp-helper is not suid!\nSetting up libmp3lame0:arm64 (3.100-6+b3) ...\nSetting up libvorbisenc2:arm64 (1.3.7-3) ...\nSetting up libdvdnav4:arm64 (6.1.1-3+b1) ...\nSetting up libxkbcommon0:arm64 (1.7.0-2) ...\nSetting up libwayland-client0:arm64 (1.23.1-3) ...\nSetting up libx11-xcb1:arm64 (2:1.8.12-1) ...\nSetting up libavif16:arm64 (1.2.1-1.2) ...\nSetting up libzmq5:arm64 (4.3.5-1+b3) ...\nSetting up libxpm4:arm64 (1:3.5.17-1+deb13u1) ...\nSetting up libzvbi0t64:arm64 (0.2.44-1) ...\nSetting up libxrender1:arm64 (1:0.9.12-1) ...\nSetting up libsoxr0:arm64 (0.1.3-4+b2) ...\nSetting up libxext6:arm64 (2:1.3.4-1+b3) ...\nSetting up libcairo2:arm64 (1.18.4-1+b1) ...\nSetting up librist4:arm64 (0.2.11+dfsg-1) ...\nSetting up libthai0:arm64 (0.1.29-2+b1) ...\nSetting up libvorbisfile3:arm64 (1.3.7-3) ...\nSetting up libtheoradec1:arm64 (1.2.0~alpha1+dfsg-6) ...\nSetting up libxkbregistry0:arm64 (1.7.0-2) ...\nSetting up libxfixes3:arm64 (1:6.0.0-2+b4) ...\nSetting up shared-mime-info (2.4-5+b2) ...\nSetting up libdrm2:arm64 (2.4.124-2) ...\nSetting up libva-drm2:arm64 (2.22.0-3) ...\nSetting up libvdpau1:arm64 (1.5-3+b1) ...\nSetting up libgdk-pixbuf-2.0-0:arm64 (2.42.12+dfsg-4+deb13u1) ...\nSetting up libcairo-gobject2:arm64 (1.18.4-1+b1) ...\nSetting up libgphoto2-port12t64:arm64 (2.5.31-4) ...\nSetting up libsndfile1:arm64 (1.2.2-2+deb13u1) ...\nSetting up libbluray2:arm64 (1:1.3.4-1+b2) ...\nSetting up libva-x11-2:arm64 (2.22.0-3) ...\nSetting up libopenmpt0t64:arm64 (0.7.13-1+b1) ...\nSetting up libpulse0:arm64 (17.0+dfsg1-2+b1) ...\nSetting up libpango-1.0-0:arm64 (1.56.3-1) ...\nSetting up libgstreamer-plugins-base1.0-0:arm64 (1.26.2-1+deb13u2) ...\nSetting up libavutil59:arm64 (7:7.1.5-0+deb13u1) ...\nSetting up libswresample5:arm64 (7:7.1.5-0+deb13u1) ...\nSetting up libpangoft2-1.0-0:arm64 (1.56.3-1) ...\nSetting up libpangocairo-1.0-0:arm64 (1.56.3-1) ...\nSetting up librsvg2-2:arm64 (2.60.0+dfsg-1+deb13u1) ...\nSetting up libavcodec61:arm64 (7:7.1.5-0+deb13u1) ...\nSetting up libavformat61:arm64 (7:7.1.5-0+deb13u1) ...\nSetting up libheif-plugin-libde265:arm64 (1.23.6-2~deb13u1) ...\nSetting up libheif1:arm64 (1.23.6-2~deb13u1) ...\nSetting up libgd3:arm64 (2.3.3-14~deb13u3) ...\nSetting up libheif-plugin-dav1d:arm64 (1.23.6-2~deb13u1) ...\nSetting up libgphoto2-6t64:arm64 (2.5.31-4) ...\nSetting up libwine:arm64 (10.0~repack-6) ...\nSetting up wine64 (10.0~repack-6) ...\nSetting up wine (10.0~repack-6) ...\nProcessing triggers for libc-bin (2.41-12+deb13u4) ...\nProcessing triggers for wine (10.0~repack-6) ...\n",
+			"stderr": ""
+		},
+		{
+			"label": "package versions",
+			"command": "sh -c dpkg-query -W -f='${Package}\\t${Version}\\t${Architecture}\\t${Installed-Size}\\n' wine wine64:arm64 wine64:amd64 libwine:arm64 libwine:amd64 box64 2>&1",
+			"ms": 67,
+			"exitCode": 1,
+			"stdout": "dpkg-query: no packages found matching wine64:amd64\ndpkg-query: no packages found matching libwine:amd64\ndpkg-query: no packages found matching box64\nlibwine\t10.0~repack-6\tarm64\t527776\nwine\t10.0~repack-6\tall\t134\nwine64\t10.0~repack-6\tarm64\t818\n",
+			"stderr": ""
+		},
+		{
+			"label": "wine64 package arch",
+			"command": "dpkg-query -W -f=${Architecture} wine64:arm64",
+			"ms": 57,
+			"exitCode": 0,
+			"stdout": "arm64",
+			"stderr": ""
+		},
+		{
+			"label": "wine64 loader header",
+			"command": "sh -c head -c 20 /usr/lib/wine/wine64 | od -An -tx1",
+			"ms": 10,
+			"exitCode": 0,
+			"stdout": " 7f 45 4c 46 02 01 01 00 00 00 00 00 00 00 00 00\n 03 00 b7 00\n",
+			"stderr": ""
+		},
+		{
+			"label": "wine --version",
+			"command": "wine --version",
+			"env": {
+				"WINEDEBUG": "-all"
+			},
+			"ms": 8,
+			"exitCode": 0,
+			"stdout": "wine-10.0 (Debian 10.0~repack-6)\n",
+			"stderr": ""
+		},
+		{
+			"label": "wineboot -u",
+			"command": "wineboot -u",
+			"env": {
+				"WINEPREFIX": "/home/user/.wine-arm64",
+				"WINEDEBUG": "-all",
+				"WINEDLLOVERRIDES": "mscoree,mshtml=",
+				"XDG_RUNTIME_DIR": "/tmp"
+			},
+			"ms": 27166,
+			"exitCode": 0,
+			"stdout": "",
+			"stderr": "wine: created the configuration directory '/home/user/.wine-arm64'\nwine: failed to open L\"C:\\\\windows\\\\syswow64\\\\rundll32.exe\": c0000135\n"
+		},
+		{
+			"label": "prefix size",
+			"command": "du -sh /home/user/.wine-arm64",
+			"ms": 15,
+			"exitCode": 0,
+			"stdout": "543M\t/home/user/.wine-arm64\n",
+			"stderr": ""
+		},
+		{
+			"label": "guest disk",
+			"command": "df -h / /data",
+			"ms": 8,
+			"exitCode": 0,
+			"stdout": "Filesystem      Size  Used Avail Use% Mounted on\noverlay         4.0G  1.3G  2.7G  32% /\n/dev/wdb        4.0G  1.3G  2.7G  32% /data\n",
+			"stderr": ""
+		},
+		{
+			"label": "wine cmd ARM-42 #1",
+			"command": "wine cmd /c echo ARM-42",
+			"env": {
+				"WINEPREFIX": "/home/user/.wine-arm64",
+				"WINEDEBUG": "-all",
+				"WINEDLLOVERRIDES": "mscoree,mshtml=",
+				"XDG_RUNTIME_DIR": "/tmp"
+			},
+			"ms": 506,
+			"exitCode": 0,
+			"stdout": "ARM-42\n",
+			"stderr": ""
+		},
+		{
+			"label": "wine cmd ARM-42 #2",
+			"command": "wine cmd /c echo ARM-42",
+			"env": {
+				"WINEPREFIX": "/home/user/.wine-arm64",
+				"WINEDEBUG": "-all",
+				"WINEDLLOVERRIDES": "mscoree,mshtml=",
+				"XDG_RUNTIME_DIR": "/tmp"
+			},
+			"ms": 515,
+			"exitCode": 0,
+			"stdout": "ARM-42\n",
+			"stderr": ""
+		},
+		{
+			"label": "wine cmd ARM-42 #3",
+			"command": "wine cmd /c echo ARM-42",
+			"env": {
+				"WINEPREFIX": "/home/user/.wine-arm64",
+				"WINEDEBUG": "-all",
+				"WINEDLLOVERRIDES": "mscoree,mshtml=",
+				"XDG_RUNTIME_DIR": "/tmp"
+			},
+			"ms": 499,
+			"exitCode": 0,
+			"stdout": "ARM-42\n",
+			"stderr": ""
+		},
+		{
+			"label": "wine cmd ARM-42 #4",
+			"command": "wine cmd /c echo ARM-42",
+			"env": {
+				"WINEPREFIX": "/home/user/.wine-arm64",
+				"WINEDEBUG": "-all",
+				"WINEDLLOVERRIDES": "mscoree,mshtml=",
+				"XDG_RUNTIME_DIR": "/tmp"
+			},
+			"ms": 496,
+			"exitCode": 0,
+			"stdout": "ARM-42\n",
+			"stderr": ""
+		},
+		{
+			"label": "wine cmd ARM-42 #5",
+			"command": "wine cmd /c echo ARM-42",
+			"env": {
+				"WINEPREFIX": "/home/user/.wine-arm64",
+				"WINEDEBUG": "-all",
+				"WINEDLLOVERRIDES": "mscoree,mshtml=",
+				"XDG_RUNTIME_DIR": "/tmp"
+			},
+			"ms": 525,
+			"exitCode": 0,
+			"stdout": "ARM-42\n",
+			"stderr": ""
+		},
+		{
+			"label": "amd64 architecture",
+			"command": "dpkg --print-foreign-architectures",
+			"ms": 7,
+			"exitCode": 0,
+			"stdout": "",
+			"stderr": ""
+		},
+		{
+			"label": "dpkg --add-architecture amd64",
+			"command": "sudo dpkg --add-architecture amd64",
+			"ms": 86,
+			"exitCode": 0,
+			"stdout": "",
+			"stderr": ""
+		},
+		{
+			"label": "apt-get update (amd64)",
+			"command": "sudo env DEBIAN_FRONTEND=noninteractive apt-get update",
+			"ms": 28378,
+			"exitCode": 0,
+			"stdout": "Hit:1 http://deb.debian.org/debian trixie InRelease\nHit:2 http://deb.debian.org/debian trixie-updates InRelease\nHit:3 http://deb.debian.org/debian-security trixie-security InRelease\nGet:4 http://deb.debian.org/debian trixie/main amd64 Packages [9679 kB]\nGet:5 http://deb.debian.org/debian trixie-updates/main amd64 Packages [1108 B]\nGet:6 http://deb.debian.org/debian-security trixie-security/main amd64 Packages [311 kB]\nFetched 9991 kB in 8s (1219 kB/s)\nReading package lists...\n",
+			"stderr": ""
+		},
+		{
+			"label": "dpkg x64 check",
+			"command": "dpkg-query -W wine64:amd64 box64",
+			"ms": 61,
+			"exitCode": 1,
+			"stdout": "",
+			"stderr": "dpkg-query: no packages found matching wine64:amd64\ndpkg-query: no packages found matching box64\n"
+		},
+		{
+			"label": "apt-get install wine64:amd64 box64",
+			"command": "sudo env DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends wine64:amd64 box64",
+			"ms": 223744,
+			"exitCode": 0,
+			"stdout": "…[68591 chars omitted]\nSetting up libsasl2-modules-db:amd64 (2.1.28+dfsg1-9) ...\nSetting up librist4:amd64 (0.2.11+dfsg-1) ...\nSetting up libselinux1:amd64 (3.8.1-1) ...\nSetting up libvorbisfile3:amd64 (1.3.7-3) ...\nSetting up libfreetype6:amd64 (2.13.3+dfsg-1+deb13u2) ...\nSetting up libxkbregistry0:amd64 (1.7.0-2) ...\nSetting up libxfixes3:amd64 (1:6.0.0-2+b4) ...\nSetting up libdbus-1-3:amd64 (1.16.2-2) ...\nSetting up libp11-kit0:amd64 (0.25.5-3) ...\nSetting up libgssapi-krb5-2:arm64 (1.21.3-5+deb13u2) ...\nSetting up libgav1-1:amd64 (0.19.0-3+b1) ...\nSetting up libsasl2-2:amd64 (2.1.28+dfsg1-9) ...\nSetting up libvdpau1:amd64 (1.5-3+b1) ...\nSetting up libmount1:amd64 (2.41.5-0+deb13u1) ...\nSetting up libtiff6:amd64 (4.7.0-3+deb13u3) ...\nSetting up libpcap0.8t64:amd64 (1.10.5-2) ...\nSetting up libkrb5-3:amd64 (1.21.3-5+deb13u2) ...\nSetting up libgphoto2-port12t64:amd64 (2.5.31-4) ...\nSetting up libfontconfig1:amd64 (2.15.0-2.3) ...\nSetting up libsndfile1:amd64 (1.2.2-2+deb13u1) ...\nSetting up libssh2-1t64:amd64 (1.11.1-1+deb13u2) ...\nSetting up box64 (0.3.4+dfsg-1) ...\nSetting up libbluray2:amd64 (1:1.3.4-1+b2) ...\nSetting up libde265-0:amd64 (1.0.15-1+deb13u2) ...\nSetting up libx265-215:amd64 (4.1-2) ...\nSetting up libva-x11-2:amd64 (2.22.0-3) ...\nSetting up libyuv0:amd64 (0.0.1904.20250204-1) ...\nSetting up libjxl0.11:amd64 (0.11.2-0.1~deb13u3) ...\nSetting up libopenmpt0t64:amd64 (0.7.13-1+b1) ...\nSetting up libldap2:amd64 (2.6.10+dfsg-1) ...\nSetting up libgnutls30t64:amd64 (3.8.9-3+deb13u4) ...\nSetting up librabbitmq4:amd64 (0.15.0-1+deb13u2) ...\nSetting up libavif16:amd64 (1.2.1-1.2) ...\nSetting up libpulse0:amd64 (17.0+dfsg1-2+b1) ...\nSetting up libpsl5t64:amd64 (0.21.2-1.1+b1) ...\nSetting up libavutil59:amd64 (7:7.1.5-0+deb13u1) ...\nSetting up libcairo2:amd64 (1.18.4-1+b1) ...\nSetting up libswresample5:amd64 (7:7.1.5-0+deb13u1) ...\nSetting up libglib2.0-0t64:amd64 (2.84.4-3~deb13u5) ...\n[\u001b[31mBOX64\u001b[0m] Error: Symbol g_file_replace_contents_async not found, cannot apply R_X86_64_JUMP_SLOT @0x10000eaf0 (0x4096) in /usr/lib/x86_64-linux-gnu/glib-2.0/glib-compile-schemas\n[\u001b[31mBOX64\u001b[0m] Error: Symbol g_task_set_static_name not found, cannot apply R_X86_64_JUMP_SLOT @0x10000eb78 (0x41a6) in /usr/lib/x86_64-linux-gnu/glib-2.0/glib-compile-schemas\n[\u001b[31mBOX64\u001b[0m] Error: Symbol g_string_free_and_steal not found, cannot apply R_X86_64_JUMP_SLOT @0x10000ec88 (0x43c6) in /usr/lib/x86_64-linux-gnu/glib-2.0/glib-compile-schemas\n[\u001b[31mBOX64\u001b[0m] Error: Symbol g_variant_builder_init_static not found, cannot apply R_X86_64_JUMP_SLOT @0x10000edd8 (0x4666) in /usr/lib/x86_64-linux-gnu/glib-2.0/glib-compile-schemas\n[\u001b[31mBOX64\u001b[0m] Error: Symbol g_task_get_name not found, cannot apply R_X86_64_JUMP_SLOT @0x10000ee00 (0x46b6) in /usr/lib/x86_64-linux-gnu/glib-2.0/glib-compile-schemas\n[\u001b[31mBOX64\u001b[0m] Error: Symbol g_task_set_task_data not found, cannot apply R_X86_64_JUMP_SLOT @0x10000ee20 (0x46f6) in /usr/lib/x86_64-linux-gnu/glib-2.0/glib-compile-schemas\n[\u001b[31mBOX64\u001b[0m] Error: Symbol g_ptr_array_sort_values not found, cannot apply R_X86_64_JUMP_SLOT @0x10000ee98 (0x47e6) in /usr/lib/x86_64-linux-gnu/glib-2.0/glib-compile-schemas\n[\u001b[31mBOX64\u001b[0m] Error: Symbol g_prefix_error not found, cannot apply R_X86_64_JUMP_SLOT @0x10000ef68 (0x4986) in /usr/lib/x86_64-linux-gnu/glib-2.0/glib-compile-schemas\n[\u001b[31mBOX64\u001b[0m] Error: Symbol g_markup_collect_attributes not found, cannot apply R_X86_64_JUMP_SLOT @0x10000ef70 (0x4996) in /usr/lib/x86_64-linux-gnu/glib-2.0/glib-compile-schemas\nNo schema files found: doing nothing.\n[\u001b[31mBOX64\u001b[0m] Error: Symbol g_module_close not found, cannot apply R_X86_64_JUMP_SLOT @0x100004ed8 (0x20a6) in /usr/lib/x86_64-linux-gnu/glib-2.0/gio-querymodules\n[\u001b[31mBOX64\u001b[0m] Error: Symbol g_module_open_full not found, cannot apply R_X86_64_JUMP_SLOT @0x100004f20 (0x2136) in /usr/lib/x86_64-linux-gnu/glib-2.0/gio-querymodules\n[\u001b[31mBOX64\u001b[0m] Error: Symbol g_module_symbol not found, cannot apply R_X86_64_JUMP_SLOT @0x100004f30 (0x2156) in /usr/lib/x86_64-linux-gnu/glib-2.0/gio-querymodules\n[\u001b[31mBOX64\u001b[0m] Error: Symbol g_module_supported not found, cannot apply R_X86_64_JUMP_SLOT @0x100004f68 (0x21c6) in /usr/lib/x86_64-linux-gnu/glib-2.0/gio-querymodules\n[\u001b[31mBOX64\u001b[0m] 4108|Warning, calling Signal 11 function handler SIG_DFL\n[\u001b[31mBOX64\u001b[0m] Unhandled signal caught, aborting\nSetting up libtheoradec1:amd64 (1.2.0~alpha1+dfsg-6) ...\nSetting up librtmp1:amd64 (2.4+20151223.gitfa8646d.1-2+b5) ...\nSetting up libgssapi-krb5-2:amd64 (1.21.3-5+deb13u2) ...\nSetting up libssh-4:amd64 (0.11.5-0+deb13u1) ...\nSetting up libsrt1.5-gnutls:amd64 (1.5.4-1+deb13u1) ...\nSetting up libzmq5:amd64 (4.3.5-1+b3) ...\nSetting up libcurl4t64:amd64 (8.14.1-2+deb13u7) ...\nSetting up libheif-plugin-dav1d:amd64 (1.23.6-2~deb13u1) ...\nSetting up libheif-plugin-libde265:amd64 (1.23.6-2~deb13u1) ...\nSetting up libheif1:amd64 (1.23.6-2~deb13u1) ...\nSetting up libgd3:amd64 (2.3.3-14~deb13u3) ...\nSetting up libgphoto2-6t64:amd64 (2.5.31-4) ...\nProcessing triggers for base-files (13.8+deb13u7) ...\nProcessing triggers for libc-bin (2.41-12+deb13u5) ...\nProcessing triggers for libglib2.0-0t64:arm64 (2.84.4-3~deb13u5) ...\nNo schema files found: doing nothing.\nSetting up libharfbuzz0b:amd64 (10.2.0-1+deb13u1) ...\nSetting up libgdk-pixbuf-2.0-0:amd64 (2.42.12+dfsg-4+deb13u1) ...\nSetting up libcairo-gobject2:amd64 (1.18.4-1+b1) ...\nSetting up libgstreamer1.0-0:amd64 (1.26.2-2) ...\nSetcap worked! gst-ptp-helper is not suid!\nSetting up libpango-1.0-0:amd64 (1.56.3-1) ...\nSetting up libgstreamer-plugins-base1.0-0:amd64 (1.26.2-1+deb13u2) ...\nSetting up libpangoft2-1.0-0:amd64 (1.56.3-1) ...\nSetting up libpangocairo-1.0-0:amd64 (1.56.3-1) ...\nSetting up librsvg2-2:amd64 (2.60.0+dfsg-1+deb13u1) ...\nSetting up libavcodec61:amd64 (7:7.1.5-0+deb13u1) ...\nSetting up libavformat61:amd64 (7:7.1.5-0+deb13u1) ...\nSetting up libwine:amd64 (10.0~repack-6) ...\nSetting up wine64:amd64 (10.0~repack-6) ...\nProcessing triggers for libc-bin (2.41-12+deb13u5) ...\n",
+			"stderr": "Aborted\nAborted\n"
+		},
+		{
+			"label": "package versions",
+			"command": "sh -c dpkg-query -W -f='${Package}\\t${Version}\\t${Architecture}\\t${Installed-Size}\\n' wine wine64:arm64 wine64:amd64 libwine:arm64 libwine:amd64 box64 2>&1",
+			"ms": 82,
+			"exitCode": 1,
+			"stdout": "dpkg-query: no packages found matching wine64:arm64\nbox64\t0.3.4+dfsg-1\tarm64\t23453\nlibwine\t10.0~repack-6\tamd64\t742841\nlibwine\t10.0~repack-6\tarm64\t527776\nwine\t10.0~repack-6\tall\t134\nwine64\t10.0~repack-6\tamd64\t739\n",
+			"stderr": ""
+		},
+		{
+			"label": "box64 version",
+			"command": "box64 --version",
+			"env": {
+				"BOX64_LOG": "0"
+			},
+			"ms": 14,
+			"exitCode": 0,
+			"stdout": "[BOX64] Box64 with Dynarec v0.3.4 nogit built on Apr 24 2025 09:54:47\n",
+			"stderr": ""
+		},
+		{
+			"label": "wine64 amd64 package arch",
+			"command": "dpkg-query -W -f=${Architecture} wine64:amd64",
+			"ms": 78,
+			"exitCode": 0,
+			"stdout": "amd64",
+			"stderr": ""
+		},
+		{
+			"label": "wine64 loader",
+			"command": "sh -c ls -l /usr/lib/wine/wine64 /usr/lib/wine/wineserver64; head -c 20 /usr/lib/wine/wine64 | od -An -tx1",
+			"ms": 14,
+			"exitCode": 0,
+			"stdout": "-rwxr-xr-x 1 root root  14792 Jun 26  2025 /usr/lib/wine/wine64\n-rwxr-xr-x 1 root root 697640 Jun 26  2025 /usr/lib/wine/wineserver64\n 7f 45 4c 46 02 01 01 00 00 00 00 00 00 00 00 00\n 03 00 3e 00\n",
+			"stderr": ""
+		},
+		{
+			"label": "box64 wine64 --version",
+			"command": "box64 /usr/lib/wine/wine64 --version",
+			"env": {
+				"WINEPREFIX": "/home/user/.wine-x64",
+				"WINEDEBUG": "-all",
+				"WINEDLLOVERRIDES": "mscoree,mshtml=",
+				"XDG_RUNTIME_DIR": "/tmp",
+				"BOX64_LOG": "0",
+				"BOX64_NOBANNER": "1"
+			},
+			"ms": 148,
+			"exitCode": 0,
+			"stdout": "wine-10.0 (Debian 10.0~repack-6)\n",
+			"stderr": ""
+		},
+		{
+			"label": "box64 wineboot -u",
+			"command": "box64 /usr/lib/wine/wine64 wineboot -u",
+			"env": {
+				"WINEPREFIX": "/home/user/.wine-x64",
+				"WINEDEBUG": "-all",
+				"WINEDLLOVERRIDES": "mscoree,mshtml=",
+				"XDG_RUNTIME_DIR": "/tmp",
+				"BOX64_LOG": "0",
+				"BOX64_NOBANNER": "1"
+			},
+			"ms": 154470,
+			"exitCode": 0,
+			"stdout": "…[62695 chars omitted]\n\u001b[0m] Error: Symbol x264_param_default_preset not found, cannot apply R_X86_64_JUMP_SLOT @0x7fff0c01aad0 (0x86b06) in /lib/x86_64-linux-gnu/libavcodec.so.61\n[\u001b[31mBOX64\u001b[0m] Error: Symbol aom_codec_version not found, cannot apply R_X86_64_JUMP_SLOT @0x7fff0c01aaf0 (0x86b46) in /lib/x86_64-linux-gnu/libavcodec.so.61\n[\u001b[31mBOX64\u001b[0m] Error: Symbol speex_decoder_destroy not found, cannot apply R_X86_64_JUMP_SLOT @0x7fff0c01ab20 (0x86ba6) in /lib/x86_64-linux-gnu/libavcodec.so.61\n[\u001b[31mBOX64\u001b[0m] Error: Symbol vorbis_encode_setup_init not found, cannot apply R_X86_64_JUMP_SLOT @0x7fff0c01ab50 (0x86c06) in /lib/x86_64-linux-gnu/libavcodec.so.61\n[\u001b[31mBOX64\u001b[0m] Error: Symbol JxlEncoderSetCodestreamLevel not found, cannot apply R_X86_64_JUMP_SLOT @0x7fff0c01ab70 (0x86c46) in /lib/x86_64-linux-gnu/libavcodec.so.61\n[\u001b[31mBOX64\u001b[0m] Error: Symbol vpx_codec_dec_init_ver not found, cannot apply R_X86_64_JUMP_SLOT @0x7fff0c01ab80 (0x86c66) in /lib/x86_64-linux-gnu/libavcodec.so.61\n[\u001b[31mBOX64\u001b[0m] Error: Symbol speex_bits_init not found, cannot apply R_X86_64_JUMP_SLOT @0x7fff0c01abb0 (0x86cc6) in /lib/x86_64-linux-gnu/libavcodec.so.61\n[\u001b[31mBOX64\u001b[0m] Error: Symbol twolame_encode_buffer_float32_interleaved not found, cannot apply R_X86_64_JUMP_SLOT @0x7fff0c01abb8 (0x86cd6) in /lib/x86_64-linux-gnu/libavcodec.so.61\n[\u001b[31mBOX64\u001b[0m] Error: Symbol th_encode_free not found, cannot apply R_X86_64_JUMP_SLOT @0x7fff0c01abe0 (0x86d26) in /lib/x86_64-linux-gnu/libavcodec.so.61\n[\u001b[31mBOX64\u001b[0m] Error: Symbol shine_encode_buffer not found, cannot apply R_X86_64_JUMP_SLOT @0x7fff0c01abf0 (0x86d46) in /lib/x86_64-linux-gnu/libavcodec.so.61\n[\u001b[31mBOX64\u001b[0m] Error: Symbol WebPAnimEncoderAssemble not found, cannot apply R_X86_64_JUMP_SLOT @0x7fff0c01ac00 (0x86d66) in /lib/x86_64-linux-gnu/libavcodec.so.61\n[\u001b[31mBOX64\u001b[0m] Error: Symbol rav1e_frame_unref not found, cannot apply R_X86_64_JUMP_SLOT @0x7fff0c01ac08 (0x86d76) in /lib/x86_64-linux-gnu/libavcodec.so.61\n[\u001b[31mBOX64\u001b[0m] Error: Symbol speex_bits_read_from not found, cannot apply R_X86_64_JUMP_SLOT @0x7fff0c01ac30 (0x86dc6) in /lib/x86_64-linux-gnu/libavcodec.so.61\n[\u001b[31mBOX64\u001b[0m] Error: Symbol snappy_max_compressed_length not found, cannot apply R_X86_64_JUMP_SLOT @0x7fff0c01ac60 (0x86e26) in /lib/x86_64-linux-gnu/libavcodec.so.61\n[\u001b[31mBOX64\u001b[0m] Error: Symbol lame_encode_buffer_int not found, cannot apply R_X86_64_JUMP_SLOT @0x7fff0c01ac68 (0x86e36) in /lib/x86_64-linux-gnu/libavcodec.so.61\n[\u001b[31mBOX64\u001b[0m] Error: Symbol svt_av1_enc_set_parameter not found, cannot apply R_X86_64_JUMP_SLOT @0x7fff0c01ac70 (0x86e46) in /lib/x86_64-linux-gnu/libavcodec.so.61\n[\u001b[31mBOX64\u001b[0m] Error: Symbol vbi_decode not found, cannot apply R_X86_64_JUMP_SLOT @0x7fff0c01ac78 (0x86e56) in /lib/x86_64-linux-gnu/libavcodec.so.61\n[\u001b[31mBOX64\u001b[0m] Error: Symbol vpx_img_wrap not found, cannot apply R_X86_64_JUMP_SLOT @0x7fff0c01ac80 (0x86e66) in /lib/x86_64-linux-gnu/libavcodec.so.61\n[\u001b[31mBOX64\u001b[0m] Error: Symbol vpx_codec_enc_init_ver not found, cannot apply R_X86_64_JUMP_SLOT @0x7fff0c01ac88 (0x86e76) in /lib/x86_64-linux-gnu/libavcodec.so.61\n[\u001b[31mBOX64\u001b[0m] Error: Symbol opj_set_warning_handler not found, cannot apply R_X86_64_JUMP_SLOT @0x7fff0c01aca0 (0x86ea6) in /lib/x86_64-linux-gnu/libavcodec.so.61\n[\u001b[31mBOX64\u001b[0m] Error: Symbol vbi_draw_vt_page_region not found, cannot apply R_X86_64_JUMP_SLOT @0x7fff0c01acb0 (0x86ec6) in /lib/x86_64-linux-gnu/libavcodec.so.61\n[\u001b[31mBOX64\u001b[0m] Error: Symbol twolame_set_verbosity not found, cannot apply R_X86_64_JUMP_SLOT @0x7fff0c01acb8 (0x86ed6) in /lib/x86_64-linux-gnu/libavcodec.so.61\n[\u001b[31mBOX64\u001b[0m] Error: Symbol WebPAnimEncoderAdd not found, cannot apply R_X86_64_JUMP_SLOT @0x7fff0c01acc0 (0x86ee6) in /lib/x86_64-linux-gnu/libavcodec.so.61\n[\u001b[31mBOX64\u001b[0m] Error: Symbol JxlDecoderReleaseInput not found, cannot apply R_X86_64_JUMP_SLOT @0x7fff0c01acd0 (0x86f06) in /lib/x86_64-linux-gnu/libavcodec.so.61\n[\u001b[31mBOX64\u001b[0m] Error: Symbol speex_bits_remaining not found, cannot apply R_X86_64_JUMP_SLOT @0x7fff0c01acd8 (0x86f16) in /lib/x86_64-linux-gnu/libavcodec.so.61\n[\u001b[31mBOX64\u001b[0m] Error: Symbol rav1e_packet_unref not found, cannot apply R_X86_64_JUMP_SLOT @0x7fff0c01acf8 (0x86f56) in /lib/x86_64-linux-gnu/libavcodec.so.61\n[\u001b[31mBOX64\u001b[0m] Error: Symbol svt_av1_enc_init_handle not found, cannot apply R_X86_64_JUMP_SLOT @0x7fff0c01ad08 (0x86f76) in /lib/x86_64-linux-gnu/libavcodec.so.61\n[\u001b[31mBOX64\u001b[0m] Error: Symbol x264_encoder_open_164 not found, cannot apply R_X86_64_JUMP_SLOT @0x7fff0c01ad10 (0x86f86) in /lib/x86_64-linux-gnu/libavcodec.so.61\n[\u001b[31mBOX64\u001b[0m] Error: Symbol rav1e_config_parse not found, cannot apply R_X86_64_JUMP_SLOT @0x7fff0c01ad28 (0x86fb6) in /lib/x86_64-linux-gnu/libavcodec.so.61\n[\u001b[31mBOX64\u001b[0m] Error: Symbol vbi_teletext_set_default_region not found, cannot apply R_X86_64_JUMP_SLOT @0x7fff0c01ad30 (0x86fc6) in /lib/x86_64-linux-gnu/libavcodec.so.61\n[\u001b[31mBOX64\u001b[0m] Error: Symbol vbi_decoder_delete not found, cannot apply R_X86_64_JUMP_SLOT @0x7fff0c01ad58 (0x87016) in /lib/x86_64-linux-gnu/libavcodec.so.61\n[\u001b[31mBOX64\u001b[0m] Error: Symbol dav1d_close not found, cannot apply R_X86_64_JUMP_SLOT @0x7fff0c01ad68 (0x87036) in /lib/x86_64-linux-gnu/libavcodec.so.61\n[\u001b[31mBOX64\u001b[0m] Error: Symbol WebPAnimEncoderNewInternal not found, cannot apply R_X86_64_JUMP_SLOT @0x7fff0c01ad80 (0x87066) in /lib/x86_64-linux-gnu/libavcodec.so.61\n[\u001b[31mBOX64\u001b[0m] Error: Symbol JxlEncoderReset not found, cannot apply R_X86_64_JUMP_SLOT @0x7fff0c01adb8 (0x870d6) in /lib/x86_64-linux-gnu/libavcodec.so.61\n[\u001b[31mBOX64\u001b[0m] Error: relocating Plt symbols in elf libavcodec.so.61\n[\u001b[31mBOX64\u001b[0m] Error initializing native libgtk-3.so.0 (last dlerror is libgtk-3.so: cannot open shared object file: No such file or directory)\n[\u001b[31mBOX64\u001b[0m] Error: loading a needed libs in elf libgstreamer-1.0.so.0\n[\u001b[31mBOX64\u001b[0m] Error initializing native libcups.so.2 (last dlerror is libcups.so: cannot open shared object file: No such file or directory)\n",
+			"stderr": "wine: created the configuration directory '/home/user/.wine-x64'\nwine: failed to open L\"C:\\\\windows\\\\syswow64\\\\rundll32.exe\": c0000135\n"
+		},
+		{
+			"label": "x64 prefix size",
+			"command": "du -sh /home/user/.wine-x64",
+			"ms": 14,
+			"exitCode": 0,
+			"stdout": "772M\t/home/user/.wine-x64\n",
+			"stderr": ""
+		},
+		{
+			"label": "box64 wine64 cmd X64-42 #1",
+			"command": "box64 /usr/lib/wine/wine64 cmd /c echo X64-42",
+			"env": {
+				"WINEPREFIX": "/home/user/.wine-x64",
+				"WINEDEBUG": "-all",
+				"WINEDLLOVERRIDES": "mscoree,mshtml=",
+				"XDG_RUNTIME_DIR": "/tmp",
+				"BOX64_LOG": "0",
+				"BOX64_NOBANNER": "1"
+			},
+			"ms": 6655,
+			"exitCode": 0,
+			"stdout": "X64-42\n",
+			"stderr": ""
+		},
+		{
+			"label": "box64 wine64 cmd X64-42 #2",
+			"command": "box64 /usr/lib/wine/wine64 cmd /c echo X64-42",
+			"env": {
+				"WINEPREFIX": "/home/user/.wine-x64",
+				"WINEDEBUG": "-all",
+				"WINEDLLOVERRIDES": "mscoree,mshtml=",
+				"XDG_RUNTIME_DIR": "/tmp",
+				"BOX64_LOG": "0",
+				"BOX64_NOBANNER": "1"
+			},
+			"ms": 44689,
+			"exitCode": 0,
+			"stdout": "X64-42\n",
+			"stderr": ""
+		},
+		{
+			"label": "box64 wine64 cmd X64-42 #3",
+			"command": "box64 /usr/lib/wine/wine64 cmd /c echo X64-42",
+			"env": {
+				"WINEPREFIX": "/home/user/.wine-x64",
+				"WINEDEBUG": "-all",
+				"WINEDLLOVERRIDES": "mscoree,mshtml=",
+				"XDG_RUNTIME_DIR": "/tmp",
+				"BOX64_LOG": "0",
+				"BOX64_NOBANNER": "1"
+			},
+			"ms": 42333,
+			"exitCode": 0,
+			"stdout": "X64-42\n",
+			"stderr": ""
+		},
+		{
+			"label": "box64 wine64 cmd X64-42 #4",
+			"command": "box64 /usr/lib/wine/wine64 cmd /c echo X64-42",
+			"env": {
+				"WINEPREFIX": "/home/user/.wine-x64",
+				"WINEDEBUG": "-all",
+				"WINEDLLOVERRIDES": "mscoree,mshtml=",
+				"XDG_RUNTIME_DIR": "/tmp",
+				"BOX64_LOG": "0",
+				"BOX64_NOBANNER": "1"
+			},
+			"ms": 42555,
+			"exitCode": 0,
+			"stdout": "X64-42\n",
+			"stderr": ""
+		},
+		{
+			"label": "box64 wine64 cmd X64-42 #5",
+			"command": "box64 /usr/lib/wine/wine64 cmd /c echo X64-42",
+			"env": {
+				"WINEPREFIX": "/home/user/.wine-x64",
+				"WINEDEBUG": "-all",
+				"WINEDLLOVERRIDES": "mscoree,mshtml=",
+				"XDG_RUNTIME_DIR": "/tmp",
+				"BOX64_LOG": "0",
+				"BOX64_NOBANNER": "1"
+			},
+			"ms": 41694,
+			"exitCode": 0,
+			"stdout": "X64-42\n",
+			"stderr": ""
+		},
+		{
+			"label": "sync",
+			"command": "sync",
+			"ms": 23,
+			"exitCode": 0,
+			"stdout": "",
+			"stderr": ""
+		},
+		{
+			"label": "persisted root",
+			"command": "sh -c mount | grep ' / ' ; ls -d /data/distros/debian 2>&1; sudo du -sh /data/distros/debian 2>&1",
+			"ms": 585,
+			"exitCode": 0,
+			"stdout": "overlay on / type overlay (rw,relatime,lowerdir=/kw/layer:/kw/distro,upperdir=/data/distros/debian/upper,workdir=/data/distros/debian/work)\n/data/distros/debian\n3.0G\t/data/distros/debian\n",
+			"stderr": ""
+		},
+		{
+			"label": "data tree",
+			"command": "sh -c df -h /data; ls -la /data; ls -la /data/distros 2>&1",
+			"ms": 19,
+			"exitCode": 0,
+			"stdout": "Filesystem      Size  Used Avail Use% Mounted on\n/dev/wdb        4.0G  3.0G  925M  77% /data\ntotal 28\ndrwxr-xr-x 4 root root  4096 Nov 28 14:09 .\ndrwxr-xr-x 1 root root  4096 Nov 28 14:13 ..\ndrwxr-xr-x 3 root root  4096 Nov 28 14:09 distros\ndrwx------ 2 root root 16384 Jan  1  2026 lost+found\ntotal 12\ndrwxr-xr-x 3 root root 4096 Nov 28 14:09 .\ndrwxr-xr-x 4 root root 4096 Nov 28 14:09 ..\ndrwxr-xr-x 4 root root 4096 Nov 28 14:09 debian\n",
+			"stderr": ""
+		},
+		{
+			"label": "package versions",
+			"command": "sh -c dpkg-query -W -f='${Package}\\t${Version}\\t${Architecture}\\t${Installed-Size}\\n' wine wine64:arm64 wine64:amd64 libwine:arm64 libwine:amd64 box64 2>&1",
+			"ms": 85,
+			"exitCode": 1,
+			"stdout": "dpkg-query: no packages found matching wine64:arm64\nbox64\t0.3.4+dfsg-1\tarm64\t23453\nlibwine\t10.0~repack-6\tamd64\t742841\nlibwine\t10.0~repack-6\tarm64\t527776\nwine\t10.0~repack-6\tall\t134\nwine64\t10.0~repack-6\tamd64\t739\n",
+			"stderr": ""
+		},
+		{
+			"label": "persisted packages",
+			"command": "sh -c test -x /usr/bin/wine && dpkg-query -W wine wine64:amd64 box64 >/dev/null && echo PERSIST-42",
+			"ms": 80,
+			"exitCode": 0,
+			"stdout": "PERSIST-42\n",
+			"stderr": ""
+		},
+		{
+			"label": "box64 wine64 cmd after reboot",
+			"command": "box64 /usr/lib/wine/wine64 cmd /c echo X64-42",
+			"env": {
+				"WINEPREFIX": "/home/user/.wine-x64",
+				"WINEDEBUG": "-all",
+				"WINEDLLOVERRIDES": "mscoree,mshtml=",
+				"XDG_RUNTIME_DIR": "/tmp",
+				"BOX64_LOG": "0",
+				"BOX64_NOBANNER": "1"
+			},
+			"ms": 38984,
+			"exitCode": 0,
+			"stdout": "X64-42\n",
+			"stderr": ""
+		}
+	],
+	"git": {
+		"commit": "68951c81ce9bb619bab2cd08bb009d28ad5ce469",
+		"branch": "feat/wine-gate"
+	}
+}

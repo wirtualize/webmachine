@@ -24,12 +24,14 @@
     "test:webgpu": "playwright test --project=chromium-webgpu",
     "wisp": "wisp-js-server -P 6001 -L NONE",
     "setup": "node scripts/fetch-distro.mjs",
+    "setup:debian": "node scripts/fetch-distro.mjs debian",
     "setup:smp": "node scripts/fetch-smp.mjs",
     "setup:v64": "node scripts/fetch-v64.mjs",
     "setup:v64-demo": "node scripts/prepare-v64-demo.mjs",
     "test:v64": "node experiments/v64/run.mjs",
     "test:v64-sdk": "pnpm --filter @wirtualize/webmachine-v64 build && node packages/v64/test/x86-sdk.mjs",
     "test:v64-demo": "playwright test tests/browser/v64-demo.spec.ts",
+    "test:wine": "node experiments/wine/run.mjs",
     "clean": "rm -rf packages/*/dist apps/*/dist"
   },
   "devDependencies": {
@@ -37,6 +39,7 @@
     "@playwright/test": "1.65.1",
     "@types/node": "^24.10.1",
     "@wirtualize/webmachine-cli": "workspace:*",
-    "typescript": "^5.9.3"
+    "typescript": "^5.9.3",
+    "unkernel": "0.2.0-261127-3b71fa5"
   }
 }
