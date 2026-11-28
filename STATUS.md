@@ -43,6 +43,9 @@ the tests cover.
 | v64 x86-64 SDK backend boots Alpine and execs through `V64Machine` | `pnpm test:v64-sdk`; `packages/v64/results/latest.json` |
 | v64 proof runs in scheduled/manual CI | GitHub Actions `x86` workflow: SDK proof + `/v64.html` lab, 3m32s with cached build/ISO |
 | v64 browser lab at `/v64.html` (VGA canvas, serial form, keyboard, Range ISO) | `pnpm test:v64-demo`; `apps/web/v64-results/demo.json` |
+| Native aarch64 Wine 10.0 in the Debian guest | `pnpm test:wine`; `experiments/wine/results/2026-11-28T14-09-17Z-wine-smoke.json`: `ARM-42` 5/5, median 506 ms |
+| x86-64 Wine 10.0 under Box64 in the same guest | same report: `X64-42` 5/5, median 42.3 s (first 6.7 s), 83.7× native |
+| Wine packages and the x64 prefix survive a guest reboot | same report: data-disk overlay, `dpkg-query` after reboot, `X64-42` in 39.0 s |
 
 ### Measurements
 
@@ -120,6 +123,47 @@ parallel workload, not a linear CPU benchmark. The 2-CPU single-thread loop
 takes 1777 ms, i.e. SMP boots and worker transport have a cost. These numbers
 are workload- and host-specific; both harnesses verify computed results and
 fail otherwise.
+
+### Wine smoke gate (measured 2026-11-28, Node, Debian 13 aarch64)
+
+`pnpm test:wine` boots `debian.erofs` (sha256 `18e863fd…22db30d`) with 4096
+MiB, host networking and a 4 GiB data disk, installs Wine, creates prefixes,
+runs five `cmd /c echo` invocations per phase, then reboots on the same disk.
+It asserts every expected output and exits non-zero otherwise. Evidence:
+`experiments/wine/results/2026-11-28T14-09-17Z-wine-smoke.json`; method and
+caveats in `experiments/wine/README.md`.
+
+| Phase | Packages | Install | Prefix | `cmd /c echo` (5 runs) |
+| --- | --- | ---: | ---: | --- |
+| Native aarch64 | `wine`/`wine64`/`libwine` 10.0~repack-6 | 127.9 s (+19.0 s update) | 27.2 s, 543 MiB | `ARM-42` 5/5; 496–525 ms, median 506 ms |
+| x86-64 under Box64 | `wine64:amd64`, `libwine:amd64` 10.0~repack-6; `box64` 0.3.4+dfsg-1 | 223.7 s (+28.4 s update) | 154.5 s, 772 MiB | `X64-42` 5/5; 6.7 s then 41.7–44.7 s, median 42.3 s |
+
+Native Wine works in the Unkernel Debian guest: `wine-10.0`, exit 0, prefix
+created, `ARM-42` every time. The 64-bit x86 path also works: the x86-64
+`wine64` ELF runs under Box64 and `X64-42` is correct. Median 42.3 s is under
+the research's 120 s stop threshold but 83.7× native, so process startup is
+the cost to attack before graphics. An ad-hoc probe kept `wineserver64 -p0`
+and its `services.exe`/`plugplay.exe`/`svchost.exe`/`winedevice.exe` alive;
+invocations still took 38–41 s, so this is per-x86-64-client cost, not just
+wineserver startup.
+
+Both phases warn `failed to open …syswow64\rundll32.exe: c0000135` because
+Debian trixie has no arm64 `wine32`; the prefixes are 64-bit-only. Installing
+`wine64:amd64` replaces the arm64 `wine64` loader (Multi-Arch: foreign); Phase
+A is measured before that and the harness verifies the loader's ELF machine
+bytes. Persistence is real: after `sync` + poweroff, the second boot takes
+413 ms, `/data/distros/debian` (upper/work, 3.0 GiB) is intact, `wine`,
+`wine64:amd64`, both `libwine` architectures and `box64` are still installed,
+and `X64-42` still runs in 39.0 s. The native prefix directory is also on the
+data disk, but was not re-run after the reboot because the amd64 package
+replaced the arm64 loader.
+
+Not measured: D3D/GL, audio, input, 32-bit Windows programs, Steam. The run
+used `display: false` and no guest GPU. Next decision gate: compare
+FEX/Hangover (ARM64EC or native aarch64 Wine with emulated application)
+against this 42.3 s Box64 median on the same commands before building
+graphics; then boot with Unkernel guest GL, check the GL version Wine sees,
+and run a wined3d D3D9 sample. D3D11/DXVK remain blocked on Vulkan 1.3.
 
 ### Experimental x86-64 spike and SDK MVP (verified; not in `packages/core`)
 
@@ -297,12 +341,15 @@ guest kernel, not VGA text readback without OCR.
   Headed compositor and hardware-GPU validation remain.
 - Next implementation (in priority order):
   1. `.wmi` signatures and browser-side container loading.
-  2. Wine smoke gate in the Unkernel Debian guest (native aarch64, then
-     x86-64 under Box64); see `docs/research/wine.md` (active workstream).
-  3. Headed/hardware WebGPU validation, damage tracking, 720p+ presentation.
-  4. Streaming/compressed snapshots; worker/SMP and custom-kernel disks.
-  5. Guest-GL page presentation, context-loss recovery and `gpu`/virtio scanout.
-  6. Firefox/Safari validation and a second non-Alpine x86 image.
+  2. Compare FEX/Hangover against the measured Box64 x86-64 Wine path
+     (42.3 s median startup) on the same `ARM-42`/`X64-42` gate before
+     building graphics; see `experiments/wine/README.md`.
+  3. Guest OpenGL is wired; next is a byte-checked wined3d D3D9 sample over
+     it. D3D11/DXVK only after a Vulkan 1.3 capability check.
+  4. Headed/hardware WebGPU validation, damage tracking, 720p+ presentation.
+  5. Streaming/compressed snapshots; worker/SMP and custom-kernel disks.
+  6. Guest-GL page presentation, context-loss recovery and `gpu`/virtio scanout.
+  7. Firefox/Safari validation and a second non-Alpine x86 image.
 
 ## Branches and worktrees
 
@@ -320,6 +367,8 @@ guest kernel, not VGA text readback without OCR.
 - `feat/guest-gl`: merged into `main`; worktree removed. ADR-0004, the optional
   GL gate and the Debian readback evidence are in the tree.
 - `feat/wmi-container`: merged; worktree removed.
+- `feat/wine-gate`: merged into `main`; worktree removed. Wine smoke harness,
+  measured evidence and the FEX/Hangover next step are in the tree.
 
 ## Blockers
 
@@ -336,7 +385,9 @@ pnpm typecheck
 pnpm test
 pnpm exec playwright install chromium   # once
 pnpm setup                              # optional Alpine image
+pnpm setup:debian                       # optional Debian image (GL/Wine gates)
 pnpm test:browser
+pnpm test:wine                          # ~10 min first run; needs network
 pnpm bench
 ```
 

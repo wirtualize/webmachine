@@ -181,6 +181,9 @@ importers:
       typescript:
         specifier: ^5.9.3
         version: 5.9.3
+      unkernel:
+        specifier: 0.2.0-261127-3b71fa5
+        version: 0.2.0-261127-3b71fa5
 
   apps/web:
     dependencies:

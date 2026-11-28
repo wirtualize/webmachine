@@ -118,15 +118,22 @@ Research complete: `docs/research/wine.md` (Wine is not an emulator, Proton
 needs Vulkan 1.3, v64's Windows path is a real Windows guest, Steam is a
 separate proprietary/anti-cheat gate).
 
-- [x] Wine smoke gate in the Unkernel Debian guest: native aarch64 Wine
-  (`ARM-42`, ~0.53 s startup) and x86-64 Wine through Box64 (`X64-42`,
-  ~42 s median, 79× native) both pass; evidence in `experiments/wine/`.
-- [ ] Compare x86-64 Wine under **FEX** and **Hangover/ARM64EC** against
-  Box64 on startup and a small compute workload; Box64's 79× startup cost is
-  acceptable for a smoke gate but not a Wine architecture decision. Prefer
-  ARM64EC Wine + FEX (only application code emulated) if it can be built.
-- [ ] wined3d + D3D9 sample over guest virgl/WebGL2; D3D11 only after a
-  Vulkan/GL capability check.
+- [x] Wine smoke gate in the Unkernel Debian guest (measured 2026-11-28):
+  native aarch64 `wine` 10.0~repack-6 printed `ARM-42` 5/5 (median 506 ms;
+  prefix 27.2 s, 543 MiB); `wine64:amd64` 10.0 under `box64` 0.3.4 printed
+  `X64-42` 5/5 (first 6.7 s, median 42.3 s, 83.7× native; prefix 154.5 s,
+  772 MiB). Packages and the x64 prefix survived a reboot on the data disk;
+  `X64-42` still ran in 39.0 s. Evidence:
+  `experiments/wine/results/2026-11-28T14-09-17Z-wine-smoke.json`.
+- [ ] Compare FEX/Hangover (ARM64EC, or native aarch64 Wine with an emulated
+  application) against the 42.3 s Box64 median on the same `ARM-42`/`X64-42`
+  gate. Prefer ARM64EC Wine + FEX (only application code emulated) if it can
+  be built. Keep whichever startup wins before building graphics.
+- [ ] First graphics gate: boot Debian with Unkernel guest GL (virgl→WebGL2)
+  and a display, record the GL version Wine reports, then run a minimal
+  wined3d D3D9 sample and byte-check its frames. D3D11/DXVK only after a
+  Vulkan/GL capability check; the current guest exposes GL 2.1 / GLES 3.0
+  class and a Vulkan 1.2-reporting subset, not Vulkan 1.3.
 - [ ] v64 full-system Windows 8.1 x64 + paravirtual SVGA/WebGPU gate (needs
   user-supplied licensed image; not reproducible in this repository yet).
 - [ ] DXVK/VKD3D-Proton only on a real Vulkan 1.3-class surface; currently
