@@ -425,7 +425,7 @@ guest kernel, not VGA text readback without OCR.
   `docs/research/x86-strategy.md`, `docs/research/webgpu.md`,
   `docs/research/wine.md`, `docs/research/steam-frame.md` (Steam Frame/ARM64
   plus Proton/FEX, with Verified/Reported/Unclear labels), and
-  ADR-0001/0002/0003/0004/0005.
+  ADR-0001/0002/0003/0004/0005/0006.
 - x86-64 browser lab merged and verified: `/v64.html` boots Alpine, serial
   exec and evdev keyboard delivery; assets are staged locally and gitignored.
 - Persistent-disk snapshots merged: SDK-held CowDisk, in-session and reload
