@@ -81,6 +81,11 @@ Research complete; decision in ADR-0002.
   proof, VGA canvas, 52 s boot, 1.84 s 20k loop); `pnpm test:v64`.
 - [ ] Stage 1b: v64 SDK backend MVP (`backend: "v64"`, serial `exec`, canvas
   input, stats, snapshot/disk tests, declared boot budget).
+  - [x] Browser lab page `/v64.html`: pinned bundle loading, 512 MiB/one-CPU
+    Alpine boot, VGA canvas, serial log and command form, PS/2 keyboard
+    forwarding, honest limits and a deterministic Playwright gate
+    (`pnpm test:v64-demo`, `apps/web/v64-results/`). The SDK is still not
+    behind the shared `Machine` contract.
 - [ ] Stage 2: legacy 32-bit Windows/DOS images with documented recipes.
 - [ ] box64 inside Unkernel for x86-64 Linux user binaries, measured against
   the v64 path before investing further.

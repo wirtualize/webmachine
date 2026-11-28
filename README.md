@@ -118,6 +118,65 @@ Measured here: 63–77 s boot, 1024×768 VGA text output, `exec` 0.1–0.9 s. It
 one CPU, text mode, no disk/network/snapshot/PTY, and **not** Windows or gaming
 support. See `packages/v64/README.md` and ADR-0002.
 
+#### Browser lab: `/v64.html`
+
+The SDK has a separate browser page, `/v64.html`, with a live VGA canvas, the
+serial console/log, a serial command form, PS/2 keyboard forwarding and a
+restart button. It is a lab page alongside the aarch64 demo, not a replacement
+for it.
+
+```bash
+pnpm setup:v64          # once: pinned v64 build, BIOS and verified ISO
+pnpm setup:v64-demo     # stage them in apps/web/public/v64 (gitignored)
+pnpm dev                # open http://localhost:5173/v64.html
+pnpm test:v64-demo      # deterministic Playwright proof
+```
+
+`pnpm setup:v64-demo` hard-links or copies the pinned `libv86.js`,
+`v86.wasm`, `v86-bochs-vga.js`, SeaBIOS/VGA BIOS and
+`alpine-virt-3.24.0-x86_64.iso` from `experiments/v64/.cache/` and writes
+`apps/web/public/v64/manifest.json`. Nothing there is committed. If the cache is
+missing, both the setup script and the page report that `pnpm setup:v64` must
+run first.
+
+The gate boots the same Alpine live ISO at 512 MiB with one CPU and a 1024×768
+text VGA canvas. Latest run (`apps/web/v64-results/demo.json`, Chromium
+159.0.8154.6, shared development host):
+
+| Metric | Result |
+| --- | ---: |
+| SDK boot (emulator start → serial shell) | 70.7 s |
+| Page start → `window.machine.state === "running"` | 71.0 s |
+| v64 load (construct → `emulator-loaded`) | 0.12 s |
+| Login prompt → shell prompt | 0.42 s |
+| `exec("uname", ["-m"])` | 0.54 s, `x86_64`, exit 0 |
+| `exec("sh", ["-c", "echo X86-$((6*7))"])` | 0.13 s, `X86-42` |
+| Serial form command `echo UI-$((6*7))` | 0.13 s, `UI-42` |
+| VGA canvas | 1024×768, 29 199 lit pixels, 4 colours |
+| ISO serving | 656 HTTP `206`, 0 whole-file `200` responses, 51.6 MiB |
+| Keyboard forwarding | `/dev/input/event0`: A, 1, Enter, Backspace, Left, Esc all delivered |
+
+Boot was 70.7 s in the latest gate, 70.6 s in the gate before it and 77.6–89.2 s
+in earlier passing gates on the same shared host; treat the number as host- and
+load-dependent.
+
+`pnpm test:v64-demo` runs two Playwright cases: one intercepts the manifest and
+asserts the clear `pnpm setup:v64` / `pnpm setup:v64-demo` error, and the gate
+above boots the real machine.
+
+Vite's dev server (sirv) serves the ISO with HTTP Range in this setup; the test
+asserts at least one `206` and no `200` body response. Production hosts must
+preserve Range support for the CD-ROM path. The page's keyboard map is physical
+PS/2 set-1 for the emulated US layout, not a character translator; the gate
+proves the guest kernel receives the six mapped keys, not that a VGA text
+console can be read back without OCR.
+
+Honest limits of this page: one guest CPU, 512 MiB, fixed text-mode VGA, a
+read-only live ISO, and no disk, network, audio, snapshot, PTY or GUI. It is
+**not** a desktop and does not claim Windows, DOS, 32-bit guests, GPU or gaming
+support. Boot is tens of seconds because it is full-system emulation, not a
+Unkernel-style boot.
+
 Read [ARCHITECTURE.md](ARCHITECTURE.md), [ROADMAP.md](ROADMAP.md) and
 [STATUS.md](STATUS.md). Current measurements are in `bench/results/`.
 
@@ -127,6 +186,7 @@ Read [ARCHITECTURE.md](ARCHITECTURE.md), [ROADMAP.md](ROADMAP.md) and
 pnpm test           # SDK integration: boot, exec, console (Node)
 pnpm test:browser   # Playwright: Chromium boot, Alpine, persistence
 pnpm test:v64-sdk   # experimental x86-64 backend proof (Alpine, serial exec, VGA)
+pnpm test:v64-demo  # /v64.html browser lab: boot, exec, canvas, Range, keyboard
 pnpm bench          # fresh-page boot and CPU benchmark
 pnpm bench:smp      # parallel speedup on one vs two guest CPUs
 ```

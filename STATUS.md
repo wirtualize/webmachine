@@ -33,6 +33,7 @@ the tests cover.
 | JIT vs interpreter | `bench/results/*.json` |
 | Support detection and clear boot failure | `checkSupport()` gate in `WebMachine.start()` |
 | v64 x86-64 SDK backend boots Alpine and execs through `V64Machine` | `pnpm test:v64-sdk`; `packages/v64/results/latest.json` |
+| v64 browser lab at `/v64.html` (VGA canvas, serial form, keyboard, Range ISO) | `pnpm test:v64-demo`; `apps/web/v64-results/demo.json` |
 
 ### Measurements
 
@@ -55,6 +56,9 @@ fresh pages (`tests/bench/boot.mjs`, 20 000-iteration shell loop):
 | v64 SDK: `exec("uname", ["-m"])` | 0.41–0.86 s | — |
 | v64 x86_64 SDK: boot → serial shell | 69.1–77.0 s (shared host, four runs) | — |
 | v64 x86_64 SDK: `exec(uname -m)` / arithmetic | 0.43–0.86 s / 0.10–0.26 s | — |
+| v64 demo page `/v64.html`: boot → running | 70.7 s SDK / 71.0 s page (latest gate; 77.6–89.2 s earlier) | — |
+| v64 demo page: `exec(uname -m)` / arithmetic / UI serial form | 0.54 s / 0.13 s / 0.13 s | — |
+| v64 demo page: ISO Range stream | 656 `206`, 0 `200`, 51.6 MiB | — |
 
 JIT gives 1.49× on the single-CPU workload. Two guest CPUs run two shell loops
 1.35× faster than one CPU runs them serially; this is a process-level
@@ -89,6 +93,36 @@ Limits: one guest CPU, text-mode VGA only, read-only live ISO, no persistence,
 network, audio, snapshot, PTY, graphical desktop or Windows/DOS claim. It is not
 yet behind the shared `Machine` contract. See `packages/v64/README.md`,
 `docs/research/v64-spike.md` and `experiments/v64/README.md`.
+
+### v64 browser lab `/v64.html` (verified)
+
+`apps/web/v64.html` exposes the x86-64 SDK as a separate page alongside the
+aarch64 demo. It loads the pinned `/v64/build/libv86.js` before importing
+`V64Machine`, boots the verified Alpine ISO from `/v64/alpine.iso` at 512 MiB
+with one CPU and a 1024×768 canvas, and shows boot state, the serial console/log,
+a serial command form, PS/2 keyboard forwarding and a restart button. Errors are
+explicit; missing local assets tell the user to run `pnpm setup:v64` and
+`pnpm setup:v64-demo`. `window.machine` is set only once the SDK reaches
+`running`.
+
+`pnpm setup:v64-demo` hard-links/copies the pinned v64 build, BIOS and ISO from
+`experiments/v64/.cache/` into the gitignored `apps/web/public/v64/` and writes a
+manifest with the pinned commit and ISO SHA-256. Vite’s dev server (sirv) was
+verified to answer `Range: bytes=0-4095` with `206 Partial Content` and exactly
+4096 bytes, so no custom Range middleware was needed. The gate recorded 656
+`206` responses, 0 whole-file `200` body responses and 51 628 032 bytes streamed.
+
+Latest `pnpm test:v64-demo` gate (Chromium, shared host): boot 70.7 s
+(SDK) / 71.0 s (page), `uname -m` = `x86_64`, `echo X86-$((6*7))` = `X86-42`,
+serial-form `echo UI-$((6*7))` = `UI-42`, a live 1024×768 canvas with 29 199 lit
+pixels and 4 colours, and PS/2 keyboard forwarding proven against the guest’s
+`/dev/input/event0` for A, 1, Enter, Backspace, Left and Escape (Linux keycodes
+30, 2, 28, 14, 105, 1). Evidence: `apps/web/v64-results/`.
+
+The page is not a desktop: one CPU, text VGA, read-only live ISO, no disk,
+network, audio, snapshot, PTY, GUI, Windows/DOS or GPU claim. The keyboard map is
+physical PS/2 set-1 for the emulated US layout; the gate proves delivery to the
+guest kernel, not VGA text readback without OCR.
 
 ## Implemented
 
@@ -126,6 +160,10 @@ yet behind the shared `Machine` contract. See `packages/v64/README.md`,
 - Experimental `@wirtualize/webmachine-v64`: full-system x86-64 boot, serial
   console/replay, honest serial-shell `exec`, stats, VGA PNG/frame access,
   harness/server reuse and a Playwright proof. Not in `packages/core` yet.
+- v64 browser lab `/v64.html`: pinned build loading, 512 MiB/one-CPU Alpine
+  boot, VGA canvas, serial log/command form, PS/2 keyboard forwarding and a
+  deterministic Playwright gate with committed evidence. Separate from the
+  aarch64 demo; assets are staged locally and gitignored.
 - Playwright browser tests, Node integration tests, benchmark harness.
 - Governance docs, ADR-0001 and ADR-0002.
 
@@ -134,7 +172,9 @@ yet behind the shared `Machine` contract. See `packages/v64/README.md`,
 - The production backend is still only aarch64 Unkernel. The x86-64 v64
   backend is a separate Stage 1 MVP: one CPU, text-mode VGA, read-only live ISO,
   serial-shell `exec` (no stdin/PTY, stderr merged), no persistence, network,
-  audio, snapshot or graphical desktop. No Windows/DOS support is claimed.
+  audio, snapshot or graphical desktop. No Windows/DOS support is claimed. Its
+  `/v64.html` lab page needs locally built/staged assets (`pnpm setup:v64` then
+  `pnpm setup:v64-demo`) and is not part of the default aarch64 page.
 - Networking requires an external Wisp relay and has Wisp's limits: no
   half-close, placeholder DNS addresses, no IPv6/UDP/inbound connections. The
   bundled test relay is development-only and must not be exposed publicly.
@@ -190,6 +230,8 @@ yet behind the shared `Machine` contract. See `packages/v64/README.md`,
   `experiments/v64/`.
 - `feat/v64-sdk`: merged into `main`; worktree removed. The SDK and proof live
   in `packages/v64/`.
+- `feat/v64-demo` at `../webmachine-v64demo`: active browser lab page
+  (`/v64.html`), asset staging script and Playwright demo gate. Not merged.
 - `feat/webgpu-present` at `../webmachine-webgpu`: active WebGPU framebuffer
   presenter with 2D fallback.
 - `feat/wmi-container`: merged; worktree removed.
