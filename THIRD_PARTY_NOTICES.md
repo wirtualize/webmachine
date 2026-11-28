@@ -73,6 +73,21 @@ wrapper and tests are WebMachine code (MIT):
 - Closure Compiler (build-time jar, Apache-2.0) is downloaded by the setup
   script; it is not distributed with WebMachine.
 
+## Wine experiment (downloaded, not vendored)
+
+`experiments/wine/` and `experiments/fex/` install packages inside a guest at
+run time; no Wine, Hangover, FEX, Box64 or Windows binary is committed.
+
+- Hangover 11.16: https://github.com/AndreRH/hangover, LGPL-2.1-or-later.
+- Wine 10/11: https://gitlab.winehq.org/wine/wine, LGPL-2.1-or-later.
+- FEX-Emu: https://github.com/FEX-Emu/FEX, MIT (bundled in Hangover as
+  `libarm64ecfex.dll` in this experiment).
+- Box64: https://github.com/ptitSeb/box64, MIT.
+- DXVK (present in the Hangover tarball, unused): zlib.
+- Debian's `wine`, `wine64:amd64`, `libwine` and `box64` packages carry their
+  Debian copyright files; they are installed into a guest data disk, not
+  redistributed.
+
 ## Research references (no code incorporated yet)
 
 v86 (BSD-2-Clause), Aero (MIT), FEX-Emu (MIT), Box64 (MIT), QEMU (GPL-2.0),

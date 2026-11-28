@@ -127,10 +127,13 @@ separate proprietary/anti-cheat gate).
   772 MiB). Packages and the x64 prefix survived a reboot on the data disk;
   `X64-42` still ran in 39.0 s. Evidence:
   `experiments/wine/results/2026-11-28T14-09-17Z-wine-smoke.json`.
-- [ ] Compare FEX/Hangover (ARM64EC, or native aarch64 Wine with an emulated
-  application) against the 42.3 s Box64 median on the same `ARM-42`/`X64-42`
-  gate. Prefer ARM64EC Wine + FEX (only application code emulated) if it can
-  be built. Keep whichever startup wins before building graphics.
+- [x] FEX/Hangover comparison (2026-11-28): with an 8 GiB disk, Hangover 11.16
+  ARM64EC/FEX runs native `ARM-42` in 36 ms median and x86-64 `X64-42` in
+  **66 ms** median (1.8× native), ~641× faster startup than Box64's 42.3 s.
+  Install 338 s, prefix 95 s, disk 2.7 GiB used; 3 KiB console fixtures only.
+  ADR-0005 adopts Hangover/ARM64EC as the preferred x86-64 Wine path, with
+  Box64 retained as fallback. Evidence:
+  `experiments/fex/results/2026-11-28T15-00-06Z-fex-hangover.json`.
 - [ ] First graphics gate: boot Debian with Unkernel guest GL (virgl→WebGL2)
   and a display, record the GL version Wine reports, then run a minimal
   wined3d D3D9 sample and byte-check its frames. D3D11/DXVK only after a

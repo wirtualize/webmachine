@@ -1,0 +1,638 @@
+{
+	"schema": 1,
+	"timestamp": "2026-11-28T15:00:06.443Z",
+	"gate": "passed",
+	"config": {
+		"fresh": true,
+		"reboot": true,
+		"runs": 5,
+		"memoryMiB": 4096,
+		"diskGiB": 8,
+		"prefixPath": "/home/user/.wine-hangover",
+		"x64LimitMs": 120000
+	},
+	"host": {
+		"node": "v24.22.2",
+		"platform": "linux",
+		"release": "7.0.0-44-generic",
+		"arch": "x64",
+		"cpu": "11th Gen Intel(R) Core(TM) i5-11400F @ 2.60GHz",
+		"unkernel": "0.2.0-261127-3b71fa5",
+		"support": {
+			"ok": true,
+			"wasm": true,
+			"bigint": true,
+			"jspi": true,
+			"memory64": true,
+			"problems": []
+		}
+	},
+	"guest": {
+		"distro": {
+			"path": "apps/web/public/distros/debian.erofs",
+			"bytes": 77819904,
+			"sha256": "18e863fd85a63b26f1b017ad76f560f169e8dde74619f0378f72bfaae22db30d"
+		},
+		"dataDisk": {
+			"path": "experiments/fex/.cache/data.img",
+			"size": 8589934592,
+			"blocks": 547,
+			"created": true,
+			"requestedBytes": 8589934592,
+			"allocatedBytes": 2244608
+		},
+		"resize": {
+			"exitCode": 1,
+			"stdout": "",
+			"stderr": "sudo: resize2fs: command not found"
+		},
+		"identity": "aarch64\nPRETTY_NAME=\"Debian GNU/Linux 13 (trixie)\"\nNAME=\"Debian GNU/Linux\"\nVERSION_ID=\"13\"\nuid=1000(user) gid=1000(user) groups=1000(user),27(sudo),29(audio),44(video),100(users),101(input)\n1\n               total        used        free      shared  buff/cache   available\nMem:            4023          40        3971           1          42        3983\nFilesystem      Size  Used Avail Use% Mounted on\noverlay         7.9G  100K  7.9G   1% /\n/dev/wdb        7.9G  100K  7.9G   1% /data",
+		"bootMs": 640
+	},
+	"availability": {
+		"aptPolicy": "",
+		"aptPolicyStderr": "",
+		"search": "",
+		"box64": "box64:\n  Installed: (none)\n  Candidate: 0.3.4+dfsg-1\n  Version table:\n     0.3.4+dfsg-1 500\n        500 http://deb.debian.org/debian trixie/main arm64 Packages",
+		"fexPresent": false,
+		"hangoverPresent": false
+	},
+	"tarball": {
+		"version": "11.16",
+		"url": "https://github.com/AndreRH/hangover/releases/download/hangover-11.16/hangover_11.16_debian13_trixie_arm64.tar",
+		"bytes": 293099520,
+		"sha256": "b5493f5903ab3c05f78bf4c03b06ac0005eb26f732437748c1592fefa45e861a",
+		"contents": "total 286232\n-rw-r--r-- 1 user user  16475867 Aug 30 20:22 dxvk-v2.7.1.tar.gz\n-rw-r--r-- 1 user user    742800 Aug 30 20:22 hangover-libarm64ecfex_11.16_arm64.deb\n-rw-r--r-- 1 user user    659824 Aug 30 20:22 hangover-libwow64fex_11.16_arm64.deb\n-rw-r--r-- 1 user user 274301912 Aug 30 20:22 hangover-wine_11.16~trixie_arm64.deb\n-rw-r--r-- 1 user user    909264 Aug 30 20:22 hangover-wowbox64_11.16_arm64.deb"
+	},
+	"packages": [
+		{
+			"name": "hangover-libarm64ecfex",
+			"version": "11.16",
+			"arch": "arm64",
+			"installedMiB": 0
+		},
+		{
+			"name": "hangover-libwow64fex",
+			"version": "11.16",
+			"arch": "arm64",
+			"installedMiB": 0
+		},
+		{
+			"name": "hangover-wine",
+			"version": "11.16~trixie",
+			"arch": "arm64",
+			"installedMiB": 2372.8
+		}
+	],
+	"hangover": {
+		"install": {
+			"ms": 338476,
+			"exitCode": 0,
+			"stderr": "Created symlink '/etc/systemd/system/getty.target.wants/getty@tty1.service' → '/usr/lib/systemd/system/getty@.service'.\nCreated symlink '/etc/systemd/system/multi-user.target.wants/remote-fs.target' → '/usr/lib/systemd/system/remote-fs.target'.\nCreated symlink '/etc/systemd/system/sysinit.target.wants/systemd-pstore.service' → '/usr/lib/systemd/system/systemd-pstore.service'.\nInitializing machine ID from D-Bus machine ID.\nCreating group 'systemd-journal' with GID 999.\nCreating group 'systemd-network' with GID 998.\nCreating user 'systemd-network' (systemd Network Management) with UID 998 and GID 998.\n/usr/lib/tmpfiles.d/legacy.conf:14: Duplicate line for path \"/run/lock\", ignoring.\nCreating group 'sgx' with GID 997.\nCreating group 'clock' with GID 996.\nCreating group 'kvm' with GID 995.\nCreating group 'render' with GID 994.\nCreated symlink '/etc/systemd/user/sockets.target.wants/keyboxd.socket' → '/usr/lib/systemd/user/keyboxd.socket'.\nCreated symlink '/etc/systemd/user/sockets.target.wants/gpg-agent-browser.socket' → '/usr/lib/systemd/user/gpg-agent-browser.socket'.\nCreated symlink '/etc/systemd/user/sockets.target.wants/gpg-agent-extra.socket' → '/usr/lib/systemd/user/gpg-agent-extra.socket'.\nCreated symlink '/etc/systemd/user/sockets.target.wants/gpg-agent-ssh.socket' → '/usr/lib/systemd/user/gpg-agent-ssh.socket'.\nCreated symlink '/etc/systemd/user/sockets.target.wants/gpg-agent.socket' → '/usr/lib/systemd/user/gpg-agent.socket'.\nCreated symlink '/etc/systemd/user/sockets.target.wants/dirmngr.socket' → '/usr/lib/systemd/user/dirmngr.socket'.\n"
+		},
+		"loader": "-rwxr-xr-x 1 root root   68072 Aug 30 19:42 /usr/bin/wine\n-rwxr-xr-x 1 root root  726472 Aug 30 19:42 /usr/bin/wineserver\n-rwxr-xr-x 1 root root 4751360 Aug 30 19:44 /usr/lib/wine/aarch64-windows/libarm64ecfex.dll\n 7f 45 4c 46 02 01 01 00 00 00 00 00 00 00 00 00\n 03 00 b7 00\n45522fdea5edaf58066d0f265c0b42a4eac361393718625caf4a3639bf9246bf  /usr/lib/wine/aarch64-windows/libarm64ecfex.dll",
+		"fexDllSha256": "45522fdea5edaf58066d0f265c0b42a4eac361393718625caf4a3639bf9246bf",
+		"fexStrings": "",
+		"disk": "Filesystem      Size  Used Avail Use% Mounted on\noverlay         7.9G  2.7G  5.2G  35% /\n/dev/wdb        7.9G  2.7G  5.2G  35% /data",
+		"version": "wine-11.16 (Hangover)",
+		"prefix": {
+			"ms": 95131,
+			"exitCode": 0,
+			"stderr": "wine: created the configuration directory '/home/user/.wine-hangover'\n[BOX64] WowBox64 arm64 v0.4.4 (Hangover 11.16) with Dynarec built on Aug 30 2026 19:41:23\n[BOX64] Dynarec for ARM64, with extension: ASIMD AES CRC32 PMULL ATOMICS SHA1 SHA2 FRINT\n[BOX64] WowBox64 arm64 v0.4.4 (Hangover 11.16) with Dynarec built on Aug 30 2026 19:41:23\n[BOX64] Dynarec for ARM64, with extension: ASIMD AES CRC32 PMULL ATOMICS SHA1 SHA2 FRINT\n[BOX64] WowBox64 arm64 v0.4.4 (Hangover 11.16) with Dynarec built on Aug 30 2026 19:41:23\n[BOX64] Dynarec for ARM64, with extension: ASIMD AES CRC32 PMULL ATOMICS SHA1 SHA2 FRINT\n[BOX64] WowBox64 arm64 v0.4.4 (Hangover 11.16) with Dynarec built on Aug 30 2026 19:41:23\n[BOX64] Dynarec for ARM64, with extension: ASIMD AES CRC32 PMULL ATOMICS SHA1 SHA2 FRINT\n"
+		},
+		"prefixSize": "2.5G\t/home/user/.wine-hangover"
+	},
+	"native": {
+		"startupMs": [
+			64,
+			37,
+			36,
+			36,
+			35
+		],
+		"startupStats": {
+			"min": 35,
+			"median": 36,
+			"p95": 64,
+			"max": 64
+		},
+		"output": "ARM-42",
+		"ok": true
+	},
+	"x64": {
+		"loaddll": {
+			"ms": 125,
+			"exitCode": 0,
+			"loadedFex": true,
+			"tail": "X64-42\n\n01c4:trace:loaddll:build_module Loaded L\"Z:\\\\home\\\\user\\\\x64-42.exe\" at 0000000140000000: native\n01c4:trace:loaddll:build_ntdll_module Loaded L\"C:\\\\windows\\\\system32\\\\ntdll.dll\" at 00006FFFFF970000: builtin\n01c4:trace:loaddll:build_module Loaded L\"C:\\\\windows\\\\system32\\\\libarm64ecfex.dll\" at 00006FFFF91A0000: builtin\nstarting FEX (Hangover 11.16) based libarm64ecfex.dll\n01c4:fixme:process:NtSetInformationProcess (0xffffffffffffffff,0x000007d0,0x7fffff20cf58,0x00000004) stub\n01c4:fixme:process:NtSetInformationProcess (0xffffffffffffffff,0x000007d1,0x7fffff20cf58,0x00000008) stub\n01c4:trace:loaddll:build_module Loaded L\"C:\\\\windows\\\\system32\\\\kernelbase.dll\" at 00006FFFFED90000: builtin\n01c4:trace:loaddll:build_module Loaded L\"C:\\\\windows\\\\system32\\\\kernel32.dll\" at 00006FFFFF640000: builtin\n"
+		},
+		"loaderEvidence": "WINEDEBUG=+loaddll names libarm64ecfex.dll",
+		"startupMs": [
+			81,
+			66,
+			66,
+			60,
+			63
+		],
+		"startupStats": {
+			"min": 60,
+			"median": 66,
+			"p95": 81,
+			"max": 81
+		},
+		"output": "X64-42",
+		"ok": true,
+		"ratioVsNative": 1.8,
+		"exceededLimit": false
+	},
+	"comparison": {
+		"box64MedianMs": 42300,
+		"box64Source": "experiments/wine/results/2026-11-28T14-09-17Z-wine-smoke.json",
+		"nativeMedianMs": 36,
+		"x64MedianMs": 66,
+		"ratioVsNative": 1.8,
+		"ratioVsBox64": 0,
+		"deltaVsBox64Ms": -42234,
+		"speedupVsBox64": 640.9,
+		"beatsBox64": true
+	},
+	"persistence": {
+		"ok": true,
+		"exit": {
+			"code": 0,
+			"reason": "halt",
+			"kind": "halt"
+		},
+		"rebootBootMs": 496,
+		"rebootWallMs": 496,
+		"versions": "hangover-libarm64ecfex\t11.16\tarm64\nhangover-wine\t11.16~trixie\tarm64",
+		"arm64Ms": 3439,
+		"x64Ms": 121
+	},
+	"commands": [
+		{
+			"label": "resize2fs /dev/wdb",
+			"command": "sudo resize2fs /dev/wdb",
+			"ms": 119,
+			"exitCode": 1,
+			"stdout": "",
+			"stderr": "sudo: resize2fs: command not found\n",
+			"signal": null
+		},
+		{
+			"label": "guest identity",
+			"command": "sh -c uname -m; head -3 /etc/os-release; id; nproc; free -m | head -2; df -h / /data",
+			"ms": 38,
+			"exitCode": 0,
+			"stdout": "aarch64\nPRETTY_NAME=\"Debian GNU/Linux 13 (trixie)\"\nNAME=\"Debian GNU/Linux\"\nVERSION_ID=\"13\"\nuid=1000(user) gid=1000(user) groups=1000(user),27(sudo),29(audio),44(video),100(users),101(input)\n1\n               total        used        free      shared  buff/cache   available\nMem:            4023          40        3971           1          42        3983\nFilesystem      Size  Used Avail Use% Mounted on\noverlay         7.9G  100K  7.9G   1% /\n/dev/wdb        7.9G  100K  7.9G   1% /data\n",
+			"stderr": "",
+			"signal": null
+		},
+		{
+			"label": "apt-cache policy fex/hangover",
+			"command": "apt-cache policy fex-emu fex-emu-binfmt fex-emu-rootfs hangover-wine hangover-libarm64ecfex",
+			"ms": 326,
+			"exitCode": 0,
+			"stdout": "",
+			"stderr": "",
+			"signal": null
+		},
+		{
+			"label": "apt-cache search fex/hangover",
+			"command": "sh -c apt-cache search --names-only '^(fex|hangover)' | head -20",
+			"ms": 651,
+			"exitCode": 0,
+			"stdout": "",
+			"stderr": "",
+			"signal": null
+		},
+		{
+			"label": "apt-cache policy box64",
+			"command": "apt-cache policy box64",
+			"ms": 204,
+			"exitCode": 0,
+			"stdout": "box64:\n  Installed: (none)\n  Candidate: 0.3.4+dfsg-1\n  Version table:\n     0.3.4+dfsg-1 500\n        500 http://deb.debian.org/debian trixie/main arm64 Packages\n",
+			"stderr": "",
+			"signal": null
+		},
+		{
+			"label": "apt-get update",
+			"command": "sudo env DEBIAN_FRONTEND=noninteractive apt-get update",
+			"ms": 18896,
+			"exitCode": 0,
+			"stdout": "Get:1 http://deb.debian.org/debian trixie InRelease [140 kB]\nGet:2 http://deb.debian.org/debian trixie-updates InRelease [47.3 kB]\nGet:3 http://deb.debian.org/debian-security trixie-security InRelease [43.4 kB]\nGet:4 http://deb.debian.org/debian trixie/main arm64 Packages [9615 kB]\nGet:5 http://deb.debian.org/debian-security trixie-security/main arm64 Packages [312 kB]\nFetched 10.2 MB in 8s (1248 kB/s)\nReading package lists...\n",
+			"stderr": "",
+			"signal": null
+		},
+		{
+			"label": "apt-get install curl ca-certificates",
+			"command": "sudo env DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends curl ca-certificates",
+			"ms": 4205,
+			"exitCode": 0,
+			"stdout": "Reading package lists...\nBuilding dependency tree...\nReading state information...\ncurl is already the newest version (8.14.1-2+deb13u7).\nca-certificates is already the newest version (20250419+deb13u1).\n0 upgraded, 0 newly installed, 0 to remove and 17 not upgraded.\n",
+			"stderr": "",
+			"signal": null
+		},
+		{
+			"label": "curl hangover tarball",
+			"command": "curl -fL --retry 3 --retry-delay 2 -o /tmp/hangover_11.16_debian13_trixie_arm64.tar https://github.com/AndreRH/hangover/releases/download/hangover-11.16/hangover_11.16_debian13_trixie_arm64.tar",
+			"ms": 8582,
+			"exitCode": 0,
+			"stdout": "",
+			"stderr": "  % Total    % Received % Xferd  Average Speed   Time    Time     Time  Current\n                                 Dload  Upload   Total   Spent    Left  Speed\n\r  0     0    0     0    0     0      0      0 --:--:-- --:--:-- --:--:--     0\r  0     0    0     0    0     0      0      0 --:--:-- --:--:-- --:--:--     0\r  0     0    0     0    0     0      0      0 --:--:-- --:--:-- --:--:--     0\n\r  0     0    0     0    0     0      0      0 --:--:--  0:00:01 --:--:--     0\r 12  279M   12 35.4M    0     0  17.1M      0  0:00:16  0:00:02  0:00:14 36.2M\r 18  279M   18 51.3M    0     0  16.6M      0  0:00:16  0:00:03  0:00:13 25.6M\r 32  279M   32 91.5M    0     0  22.5M      0  0:00:12  0:00:04  0:00:08 30.7M\r 48  279M   48  134M    0     0  26.5M      0  0:00:10  0:00:05  0:00:05 33.8M\r 63  279M   63  177M    0     0  29.3M      0  0:00:09  0:00:06  0:00:03 35.7M\r 78  279M   78  219M    0     0  31.1M      0  0:00:08  0:00:07  0:00:01 36.8M\r 94  279M   94  262M    0     0  32.6M      0  0:00:08  0:00:08 --:--:-- 42.5M\r100  279M  100  279M    0     0  33.1M      0  0:00:08  0:00:08 --:--:-- 43.0M\n",
+			"signal": null
+		},
+		{
+			"label": "tarball size",
+			"command": "stat -c %s /tmp/hangover_11.16_debian13_trixie_arm64.tar",
+			"ms": 7,
+			"exitCode": 0,
+			"stdout": "293099520\n",
+			"stderr": "",
+			"signal": null
+		},
+		{
+			"label": "tarball sha256",
+			"command": "sha256sum /tmp/hangover_11.16_debian13_trixie_arm64.tar",
+			"ms": 1587,
+			"exitCode": 0,
+			"stdout": "b5493f5903ab3c05f78bf4c03b06ac0005eb26f732437748c1592fefa45e861a  /tmp/hangover_11.16_debian13_trixie_arm64.tar\n",
+			"stderr": "",
+			"signal": null
+		},
+		{
+			"label": "tar extract",
+			"command": "sh -c mkdir -p /tmp/hangover && tar -xf /tmp/hangover_11.16_debian13_trixie_arm64.tar -C /tmp/hangover",
+			"ms": 204,
+			"exitCode": 0,
+			"stdout": "",
+			"stderr": "",
+			"signal": null
+		},
+		{
+			"label": "tarball contents",
+			"command": "ls -l /tmp/hangover",
+			"ms": 8,
+			"exitCode": 0,
+			"stdout": "total 286232\n-rw-r--r-- 1 user user  16475867 Aug 30 20:22 dxvk-v2.7.1.tar.gz\n-rw-r--r-- 1 user user    742800 Aug 30 20:22 hangover-libarm64ecfex_11.16_arm64.deb\n-rw-r--r-- 1 user user    659824 Aug 30 20:22 hangover-libwow64fex_11.16_arm64.deb\n-rw-r--r-- 1 user user 274301912 Aug 30 20:22 hangover-wine_11.16~trixie_arm64.deb\n-rw-r--r-- 1 user user    909264 Aug 30 20:22 hangover-wowbox64_11.16_arm64.deb\n",
+			"stderr": "",
+			"signal": null
+		},
+		{
+			"label": "remove tarball",
+			"command": "rm -f /tmp/hangover_11.16_debian13_trixie_arm64.tar",
+			"ms": 13,
+			"exitCode": 0,
+			"stdout": "",
+			"stderr": "",
+			"signal": null
+		},
+		{
+			"label": "apt-get install hangover debs",
+			"command": "sudo env DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends /tmp/hangover/hangover-wine_11.16~trixie_arm64.deb /tmp/hangover/hangover-libarm64ecfex_11.16_arm64.deb /tmp/hangover/hangover-libwow64fex_11.16_arm64.deb /tmp/hangover/hangover-wowbox64_11.16_arm64.deb",
+			"ms": 338476,
+			"exitCode": 0,
+			"stdout": "…[58754 chars omitted]\np libimagequant0:arm64 (2.18.0-1+b2) ...\nSetting up libvorbis0a:arm64 (1.3.7-3) ...\nSetting up libflac14:arm64 (1.5.0+ds-2) ...\nSetting up libgav1-1:arm64 (0.19.0-3+b1) ...\nSetting up libsensors5:arm64 (1:3.6.2-2) ...\nSetting up libltdl7:arm64 (2.5.4-4) ...\nSetting up libssh-4:arm64 (0.11.5-0+deb13u1) ...\nSetting up libwebp7:arm64 (1.5.0-0.1) ...\nSetting up hangover-libwow64fex (11.16) ...\nSetting up libpci3:arm64 (1:3.13.0-2) ...\nSetting up libnuma1:arm64 (2.0.19-1) ...\nSetting up libvpx9:arm64 (1.15.0-2.1+deb13u1) ...\nSetting up libsrt1.5-gnutls:arm64 (1.5.4-1+deb13u1) ...\nSetting up libdav1d7:arm64 (1.5.1-1) ...\nSetting up perl-modules-5.40 (5.40.1-6+deb13u1) ...\nSetting up ocl-icd-libopencl1:arm64 (2.3.3-1) ...\nSetting up libasyncns0:arm64 (0.8-6+b5) ...\nSetting up libtiff6:arm64 (4.7.0-3+deb13u3) ...\nSetting up librav1e0.7:arm64 (0.7.1-9+b2) ...\nSetting up libassuan9:arm64 (3.0.2-2) ...\nSetting up libopenjp2-7:arm64 (2.5.3-2.1~deb13u2) ...\nSetting up libx11-6:arm64 (2:1.8.12-1) ...\nSetting up libharfbuzz0b:arm64 (10.2.0-1+deb13u1) ...\nSetting up libthai-data (0.1.29-2) ...\nSetting up libngtcp2-16:arm64 (1.11.0-1+deb13u1) ...\nSetting up libwayland-egl1:arm64 (1.23.1-3) ...\nSetting up libusb-1.0-0:arm64 (2:1.0.28-1) ...\nSetting up libmbedcrypto16:arm64 (3.6.6-0.1~deb13u1) ...\nSetting up libsane-common (1.3.1-3) ...\nSetting up libde265-0:arm64 (1.0.15-1+deb13u2) ...\nSetting up libx265-215:arm64 (4.1-2) ...\nSetting up libwebpmux3:arm64 (1.5.0-0.1) ...\nSetting up libdrm-common (2.4.124-2) ...\nSetting up libyuv0:arm64 (0.0.1904.20250204-1) ...\nSetting up libjxl0.11:arm64 (0.11.2-0.1~deb13u3) ...\nSetting up readline-common (8.2-6) ...\nSetting up libxml2:arm64 (2.12.7+dfsg+really2.9.14-2.1+deb13u3) ...\nSetting up iso-codes (4.18.0-1) ...\nSetting up libzvbi-common (0.2.44-1) ...\nSetting up libngtcp2-crypto-gnutls8:arm64 (1.11.0-1+deb13u1) ...\nSetting up libgstreamer1.0-0:arm64 (1.26.2-2) ...\nSetcap worked! gst-ptp-helper is not suid!\nSetting up libmp3lame0:arm64 (3.100-6+b3) ...\nSetting up libvorbisenc2:arm64 (1.3.7-3) ...\nSetting up libkmod2:arm64 (34.2-2) ...\nSetting up libdvdnav4:arm64 (6.1.1-3+b1) ...\nSetting up libxkbcommon0:arm64 (1.7.0-2) ...\nSetting up libwayland-client0:arm64 (1.23.1-3) ...\nSetting up libksba8:arm64 (1.6.7-2+b1) ...\nSetting up pinentry-curses (1.3.1-2) ...\nSetting up libx11-xcb1:arm64 (2:1.8.12-1) ...\nSetting up libavif16:arm64 (1.2.1-1.2) ...\nSetting up libzmq5:arm64 (4.3.5-1+b3) ...\nSetting up libxpm4:arm64 (1:3.5.17-1+deb13u1) ...\nSetting up libv4lconvert0t64:arm64 (1.30.1-1) ...\nSetting up libzvbi0t64:arm64 (0.2.44-1) ...\nSetting up libxrender1:arm64 (1:0.9.12-1) ...\nSetting up libsoxr0:arm64 (0.1.3-4+b2) ...\nSetting up libavahi-common3:arm64 (0.8-16) ...\nSetting up libcurl3t64-gnutls:arm64 (8.14.1-2+deb13u7) ...\nSetting up libxext6:arm64 (2:1.3.4-1+b3) ...\nSetting up libnss3:arm64 (2:3.110-1+deb13u5) ...\nSetting up libcairo2:arm64 (1.18.4-1+b1) ...\nSetting up librist4:arm64 (0.2.11+dfsg-1) ...\nSetting up libperl5.40:arm64 (5.40.1-6+deb13u1) ...\nSetting up libthai0:arm64 (0.1.29-2+b1) ...\nSetting up libvorbisfile3:arm64 (1.3.7-3) ...\nSetting up libtheoradec1:arm64 (1.2.0~alpha1+dfsg-6) ...\nSetting up libxkbregistry0:arm64 (1.7.0-2) ...\nSetting up libxfixes3:arm64 (1:6.0.0-2+b4) ...\nSetting up shared-mime-info (2.4-5+b2) ...\nSetting up udev (257.13-1~deb13u1) ...\nSetting up libreadline8t64:arm64 (8.2-6) ...\nSetting up libv4l-0t64:arm64 (1.30.1-1) ...\nSetting up libdrm2:arm64 (2.4.124-2) ...\nSetting up libva-drm2:arm64 (2.22.0-3) ...\nSetting up libvdpau1:arm64 (1.5-3+b1) ...\nSetting up gpgconf (2.4.7-21+deb13u1+b5) ...\nSetting up libgdk-pixbuf-2.0-0:arm64 (2.42.12+dfsg-4+deb13u1) ...\nSetting up libcairo-gobject2:arm64 (1.18.4-1+b1) ...\nSetting up libgphoto2-port12t64:arm64 (2.5.31-4) ...\nSetting up libsndfile1:arm64 (1.2.2-2+deb13u1) ...\nSetting up libbluray2:arm64 (1:1.3.4-1+b2) ...\nSetting up libva-x11-2:arm64 (2.22.0-3) ...\nSetting up libopenmpt0t64:arm64 (0.7.13-1+b1) ...\nSetting up libavahi-client3:arm64 (0.8-16) ...\nSetting up gpg (2.4.7-21+deb13u1+b5) ...\nSetting up libsnmp40t64:arm64 (5.9.4+dfsg-2+deb13u1) ...\nSetting up gpg-agent (2.4.7-21+deb13u1+b5) ...\nSetting up libpulse0:arm64 (17.0+dfsg1-2+b1) ...\nSetting up gpgsm (2.4.7-21+deb13u1+b5) ...\nSetting up libpango-1.0-0:arm64 (1.56.3-1) ...\nSetting up libgstreamer-plugins-base1.0-0:arm64 (1.26.2-1+deb13u2) ...\nSetting up libavutil59:arm64 (7:7.1.5-0+deb13u1) ...\nSetting up dirmngr (2.4.7-21+deb13u1+b5) ...\nSetting up libswresample5:arm64 (7:7.1.5-0+deb13u1) ...\nSetting up gnupg (2.4.7-21+deb13u1) ...\nSetting up libgpgme11t64:arm64 (1.24.2-3+deb13u1) ...\nSetting up libpangoft2-1.0-0:arm64 (1.56.3-1) ...\nSetting up libpangocairo-1.0-0:arm64 (1.56.3-1) ...\nSetting up libgpgmepp6t64:arm64 (1.24.2-3+deb13u1) ...\nSetting up libpoppler147:arm64 (25.03.0-5+deb13u4) ...\nSetting up librsvg2-2:arm64 (2.60.0+dfsg-1+deb13u1) ...\nSetting up libpoppler-glib8t64:arm64 (25.03.0-5+deb13u4) ...\nSetting up libavcodec61:arm64 (7:7.1.5-0+deb13u1) ...\nSetting up libavformat61:arm64 (7:7.1.5-0+deb13u1) ...\nSetting up libheif-plugin-libde265:arm64 (1.23.6-2~deb13u1) ...\nSetting up libheif1:arm64 (1.23.6-2~deb13u1) ...\nSetting up libgd3:arm64 (2.3.3-14~deb13u3) ...\nSetting up libheif-plugin-dav1d:arm64 (1.23.6-2~deb13u1) ...\nSetting up libgphoto2-6t64:arm64 (2.5.31-4) ...\nSetting up libsane1:arm64 (1.3.1-3+b1) ...\nNo diversion 'diversion of /lib/udev/hwdb.d/20-sane.hwdb to /lib/udev/hwdb.d/20-sane.hwdb.usr-is-merged by usr-is-merged', none removed.\nNo diversion 'diversion of /lib/udev/rules.d/60-libsane1.rules to /lib/udev/rules.d/60-libsane1.rules.usr-is-merged by usr-is-merged', none removed.\nNo diversion 'diversion of /lib/udev/rules.d/99-libsane1.rules to /lib/udev/rules.d/99-libsane1.rules.usr-is-merged by usr-is-merged', none removed.\nSetting up hangover-wine (11.16~trixie) ...\nProcessing triggers for libc-bin (2.41-12+deb13u4) ...\nProcessing triggers for procps (2:4.0.4-9) ...\nprocps: Applying updated sysctl configuration\n",
+			"stderr": "Created symlink '/etc/systemd/system/getty.target.wants/getty@tty1.service' → '/usr/lib/systemd/system/getty@.service'.\nCreated symlink '/etc/systemd/system/multi-user.target.wants/remote-fs.target' → '/usr/lib/systemd/system/remote-fs.target'.\nCreated symlink '/etc/systemd/system/sysinit.target.wants/systemd-pstore.service' → '/usr/lib/systemd/system/systemd-pstore.service'.\nInitializing machine ID from D-Bus machine ID.\nCreating group 'systemd-journal' with GID 999.\nCreating group 'systemd-network' with GID 998.\nCreating user 'systemd-network' (systemd Network Management) with UID 998 and GID 998.\n/usr/lib/tmpfiles.d/legacy.conf:14: Duplicate line for path \"/run/lock\", ignoring.\nCreating group 'sgx' with GID 997.\nCreating group 'clock' with GID 996.\nCreating group 'kvm' with GID 995.\nCreating group 'render' with GID 994.\nCreated symlink '/etc/systemd/user/sockets.target.wants/keyboxd.socket' → '/usr/lib/systemd/user/keyboxd.socket'.\nCreated symlink '/etc/systemd/user/sockets.target.wants/gpg-agent-browser.socket' → '/usr/lib/systemd/user/gpg-agent-browser.socket'.\nCreated symlink '/etc/systemd/user/sockets.target.wants/gpg-agent-extra.socket' → '/usr/lib/systemd/user/gpg-agent-extra.socket'.\nCreated symlink '/etc/systemd/user/sockets.target.wants/gpg-agent-ssh.socket' → '/usr/lib/systemd/user/gpg-agent-ssh.socket'.\nCreated symlink '/etc/systemd/user/sockets.target.wants/gpg-agent.socket' → '/usr/lib/systemd/user/gpg-agent.socket'.\nCreated symlink '/etc/systemd/user/sockets.target.wants/dirmngr.socket' → '/usr/lib/systemd/user/dirmngr.socket'.\n",
+			"signal": null
+		},
+		{
+			"label": "package versions",
+			"command": "dpkg-query -W -f=${Package}\\t${Version}\\t${Architecture}\\t${Installed-Size}\\n hangover-wine hangover-libarm64ecfex hangover-libwow64fex hangover-wowbox64",
+			"ms": 71,
+			"exitCode": 0,
+			"stdout": "hangover-libarm64ecfex\t11.16\tarm64\t\nhangover-libwow64fex\t11.16\tarm64\t\nhangover-wine\t11.16~trixie\tarm64\t2429734\nhangover-wowbox64\t11.16\tarm64\t\n",
+			"stderr": "",
+			"signal": null
+		},
+		{
+			"label": "wine loader",
+			"command": "sh -c ls -l /usr/bin/wine /usr/bin/wineserver /usr/lib/wine/aarch64-windows/libarm64ecfex.dll; head -c 20 /usr/bin/wine | od -An -tx1; sha256sum /usr/lib/wine/aarch64-windows/libarm64ecfex.dll",
+			"ms": 67,
+			"exitCode": 0,
+			"stdout": "-rwxr-xr-x 1 root root   68072 Aug 30 19:42 /usr/bin/wine\n-rwxr-xr-x 1 root root  726472 Aug 30 19:42 /usr/bin/wineserver\n-rwxr-xr-x 1 root root 4751360 Aug 30 19:44 /usr/lib/wine/aarch64-windows/libarm64ecfex.dll\n 7f 45 4c 46 02 01 01 00 00 00 00 00 00 00 00 00\n 03 00 b7 00\n45522fdea5edaf58066d0f265c0b42a4eac361393718625caf4a3639bf9246bf  /usr/lib/wine/aarch64-windows/libarm64ecfex.dll\n",
+			"stderr": "",
+			"signal": null
+		},
+		{
+			"label": "fex dll strings",
+			"command": "sh -c strings /usr/lib/wine/aarch64-windows/libarm64ecfex.dll | grep -m 5 -E 'FEX-|FEX [0-9]|2608' || true",
+			"ms": 8,
+			"exitCode": 0,
+			"stdout": "",
+			"stderr": "sh: 1: strings: not found\n",
+			"signal": null
+		},
+		{
+			"label": "remove debs",
+			"command": "rm -rf /tmp/hangover",
+			"ms": 12,
+			"exitCode": 0,
+			"stdout": "",
+			"stderr": "",
+			"signal": null
+		},
+		{
+			"label": "guest disk after install",
+			"command": "df -h / /data",
+			"ms": 5,
+			"exitCode": 0,
+			"stdout": "Filesystem      Size  Used Avail Use% Mounted on\noverlay         7.9G  2.7G  5.2G  35% /\n/dev/wdb        7.9G  2.7G  5.2G  35% /data\n",
+			"stderr": "",
+			"signal": null
+		},
+		{
+			"label": "write x64-42.exe",
+			"command": "sh -c cat > /home/user/x64-42.exe && chmod 0755 /home/user/x64-42.exe",
+			"inputBytes": 3072,
+			"ms": 9,
+			"exitCode": 0,
+			"stdout": "",
+			"stderr": "",
+			"signal": null
+		},
+		{
+			"label": "write arm64-42.exe",
+			"command": "sh -c cat > /home/user/arm64-42.exe && chmod 0755 /home/user/arm64-42.exe",
+			"inputBytes": 3072,
+			"ms": 8,
+			"exitCode": 0,
+			"stdout": "",
+			"stderr": "",
+			"signal": null
+		},
+		{
+			"label": "fixture hashes",
+			"command": "sha256sum /home/user/x64-42.exe /home/user/arm64-42.exe",
+			"ms": 18,
+			"exitCode": 0,
+			"stdout": "2625bd569bf60eb76757b751301bb0b062740b35fde6037285cad2a5f9d4d5cf  /home/user/x64-42.exe\n562f0d1edaf1e371e2ccfc1c7dce75a67ff1cb29c53cbd0d0b70b027a8e8df00  /home/user/arm64-42.exe\n",
+			"stderr": "",
+			"signal": null
+		},
+		{
+			"label": "wine --version",
+			"command": "wine --version",
+			"env": {
+				"WINEDEBUG": "-all"
+			},
+			"ms": 5,
+			"exitCode": 0,
+			"stdout": "wine-11.16 (Hangover)\n",
+			"stderr": "",
+			"signal": null
+		},
+		{
+			"label": "wineboot -u",
+			"command": "wineboot -u",
+			"env": {
+				"WINEPREFIX": "/home/user/.wine-hangover",
+				"WINEDEBUG": "-all",
+				"WINEDLLOVERRIDES": "mscoree,mshtml=",
+				"XDG_RUNTIME_DIR": "/tmp"
+			},
+			"ms": 95131,
+			"exitCode": 0,
+			"stdout": "",
+			"stderr": "wine: created the configuration directory '/home/user/.wine-hangover'\n[BOX64] WowBox64 arm64 v0.4.4 (Hangover 11.16) with Dynarec built on Aug 30 2026 19:41:23\n[BOX64] Dynarec for ARM64, with extension: ASIMD AES CRC32 PMULL ATOMICS SHA1 SHA2 FRINT\n[BOX64] WowBox64 arm64 v0.4.4 (Hangover 11.16) with Dynarec built on Aug 30 2026 19:41:23\n[BOX64] Dynarec for ARM64, with extension: ASIMD AES CRC32 PMULL ATOMICS SHA1 SHA2 FRINT\n[BOX64] WowBox64 arm64 v0.4.4 (Hangover 11.16) with Dynarec built on Aug 30 2026 19:41:23\n[BOX64] Dynarec for ARM64, with extension: ASIMD AES CRC32 PMULL ATOMICS SHA1 SHA2 FRINT\n[BOX64] WowBox64 arm64 v0.4.4 (Hangover 11.16) with Dynarec built on Aug 30 2026 19:41:23\n[BOX64] Dynarec for ARM64, with extension: ASIMD AES CRC32 PMULL ATOMICS SHA1 SHA2 FRINT\n",
+			"signal": null
+		},
+		{
+			"label": "prefix size",
+			"command": "du -sh /home/user/.wine-hangover",
+			"ms": 26,
+			"exitCode": 0,
+			"stdout": "2.5G\t/home/user/.wine-hangover\n",
+			"stderr": "",
+			"signal": null
+		},
+		{
+			"label": "wine arm64-42.exe #1",
+			"command": "wine /home/user/arm64-42.exe",
+			"env": {
+				"WINEPREFIX": "/home/user/.wine-hangover",
+				"WINEDEBUG": "-all",
+				"WINEDLLOVERRIDES": "mscoree,mshtml=",
+				"XDG_RUNTIME_DIR": "/tmp"
+			},
+			"ms": 64,
+			"exitCode": 0,
+			"stdout": "ARM-42\n",
+			"stderr": "",
+			"signal": null
+		},
+		{
+			"label": "wine arm64-42.exe #2",
+			"command": "wine /home/user/arm64-42.exe",
+			"env": {
+				"WINEPREFIX": "/home/user/.wine-hangover",
+				"WINEDEBUG": "-all",
+				"WINEDLLOVERRIDES": "mscoree,mshtml=",
+				"XDG_RUNTIME_DIR": "/tmp"
+			},
+			"ms": 37,
+			"exitCode": 0,
+			"stdout": "ARM-42\n",
+			"stderr": "",
+			"signal": null
+		},
+		{
+			"label": "wine arm64-42.exe #3",
+			"command": "wine /home/user/arm64-42.exe",
+			"env": {
+				"WINEPREFIX": "/home/user/.wine-hangover",
+				"WINEDEBUG": "-all",
+				"WINEDLLOVERRIDES": "mscoree,mshtml=",
+				"XDG_RUNTIME_DIR": "/tmp"
+			},
+			"ms": 36,
+			"exitCode": 0,
+			"stdout": "ARM-42\n",
+			"stderr": "",
+			"signal": null
+		},
+		{
+			"label": "wine arm64-42.exe #4",
+			"command": "wine /home/user/arm64-42.exe",
+			"env": {
+				"WINEPREFIX": "/home/user/.wine-hangover",
+				"WINEDEBUG": "-all",
+				"WINEDLLOVERRIDES": "mscoree,mshtml=",
+				"XDG_RUNTIME_DIR": "/tmp"
+			},
+			"ms": 36,
+			"exitCode": 0,
+			"stdout": "ARM-42\n",
+			"stderr": "",
+			"signal": null
+		},
+		{
+			"label": "wine arm64-42.exe #5",
+			"command": "wine /home/user/arm64-42.exe",
+			"env": {
+				"WINEPREFIX": "/home/user/.wine-hangover",
+				"WINEDEBUG": "-all",
+				"WINEDLLOVERRIDES": "mscoree,mshtml=",
+				"XDG_RUNTIME_DIR": "/tmp"
+			},
+			"ms": 35,
+			"exitCode": 0,
+			"stdout": "ARM-42\n",
+			"stderr": "",
+			"signal": null
+		},
+		{
+			"label": "wine x64-42 +loaddll",
+			"command": "wine /home/user/x64-42.exe",
+			"env": {
+				"WINEPREFIX": "/home/user/.wine-hangover",
+				"WINEDEBUG": "+loaddll",
+				"WINEDLLOVERRIDES": "mscoree,mshtml=",
+				"XDG_RUNTIME_DIR": "/tmp"
+			},
+			"ms": 125,
+			"exitCode": 0,
+			"stdout": "X64-42\n",
+			"stderr": "01c4:trace:loaddll:build_module Loaded L\"Z:\\\\home\\\\user\\\\x64-42.exe\" at 0000000140000000: native\n01c4:trace:loaddll:build_ntdll_module Loaded L\"C:\\\\windows\\\\system32\\\\ntdll.dll\" at 00006FFFFF970000: builtin\n01c4:trace:loaddll:build_module Loaded L\"C:\\\\windows\\\\system32\\\\libarm64ecfex.dll\" at 00006FFFF91A0000: builtin\nstarting FEX (Hangover 11.16) based libarm64ecfex.dll\n01c4:fixme:process:NtSetInformationProcess (0xffffffffffffffff,0x000007d0,0x7fffff20cf58,0x00000004) stub\n01c4:fixme:process:NtSetInformationProcess (0xffffffffffffffff,0x000007d1,0x7fffff20cf58,0x00000008) stub\n01c4:trace:loaddll:build_module Loaded L\"C:\\\\windows\\\\system32\\\\kernelbase.dll\" at 00006FFFFED90000: builtin\n01c4:trace:loaddll:build_module Loaded L\"C:\\\\windows\\\\system32\\\\kernel32.dll\" at 00006FFFFF640000: builtin\n",
+			"signal": null
+		},
+		{
+			"label": "wine x64-42.exe #1",
+			"command": "wine /home/user/x64-42.exe",
+			"env": {
+				"WINEPREFIX": "/home/user/.wine-hangover",
+				"WINEDEBUG": "-all",
+				"WINEDLLOVERRIDES": "mscoree,mshtml=",
+				"XDG_RUNTIME_DIR": "/tmp"
+			},
+			"ms": 81,
+			"exitCode": 0,
+			"stdout": "X64-42\n",
+			"stderr": "starting FEX (Hangover 11.16) based libarm64ecfex.dll\n",
+			"signal": null
+		},
+		{
+			"label": "wine x64-42.exe #2",
+			"command": "wine /home/user/x64-42.exe",
+			"env": {
+				"WINEPREFIX": "/home/user/.wine-hangover",
+				"WINEDEBUG": "-all",
+				"WINEDLLOVERRIDES": "mscoree,mshtml=",
+				"XDG_RUNTIME_DIR": "/tmp"
+			},
+			"ms": 66,
+			"exitCode": 0,
+			"stdout": "X64-42\n",
+			"stderr": "starting FEX (Hangover 11.16) based libarm64ecfex.dll\n",
+			"signal": null
+		},
+		{
+			"label": "wine x64-42.exe #3",
+			"command": "wine /home/user/x64-42.exe",
+			"env": {
+				"WINEPREFIX": "/home/user/.wine-hangover",
+				"WINEDEBUG": "-all",
+				"WINEDLLOVERRIDES": "mscoree,mshtml=",
+				"XDG_RUNTIME_DIR": "/tmp"
+			},
+			"ms": 66,
+			"exitCode": 0,
+			"stdout": "X64-42\n",
+			"stderr": "starting FEX (Hangover 11.16) based libarm64ecfex.dll\n",
+			"signal": null
+		},
+		{
+			"label": "wine x64-42.exe #4",
+			"command": "wine /home/user/x64-42.exe",
+			"env": {
+				"WINEPREFIX": "/home/user/.wine-hangover",
+				"WINEDEBUG": "-all",
+				"WINEDLLOVERRIDES": "mscoree,mshtml=",
+				"XDG_RUNTIME_DIR": "/tmp"
+			},
+			"ms": 60,
+			"exitCode": 0,
+			"stdout": "X64-42\n",
+			"stderr": "starting FEX (Hangover 11.16) based libarm64ecfex.dll\n",
+			"signal": null
+		},
+		{
+			"label": "wine x64-42.exe #5",
+			"command": "wine /home/user/x64-42.exe",
+			"env": {
+				"WINEPREFIX": "/home/user/.wine-hangover",
+				"WINEDEBUG": "-all",
+				"WINEDLLOVERRIDES": "mscoree,mshtml=",
+				"XDG_RUNTIME_DIR": "/tmp"
+			},
+			"ms": 63,
+			"exitCode": 0,
+			"stdout": "X64-42\n",
+			"stderr": "starting FEX (Hangover 11.16) based libarm64ecfex.dll\n",
+			"signal": null
+		},
+		{
+			"label": "sync",
+			"command": "sync",
+			"ms": 22,
+			"exitCode": 0,
+			"stdout": "",
+			"stderr": "",
+			"signal": null
+		},
+		{
+			"label": "resize2fs /dev/wdb",
+			"command": "sudo resize2fs /dev/wdb",
+			"ms": 159,
+			"exitCode": 1,
+			"stdout": "",
+			"stderr": "sudo: resize2fs: command not found\n",
+			"signal": null
+		},
+		{
+			"label": "persisted packages",
+			"command": "dpkg-query -W -f=${Package}\\t${Version}\\t${Architecture}\\n hangover-wine hangover-libarm64ecfex",
+			"ms": 74,
+			"exitCode": 0,
+			"stdout": "hangover-libarm64ecfex\t11.16\tarm64\nhangover-wine\t11.16~trixie\tarm64\n",
+			"stderr": "",
+			"signal": null
+		},
+		{
+			"label": "wine arm64-42 after reboot",
+			"command": "wine /home/user/arm64-42.exe",
+			"env": {
+				"WINEPREFIX": "/home/user/.wine-hangover",
+				"WINEDEBUG": "-all",
+				"WINEDLLOVERRIDES": "mscoree,mshtml=",
+				"XDG_RUNTIME_DIR": "/tmp"
+			},
+			"ms": 3439,
+			"exitCode": 0,
+			"stdout": "ARM-42\n",
+			"stderr": "",
+			"signal": null
+		},
+		{
+			"label": "wine x64-42 after reboot",
+			"command": "wine /home/user/x64-42.exe",
+			"env": {
+				"WINEPREFIX": "/home/user/.wine-hangover",
+				"WINEDEBUG": "-all",
+				"WINEDLLOVERRIDES": "mscoree,mshtml=",
+				"XDG_RUNTIME_DIR": "/tmp"
+			},
+			"ms": 121,
+			"exitCode": 0,
+			"stdout": "X64-42\n",
+			"stderr": "starting FEX (Hangover 11.16) based libarm64ecfex.dll\n",
+			"signal": null
+		}
+	],
+	"git": {
+		"commit": "58ddc62613d96f63d274f33e1333b97a68a6d6c5"
+	},
+	"fixtures": {
+		"sha256": "2625bd569bf60eb76757b751301bb0b062740b35fde6037285cad2a5f9d4d5cf  /home/user/x64-42.exe\n562f0d1edaf1e371e2ccfc1c7dce75a67ff1cb29c53cbd0d0b70b027a8e8df00  /home/user/arm64-42.exe"
+	}
+}

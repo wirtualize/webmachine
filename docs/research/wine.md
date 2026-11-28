@@ -910,15 +910,20 @@ limits in `experiments/wine/README.md`.
 ## Recommended next experiment
 
 The Wine smoke gate described in §6 is measured (both phases passed; see the
-result note there). Next, run the same `ARM-42`/`X64-42` gate with the
-ARM64-native alternative — Hangover-style native aarch64 Wine with the
-application under FEX, or FEX's Wine ARM64EC interface — in this guest, and
-compare median startup against Box64's 42.3 s. Keep the faster path before
-writing graphics code. If neither beats Box64 materially, accept the measured
-Box64 cost and proceed to the first graphics gate (guest GL, then a
-byte-checked wined3d D3D9 sample), not to D3D11/DXVK. This is still a
-measurement, not a product feature, and needs no Windows image, GPU, Steam
-account or new emulator.
+result note there). The FEX/Hangover comparison was attempted next and is
+**blocked before the measurement** (2026-11-28): Debian 13 aarch64 packages
+neither FEX nor Hangover; the pinned Hangover 11.16 `debian13_trixie_arm64`
+release installs and its loader reports `wine-11.16 (Hangover)`, but
+`wineboot -u` page-faults with the 4 GiB data disk at 100% full, so the
+`ARM-42`/`X64-42` fixtures never run. The recorded error and disk state are in
+`experiments/fex/README.md` and its JSON evidence; `pnpm test:fex --disk 8`
+is the next, uncompleted attempt, not a result. If an 8–12 GiB disk lets
+Hangover create a prefix, run the same five-sample gate and keep the faster
+path before writing graphics code. If it does not, accept the measured Box64
+cost and proceed to the first graphics gate (guest GL, then a byte-checked
+wined3d D3D9 sample), not to D3D11/DXVK. This is still a measurement, not a
+product feature, and needs no Windows image, GPU, Steam account or new
+emulator.
 
 ## What is currently blocked
 
@@ -949,3 +954,23 @@ account or new emulator.
   risk.
 - **No storage budget for Steam.** A 5 GB client plus games exceeds typical
   browser quota; IndexedDB eviction would break updates and installs.
+
+
+---
+
+## Post-report measurement (2026-11-28): Hangover/ARM64EC works
+
+The recommended experiment was run, then repeated with an 8 GiB data disk.
+Hangover 11.16 (native aarch64 Wine + ARM64EC/FEX) installs on the Unkernel
+Debian 13 guest and completes `wineboot -u`; the 4 GiB disk used by the Box64
+gate is too small for the install plus prefix.
+
+Measured five runs each: native `ARM-42` median **36 ms**; x86-64 `X64-42`
+under `libarm64ecfex.dll` median **66 ms** (1.8× native). Box64's median was
+**42.3 s**, so ARM64EC/FEX is ~641× faster for process startup. Install is
+338 s, prefix 95 s, disk 2.7 GiB used. This is a 3 KiB console PE, not a GUI,
+D3D, 32-bit or real-application result. See ADR-0005 and
+`experiments/fex/results/2026-11-28T15-00-06Z-fex-hangover.json`.
+
+The next gate is a byte-checked wined3d D3D9 sample through Unkernel guest
+virgl/WebGL2, then D3D11/DXVK only after a Vulkan 1.3-class surface exists.
