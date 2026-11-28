@@ -44,8 +44,11 @@ Next immediate work: network opt-in, framebuffer panel, snapshots, Firefox.
 - Multiple concurrent machines, resource limits and isolation; SMP backend.
 - [x] `.wmi/1` machine definitions: schema, path validation, layer sizes and
   checksums, `wm image create|inspect`, `wm boot --image` (manifest + sidecar
-  layers; single-file packaging still pending).
-- [ ] Single-file `.wmi` container, signatures and browser-side loading.
+  layers).
+- [x] Single-file `.wmi` container: deterministic gzip+ustar, `wm image
+  pack|inspect|unpack`, verified layer hashes, and boot from a container with
+  temporary extraction (unsigned).
+- [ ] Signatures and browser-side image loading.
 - Snapshots, restore and migration between tabs/devices.
 - Observability: structured logs, counters, profile export, error taxonomy.
 - SDK stability: semver, API docs, typed events, cancellation everywhere.
