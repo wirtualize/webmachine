@@ -31,6 +31,7 @@ const retryBtn = $<HTMLButtonElement>("#btn-retry");
 const demoBtn = $<HTMLButtonElement>("#btn-demo");
 const suspendBtn = $<HTMLButtonElement>("#btn-suspend");
 const resumeSavedBtn = $<HTMLButtonElement>("#btn-resume-saved");
+const webgpuBtn = $<HTMLButtonElement>("#btn-webgpu");
 const filesBtn = $<HTMLButtonElement>("#btn-files");
 const filesPanel = $<HTMLElement>("#files-panel");
 const filesList = $<HTMLUListElement>("#files-list");
@@ -47,7 +48,7 @@ const canvas = $<HTMLCanvasElement>("#display-canvas");
 const webgpuCanvas = $<HTMLCanvasElement>("#display-canvas-webgpu");
 const fpsEl = $<HTMLSpanElement>("#display-fps");
 const canvasContext = canvas.getContext("2d", { alpha: false });
-const webgpuRequested = params.get("webgpu") === "1" || params.get("webgpu") === "auto";
+let webgpuRequested = params.get("webgpu") === "1" || params.get("webgpu") === "auto";
 const audio = createAudioOut({ holdSeconds: 10 });
 /** Host-side folder mounted at /mnt/work in the guest over 9p. */
 const workFs = new MemoryFs();
@@ -681,6 +682,19 @@ function displayInfo(): Record<string, unknown> {	return {
 	};
 }
 
+function enableWebGpu(): void {
+	if (!navigator.gpu) {
+		toast("WebGPU is unavailable in this browser");
+		return;
+	}
+	if (webgpuRequested) return;
+	webgpuRequested = true;
+	presenterState = "starting";
+	presenterReason = "requested from the UI";
+	void startPresenter();
+	toast("starting WebGPU presentation; 2D remains the fallback");
+}
+
 /** Force the device-loss path so the fallback can be tested for real. */
 function loseWebGpuDevice(): boolean {
 	if (!presenter) return false;
@@ -921,6 +935,10 @@ function updateStats(): void {
 	$("#status-audio").textContent = sound
 		? sound.state.playing ? "playing" : sound.state.open ? "open" : "idle"
 		: audio.state;
+	$("#status-gpu").textContent = displayBackend === "webgpu" ? "webgpu" : presenterState === "failed" ? "2d (fallback)" : "2d";
+	// navigator.gpu can appear after the first GPU-process handshake, so do not
+	// decide once at boot whether the toggle is available.
+	webgpuBtn.hidden = webgpuRequested || !navigator.gpu;
 	$("#status-iso").textContent = WebMachine.crossOriginIsolated() ? "isolated" : "no";
 }
 
@@ -966,6 +984,7 @@ function attachMachine(created: WebMachine): void {
 		params.get("persist") !== "0" ||
 		savedSnapshot.distroUrl !== currentDistroUrl;
 	resumeSavedBtn.disabled = false;
+	webgpuBtn.hidden = !navigator.gpu || webgpuRequested;
 
 	setState(created.state);
 	hideBootProgress();
@@ -1187,6 +1206,7 @@ restartBtn.addEventListener("click", () => void start());
 retryBtn.addEventListener("click", () => void start());
 suspendBtn.addEventListener("click", () => void toggleSuspend());
 resumeSavedBtn.addEventListener("click", () => void resumeSaved());
+webgpuBtn.addEventListener("click", () => enableWebGpu());
 filesBtn.addEventListener("click", () => toggleFiles());
 filesClose.addEventListener("click", () => toggleFiles(false));
 filesUpload.addEventListener("click", () => fileInput.click());

@@ -135,6 +135,19 @@ test.describe("WebGPU display", () => {
 		);
 	});
 
+	test("enables WebGPU from the demo UI", async ({ page }) => {
+		await page.goto("/?persist=0");
+		await waitForRunning(page);
+		const adapterAvailable = await page.evaluate(async () => Boolean(await (navigator as any).gpu?.requestAdapter()));
+		test.skip(!adapterAvailable, "browser has no WebGPU adapter even with the SwiftShader flags");
+		await expect(page.getByRole("button", { name: "webgpu" })).toBeVisible({ timeout: 30_000 });
+		await page.getByRole("button", { name: "webgpu" }).click();
+		await runGlimmer(page);
+		await expect
+			.poll(() => page.evaluate(() => (window as any).__webmachine!.display.info().backend), { timeout: 30_000 })
+			.toBe("webgpu");
+	});
+
 	test("falls back to the 2D canvas in worker mode (no in-thread frame view)", async ({ page }) => {
 		await page.goto("/?persist=0&webgpu=1&worker=1");
 		await waitForRunning(page);

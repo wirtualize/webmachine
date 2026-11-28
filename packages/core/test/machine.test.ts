@@ -11,6 +11,7 @@ test("boots real Linux and executes programs", async (t) => {
 
 	assert.equal(machine.state, "running");
 	assert.equal(machine.capabilities.guestArch, "aarch64");
+	assert.deepEqual(machine.capabilities.graphics, ["framebuffer"]);
 	assert.ok(machine.memoryMiB >= 128);
 
 	const uname = await machine.exec("uname", ["-a"]);

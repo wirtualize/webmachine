@@ -106,7 +106,7 @@ behind the same contract.
 | CPU | wasm kernel + aarch64 JIT | x86-64 via v64 (SDK MVP) / direct translation |
 | Memory | wasm linear memory + SAB | snapshots, shared arenas |
 | Storage | IndexedDB data disk | OPFS-backed images, `.wmi` |
-| Display | ANSI terminal + `/dev/fb0` canvas | WebGPU compositor, virgl |
+| Display | ANSI terminal + `/dev/fb0` canvas; optional WebGPU presenter | virgl/guest 3D, headed GPU validation |
 | Network | — | Wisp / WebTransport |
 | Runtime | TypeScript SDK | Rust/WASM devices, CLI |
 
