@@ -63,9 +63,12 @@ snapshots, browser-side image loading, Firefox/Safari validation.
 - [x] WebGPU capability, presentation-cost and guest-graphics research
   (`docs/research/webgpu.md`): no hardware adapter on this host; 2D path
   1.24 ms/frame vs 0.63 ms direct upload in a measured prototype.
-- [ ] `frameView()` + `WebGpuPresenter` with 2D fallback, byte-exact readback
-  test and 600-frame benchmark; deterministic SwiftShader CI path.
+- [x] `frameView()` + `WebGpuPresenter` with 2D fallback, byte-exact readback
+  test and 600-frame benchmark; deterministic SwiftShader CI path
+  (`docs/webgpu-display.md`; median 0.81 ms/frame vs 1.19 ms allocating 2D at
+  640×480, `maxChannelDiff` 0, software adapter).
 - [ ] `/dev/fb0` path for 2D and a WebGPU compositor (covered by the above).
+- [ ] 1280×720 presentation and damage tracking; headed GPU compositor test.
 - virgl/WebGL2 path for OpenGL guests; measure versus software.
 - Evaluate Vulkan→WebGPU (wgpu/Naga, vkd3d-proton) with real workloads.
 - Zero-copy frame transport via SharedArrayBuffer; shader/pipeline caches.

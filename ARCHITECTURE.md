@@ -71,7 +71,10 @@ as the stable contract.
    switches to a canvas, copies RGBA frames in a `requestAnimationFrame` loop
    (640×480 in the current configuration) and forwards keyboard, pointer and
    wheel events to the guest's evdev devices. Verified with Alpine's
-   `glimmer`, a real 60 fps game.
+   `glimmer`, a real 60 fps game. With `?webgpu=1` the demo instead uploads the
+   guest's native XRGB8888 bytes through `frameView()` and presents with one
+   WebGPU full-screen draw; a 2D canvas remains the fallback. See
+   `docs/webgpu-display.md`.
 
 Measured on the development host (Chromium 159, 256 MiB): SDK boot
 ~125–140 ms; page load to running ~0.4–0.7 s; Alpine prompt immediately after.
@@ -86,6 +89,7 @@ Measured on the development host (Chromium 159, 256 MiB): SDK boot
 | Filesystem sharing | 9p over vsock (`mounts`); demo `/mnt/work`, root files in IndexedDB | implemented (inline mode) |
 | Network | `kwnet` via direct host sockets (Node) or Wisp proxy; DHCP/DNS in the guest | implemented, opt-in |
 | Framebuffer | `/dev/fb0` (`kwfb`), RGBA frames, canvas at 60 fps | implemented |
+| WebGPU presentation | `frameView()` + `writeTexture` + full-screen draw, 2D fallback | implemented, opt-in (`?webgpu=1`) |
 | Input | evdev keyboard/mouse/tablet, forwarded from the canvas | implemented |
 | Audio | ALSA + `/dev/dsp`, Web Audio sink, AudioWorklet | implemented |
 | GPU | virgl over WebGL2, Vulkan→WGSL path | upstream only; not integrated |
@@ -157,12 +161,15 @@ when a second backend or a Rust/WASM device implementation requires it.
 - **Binaries**: FEX/Box64 are host-native translators; compiling them to wasm
   is constrained by signals, JIT and address space. Direct x86→wasm translation
   is preferred where measured viable.
-- **GPU**: design around WebGPU, not physical GPU emulation. The current 2D
-  canvas path costs 1.24 ms/frame at 640×480; a measured prototype using
-  `writeTexture` from the frame bytes and a fullscreen draw costs 0.63 ms with
-  byte-exact output. Plan: `frameView()` + `WebGpuPresenter` with a 2D fallback,
-  then guest OpenGL via virgl/WebGL2 and only later Vulkan→WGSL. See
-  `docs/research/webgpu.md`.
+- **GPU**: design around WebGPU, not physical GPU emulation. The framebuffer
+  presentation path is implemented: `frameView()` avoids the CPU swizzle and
+  allocation, and `WebGpuPresenter` uploads the guest's XRGB8888 bytes with
+  `writeTexture` plus one full-screen draw. Measured 0.63–1.25 ms/frame across
+  six 600-frame runs (median 0.81) with byte-exact output, against 1.19 ms for
+  the allocating 2D path and 0.82 ms for the buffer-reusing 2D path at 640×480
+  on SwiftShader; the 2D canvas stays as the fallback. Next: guest OpenGL via
+  virgl/WebGL2 and only later Vulkan→WGSL. See `docs/research/webgpu.md` and
+  `docs/webgpu-display.md`.
 - **Images**: a `.wmi` container with a manifest, kernel, initramfs, disk
   layers, device config and checksums.
 
