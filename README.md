@@ -103,6 +103,21 @@ behind the same contract.
 | Network | — | Wisp / WebTransport |
 | Runtime | TypeScript SDK | Rust/WASM devices, CLI |
 
+### x86-64 experimental backend
+
+`packages/v64` boots a real Alpine x86_64 full-system PC through the pinned
+[v64](https://github.com/speedyHKjournalist/v64) emulator and exposes
+lifecycle, serial console, `exec`, stats and VGA frames:
+
+```bash
+pnpm setup:v64          # build v64 at the pinned commit + verified ISO
+pnpm test:v64-sdk       # boot, uname -m, X86-42, exit codes, canvas proof
+```
+
+Measured here: 63–77 s boot, 1024×768 VGA text output, `exec` 0.1–0.9 s. It is
+one CPU, text mode, no disk/network/snapshot/PTY, and **not** Windows or gaming
+support. See `packages/v64/README.md` and ADR-0002.
+
 Read [ARCHITECTURE.md](ARCHITECTURE.md), [ROADMAP.md](ROADMAP.md) and
 [STATUS.md](STATUS.md). Current measurements are in `bench/results/`.
 
