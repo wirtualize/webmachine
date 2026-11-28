@@ -104,7 +104,7 @@
 						<ul>
 							<li><b>One guest CPU</b>, 512 MiB RAM, fixed 1024×768 text VGA.</li>
 							<li><b>Serial shell</b> for commands. <code>exec</code> frames commands with markers and merges stderr into stdout.</li>
-							<li><b>No disk, network, audio, snapshots or PTY.</b> The ISO is a read-only live image; every boot starts fresh.</li>
+							<li><b>No network, audio, snapshots or PTY.</b> The ISO is a read-only live image. Add <code>?disk=&lt;MiB&gt;</code> to attach an in-memory IDE disk (<code>hda</code>, 1–4096 MiB); writes stay in memory and are lost on stop.</li>
 							<li><b>Not a desktop and not Windows.</b> No GUI, framebuffer app, GPU, DOS or 32-bit guest claim.</li>
 							<li>Boot takes tens of seconds: SeaBIOS + kernel + initramfs full-system emulation, not a unikernel.</li>
 						</ul>

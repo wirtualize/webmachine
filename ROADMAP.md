@@ -186,10 +186,10 @@ separate proprietary/anti-cheat gate).
   layer, not by the emulator or media: the pinned v86 fork already supports
   ATA/IDE disks (`hda`/`hdb`) and bochs VGA graphics, but the v64 SDK/harness
   wires only a CD-ROM, serial, PS/2 and reads a text-sized canvas. Needs
-  (1) a writable disk backend exposed as `hda` (in-memory buffer first, then
-  FileDisk/IndexedDB), (2) a graphics-mode presentation path, (3) more than
-  one CPU for a usable desktop, then a Windows evaluation ISO (activation not
-  required). tiny10/tiny11 are not a compatibility baseline.
+  (1) ~~a writable disk backend exposed as `hda`~~ (in-memory `SyncBuffer`
+  done; FileDisk/IndexedDB pending), (2) a graphics-mode presentation path,
+  (3) more than one CPU and ACPI for a usable desktop, then a Windows
+  evaluation ISO (activation not required). tiny10/tiny11 are not a compatibility baseline.
 - [ ] DXVK/VKD3D-Proton only on a real Vulkan 1.3-class surface; currently
   blocked in browsers.
 - [ ] Compatibility matrix with reproducible test programs and licenses.

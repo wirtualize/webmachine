@@ -76,6 +76,7 @@ interface NormalizedSpec {
 	bootTimeoutMs: number;
 	shellTimeoutMs: number;
 	commandTimeoutMs: number;
+	disk?: { sizeMiB: number };
 	onProgress?: (progress: V64BootProgress) => void;
 }
 
@@ -162,26 +163,39 @@ function normalizeSpec(spec: V64BootSpec): NormalizedSpec {
 		bootTimeoutMs: timeoutValue(spec.bootTimeoutMs, DEFAULT_BOOT_TIMEOUT_MS, "bootTimeoutMs"),
 		shellTimeoutMs: timeoutValue(spec.shellTimeoutMs, DEFAULT_SHELL_TIMEOUT_MS, "shellTimeoutMs"),
 		commandTimeoutMs: timeoutValue(spec.commandTimeoutMs, DEFAULT_COMMAND_TIMEOUT_MS, "commandTimeoutMs"),
+		disk: spec.disk
+			? {
+					sizeMiB: (() => {
+						const sizeMiB = spec.disk?.sizeMiB ?? 64;
+						if (!Number.isSafeInteger(sizeMiB) || sizeMiB < 1 || sizeMiB > 4096) {
+							throw new RangeError("disk.sizeMiB must be an integer between 1 and 4096");
+						}
+						return sizeMiB;
+					})(),
+				}
+			: undefined,
 		onProgress: spec.onProgress,
 	};
 }
 
 export class V64Machine {
-	readonly capabilities: V64Capabilities = Object.freeze({
-		backend: "v64",
-		guestArch: "x86_64",
-		execution: "full-system-emulation",
-		smp: false,
-		cpus: 1,
-		display: Object.freeze(["text-vga"] as const),
-		persistence: Object.freeze([] as const),
-		network: Object.freeze([] as const),
-		audio: false,
-		snapshots: false,
-		pty: false,
-		exec: true,
-		runtimeResize: false,
-	});
+	get capabilities(): V64Capabilities {
+		return Object.freeze({
+			backend: "v64",
+			guestArch: "x86_64",
+			execution: "full-system-emulation",
+			smp: false,
+			cpus: 1,
+			display: Object.freeze(["text-vga"] as const),
+			persistence: Object.freeze(this.spec?.disk ? (["memory-disk"] as const) : ([] as const)),
+			network: Object.freeze([] as const),
+			audio: false,
+			snapshots: false,
+			pty: false,
+			exec: true,
+			runtimeResize: false,
+		});
+	}
 
 	/** Convenience constructor: create, start and return a booted machine. */
 	static async boot(spec: V64BootSpec = {}): Promise<V64Machine> {
@@ -311,6 +325,9 @@ export class V64Machine {
 				vga_bios: { url: this.spec.artifacts.vgaBiosUrl },
 				// Streamed with HTTP Range, never downloaded whole.
 				cdrom: { url: this.isoInfo.url, async: true, size: this.isoInfo.size },
+				// Optional in-memory IDE disk. v64 accepts an ArrayBuffer as a
+				// writable SyncBuffer (`{ buffer }`); it is not persisted across stops yet.
+				...(this.spec.disk ? { hda: { buffer: new ArrayBuffer(Math.max(1, this.spec.disk.sizeMiB ?? 64) * 1024 * 1024) }, boot_order: 0x123 } : {}),
 				memory_size: this.spec.memoryMiB * 1024 * 1024,
 				vram_size: VRAM_BYTES,
 				cpu_type: "x86_64",

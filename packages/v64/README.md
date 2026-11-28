@@ -217,6 +217,14 @@ The ISO digest is recorded in `/meta.json` and `stats().iso`; the SDK does not
 re-hash the streamed 66 MiB image at every boot. The setup script verifies it
 before the cache is used.
 
+## In-memory disk
+
+`V64BootSpec.disk: { sizeMiB }` attaches an ATA/IDE `hda` backed by a
+`SyncBuffer` (an `ArrayBuffer`), with CD-first boot order. The guest sees
+`/dev/sda` and writes persist for the session; nothing is saved yet. The demo
+page exposes it as `?disk=<MiB>` (1–4096). Capabilities report
+`persistence: ["memory-disk"]`.
+
 ## Limits (honest)
 
 - **One guest CPU.** v64 supports more, but SMP, workers and SharedArrayBuffer

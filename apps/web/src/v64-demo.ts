@@ -380,8 +380,12 @@ function startBoot(): void {
 				);
 			}
 
+			const diskMiB = Number(new URLSearchParams(location.search).get("disk") ?? 0);
 			const created = new V64Machine({
 				// Pinned local artifacts staged by `pnpm setup:v64-demo`.
+				// `?disk=<MiB>` attaches a non-persistent in-memory IDE disk
+				// (hda); the emulator supports disks but the SDK does not
+				// persist them yet.
 				iso: {
 					url: current.iso.url,
 					size: current.iso.size,
@@ -390,6 +394,7 @@ function startBoot(): void {
 				},
 				memoryMiB: 512,
 				cpus: 1,
+				...(Number.isFinite(diskMiB) && diskMiB > 0 ? { disk: { sizeMiB: diskMiB } } : {}),
 				display: { width: SCREEN_WIDTH, height: SCREEN_HEIGHT },
 				screenContainer,
 				artifacts: {

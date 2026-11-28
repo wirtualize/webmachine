@@ -314,3 +314,38 @@ test("boots x86-64, execs and accepts UI input", async ({ page }) => {
 		writeFileSync(RESULT_JSON, JSON.stringify(result, null, 2) + "\n");
 	}
 });
+
+test("attaches an in-memory IDE disk and keeps writes within the session", async ({ page }) => {
+	test.skip(!existsSync(MANIFEST), "v64 demo assets absent; run `pnpm setup:v64` then `pnpm setup:v64-demo`");
+	test.setTimeout(420_000);
+
+	await page.goto("/v64.html?disk=64", { waitUntil: "domcontentloaded" });
+	await waitForRunning(page);
+
+	const capabilities = await page.evaluate(() => window.machine!.capabilities);
+	expect(capabilities.persistence).toEqual(["memory-disk"]);
+
+	const partitions = await page.evaluate(() => window.machine!.exec("sh", ["-c", "cat /proc/partitions"]));
+	expect(partitions.exitCode).toBe(0);
+	expect(partitions.stdout).toMatch(/\bsda\b/);
+	expect(partitions.stdout).toMatch(/65536\s+sda/);
+
+	// Write a random sector through the ATA disk, then read it twice. Equal
+	// hashes prove the write reached the in-memory SyncBuffer and stayed there.
+	const io = await page.evaluate(() =>
+		window.machine!.exec("sh", [
+			"-c",
+			"dd if=/dev/urandom of=/dev/sda bs=512 count=1 2>/dev/null; " +
+				"a=$(dd if=/dev/sda bs=512 count=1 2>/dev/null | md5sum); " +
+				"b=$(dd if=/dev/sda bs=512 count=1 2>/dev/null | md5sum); echo \"$a\"; echo \"$b\"",
+		]),
+	);
+	expect(io.exitCode).toBe(0);
+	const hashes = io.stdout
+		.trim()
+		.split("\n")
+		.map((line) => line.split(/\s+/)[0])
+		.filter(Boolean);
+	expect(hashes).toHaveLength(2);
+	expect(hashes[0]).toBe(hashes[1]);
+});

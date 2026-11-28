@@ -79,6 +79,12 @@ export interface V64BootSpec {
 	display?: V64DisplaySpec;
 	/** Element that receives v64's canvas. One is created when omitted. */
 	screenContainer?: HTMLElement | null;
+	/**
+	 * Optional in-memory IDE disk (`hda`). The v64 emulator supports ATA/IDE
+	 * disks; this MVP exposes only a non-persistent ArrayBuffer so install
+	 * media and filesystems can be probed. Lost on stop; no IndexedDB yet.
+	 */
+	disk?: { sizeMiB?: number };
 	artifacts?: V64ArtifactUrls;
 	/** Guest kernel command line. Defaults to the spike's serial console line. */
 	cmdline?: string;
@@ -110,8 +116,8 @@ export interface V64Capabilities {
 	cpus: 1;
 	/** Text-mode VGA through v64's `bochs_vga` adapter. */
 	display: readonly ["text-vga"];
-	/** No disk overlay or IndexedDB persistence yet. */
-	persistence: readonly [];
+	/** `memory-disk` when an in-memory `hda` is attached; no IndexedDB yet. */
+	persistence: readonly string[];
 	/** No NIC is attached, so the guest has no network. */
 	network: readonly [];
 	audio: false;
