@@ -121,6 +121,13 @@ function openSnapshotDb(): Promise<IDBDatabase | undefined> {
 	});
 }
 
+function snapshotBytesOf(value: unknown): Uint8Array | undefined {
+	if (value instanceof Uint8Array) return value;
+	if (value instanceof ArrayBuffer) return new Uint8Array(value);
+	if (ArrayBuffer.isView(value)) return new Uint8Array(value.buffer, value.byteOffset, value.byteLength);
+	return undefined;
+}
+
 async function loadSavedSnapshot(): Promise<void> {
 	const database = await openSnapshotDb();
 	if (!database) return;
@@ -128,14 +135,15 @@ async function loadSavedSnapshot(): Promise<void> {
 		const request = database.transaction(SNAPSHOT_STORE, "readonly").objectStore(SNAPSHOT_STORE).get("latest");
 		request.onsuccess = () => {
 			const value = request.result as SavedSnapshot | undefined;
-			if (value && value.bytes instanceof Uint8Array) savedSnapshot = value;
+			const bytes = snapshotBytesOf(value?.bytes);
+			if (value && bytes?.byteLength) savedSnapshot = { ...value, bytes };
 			resolve();
 		};
 		request.onerror = () => resolve();
 	});
 }
 
-async function saveSavedSnapshot(bytes: Uint8Array): Promise<void> {
+async function saveSavedSnapshot(bytes: Uint8Array): Promise<boolean> {
 	const value: SavedSnapshot = {
 		bytes,
 		createdAt: new Date().toISOString(),
@@ -144,14 +152,24 @@ async function saveSavedSnapshot(bytes: Uint8Array): Promise<void> {
 		...(currentDistroUrl ? { distroUrl: currentDistroUrl } : {}),
 	};
 	const database = await openSnapshotDb();
-	if (!database) return;
-	await new Promise<void>((resolve) => {
+	if (!database) return false;
+	const stored = await new Promise<boolean>((resolve) => {
 		const tx = database.transaction(SNAPSHOT_STORE, "readwrite");
 		tx.objectStore(SNAPSHOT_STORE).put(value, "latest");
-		tx.oncomplete = () => resolve();
-		tx.onerror = () => resolve();
+		tx.oncomplete = () => resolve(true);
+		tx.onerror = () => resolve(false);
 	});
+	if (!stored) return false;
+	// Verify the write before promising a reload-safe snapshot. A quota or
+	// eviction failure must not become a button that only works in memory.
+	const verified = await new Promise<SavedSnapshot | undefined>((resolve) => {
+		const request = database.transaction(SNAPSHOT_STORE, "readonly").objectStore(SNAPSHOT_STORE).get("latest");
+		request.onsuccess = () => resolve(request.result as SavedSnapshot | undefined);
+		request.onerror = () => resolve(undefined);
+	});
+	if (snapshotBytesOf(verified?.bytes)?.byteLength !== bytes.byteLength) return false;
 	savedSnapshot = value;
+	return true;
 }
 
 async function deleteSavedSnapshot(): Promise<void> {
@@ -559,7 +577,7 @@ async function toggleSuspend(): Promise<void> {
 	try {
 		const bytes = await current.snapshotBytes({ stop: true });
 		suspendedSnapshot = bytes;
-		await saveSavedSnapshot(bytes);
+		const durable = await saveSavedSnapshot(bytes);
 		if (machine === current) machine = undefined;
 		setState("stopped");
 		if (stateLabel) stateLabel.textContent = "suspended";
@@ -568,8 +586,8 @@ async function toggleSuspend(): Promise<void> {
 		suspendBtn.hidden = false;
 		suspendBtn.textContent = "resume";
 		suspendBtn.disabled = false;
-		resumeSavedBtn.hidden = false;
-		toast("machine suspended; it can be resumed after a reload");
+		resumeSavedBtn.hidden = !durable;
+		toast(durable ? "machine suspended; it can be resumed after a reload" : "machine suspended in memory only");
 	} catch (error) {
 		toast(`suspend failed: ${error instanceof Error ? error.message : String(error)}`);
 		suspendBtn.disabled = false;

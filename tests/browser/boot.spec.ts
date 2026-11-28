@@ -260,12 +260,13 @@ test("suspends and resumes a machine in memory", async ({ page }) => {
 });
 
 test("resumes a saved snapshot after a page reload", async ({ page }) => {
-	await page.goto("/?distro=none&persist=0&mem=128");
+	await page.goto("/?distro=none&persist=0&mem=64");
 	await waitForRunning(page);
 	await page.evaluate(() => window.__webmachine!.machine.exec("sh", ["-c", "echo durable-snapshot > /tmp/wm-durable"]));
 
 	await page.getByRole("button", { name: "suspend" }).click();
 	await expect(page.getByTestId("machine-state")).toContainText("suspended", { timeout: 30_000 });
+	await expect(page.getByRole("button", { name: "resume saved" })).toBeVisible({ timeout: 60_000 });
 
 	await page.reload();
 	await waitForRunning(page);
