@@ -46,13 +46,14 @@ interactive, persistent and programmable.
 - [ ] Test on Firefox and Safari (JSPI availability varies).
 - [ ] Publish an architecture diagram and a 2-minute demo recording.
 
-Next immediate work: v64 behind the shared Machine contract, browser x86-64
-demo, streaming snapshots, browser-side image loading, headed/hardware WebGPU
-validation, Firefox/Safari.
+Next immediate work: guest OpenGL/virgl, browser-side `.wmi` loading, streaming
+snapshots, headed/hardware WebGPU validation, Firefox/Safari, Wine experiment.
 
 ## Phase 2 — Runtime infrastructure
 
-- Backend/device interfaces informed by a second backend (likely x86).
+- [x] Unified lifecycle over two real backends
+  (`@wirtualize/webmachine-runtime`), preserving backend-specific capabilities.
+- [ ] Device abstraction informed by a second backend's devices (not yet needed).
 - [x] Two independent worker-backed machines in one page (API-level test).
 - [ ] Multiple-machine UI, resource limits, scheduling and isolation; SMP backend.
 - [x] `.wmi/1` machine definitions: schema, path validation, layer sizes and
