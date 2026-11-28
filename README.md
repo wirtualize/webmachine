@@ -211,6 +211,19 @@ read-only live ISO, and no disk, network, audio, snapshot, PTY or GUI. It is
 support. Boot is tens of seconds because it is full-system emulation, not a
 Unkernel-style boot.
 
+### Verified compatibility snapshot
+
+| Capability | State |
+| --- | --- |
+| aarch64 Linux (Alpine, base shell) | working; terminal, files, persistence, snapshots, Wisp networking, SMP, audio |
+| Framebuffer guest game | working (`glimmer`, 60 fps) |
+| WebGPU frame presentation | working, byte-exact; SwiftShader software only here |
+| Guest OpenGL | opt-in `gl: true`; virgl→WebGL2, GLES 3.0 readback; no page presentation |
+| x86-64 full-system | experimental v64 lab; text VGA, one CPU, 63–90 s boot |
+| Wine (aarch64) | measured: `ARM-42` in ~0.51 s; 64-bit-only prefixes |
+| Wine x86-64 | measured under Box64: `X64-42` in ~42 s; FEX/Hangover under evaluation |
+| Windows / Steam / DXVK / 3D games | not supported; Vulkan 1.3 and assets are blockers |
+
 Read [ARCHITECTURE.md](ARCHITECTURE.md), [ROADMAP.md](ROADMAP.md) and
 [STATUS.md](STATUS.md). Current measurements are in `bench/results/`.
 
