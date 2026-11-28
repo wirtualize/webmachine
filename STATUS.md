@@ -58,6 +58,7 @@ the tests cover.
 | 32-bit i386 PE under Hangover (WoW64) | **passed via Box64**: `X86-32` 5/5 median **683 ms** (18.5× native; earlier 634 ms), 8 GiB disk, `HODLL=wowbox64.dll`. `HODLL=libwow64fex.dll` loads and starts FEX, then crashes `c0000005`; `experiments/wine32/results/2026-11-28T18-28-03Z-wine32.json` |
 | Direct3D 9 device + byte-checked frame under Hangover/wined3d | **passed 3/3 on Mesa llvmpipe, not virgl**: HAL device, `Present` S_OK, inside `RGB(191,32,32)`, outside `RGB(0,0,64)` (clear), `fnv1a32=7a1f26c5` every run; `experiments/d3d9/results/2026-11-28T15-48-41Z-d3d9.json`, `docs/d3d9.md` |
 | i386 D3D9 over hardware virgl (UHD 620) | **passed, byte-exact** on shard with root-filesystem profile `/home/agent/wm-profiles/wine32-hw-retry3` (153 GiB free before run): host `ANGLE (Intel ... UHD 620)`, Wine `virgl (ANGLE (Intel ...))`, inside `191,32,32`, outside `0,0,64`, `fnv1a32=7a1f26c5`; Hangover install 435.818 s, wineboot 704.845 s, sample 11.763 s, outer total 1368.076 s; `experiments/wine32-virgl/results/2026-11-28T20-30-58Z-wine32-virgl.json` |
+| WebGPU + guest GL on RX 9070 XT (RDNA4/RADV) | **passed**: adapter `amd/rdna-4` (no fallback), page+offscreen byte-exact, `test:webgpu` 6/6; 600 frames at 640×480: WebGPU 0.305/0.425 ms vs 2D 0.385/0.530 ms; guest GL 4096/4096; D3D9-virgl 1/1 `7a1f26c5`; `bench/results/2026-11-28T20-52-08Z-host-gpu-neurovoid.json` |
 | D3D9 over hardware virgl (Intel UHD 620, ANGLE/Vulkan) | **passed**: native ARM64 D3D9, host WebGL2 `ANGLE (Intel, Vulkan 1.4.335 (UHD 620 ...))`, Wine `GL_RENDERER: virgl (ANGLE (Intel ...))`, inside `191,32,32`, outside `0,0,64`, `fnv1a32=7a1f26c5`, 4.49 s sample, 443 s cold; `experiments/d3d9-virgl/results/2026-11-28T19-30-07Z-d3d9-virgl.json` |
 | D3D9 over the browser page's virgl/WebGL2 | **passed 3/3, byte-exact**: wined3d logs `GL_RENDERER: "virgl (...)"`, HAL device `Red Hat VirtIO GPU`, `Present` S_OK, inside `RGB(191,32,32)`, outside `RGB(0,0,64)`, `fnv1a32=7a1f26c5` (same as llvmpipe), ~1.8 s per run. Needs two guest Mesa overrides: hide `GL_ARB_texture_multisample` and the sRGB extensions (otherwise the readback is linear-to-sRGB encoded). `experiments/d3d9-virgl/README.md`, `docs/d3d9.md` |
 
@@ -511,10 +512,12 @@ guest kernel, not VGA text readback without OCR.
   FEX CI build (2611, 2026-11-27) also crashes at the same address while its
   x86-64 DLL still works, so a DLL swap is not enough; matched Wine/WoW64
   integration is needed. 32-bit works via `wowbox64.dll` (Box64).
-- **Windows guest**: the v64 SDK wires only a CD-ROM; its pinned v86 fork
-  already has ATA disks and bochs VGA graphics. An ISO (official or tiny11)
-  cannot install yet because the SDK lacks a writable disk backend and a
-  graphics-mode path; this is SDK work, not an asset gap.
+- **Windows guest**: the v64 SDK now attaches an in-memory IDE disk (64 MiB
+  verified, `?disk=<MiB>`); its pinned v86 fork supports larger disks, ACPI and
+  up to 8 CPUs. Windows still needs a >4 GiB persistent disk backend (IDB/File),
+  ACPI/multicore wiring (done in the SDK, pending an end-to-end guest test) and
+  a graphics-mode path. Official Win10 x64 media is staged at
+  `/home/agent/assets/win10-22h2.iso` (6.1 GB, verified ISO).
 - **neurovoid GPU evidence**: host access is now verified from a local test
   worktree on `feat/gpu-neurovoid`. RX 9070 XT / RADV GFX1201, Mesa 26.3.1,
   Chromium 159: WebGPU adapter `amd/rdna-4`, page and offscreen canvases,
