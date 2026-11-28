@@ -151,9 +151,16 @@ separate proprietary/anti-cheat gate).
   `experiments/d3d9/results/2026-11-28T15-48-41Z-d3d9.json`, `docs/d3d9.md`.
 - [ ] D3D9 through the browser page's **virgl/WebGL2** host: run the same
   byte-checked sample with Unkernel `gl: true` (Node has no WebGL2, so this
-  needs a Playwright gate). D3D11/DXVK only after a real Vulkan 1.3 capability
-  check; the current guest exposes GL 2.1 / GLES 3.0 class and a Vulkan
-  1.2-reporting subset.
+  needs a Playwright gate). **Blocked 2026-11-28**: native arm64 Wine's
+  `wineboot` exits 53 without arm64 `wine32` (`syswow64\rundll32.exe
+  c0000135`, no `system.reg`), and the x86-64 Wine+Box64 install on the
+  default 4 GiB data disk failed dpkg unpack with `Read-only file system`
+  while 2.7 GiB was free. No renderer or D3D9 pixels over virgl were measured;
+  the Node llvmpipe result stands. Next: retry the Box64 stack on an 8 GiB
+  disk and confirm `glxinfo -B` reports `virgl` before running the sample.
+  `experiments/d3d9-virgl/README.md`, `docs/d3d9.md`. D3D11/DXVK only after a
+  real Vulkan 1.3 capability check; the current guest exposes GL 2.1 / GLES
+  3.0 class and a Vulkan 1.2-reporting subset.
 - [ ] v64 full-system Windows 8.1 x64 + paravirtual SVGA/WebGPU gate (needs
   user-supplied licensed image; not reproducible in this repository yet).
 - [ ] DXVK/VKD3D-Proton only on a real Vulkan 1.3-class surface; currently
