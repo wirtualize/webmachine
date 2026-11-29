@@ -22,7 +22,14 @@ type DisplayHooks = {	info(): {
 		active: boolean;
 		adapter?: { vendor?: string; device?: string; architecture?: string; fallback: boolean };
 		format?: string;
-		stats?: { frames: number; lastUploadMs: number; lastDrawMs: number; dropped: number };
+		stats?: {
+			frames: number;
+			uploads: number;
+			skippedUploads: number;
+			lastUploadMs: number;
+			lastDrawMs: number;
+			dropped: number;
+		};
 		canvas: {
 			"2d": { width: number; height: number; hidden: boolean };
 			webgpu: { width: number; height: number; hidden: boolean };
@@ -43,6 +50,12 @@ type DisplayHooks = {	info(): {
 		adapter?: { vendor?: string; device?: string; architecture?: string; fallback: boolean };
 	}>;
 	bench(frames: number): Promise<unknown>;
+	presentSameFrame():
+		| {
+				before: { frames: number; uploads: number; skippedUploads: number };
+				after: { frames: number; uploads: number; skippedUploads: number };
+		  }
+		| undefined;
 	loseDevice(): boolean;
 };
 
@@ -126,6 +139,14 @@ test.describe("WebGPU display", () => {
 		expect(result.transparentPixels).toBe(0);
 		// Non-blank, non-uniform: real guest output, not a cleared target.
 		expect(result.sampledColors ?? 0).toBeGreaterThan(20);
+
+		// Two presents of the exact same guest bytes: the second must draw
+		// from the existing texture without another writeTexture.
+		const repeat = await page.evaluate(() => window.__webmachine!.display.presentSameFrame());
+		expect(repeat, "presentSameFrame needs a live WebGPU presenter").toBeTruthy();
+		expect(repeat!.after.frames - repeat!.before.frames).toBe(1);
+		expect(repeat!.after.uploads - repeat!.before.uploads).toBe(0);
+		expect(repeat!.after.skippedUploads - repeat!.before.skippedUploads).toBe(1);
 		expect(pageErrors).toEqual([]);
 
 		console.log(

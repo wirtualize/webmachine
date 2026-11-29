@@ -29,7 +29,7 @@ the tests cover.
 | Real HTTP from the guest through a Wisp relay | Playwright “reaches the network through an opt-in Wisp proxy” (`example.com`, DHCP `10.0.2.15`) |
 | Network is off unless requested | same test asserts no `eth0` without the option |
 | One tab owns the persistent disk | Playwright “keeps the persistent disk to one tab” |
-| Portable `.wmi` machine definitions and containers | 15 CLI tests: create/pack/inspect/unpack, tamper and path rejection, sidecar copy, boot from both forms |
+| Portable `.wmi` machine definitions and containers | CLI tests: create/pack/inspect/unpack, tamper and path rejection, sidecar copy, boot from both forms. Ed25519 signatures: a changed manifest byte fails `verify` and `inspect`; unsigned images still inspect |
 | Browser loads a single-file `.wmi` and boots its embedded distro | Playwright “boots a single-file .wmi container loaded in the browser” (WebCrypto SHA-256, in-memory block device) |
 | Invalid `.wmi` upload is rejected without disturbing the machine | Playwright “rejects an invalid .wmi upload…” |
 | UI suspend/resume (in-memory snapshot) | Playwright “suspends and resumes a machine in memory” (guest file survives) |
@@ -401,7 +401,10 @@ kernel, not VGA text readback without OCR.
   bundled test relay is development-only and must not be exposed publicly.
 - Audio playback is implemented but only verified for one guest program;
   capture/microphone and multi-stream mixing are not supported. The display
-  path is a 2D framebuffer with an optional WebGPU presenter. Guest OpenGL is
+  path is a 2D framebuffer with an optional WebGPU presenter. An unchanged
+  frame skips `queue.writeTexture` and is drawn from the existing texture
+  (`skippedUploads`); a different byte or a resize uploads again. Partial
+  rectangles are not tracked. Guest OpenGL is
   opt-in and readback-only via virgl on software WebGL2 here; it is not
   presented in the page, `gpu`/virtio scanout is unverified, and Vulkan is not
   wired. Worker/SMP mode still uses 2D.
@@ -431,9 +434,13 @@ kernel, not VGA text readback without OCR.
   backend but not yet stress-tested.
 - Alpine/Debian images are not committed; the demo falls back to the base
   shell without them.
-- `.wmi` containers are unsigned: SHA-256 proves integrity against the
-  manifest, not authorship. Inspect/unpack/boot decompress the archive into
-  memory (capped at 2 GiB total, 1 GiB per layer) rather than streaming.
+- `.wmi` images may carry an Ed25519 signature over the canonical manifest
+  (`55eccd9`). Unsigned images still load. A signature that does not verify
+  fails `inspect`, `unpack`, `boot --image`, and the browser loader.
+  `wm image verify --key` pins a public key; without that key, verification
+  only checks the key embedded in the manifest, which does not prove
+  authorship. Inspect/unpack/boot decompress the archive into memory (capped
+  at 2 GiB total, 1 GiB per layer) rather than streaming.
 - The `wm` CLI is intentionally minimal.
 
 ## Active work
@@ -459,13 +466,19 @@ kernel, not VGA text readback without OCR.
   (red/green halves). No page presentation. Verified on SwiftShader and on
   hardware WebGL2 (Intel UHD 620, ANGLE/Vulkan).
 - WebGPU presenter merged: `frameView()` + `WebGpuPresenter`, WGSL fullscreen
-  draw, byte-exact offscreen readback and 2D fallbacks. SwiftShader numbers:
+  draw, byte-exact offscreen readback and 2D fallbacks. Unchanged frames skip
+  the upload (`cb81ace`): node tests 4/4, and `display-webgpu` asserts the
+  second present of the same bytes draws without another `writeTexture`.
+  A 120-frame animating SwiftShader bench (2d-reuse median 0.905 ms, WebGPU
+  1.385 ms, byte-exact) does not measure that skip. Earlier SwiftShader numbers:
   2D buffer-reuse 0.823 ms/frame, WebGPU page canvas 0.808 ms, offscreen
   0.748 ms at 640×480. Hardware run on `shard` (Intel UHD 620, ANGLE/Vulkan):
   adapter `intel/gen-9`, `pnpm test:webgpu` 6/6, 2d-reuse 3.505 ms vs WebGPU
   2.105 ms, byte-exact. Both hosts' numbers are kept in `bench/results/`.
 - Next implementation (in priority order):
-  1. `.wmi` signatures (browser-side container loading is implemented).
+  1. A trust store for `.wmi` authors. Ed25519 signing, `verify --key`, and
+     rejection of a bad signature are in `55eccd9`. The embedded key alone is
+     not authorship.
   2. Hangover/ARM64EC/FEX is adopted (ADR-0005); x86-64 and i386 console PEs
      both run. A byte-checked **wined3d D3D9** device/frame now passes on Mesa
      **llvmpipe** (3/3) and now over browser **virgl** (3/3, byte-identical
@@ -476,7 +489,8 @@ kernel, not VGA text readback without OCR.
      D3D11/DXVK only after a Vulkan 1.3 capability check.
   3. First-run cost: a prebuilt Hangover/Wine image or persistent 8 GiB disk
      so prefix/install time is not paid each session.
-  4. Damage tracking and 720p+ presentation on the measured hardware path.
+  4. Partial (rectangle) damage and 720p+ presentation on the measured hardware path.
+     Full-frame skip of an unchanged upload is in `cb81ace`.
   5. Streaming/compressed snapshots; worker/SMP and custom-kernel disks.
   6. Guest-GL page presentation, context-loss recovery and `gpu`/virtio scanout.
   7. Safari on a Mac host (WebKit/WPE is already green) and a second
