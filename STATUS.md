@@ -444,6 +444,12 @@ guest kernel, not VGA text readback without OCR.
   adapter `intel/gen-9`, `pnpm test:webgpu` 6/6, 2d-reuse 3.505 ms vs WebGPU
   2.105 ms, byte-exact. Both hosts' numbers are kept in `bench/results/`.
 - Next implementation (in priority order):
+  0. Windows: unblock the media before another install attempt. Both staged
+     ISOs carry a stub ISO9660 tree (files only in UDF) and the WinPE images
+     have no UDF service, so Setup cannot read `sources\install.esd`. Rebuild
+     a test ISO with ISO9660+Joliet (or add the UDF recognizer to WinPE), then
+     retest `/unattend`: it now validates, skips the language UI, and the
+     engine logs Disk 0 supported, so the disk path is ready to be proven.
   1. `.wmi` signatures (browser-side container loading is implemented).
   2. Hangover/ARM64EC/FEX is adopted (ADR-0005); x86-64 and i386 console PEs
      both run. A byte-checked **wined3d D3D9** device/frame now passes on Mesa
@@ -488,6 +494,9 @@ guest kernel, not VGA text readback without OCR.
 - `feat/d3d9-virgl`: merged into `main`; worktree removed. The browser virgl
   gate now passes 3/3 and keeps the earlier blocked sRGB evidence in
   `experiments/d3d9-virgl/results/`.
+- `feat/windows-unattended`: open. Answer file, WinPE deploy method, the
+  research §4 device measurement and the negative install result are in
+  `experiments/windows/unattended/`. Not merged.
 
 ## Blockers
 
@@ -515,16 +524,36 @@ guest kernel, not VGA text readback without OCR.
 - **Windows guest**: the v64 SDK now attaches an in-memory IDE disk (64 MiB
   verified, `?disk=<MiB>`) and ACPI (`?acpi=1`; the ISO boots in ~60 s). Windows
   has a >4 GiB persistent disk backend (sparse IndexedDB write-back). Windows
-  10 x64 Setup boots to its language/installation UI, but Setup lists **no
-  disks** on i440fx IDE, q35 AHCI (`8086:2922`), a plain memory disk, a valid
-  MBR and a **formatted NTFS volume**; Win8.1 and tiny10 show the same. But
-  WinPE `diskpart` sees and can partition/format the disk (`v86 ATA HD`, SATA,
-  Online; `format fs=ntfs quick` succeeds), so storage binds and Setup's
-  **UI enumeration** is the defect. v64 verifies 8.1 only *from an existing
-  image*; CD installation is upstream-unverified. Next: unattended Setup
-  (`/unattend`) or a preinstalled image. nano11 hangs at the Win11 logo
-  (needs UEFI/TPM, not exposed by the SDK). `cpus > 1` stalls the ISO boot. Official Win10 x64 media is staged at
-  `/home/agent/assets/win10-22h2.iso` (6.1 GB, verified ISO).
+  10 x64 Setup boots to its language/installation UI and reaches
+  "Select the driver to install" with an empty list on i440fx IDE, q35 AHCI
+  (`8086:2922`), a plain memory disk, a valid MBR and a **formatted NTFS
+  volume**; Win8.1 and tiny10 show the same. WinPE `diskpart` sees and can
+  partition/format the disk (`v86 ATA HD`, SATA, Online; `format fs=ntfs
+  quick` succeeds).
+  **Unattended `/unattend` was tested 2026-11-29 and does not install either,
+  but it moves the diagnosis.** The answer file now validates (Setup skips the
+  language page and applies the windowsPE settings) and Setup's engine logs
+  `DetermineDeviceSupport:Disk 0 has the necessary driver support` twice and
+  `GatherDiskInfo_ThreadFunc:Successfully reenumerated disks...`, then parses
+  `DiskConfiguration`. It still never applies it (`ApplyUnattend` 0 times) and
+  ends on the driver page with "A media driver your computer needs is missing".
+  The measured blocker is the **media**: both local ISOs are UDF-only repacks
+  with a stub ISO9660 tree, and both WinPE images lack the UDF service, so
+  `D:\sources\install.esd` is unreadable (`dir D:\sources` → File Not Found).
+  Because every earlier "no disks" observation used the same unreadable media,
+  the earlier claim that Setup's disk enumeration is the defect is **not
+  established**; the engine sees Disk 0 in this run. The §4 device measurement
+  is recorded: AHCI function `Started` on `mshdc.inf` (msahci), `v86 ATA HD`
+  `Started` on `disk.inf`, no problem code, `storahci` simply not bound.
+  Method, answer-file gotchas (`CreatePartition`/`ModifyPartition`, mandatory
+  `ProductKey`), screenshots and timings: `experiments/windows/unattended/`.
+  v64 verifies 8.1 only *from an existing image*; CD installation is
+  upstream-unverified. nano11 hangs at the Win11 logo (needs UEFI/TPM, not
+  exposed by the SDK). `cpus > 1` stalls the ISO boot. Official Win10 x64 media
+  is staged at `/home/agent/assets/win10-22h2.iso` (6.1 GB; UDF-only tree, see
+  above).
+
+
 - **neurovoid GPU evidence**: host access is now verified from a local test
   worktree on `feat/gpu-neurovoid`. RX 9070 XT / RADV GFX1201, Mesa 26.3.1,
   Chromium 159: WebGPU adapter `amd/rdna-4`, page and offscreen canvases,

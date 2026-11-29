@@ -131,6 +131,37 @@ skips immediately and the default `pnpm test:browser` suite is unaffected.
 the test's skip check. The lab page works in dev and preview; a production
 build also emits `windows.html`.
 
+## Unattended attempt (2026-11-29): answer file accepted, disk still invisible
+
+`/unattend` was tested end to end on the same lab (q35/AHCI, 40 GiB `IdbDisk`):
+WinPE `Shift+F10` console, `diskpart` clean/create/format/active/assign to
+`C:` (NTFS 39 GB, active), answer file deployed by base64 + a VBScript decoder
+(stripped WinPE has no `certutil`) and `X:\sources\setup.exe
+/unattend:C:\unattend.xml`.
+
+Setup now **accepts** the file: validation passes, the language page is
+skipped, the windowsPE settings are applied and its engine logs
+`DetermineDeviceSupport:Disk 0 has the necessary driver support` plus
+`GatherDiskInfo_ThreadFunc:Successfully reenumerated disks...`. It then parses
+`DiskConfiguration` but never applies it (`ApplyUnattend` 0 times) and stops on
+the driver page with "A media driver your computer needs is missing". The
+measured blocker is the media: both ISOs are UDF-only repacks with a stub
+ISO9660 tree, and both WinPE images lack the UDF service, so `D:\sources` is
+unreadable (`dir D:\sources` → File Not Found; the CD mounts as ISO9660).
+Because the earlier "Setup lists no disks" observations used this same
+unreadable media, that conclusion is not established by the empty page — in
+this run the engine sees Disk 0.
+
+Answer-file gotchas measured on the way: the list elements are
+`CreatePartition`/`ModifyPartition` (singular; `Partition` fails SMI with
+`0x80220001 "Setting is not defined in this component"`), `UserData` needs a
+real `<ProductKey>`, and the emulated console drops the first character of a
+line typed right after Enter. The research §4 measurement was taken in the
+same WinPE: the AHCI function is `Started` on `mshdc.inf` (msahci), the
+`v86 ATA HD` disk is `Started` on `disk.inf`, no device has a problem code,
+and `storahci` is simply not bound. Method, screenshots, timings and the full
+text are in [`unattended/`](unattended/README.md).
+
 ## Honest limits
 
 - **One CPU, no SMP.** `V64Machine` rejects `cpus !== 1`; the SDK notes that

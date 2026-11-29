@@ -1,0 +1,153 @@
+{
+  "kind": "windows-unattended-setup",
+  "date": "2026-11-29",
+  "result": "not-installed",
+  "summary": "The unattend answer file is accepted by Windows Setup (validation passes, language UI skipped, DiskConfiguration parsed) and Setup's engine discovers Disk 0 ('has the necessary driver support', 'Successfully reenumerated disks'), but Setup never applies DiskConfiguration: it stops on the driver page with 'A media driver your computer needs is missing'. Both local ISOs are UDF-only and the WinPE images lack the UDF filesystem service, so the installation source (D:\\sources\\install.esd) is unreadable. The earlier 'Setup enumerates no disks' reading was made with the same unreadable media and is not established.",
+  "host": {
+    "cpu": "shared VM, headless Chromium 159.0.8154.6 (Playwright 1.65)",
+    "browserProfile": "/home/agent/wm-profiles/win-ua",
+    "cdpPort": 9333
+  },
+  "machine": {
+    "backend": "v64 (pinned build)",
+    "type": "q35 + AHCI 8086:2922",
+    "cpus": 1,
+    "memoryMiB": 2048,
+    "display": "1024x768 bochs VGA",
+    "disk": {
+      "backend": "idb",
+      "sizeMiB": 40960,
+      "name": "tiny10-ua-40g",
+      "storeBytesAfterDiskpart": 4194304
+    }
+  },
+  "media": [
+    {
+      "url": "/tiny10.iso",
+      "label": "TINY10_23H2_X64",
+      "bytes": 3839819776,
+      "winpe": "Windows 10.0.19041.1288",
+      "iso9660RootEntries": [
+        ".",
+        ".."
+      ],
+      "udfRootEntries": 9,
+      "note": "ISO9660 tree is a stub; bootmgr reads UDF but WinPE does not mount UDF"
+    },
+    {
+      "url": "/win10.iso",
+      "label": "CCCOMA_X64FRE_EN-US_DV9",
+      "bytes": 6140975104,
+      "winpe": "Windows 10.0.19041.2965",
+      "iso9660RootEntries": [
+        ".",
+        "..",
+        "README.TXT"
+      ],
+      "udfRootEntries": 8
+    }
+  ],
+  "steps": [
+    {
+      "step": "boot to Setup language screen (tiny10)",
+      "durationSec": 270
+    },
+    {
+      "step": "Shift+F10 console (scancodes 2A,44,AA,C4)",
+      "durationSec": 12
+    },
+    {
+      "step": "diskpart list disk",
+      "durationSec": 315,
+      "result": "Disk 0 Online 40 GB, Free 40 GB"
+    },
+    {
+      "step": "diskpart clean/create/format/active/assign",
+      "durationSec": 311,
+      "result": "Volume 1 C: NTFS 39 GB Healthy, active"
+    },
+    {
+      "step": "deploy answer file (base64 -> VBScript decode)",
+      "durationSec": 240,
+      "result": "size=4112 parse=True"
+    },
+    {
+      "step": "setup.exe /unattend (tiny10): schema error",
+      "durationSec": 240,
+      "result": "0x80220001 Partition setting not defined"
+    },
+    {
+      "step": "boot to Setup language screen (official 22H2, with keypress at CD prompt)",
+      "durationSec": 380
+    },
+    {
+      "step": "setup.exe /unattend (official 22H2): schema error",
+      "durationSec": 197,
+      "result": "same Partition error"
+    },
+    {
+      "step": "fix CreatePartition/ModifyPartition + ProductKey, setup.exe /unattend",
+      "durationSec": 96,
+      "result": "answer file accepted (language UI skipped, DiskConfiguration parsed), engine logs Disk 0 supported, then 'Select the driver to install' + missing media driver dialog"
+    }
+  ],
+  "deviceMeasurement": {
+    "scsiAdapterClass": [
+      {
+        "instanceId": "ROOT\\spaceport\\0000",
+        "description": "Microsoft Storage Spaces Controller",
+        "driver": "spaceport.inf",
+        "status": "Started"
+      }
+    ],
+    "hdcClass": [
+      {
+        "instanceId": "PCI\\VEN_8086&DEV_2922&SUBSYS_29228086&REV_02\\3&11583659&0&FA",
+        "description": "Standard SATA AHCI Controller",
+        "driver": "mshdc.inf",
+        "status": "Started"
+      }
+    ],
+    "diskDriveClass": [
+      {
+        "instanceId": "SCSI\\Disk&Ven_v86_ATA&Prod_HD\\4&396971b3&0&000000",
+        "description": "v86 ATA HD",
+        "driver": "disk.inf",
+        "status": "Started"
+      }
+    ],
+    "setupactAtLanguageScreenBytes": 1281,
+    "setupactWarning": "[setup.exe] UnattendSearchSetupSourceDrive: Unable to convert ARC path [MULTI(0)DISK(0)CDROM(0)] to NT path; status = 0x80070002",
+    "conclusion": "storahci is not bound; AHCI is started on mshdc.inf (msahci) and the disk device is started on disk.inf with no problem code. Setup's engine later logs Disk 0 has driver support and reenumerates disks successfully; the dead end is the unreadable installation media, not device binding."
+  },
+  "answerFileFindings": [
+    "List items are CreatePartition/ModifyPartition (singular); Partition fails SMI validation with 'Setting is not defined in this component' (0x80220001).",
+    "UserData requires a ProductKey with an actual key; 'Windows cannot read the <ProductKey> setting' otherwise.",
+    "The emulated console drops the first character typed after a previous Enter; prefix typed lines with a space and pace input.",
+    "tiny10 WinPE is stripped: no certutil, findstr, where, PowerShell, sc, ADODB. cscript + MSXML work; base64 was decoded by VBScript."
+  ],
+  "blockers": [
+    "The installation media is unreadable to Setup: both local ISOs are UDF-only repacks (stub ISO9660 tree) and both WinPE images lack the UDF service, so D:\\sources\\install.esd cannot be read.",
+    "Setup parses DiskConfiguration and logs DetermineDeviceSupport:Disk 0 has the necessary driver support, but never applies the disk config; it falls back to the driver page because it cannot read its installation source.",
+    "Consequence: the 'Setup lists no disks' conclusion in earlier notes is not proven by the empty UI page; the engine's own log in this run sees Disk 0."
+  ],
+  "evidence": {
+    "screenshots": [
+      "results/tiny10-setup-language.png",
+      "results/tiny10-diskpart-list.png",
+      "results/tiny10-diskpart-partition.png",
+      "results/tiny10-pnputil-scsiadapter-diskdrive.png",
+      "results/tiny10-pnputil-hdc.png",
+      "results/tiny10-setupact-language.png",
+      "results/unattend-parse-ok.png",
+      "results/tiny10-cd-sources-unreadable.png",
+      "results/win10-setuperr-partition-setting.png",
+      "results/win10-unattend-empty-disk.png",
+      "results/win10-cd-sources-unreadable.png",
+      "results/win10-engine-disk-supported.png"
+    ],
+    "measurementText": "winpe-device-measurement.md",
+    "answerFile": "unattend.xml",
+    "deployScript": "deploy-unattend.vbs"
+  }
+}
