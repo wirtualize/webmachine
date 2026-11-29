@@ -381,7 +381,11 @@ export class V64Machine {
 							boot_order: 0x123,
 						}
 					: {}),
-				memory_size: this.spec.memoryMiB * 1024 * 1024,
+				// v64 keeps wasm32 memory at <= 2048 MiB and reports more
+				// through extended_memory_size (its own Windows test does this).
+				memory_size: Math.min(this.spec.memoryMiB, 2048) * 1024 * 1024,
+				extended_memory_size:
+					this.spec.memoryMiB > 2048 ? (this.spec.memoryMiB - 2048) * 1024 * 1024 : undefined,
 				vram_size: VRAM_BYTES,
 				cpu_type: "x86_64",
 				machine_type: this.spec.machineType,
