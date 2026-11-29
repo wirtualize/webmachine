@@ -313,13 +313,14 @@ enough for the gate; the optional Alpine case skips when the image is absent.
 | Framebuffer guest game | working (`glimmer`, 60 fps) |
 | WebGPU frame presentation | working, byte-exact; SwiftShader here, hardware Intel UHD 620 measured on `shard` |
 | Guest OpenGL | opt-in `gl: true`; virgl→WebGL2, GLES 3.0 readback; no page presentation |
-| x86-64 full-system | experimental v64 lab; text VGA, one CPU, 63–90 s boot |
+| x86-64 full-system | v64 SDK: 1–8 CPUs, SeaBIOS/OVMF, TPM option, optional disk; Alpine and Debian installer gated, 63–90 s boot |
+| Windows 10 LTSC 2021 (x64) | installs from rebuilt media and first-boots to OOBE from a 40 GiB IndexedDB disk (2 h 06 min apply, 5.1 GB store); OOBE blocks on the missing NIC; no desktop, user session or activation claimed |
 | Several machines at once | experimental `/multi.html`: 2–4 separate Unkernel machines, per-page guest-memory budget, isolation check; no scheduling or migration |
 | Wine (aarch64) | measured: `ARM-42` in ~0.51 s; 64-bit-only prefixes |
 | Wine x86-64 | Hangover 11.16 ARM64EC/FEX: `X64-42` in **66 ms** median (Box64 fallback: 42 s); console fixtures only |
 | Wine 32-bit | Hangover WoW64/Box64: `X86-32` in **683 ms** median, real 32-bit PuTTY and the 7-Zip installer/GUI open their windows; 32-bit FEX crashed in 11.16 |
 | Direct3D 9 | byte-checked clear+triangle frame on x86-64/llvmpipe, x86-64 over guest virgl, 32-bit i386/Box64, and 32-bit over guest virgl (same hash `7a1f26c5`) |
-| Windows / Steam / DXVK / 3D games | experimental Wine/ARM64EC only; 64-bit GUI apps can crash; Vulkan 1.3 and assets are blockers |
+| Steam / DXVK / 3D games | experimental Wine/ARM64EC only; 64-bit GUI apps can crash; Vulkan 1.3 and assets are blockers |
 
 Read the [architecture page](docs/architecture.html),
 [ARCHITECTURE.md](ARCHITECTURE.md), [ROADMAP.md](ROADMAP.md) and
