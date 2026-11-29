@@ -27,13 +27,23 @@ the pinned `v86.wasm`, VGA adapter, BIOS/OVMF files and ISO yourself:
 <script type="module">
   import { V64Machine } from "@wirtualize/webmachine-v64";
   const machine = await V64Machine.boot({
-    iso: { url: "/v64/alpine.iso", size: 69_206_016 },
+    iso: {
+      url: "/v64/alpine.iso",
+      size: 69_206_016,
+      sha256: "6cd1a38ae05cf96a5d0cbb2ddd6c630834babfeca1ecc5d1f05ec0b06b886102",
+      // verify: true downloads + hashes the 66 MiB image before boot.
+    },
     artifacts: {
       wasmUrl: "/v64/build/v86.wasm",
+      wasmSha256: "1325eeb2807a710de3397a5963a54482fdaef8446eb61f9e68845ada0bb7284d",
       graphicsAdapterUrl: "/v64/build/v86-bochs-vga.js",
+      graphicsAdapterSha256: "ce8415006ca38dc53bd807323fc01fcfc47e9d3c31b7aad3934636e4408d1984",
       biosUrl: "/v64/bios/seabios.bin",
+      biosSha256: "73e3f359102e3a9982c35fce98eb7cd08f18303ac7f1ba6ebfbe6cdc1c244d98",
       vgaBiosUrl: "/v64/bios/vgabios.bin",
+      vgaBiosSha256: "a4bc0d80cc3ca028c73dafa8fee396b8d054ce87ebd8abfbd31b06b437607880",
     },
+    requireIntegrity: true, // refuse a boot without these pins
     memoryMiB: 512,
   });
 </script>
@@ -260,9 +270,57 @@ the exact commit and verifies the ISO digest.
 | `alpine-standard-3.24.0-x86_64.iso` (TPM) | 369 098 752 | `9f8bf67c1604381bf056f907d77adaf301fad9cc7b9e1fb73660c1b66f3ebd9f` |
 
 v64 commit: `bc033e209fe7add85f6f66a0b29d8c23ea896eeb`.
-The ISO digest is recorded in `/meta.json` and `stats().iso`; the SDK does not
-re-hash the streamed 66 MiB image at every boot. The setup script verifies it
-before the cache is used.
+
+## Artifact integrity
+
+The SDK fetches and hashes every small artifact the selected firmware/TPM path
+uses **before** it constructs v64. A recorded digest that does not match throws
+`V64IntegrityError` naming the artifact, and the guest never starts. An absent
+digest is not a failure by default: it is reported as unverified. Set
+`requireIntegrity: true` to refuse a boot unless every small artifact has a
+matching pin.
+
+| Artifact option | Pin | How the verified bytes reach v64 |
+| --- | --- | --- |
+| `wasmUrl` | `wasmSha256` | `blob:` URL from the hashed bytes (`wasm_path` is URL-only) |
+| `graphicsAdapterUrl` | `graphicsAdapterSha256` | `blob:` URL |
+| `biosUrl` / `vgaBiosUrl` | `biosSha256` / `vgaBiosSha256` | `{ buffer }` |
+| `uefiCodeUrl` / `uefiVarsUrl` | `uefiCodeSha256` / `uefiVarsSha256` | `{ buffer }` (vars writable) |
+| `uefiSecureCodeUrl` / `uefiSecureVarsUrl` | `uefiSecureCodeSha256` / `uefiSecureVarsSha256` | `{ buffer }` |
+| `tpmPluginUrl` / `tpmWasmUrl` | `tpmPluginSha256` / `tpmWasmSha256` | `blob:` URL |
+| ISO (`iso.sha256`) | `iso.verify: true` | `{ buffer }`; size and SHA-256 checked |
+
+Because v64 receives the hashed bytes (directly or through a blob URL), there is
+no verify-then-refetch window for those artifacts. `libv86.js` is the exception:
+the page executes it before the SDK runs, so the SDK cannot verify the
+already-running bundle. A same-origin compromise that can rewrite JavaScript
+can therefore also replace the emulator; the integrity pins catch asset-only
+tampering, stale caches and partial deploys.
+
+The ISO stays streamed with HTTP Range by default; its manifest digest is
+**recorded, not verified**. `iso.verify: true` downloads the whole image,
+checks its declared size and SHA-256, and boots the in-memory bytes. That path
+holds the ISO in memory for the machine's lifetime and refuses an image over
+`iso.verifyMaxMiB` (default 128 MiB; the Alpine virt ISO is 66 MiB). The
+`/v64.html` page labels the default ISO digest "recorded, not verified" and
+opts in with `?verifyiso=1`.
+
+`stats().integrity` reports the distinction directly:
+
+```ts
+{
+  verified: ["wasm", "graphicsAdapter", "bios", "vgaBios"],
+  recordedOnly: ["iso"],
+  unrecorded: [],
+  assets: [{ name: "bios", sha256: "73e3…", verified: true, delivery: "buffer", ... }],
+  iso: { sha256: null, recordedSha256: "6cd1…", verified: false, delivery: "streamed" },
+  verificationMs: 21.4,
+}
+```
+
+`stats().iso.sha256Verified` is false unless `iso.verify` actually hashed the
+bytes. `/meta.json` and the setup script still record the pinned digest; they
+are provenance, not a runtime check.
 
 ## UEFI (OVMF) firmware
 
@@ -283,9 +341,11 @@ UEFI loads the ISO before boot instead of streaming it with HTTP Range.
 OVMF's ATAPI driver deadlocks on v64's lazily loaded Range-backed CD (the
 first 2048-byte read never completes and Bds stays at the TianoCore logo);
 the SDK therefore passes `async: false` for the CD only when
-`firmware === "uefi"`. SeaBIOS keeps the streaming path. The gate takes
-about 1.5–2.5 min depending on host load (OVMF's Bds plus the ISO's GRUB
-loader dominate).
+`firmware === "uefi"`. SeaBIOS keeps the streaming path. The verified OVMF
+code and vars bytes are passed as buffers, so `uefiCodeSha256` /
+`uefiVarsSha256` (or the Secure Boot pair) close the firmware TOCTOU too. The
+gate takes about 1.5–2.5 min depending on host load (OVMF's Bds plus the
+ISO's GRUB loader dominate).
 
 `secureBoot: true` requires `firmware: "uefi"` and q35 and selects
 `bios/ovmf-secure-code.fd` + `bios/ovmf-vars-ms.fd` (Microsoft keys). It is
@@ -295,8 +355,9 @@ not measured here.
 ## TPM 2.0
 
 `V64BootSpec.tpm: true` attaches v64's TPM 2.0 behind the CRB interface at
-`0xFED40000` and passes the explicit plugin/module URLs
-(`build/v86-tpm.js`, `build/libtpms.wasm`). It requires `acpi: true`: Linux
+`0xFED40000` and loads the plugin/module (`build/v86-tpm.js`,
+`build/libtpms.wasm`). Both are fetched and hashed first and passed as
+`blob:` URLs over the verified bytes. It requires `acpi: true`: Linux
 binds `tpm_crb` to the ACPI `MSFT0101` device, and the firmware writes its
 event log into the TPM2 table. The TPM's permanent state is in memory for the
 life of the machine; there is no state image, persistence, or Physical
@@ -429,18 +490,25 @@ page exposes it as `?disk=<MiB>` (1–4096). Capabilities report
   separate `/v64.html` lab page uses this package directly.
 - **Not a security review.** v64 is a young fork with one visible maintainer;
   one commit and one ISO are pinned. Untrusted images are a large device-model
-  attack surface.
+  attack surface. Artifact hashes catch asset-only tampering, not a
+  same-origin attacker who can rewrite the JavaScript that already executes.
 - Boot cost is 69–76 s on the shared development host in this run. That is
-  full-system emulation, not a Unkernel-style boot.
+  full-system emulation, not a Unkernel-style boot. Fetching and hashing the
+  small artifacts adds tens of milliseconds locally; opt-in ISO verification
+  adds the 66 MiB download and hash.
+- Blob URLs are used for URL-only options (wasm and JS plugins). A page with a
+  strict CSP must allow `blob:` in `script-src`/`worker-src` and `connect-src`;
+  the default lab has no CSP.
 
 ## Tests
 
 ```sh
-pnpm --filter @wirtualize/webmachine-v64 test   # 20 pure unit tests, no VM
+pnpm --filter @wirtualize/webmachine-v64 test   # 29 pure unit tests, no VM
 pnpm test:v64-sdk                              # real Alpine proof, ~70-90 s
 pnpm test:v64-tpm                              # real TPM 2.0 proof, ~2-4 min (needs --tpm assets)
 pnpm test:v64-tpm-uefi                         # the same proof on OVMF/q35, ~2 min
-pnpm test:v64-demo                             # four /v64.html gates, ~6-8 min
+pnpm test:v64-demo                             # /v64.html gates, ~6-8 min
+WM_V64_VERIFY_ISO=1 pnpm test:v64-demo         # adds the opt-in whole-ISO verify boot
 pnpm exec playwright test tests/browser/v64-demo.spec.ts -g "OVMF UEFI" --project=chromium
                                                # OVMF + EFI_OK + /dev/sda, ~1.5-2.5 min
 ```

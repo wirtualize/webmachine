@@ -9,11 +9,20 @@
  */
 
 import { IdbDisk } from "./idb-disk.js";
-import { V64Error, V64StateError, V64TimeoutError, V64UnsupportedError } from "./errors.js";
+import { V64Error, V64IntegrityError, V64StateError, V64TimeoutError, V64UnsupportedError } from "./errors.js";
 import { buildExecCommand, createMarkerToken, parseExecOutput, type ParsedExecOutput } from "./exec.js";
+import {
+	DEFAULT_ISO_VERIFY_BUDGET_MIB,
+	fetchArtifactBytes,
+	normalizeSha256,
+	shortDigest,
+	verifyArtifactBytes,
+} from "./integrity.js";
 import { ReplayBuffer } from "./serial.js";
 import { checkV64Support } from "./support.js";
 import type {
+	V64ArtifactIntegrity,
+	V64Artifacts,
 	V64ArtifactUrls,
 	V64BootProgress,
 	V64BootSpec,
@@ -23,6 +32,7 @@ import type {
 	V64ExecOptions,
 	V64ExecResult,
 	V64Frame,
+	V64IntegrityReport,
 	V64IsoInfo,
 	V64IsoSpec,
 	V64State,
@@ -56,6 +66,99 @@ const DEFAULT_ARTIFACTS: Required<V64ArtifactUrls> = {
 	tpmWasmUrl: "/v64/build/libtpms.wasm",
 };
 
+const ARTIFACT_LABELS = {
+	wasm: "v86 wasm core",
+	graphicsAdapter: "graphics adapter plugin",
+	bios: "SeaBIOS",
+	vgaBios: "VGA BIOS",
+	uefiCode: "OVMF code",
+	uefiVars: "OVMF variables",
+	uefiSecureCode: "OVMF Secure Boot code",
+	uefiSecureVars: "OVMF Secure Boot variables",
+	tpmPlugin: "TPM plugin",
+	tpmWasm: "libtpms wasm",
+} as const;
+
+type SmallArtifactName = keyof typeof ARTIFACT_LABELS;
+
+interface NormalizedArtifacts {
+	wasmUrl: string;
+	graphicsAdapterUrl: string;
+	biosUrl: string;
+	vgaBiosUrl: string;
+	uefiCodeUrl: string;
+	uefiVarsUrl: string;
+	uefiSecureCodeUrl: string;
+	uefiSecureVarsUrl: string;
+	tpmPluginUrl: string;
+	tpmWasmUrl: string;
+	wasmSha256?: string;
+	graphicsAdapterSha256?: string;
+	biosSha256?: string;
+	vgaBiosSha256?: string;
+	uefiCodeSha256?: string;
+	uefiVarsSha256?: string;
+	uefiSecureCodeSha256?: string;
+	uefiSecureVarsSha256?: string;
+	tpmPluginSha256?: string;
+	tpmWasmSha256?: string;
+}
+
+interface ArtifactPlanEntry {
+	name: SmallArtifactName;
+	label: string;
+	url: string;
+	sha256?: string;
+	delivery: "buffer" | "blob-url";
+	/** MIME type for a blob URL; ignored for buffers. */
+	blobType?: string;
+}
+
+interface PreparedArtifact {
+	bytes: ArrayBuffer;
+	/** Blob URL holding the same bytes when v64 only accepts a URL. */
+	url: string | null;
+	integrity: V64ArtifactIntegrity;
+}
+
+type PreparedArtifacts = Map<SmallArtifactName, PreparedArtifact>;
+
+function emptyIntegrity(): V64IntegrityReport {
+	return {
+		verified: [],
+		recordedOnly: [],
+		unrecorded: [],
+		assets: [],
+		iso: null,
+		verificationMs: null,
+	};
+}
+
+function normalizeArtifacts(input: V64Artifacts | undefined): NormalizedArtifacts {
+	return {
+		wasmUrl: input?.wasmUrl ?? DEFAULT_ARTIFACTS.wasmUrl,
+		graphicsAdapterUrl: input?.graphicsAdapterUrl ?? DEFAULT_ARTIFACTS.graphicsAdapterUrl,
+		biosUrl: input?.biosUrl ?? DEFAULT_ARTIFACTS.biosUrl,
+		vgaBiosUrl: input?.vgaBiosUrl ?? DEFAULT_ARTIFACTS.vgaBiosUrl,
+		uefiCodeUrl: input?.uefiCodeUrl ?? DEFAULT_ARTIFACTS.uefiCodeUrl,
+		uefiVarsUrl: input?.uefiVarsUrl ?? DEFAULT_ARTIFACTS.uefiVarsUrl,
+		uefiSecureCodeUrl: input?.uefiSecureCodeUrl ?? DEFAULT_ARTIFACTS.uefiSecureCodeUrl,
+		uefiSecureVarsUrl: input?.uefiSecureVarsUrl ?? DEFAULT_ARTIFACTS.uefiSecureVarsUrl,
+		tpmPluginUrl: input?.tpmPluginUrl ?? DEFAULT_ARTIFACTS.tpmPluginUrl,
+		tpmWasmUrl: input?.tpmWasmUrl ?? DEFAULT_ARTIFACTS.tpmWasmUrl,
+		wasmSha256: normalizeSha256(input?.wasmSha256, ARTIFACT_LABELS.wasm),
+		graphicsAdapterSha256: normalizeSha256(input?.graphicsAdapterSha256, ARTIFACT_LABELS.graphicsAdapter),
+		biosSha256: normalizeSha256(input?.biosSha256, ARTIFACT_LABELS.bios),
+		vgaBiosSha256: normalizeSha256(input?.vgaBiosSha256, ARTIFACT_LABELS.vgaBios),
+		uefiCodeSha256: normalizeSha256(input?.uefiCodeSha256, ARTIFACT_LABELS.uefiCode),
+		uefiVarsSha256: normalizeSha256(input?.uefiVarsSha256, ARTIFACT_LABELS.uefiVars),
+		uefiSecureCodeSha256: normalizeSha256(input?.uefiSecureCodeSha256, ARTIFACT_LABELS.uefiSecureCode),
+		uefiSecureVarsSha256: normalizeSha256(input?.uefiSecureVarsSha256, ARTIFACT_LABELS.uefiSecureVars),
+		tpmPluginSha256: normalizeSha256(input?.tpmPluginSha256, ARTIFACT_LABELS.tpmPlugin),
+		tpmWasmSha256: normalizeSha256(input?.tpmWasmSha256, ARTIFACT_LABELS.tpmWasm),
+	};
+}
+
 interface V86Instance {
 	run(): Promise<void>;
 	stop(): Promise<void>;
@@ -76,9 +179,12 @@ interface NormalizedSpec {
 	qemuCompatible: boolean;
 	cpuFeatures?: "x86-64-v1" | "x86-64-v2" | "x86-64-v3";
 	iso: V64IsoSpec;
+	isoVerify: boolean;
+	isoVerifyMaxMiB: number;
 	display: { width: number; height: number };
 	screenContainer: HTMLElement | null;
-	artifacts: Required<V64ArtifactUrls>;
+	artifacts: NormalizedArtifacts;
+	requireIntegrity: boolean;
 	firmware: "bios" | "uefi";
 	secureBoot: boolean;
 	tpm: boolean;
@@ -199,6 +305,22 @@ function normalizeSpec(spec: V64BootSpec): NormalizedSpec {
 	const width = positiveInteger(display.width, "display.width");
 	const height = positiveInteger(display.height, "display.height");
 
+	const isoInput = spec.iso ?? "cached";
+	let isoVerify = false;
+	let isoVerifyMaxMiB = DEFAULT_ISO_VERIFY_BUDGET_MIB;
+	let iso: V64IsoSpec = isoInput;
+	if (typeof isoInput === "object" && isoInput !== null) {
+		const sha256 = normalizeSha256(isoInput.sha256, "ISO");
+		isoVerify = Boolean(isoInput.verify);
+		if (isoVerify && !sha256) {
+			throw new V64IntegrityError("ISO: iso.verify requires iso.sha256; there is no digest to check against");
+		}
+		if (isoInput.verifyMaxMiB !== undefined) {
+			isoVerifyMaxMiB = positiveInteger(isoInput.verifyMaxMiB, "iso.verifyMaxMiB");
+		}
+		iso = { ...isoInput, sha256 };
+	}
+
 	return {
 		memoryMiB,
 		cpus,
@@ -206,21 +328,13 @@ function normalizeSpec(spec: V64BootSpec): NormalizedSpec {
 		machineType,
 		qemuCompatible,
 		cpuFeatures,
-		iso: spec.iso ?? "cached",
+		iso,
+		isoVerify,
+		isoVerifyMaxMiB,
 		display: { width, height },
 		screenContainer: spec.screenContainer ?? null,
-		artifacts: {
-			wasmUrl: spec.artifacts?.wasmUrl ?? DEFAULT_ARTIFACTS.wasmUrl,
-			graphicsAdapterUrl: spec.artifacts?.graphicsAdapterUrl ?? DEFAULT_ARTIFACTS.graphicsAdapterUrl,
-			biosUrl: spec.artifacts?.biosUrl ?? DEFAULT_ARTIFACTS.biosUrl,
-			vgaBiosUrl: spec.artifacts?.vgaBiosUrl ?? DEFAULT_ARTIFACTS.vgaBiosUrl,
-			uefiCodeUrl: spec.artifacts?.uefiCodeUrl ?? "/v64/bios/ovmf-code.fd",
-			uefiVarsUrl: spec.artifacts?.uefiVarsUrl ?? "/v64/bios/ovmf-vars.fd",
-			uefiSecureCodeUrl: spec.artifacts?.uefiSecureCodeUrl ?? "/v64/bios/ovmf-secure-code.fd",
-			uefiSecureVarsUrl: spec.artifacts?.uefiSecureVarsUrl ?? "/v64/bios/ovmf-vars-ms.fd",
-			tpmPluginUrl: spec.artifacts?.tpmPluginUrl ?? "/v64/build/v86-tpm.js",
-			tpmWasmUrl: spec.artifacts?.tpmWasmUrl ?? "/v64/build/libtpms.wasm",
-		},
+		artifacts: normalizeArtifacts(spec.artifacts),
+		requireIntegrity: Boolean(spec.requireIntegrity),
 		firmware,
 		secureBoot,
 		tpm,
@@ -296,6 +410,8 @@ export class V64Machine {
 	private emulator: V86Instance | null = null;
 	private screenContainer: HTMLElement | null = null;
 	private isoInfo: V64IsoInfo | null = null;
+	private objectUrls: string[] = [];
+	private integrityValue: V64IntegrityReport = emptyIntegrity();
 
 	private loadStartedAt: number | null = null;
 	private loadedAt: number | null = null;
@@ -385,8 +501,14 @@ export class V64Machine {
 			this.isoInfo = await this.resolveIso(this.spec.iso);
 			this.progress(
 				"resolve-iso",
-				`${this.isoInfo.name ?? "ISO"} (${this.isoInfo.size} bytes, sha256 ${this.isoInfo.sha256?.slice(0, 12) ?? "unrecorded"})`,
+				`${this.isoInfo.name ?? "ISO"} (${this.isoInfo.size} bytes, sha256 ` +
+					`${this.isoInfo.sha256 ? `${shortDigest(this.isoInfo.sha256)} recorded` : "not recorded"})`,
 			);
+
+			this.progress("verify", "fetching and hashing the artifacts v64 will load");
+			const prepared = await this.verifySmallArtifacts();
+			const isoBytes = this.spec.isoVerify ? await this.verifyIsoBytes() : null;
+			if (!isoBytes) this.recordIsoProvenance();
 
 			const V86 = this.emulatorConstructor();
 			this.screenContainer = this.ensureScreenContainer();
@@ -395,60 +517,70 @@ export class V64Machine {
 			this.progress("load", "constructing v64 and compiling the wasm module");
 			const loaded = this.waitForEvent("emulator-loaded", this.spec.bootTimeoutMs, "v64 emulator load");
 
+			// Verified bytes, not URLs, for every artifact v64 can take as a
+			// buffer. The wasm/plugins can only be named by URL, so they get a
+			// blob URL over the same verified bytes: nothing is re-fetched.
+			const wasm = this.requirePrepared(prepared, "wasm");
+			const graphicsAdapter = this.requirePrepared(prepared, "graphicsAdapter");
+			const bios = this.spec.firmware === "bios" ? this.requirePrepared(prepared, "bios") : null;
+			const vgaBios = this.spec.firmware === "bios" ? this.requirePrepared(prepared, "vgaBios") : null;
+			const uefiCode = this.spec.firmware === "uefi"
+				? this.requirePrepared(prepared, this.spec.secureBoot ? "uefiSecureCode" : "uefiCode")
+				: null;
+			const uefiVars = this.spec.firmware === "uefi"
+				? this.requirePrepared(prepared, this.spec.secureBoot ? "uefiSecureVars" : "uefiVars")
+				: null;
+			const tpmPlugin = this.spec.tpm ? this.requirePrepared(prepared, "tpmPlugin") : null;
+			const tpmWasm = this.spec.tpm ? this.requirePrepared(prepared, "tpmWasm") : null;
+
 			const emulator = new V86({
-				// Pinned release build, served by the experiment server.
-				wasm_path: this.spec.artifacts.wasmUrl,
+				// The verified wasm bytes behind a blob: URL. v64's wasm_path
+				// only accepts a URL, so a plain path would be a second fetch.
+				wasm_path: wasm.url,
 				graphics_adapter: "bochs_vga",
-				graphics_adapter_path: this.spec.artifacts.graphicsAdapterUrl,
-				...(this.spec.firmware === "uefi"
+				graphics_adapter_path: graphicsAdapter.url,
+				...(this.spec.firmware === "uefi" && uefiCode && uefiVars
 					? {
 							firmware: {
 								type: "uefi",
 								...(this.spec.secureBoot ? { secure_boot: true } : {}),
-								code: {
-									url: this.spec.secureBoot
-										? this.spec.artifacts.uefiSecureCodeUrl
-										: this.spec.artifacts.uefiCodeUrl,
-								},
-								// UEFI writes NVRAM (boot entries, Secure Boot state).
-								// A synchronous load becomes a writable SyncBuffer;
-								// a URL descriptor would be read-only and can crash
-								// the machine when the guest writes vars.
-								vars: {
-									url: this.spec.secureBoot
-										? this.spec.artifacts.uefiSecureVarsUrl
-										: this.spec.artifacts.uefiVarsUrl,
-									async: false,
-								},
+								// The verified ArrayBuffer becomes a writable
+								// SyncBuffer. UEFI writes NVRAM (boot entries,
+								// Secure Boot state); a URL descriptor would be
+								// read-only and can crash when the guest writes.
+								code: { buffer: uefiCode.bytes },
+								vars: { buffer: uefiVars.bytes },
 							},
 						}
 					: {
-							bios: { url: this.spec.artifacts.biosUrl },
-							vga_bios: { url: this.spec.artifacts.vgaBiosUrl },
+							bios: { buffer: bios?.bytes },
+							vga_bios: { buffer: vgaBios?.bytes },
 						}),
 				// v64 loads the TPM's device plugin and libtpms module from
-				// explicit URLs; without them it looks beside libv86.js,
-				// which is the same pinned build directory here.
-				...(this.spec.tpm
+				// explicit URLs; blob URLs keep the verified bytes.
+				...(this.spec.tpm && tpmPlugin && tpmWasm
 					? {
 							tpm: {
 								version: "2.0",
 								interface: "crb",
-								plugin_path: this.spec.artifacts.tpmPluginUrl,
-								wasm_path: this.spec.artifacts.tpmWasmUrl,
+								plugin_path: tpmPlugin.url,
+								wasm_path: tpmWasm.url,
 							},
 						}
 					: {}),
-				// Streamed with HTTP Range, never downloaded whole. OVMF's
+				// With iso.verify the whole image was downloaded, size-checked
+				// and hashed, and v64 gets those bytes as a synchronous
+				// buffer. Otherwise SeaBIOS streams it with HTTP Range; OVMF's
 				// ATAPI driver deadlocks on v64's lazily loaded Range-backed
-				// CD (the first 2048-byte read never completes and Bds waits
-				// at the TianoCore logo), so UEFI loads the image into memory
-				// before boot. SeaBIOS keeps the streaming path.
-				cdrom: {
-					url: this.isoInfo.url,
-					async: this.spec.firmware !== "uefi",
-					size: this.isoInfo.size,
-				},
+				// CD (the first 2048-byte read never completes), so UEFI keeps
+				// loading the image before boot.
+				cdrom: isoBytes
+					? { buffer: isoBytes }
+					: {
+							url: this.isoInfo.url,
+							async: this.spec.firmware !== "uefi",
+							size: this.isoInfo.size,
+						},
 				// Optional in-memory IDE disk. v64 accepts an ArrayBuffer as a
 				// writable SyncBuffer (`{ buffer }`); it is not persisted across stops yet.
 				...(this.spec.disk
@@ -521,6 +653,7 @@ export class V64Machine {
 				await emulator.stop().catch(() => undefined);
 				await emulator.destroy().catch(() => undefined);
 			}
+			this.releaseObjectUrls();
 			this.fail(error);
 			throw error;
 		}
@@ -543,6 +676,7 @@ export class V64Machine {
 			}
 		} finally {
 			this.emulator = null;
+			this.releaseObjectUrls();
 			this.stoppedAt = nowMs();
 			this.stateValue = "stopped";
 			this.progress("stopped", "stopped");
@@ -619,6 +753,7 @@ export class V64Machine {
 				lastDurationMs: this.lastExecDurationMs,
 			},
 			iso: this.isoInfo,
+			integrity: this.integrityValue,
 			display: canvas
 				? { mode: "text-vga", canvasWidth: canvas.width, canvasHeight: canvas.height }
 				: null,
@@ -794,6 +929,282 @@ export class V64Machine {
 		});
 	}
 
+	private artifactPlan(): ArtifactPlanEntry[] {
+		const artifacts = this.spec.artifacts;
+		const plan: ArtifactPlanEntry[] = [
+			{
+				name: "wasm",
+				label: ARTIFACT_LABELS.wasm,
+				url: artifacts.wasmUrl,
+				sha256: artifacts.wasmSha256,
+				delivery: "blob-url",
+				blobType: "application/wasm",
+			},
+			{
+				name: "graphicsAdapter",
+				label: ARTIFACT_LABELS.graphicsAdapter,
+				url: artifacts.graphicsAdapterUrl,
+				sha256: artifacts.graphicsAdapterSha256,
+				delivery: "blob-url",
+				blobType: "text/javascript",
+			},
+		];
+
+		if (this.spec.firmware === "uefi") {
+			plan.push(
+				this.spec.secureBoot
+					? {
+							name: "uefiSecureCode",
+							label: ARTIFACT_LABELS.uefiSecureCode,
+							url: artifacts.uefiSecureCodeUrl,
+							sha256: artifacts.uefiSecureCodeSha256,
+							delivery: "buffer",
+						}
+					: {
+							name: "uefiCode",
+							label: ARTIFACT_LABELS.uefiCode,
+							url: artifacts.uefiCodeUrl,
+							sha256: artifacts.uefiCodeSha256,
+							delivery: "buffer",
+						},
+				this.spec.secureBoot
+					? {
+							name: "uefiSecureVars",
+							label: ARTIFACT_LABELS.uefiSecureVars,
+							url: artifacts.uefiSecureVarsUrl,
+							sha256: artifacts.uefiSecureVarsSha256,
+							delivery: "buffer",
+						}
+					: {
+							name: "uefiVars",
+							label: ARTIFACT_LABELS.uefiVars,
+							url: artifacts.uefiVarsUrl,
+							sha256: artifacts.uefiVarsSha256,
+							delivery: "buffer",
+						},
+			);
+		} else {
+			plan.push(
+				{
+					name: "bios",
+					label: ARTIFACT_LABELS.bios,
+					url: artifacts.biosUrl,
+					sha256: artifacts.biosSha256,
+					delivery: "buffer",
+				},
+				{
+					name: "vgaBios",
+					label: ARTIFACT_LABELS.vgaBios,
+					url: artifacts.vgaBiosUrl,
+					sha256: artifacts.vgaBiosSha256,
+					delivery: "buffer",
+				},
+			);
+		}
+
+		if (this.spec.tpm) {
+			plan.push(
+				{
+					name: "tpmPlugin",
+					label: ARTIFACT_LABELS.tpmPlugin,
+					url: artifacts.tpmPluginUrl,
+					sha256: artifacts.tpmPluginSha256,
+					delivery: "blob-url",
+					blobType: "text/javascript",
+				},
+				{
+					name: "tpmWasm",
+					label: ARTIFACT_LABELS.tpmWasm,
+					url: artifacts.tpmWasmUrl,
+					sha256: artifacts.tpmWasmSha256,
+					delivery: "blob-url",
+					blobType: "application/wasm",
+				},
+			);
+		}
+
+		return plan;
+	}
+
+	/**
+	 * Fetch and hash every small artifact the selected firmware/TPM path needs,
+	 * before v64 is constructed. A recorded mismatch rejects the boot here.
+	 * The returned bytes are what v64 receives: buffers directly, or blob URLs
+	 * for options v64 only accepts as URLs.
+	 */
+	private async verifySmallArtifacts(): Promise<PreparedArtifacts> {
+		const started = nowMs();
+		const plan = this.artifactPlan();
+		const prepared: PreparedArtifacts = new Map();
+		const assets: V64ArtifactIntegrity[] = [];
+		const verified: string[] = [];
+		const recordedOnly: string[] = [];
+		const unrecorded: string[] = [];
+
+		for (const entry of plan) {
+			this.progress("verify", `${entry.label}: fetching and hashing ${entry.url}`);
+			const bytes = await fetchArtifactBytes(entry.label, entry.url);
+			const check = await verifyArtifactBytes(entry.label, bytes, entry.sha256, {
+				require: this.spec.requireIntegrity,
+			});
+			const url =
+				entry.delivery === "blob-url"
+					? this.createBlobUrl(bytes, entry.blobType ?? "application/octet-stream")
+					: null;
+			const integrity: V64ArtifactIntegrity = {
+				name: entry.name,
+				label: entry.label,
+				sha256: check.sha256,
+				recordedSha256: check.recordedSha256,
+				verified: check.verified,
+				bytes: check.bytes,
+				delivery: entry.delivery,
+			};
+			assets.push(integrity);
+			prepared.set(entry.name, { bytes, url, integrity });
+
+			if (check.verified) verified.push(entry.name);
+			else if (check.recordedSha256) recordedOnly.push(entry.name);
+			else unrecorded.push(entry.name);
+
+			this.integrityValue = {
+				...this.integrityValue,
+				verified: [...verified],
+				recordedOnly: [...recordedOnly],
+				unrecorded: [...unrecorded],
+				assets: [...assets],
+				verificationMs: nowMs() - started,
+			};
+			this.progress(
+				"verify",
+				`${entry.label}: ${shortDigest(check.sha256)} ` +
+					(check.verified
+						? "verified against the recorded digest"
+						: check.recordedSha256
+							? "recorded digest present but not checked"
+							: "no digest recorded (unverified)"),
+			);
+		}
+
+		const elapsedMs = nowMs() - started;
+		this.integrityValue = { ...this.integrityValue, verificationMs: elapsedMs };
+		this.progress(
+			"verify",
+			`${verified.length}/${plan.length} artifacts verified in ${elapsedMs.toFixed(0)} ms` +
+				(unrecorded.length ? `; ${unrecorded.length} unrecorded` : ""),
+		);
+		return prepared;
+	}
+
+	/**
+	 * Opt-in `iso.verify: true`: download the ISO, check its declared size and
+	 * SHA-256, and return the bytes v64 will boot. Refuses an image over the
+	 * documented memory budget unless the caller raised `verifyMaxMiB`.
+	 */
+	private async verifyIsoBytes(): Promise<ArrayBuffer> {
+		const info = this.isoInfo;
+		if (!info) throw new V64Error("internal: the ISO was not resolved before verification");
+		const recorded = normalizeSha256(info.sha256, "ISO");
+		if (!recorded) {
+			throw new V64IntegrityError("ISO: iso.verify requires a recorded sha256; there is nothing to compare");
+		}
+		const budgetBytes = this.spec.isoVerifyMaxMiB * 1024 * 1024;
+		if (info.size > budgetBytes) {
+			throw new V64IntegrityError(
+				`ISO ${info.name ?? ""}: ${info.size} bytes exceeds the ${this.spec.isoVerifyMaxMiB} MiB ` +
+					"verification budget; raise iso.verifyMaxMiB to buffer and verify this image",
+			);
+		}
+
+		const started = nowMs();
+		this.progress(
+			"verify",
+			`ISO: downloading ${info.size} bytes to verify ${shortDigest(recorded)} ` +
+				`(budget ${this.spec.isoVerifyMaxMiB} MiB)`,
+		);
+		const bytes = await fetchArtifactBytes("ISO", info.url);
+		if (bytes.byteLength !== info.size) {
+			throw new V64IntegrityError(
+				`ISO ${info.name ?? ""}: downloaded ${bytes.byteLength} bytes, expected ${info.size}`,
+			);
+		}
+		const check = await verifyArtifactBytes("ISO", bytes, recorded, { require: true });
+		const verificationMs = nowMs() - started;
+		this.isoInfo = { ...info, sha256: recorded, sha256Verified: true };
+		this.integrityValue = {
+			...this.integrityValue,
+			verified: [...this.integrityValue.verified.filter((name) => name !== "iso"), "iso"],
+			recordedOnly: this.integrityValue.recordedOnly.filter((name) => name !== "iso"),
+			unrecorded: this.integrityValue.unrecorded.filter((name) => name !== "iso"),
+			iso: {
+				name: info.name,
+				size: bytes.byteLength,
+				recordedSha256: recorded,
+				sha256: check.sha256,
+				verified: true,
+				delivery: "buffer",
+				verificationMs,
+			},
+		};
+		this.progress(
+			"verify",
+			`ISO: ${shortDigest(check.sha256)} verified in ${verificationMs.toFixed(0)} ms`,
+		);
+		return bytes;
+	}
+
+	/** Record a streamed ISO as provenance only; it is never called "verified". */
+	private recordIsoProvenance(): void {
+		const info = this.isoInfo;
+		if (!info) return;
+		const recorded = normalizeSha256(info.sha256, "ISO") ?? null;
+		const verified = this.integrityValue.verified.filter((name) => name !== "iso");
+		const recordedOnly = this.integrityValue.recordedOnly.filter((name) => name !== "iso");
+		const unrecorded = this.integrityValue.unrecorded.filter((name) => name !== "iso");
+		if (recorded) recordedOnly.push("iso");
+		else unrecorded.push("iso");
+		this.integrityValue = {
+			...this.integrityValue,
+			verified,
+			recordedOnly,
+			unrecorded,
+			iso: {
+				name: info.name,
+				size: info.size,
+				recordedSha256: recorded,
+				sha256: null,
+				verified: false,
+				delivery: "streamed",
+				verificationMs: null,
+			},
+		};
+	}
+
+	private requirePrepared(prepared: PreparedArtifacts, name: SmallArtifactName): PreparedArtifact {
+		const artifact = prepared.get(name);
+		if (!artifact) throw new V64Error(`internal: ${name} was not prepared for this boot`);
+		return artifact;
+	}
+
+	private createBlobUrl(bytes: ArrayBuffer, type: string): string {
+		if (typeof Blob === "undefined" || typeof URL === "undefined" || typeof URL.createObjectURL !== "function") {
+			throw new V64IntegrityError(
+				"this runtime cannot create an in-memory URL for a verified artifact; a Blob/URL implementation is required",
+			);
+		}
+		const url = URL.createObjectURL(new Blob([bytes], { type }));
+		this.objectUrls.push(url);
+		return url;
+	}
+
+	private releaseObjectUrls(): void {
+		if (!this.objectUrls.length) return;
+		if (typeof URL !== "undefined" && typeof URL.revokeObjectURL === "function") {
+			for (const url of this.objectUrls) URL.revokeObjectURL(url);
+		}
+		this.objectUrls = [];
+	}
+
 	private async resolveIso(spec: V64IsoSpec): Promise<V64IsoInfo> {
 		if (spec === "cached") {
 			const response = await fetch("/meta.json", { cache: "no-store" });
@@ -812,13 +1223,14 @@ export class V64Machine {
 			return {
 				url: "/image/alpine.iso",
 				size,
-				sha256: meta.iso?.sha256 ?? null,
+				sha256: normalizeSha256(meta.iso?.sha256, "ISO") ?? null,
+				sha256Verified: false,
 				name: meta.iso?.name ?? null,
 			};
 		}
 
 		if (typeof spec === "string") {
-			return { url: spec, size: await probeIsoSize(spec), sha256: null, name: null };
+			return { url: spec, size: await probeIsoSize(spec), sha256: null, sha256Verified: false, name: null };
 		}
 
 		const size = spec.size ?? (await probeIsoSize(spec.url));
@@ -828,7 +1240,8 @@ export class V64Machine {
 		return {
 			url: spec.url,
 			size,
-			sha256: spec.sha256 ?? null,
+			sha256: normalizeSha256(spec.sha256, "ISO") ?? null,
+			sha256Verified: false,
 			name: spec.name ?? null,
 		};
 	}

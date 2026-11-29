@@ -95,7 +95,7 @@ Two of those promises are not true for sidecars; see **F1** and **F2**.
 | F1 | **High** | Sidecar layers may omit `size`/`sha256`; a signed/trusted image then does not bind layer bytes | Verified |
 | F2 | **High** | Remote sidecar layers are never fetched, size-checked or hash-checked; `inspect`/`verify --trusted` report OK and `boot` runs whatever the URL returns | Verified |
 | F3 | Medium | Decompression/read amplification: browser `.wmi` decompression has no output cap; CLI caps at 2 GiB but peaks at ~2×; sidecar hashing reads whole files with no bound | Verified (browser/CLI); sidecar by inspection |
-| F4 | Medium | v64 ISO/firmware/v86-wasm hashes are provenance only; runtime never verifies asset bytes | Verified by inspection |
+| F4 | Medium | v64 ISO/firmware/v86-wasm hashes are provenance only; runtime never verifies asset bytes | Fixed for wasm/plugins/firmware; ISO verify is opt-in (2026-11-29) |
 | F5 | Low | Browser loader verifies only the `distro` layer hash; it accepts a container with a wrong `disk` layer hash | Verified |
 | F6 | Low | Browser loader has no keyring/trust-anchor equivalent; it verifies the embedded key only | Verified by inspection |
 | F7 | Low | `wm image unpack --force` follows an existing hardlink and overwrites the linked file | Verified |
@@ -270,7 +270,9 @@ is small).
 
 ### F4 — Medium: v64 ISO/firmware/v86-wasm hashes are provenance only
 
-**Status: Verified by inspection.**
+**Status: Fixed for the small artifacts; ISO verification is opt-in
+(2026-11-29).** The original inspection follows, then the implemented fix and
+its residual risks.
 
 **Where**
 
@@ -307,6 +309,58 @@ is bounded), use a Service Worker that hashes while serving, or require an
 explicit “unverified media” mode and label it in the UI. At minimum, verify the
 `cached` path against `/meta.json` and stop displaying a hash as if it had been
 checked.
+
+**Implemented (2026-11-29).** `V64BootSpec.artifacts` now takes optional
+`*Sha256` pins: `wasmSha256`, `graphicsAdapterSha256`, `biosSha256`,
+`vgaBiosSha256`, `uefiCodeSha256`, `uefiVarsSha256`, `uefiSecureCodeSha256`,
+`uefiSecureVarsSha256`, `tpmPluginSha256` and `tpmWasmSha256`. Before v64 is
+constructed, `V64Machine` fetches every artifact the selected firmware/TPM path
+uses and hashes the bytes with `crypto.subtle` (`packages/v64/src/integrity.ts`).
+A recorded mismatch throws `V64IntegrityError` naming the artifact; an absent
+pin is reported as `unrecorded`, never as verified; a malformed pin is rejected
+at construction. `requireIntegrity: true` turns a missing pin into a failure.
+
+The checked bytes are what v64 receives. v64 accepts `{ buffer: ArrayBuffer }`
+for `bios`, `vga_bios`, `firmware.code`, `firmware.vars` and `cdrom`, so those
+paths have no verify-then-refetch window. The options that v64 only accepts as
+URLs (`wasm_path`, `graphics_adapter_path`, `tpm.plugin_path`,
+`tpm.wasm_path`) are passed `blob:` URLs created from the verified bytes, so
+they are not re-fetched either. `stats().integrity` lists `verified`,
+`recordedOnly` and `unrecorded` names plus per-asset delivery; `stats().iso`
+has `sha256Verified`.
+
+The ISO is still streamed with HTTP Range in the default SeaBIOS path and is
+reported as `recordedOnly`; `/v64.html` now labels the manifest digest
+"recorded, not verified". Opt-in `iso.verify: true` (or `?verifyiso=1`) fetches
+the whole image, checks its declared size and SHA-256, and boots the verified
+ArrayBuffer. That path refuses an ISO larger than `iso.verifyMaxMiB` (default
+128 MiB; the pinned Alpine virt ISO is 69 206 016 bytes) unless the caller
+raises the budget explicitly, because the image is held in memory for the
+machine's lifetime.
+
+Measured on the shared development host (Chromium 159): small-artifact
+verification took 76.6–94.9 ms on the BIOS path (2.9 MiB wasm + 44 KiB plugin +
+SeaBIOS + VGA BIOS) and 133.9 ms on the OVMF path (wasm + plugin + 3.6 MiB
+code + 0.5 MiB vars). The corrupted-SeaBIOS browser test fails in 0.4 s with
+`SeaBIOS: SHA-256 mismatch`, before any guest code runs. Whole-ISO verification
+took 0.62 s and the page reached `running` in 95.1 s versus 83.3–90.8 s on the
+default streaming path in the same session series (full-system boot variance
+dominates the hash cost). Evidence: `apps/web/v64-results/demo.json`,
+`uefi.json`, `iso-verify.json`; tests:
+`packages/v64/test/integrity.test.ts` and
+`tests/browser/v64-demo.spec.ts`.
+
+**Residual risks.** `build/libv86.js` executes before the SDK can hash it, so a
+same-origin attacker who can rewrite JavaScript still controls the emulator;
+the pins close asset-only tampering (ISO, firmware, wasm/plugin files, stale
+cache, partial deploy), not a compromised JavaScript origin. The default ISO is
+not hashed at use time, by design, and is only as trustworthy as the staging
+step until `iso.verify` is enabled. Blob delivery requires a CSP that permits
+`blob:` for scripts/workers and fetches; the lab has no CSP, and a host adding
+one must allow it. Hashing fetches use `cache: "no-store"`, so the small
+artifacts are re-downloaded on every boot rather than served from HTTP cache.
+The TPM artifact path is wired but was not booted in this change because the
+TPM plugin and LTS ISO are not staged by default.
 
 **Effort:** M (small for firmware/wasm; ISO streaming verification is larger).
 

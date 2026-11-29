@@ -49,6 +49,8 @@ the tests cover.
 | D3D9-virgl gate runs in scheduled/manual CI | GitHub Actions `d3d9-virgl` workflow (weekly); dispatch-validated 2026-11-28, clean-runner pass in 8m48s |
 | Real-app + i386 D3D9 gates in CI | GitHub Actions `wine-gui` workflow (weekly): wine32 install + PuTTY GUI + 7-Zip + i386 D3D9; dispatch-validated 2026-11-28, 9 min |
 | v64 browser lab at `/v64.html` (VGA canvas, serial form, keyboard, Range ISO) | `pnpm test:v64-demo`; `apps/web/v64-results/demo.json` |
+| v64 verifies the wasm, display plugin and firmware bytes before v64 starts | `stats().integrity` names `wasm`, `graphicsAdapter`, `bios`/`vgaBios` or `uefiCode`/`uefiVars` as `verified`; `tests/browser/v64-demo.spec.ts` corrupts `seabios.bin` and asserts a `SeaBIOS: SHA-256 mismatch` failure in 0.4 s with no guest boot; unit tests in `packages/v64/test/integrity.test.ts` |
+| v64 can verify the whole ISO instead of only recording its digest | Opt-in `iso.verify: true` / `?verifyiso=1`; measured 69 206 016 bytes hashed in 0.62 s and booted from the verified buffer; evidence `apps/web/v64-results/iso-verify.json` |
 | v64 SDK has a UEFI (OVMF) firmware option | `V64BootSpec.firmware: "uefi"` swaps SeaBIOS for OVMF, defaults to q35+ACPI (i440fx is supported with v64's `qemu_compatible`), loads vars as a writable buffer; `/windows.html?uefi=1` selects it (`apps/web/src/windows-demo.ts:18-19`); `b30f7bf`, `fc32c86` |
 | v64 boots Alpine through OVMF UEFI (gated) | `/v64.html?uefi=1` now sets `firmware: "uefi"`; `capabilities.firmware === "uefi"`, the guest reports `/sys/firmware/efi` (`EFI_OK`) and `/dev/sda`; OVMF is staged by `pnpm setup:v64` and `pnpm setup:v64-demo` with pinned SHA-256; `pnpm test:v64-demo`; evidence `apps/web/v64-results/uefi.json` |
 | v64 boots OVMF on i440fx with `qemu_compatible` | `machineType: "i440fx"` + UEFI enables v64's required QEMU PIIX layout automatically (explicit `false` is rejected); `/v64.html?uefi=1&machine=i440fx` booted Alpine in **130.9 s** with `EFI_OK` and `/dev/sda`; opt-in gate `WM_V64_I440FX=1 pnpm exec playwright test tests/browser/v64-demo.spec.ts -g i440fx` |
@@ -91,9 +93,11 @@ fresh pages (`tests/bench/boot.mjs`, 20 000-iteration shell loop):
 | v64 SDK: `exec("uname", ["-m"])` | 0.41–0.86 s | — |
 | v64 x86_64 SDK: boot → serial shell | 69.1–77.0 s (shared host, four runs) | — |
 | v64 x86_64 SDK: `exec(uname -m)` / arithmetic | 0.43–0.86 s / 0.10–0.26 s | — |
-| v64 demo page `/v64.html`: boot → running | 70.7 s SDK / 71.0 s page (latest gate; 77.6–89.2 s earlier) | — |
+| v64 demo page `/v64.html`: boot → running | 90.2 s SDK / 90.8 s page (2026-11-29 full-suite gate; 82.8/83.3 s isolated run; 70.7 s earlier gate, 77.6–89.2 s range) | — |
+| v64 demo page: whole-ISO verification boot (`?verifyiso=1`) | 95.1 s page → running; 0.62 s ISO fetch+hash; 0.13 s small artifacts | — |
+| v64 demo page: small-artifact verification (BIOS path / UEFI path) | 76.6–94.9 ms / 133.9 ms (wasm + plugin + 2 firmware files; includes fetch) | — |
 | v64 demo page: `exec(uname -m)` / arithmetic / UI serial form | 0.54 s / 0.13 s / 0.13 s | — |
-| v64 demo page: ISO Range stream | 656 `206`, 0 `200`, 51.6 MiB | — |
+| v64 demo page: ISO Range stream (default) | 656 `206`, 0 `200`, 51.6 MiB | — |
 
 Guest OpenGL (Debian 13.7, Mesa 25.0.7, Chromium 159 + SwiftShader WebGL2,
 fresh page, `pnpm test:gl`, 2026-11-28):
@@ -375,12 +379,25 @@ verified to answer `Range: bytes=0-4095` with `206 Partial Content` and exactly
 4096 bytes, so no custom Range middleware was needed. The gate recorded 656
 `206` responses, 0 whole-file `200` body responses and 51 628 032 bytes streamed.
 
-Latest `pnpm test:v64-demo` gate (Chromium, shared host): boot 70.7 s
-(SDK) / 71.0 s (page), `uname -m` = `x86_64`, `echo X86-$((6*7))` = `X86-42`,
-serial-form `echo UI-$((6*7))` = `UI-42`, a live 1024×768 canvas with 29 199 lit
-pixels and 4 colours, and PS/2 keyboard forwarding proven against the guest’s
-`/dev/input/event0` for A, 1, Enter, Backspace, Left and Escape (Linux keycodes
-30, 2, 28, 14, 105, 1). Evidence: `apps/web/v64-results/`.
+Latest `pnpm test:v64-demo` gate (Chromium, shared host, 2026-11-29): five
+passing browser gates and two opt-in skips in 5.1 min. The main boot reached
+`running` in 90.8 s (SDK 90.2 s; an isolated run of the same test was 83.3 s),
+`uname -m` = `x86_64`,
+`echo X86-$((6*7))` = `X86-42`, serial-form `echo UI-$((6*7))` = `UI-42`, a live
+1024×768 canvas with lit pixels, and PS/2 keyboard forwarding proven against
+the guest’s `/dev/input/event0` for A, 1, Enter, Backspace, Left and Escape
+(Linux keycodes 30, 2, 28, 14, 105, 1). Evidence:
+`apps/web/v64-results/`.
+
+The same gate now hashes every small artifact the selected firmware path uses
+before v64 starts: 76.6–94.9 ms for wasm + the display plugin + SeaBIOS + VGA
+BIOS, 133.9 ms for wasm + plugin + OVMF code/vars. A corrupted `seabios.bin`
+fixture fails in 0.4 s with `SeaBIOS: SHA-256 mismatch`, before any guest code
+runs. The default ISO path is still streamed with Range requests and is reported
+as `recordedOnly`; `?verifyiso=1` downloads and hashes all 69 206 016 bytes in
+0.62 s and boots the verified buffer (95.1 s page → running in that run, versus
+83.3–90.8 s on the default streaming path; shared-host boot variance dominates
+the 0.62 s hash).
 
 The page is not a desktop. Its default boot is one CPU, text VGA and a read-only
 live ISO with no disk; additional query options exist for the lab experiments
@@ -496,6 +513,8 @@ never boots Windows.
 - Experimental `@wirtualize/webmachine-v64`: full-system x86-64 boot, BIOS or
   OVMF UEFI firmware, 1–8 CPUs, ACPI, a memory or sparse IndexedDB disk, serial
   console/replay, honest serial-shell `exec`, stats, VGA PNG/frame access,
+  SHA-256 verification of the wasm/plugins/firmware before use (verified bytes
+  passed to v64 as buffers or blob URLs), an opt-in whole-ISO size+hash check,
   harness/server reuse and a Playwright proof. Not in `packages/core` yet.
 - v64 browser lab `/v64.html`: pinned build loading, 512 MiB/one-CPU Alpine
   boot, VGA canvas, serial log/command form, PS/2 keyboard forwarding and a
@@ -537,6 +556,24 @@ Fixed on `fix/security-findings`:
   `packages/cli/test/image.test.ts`. Measured locally: a 65,250-byte gzip
   expanding to 64 MiB, capped at 1 MiB by the test option, is rejected in
   ~15 ms with ~1 MiB RSS growth (the old loader buffered the full expansion).
+- **F4 (medium, partially fixed)**: the v64 SDK now verifies the small
+  artifacts it can before v64 is constructed. `V64BootSpec.artifacts` accepts a
+  `*Sha256` pin for the wasm core, display adapter plugin, SeaBIOS, VGA BIOS,
+  OVMF code/vars, the OVMF Secure Boot pair and the TPM plugin/libtpms wasm.
+  The SDK fetches each used artifact, hashes the exact bytes with
+  `crypto.subtle`, and passes them to v64 as an ArrayBuffer or a `blob:` URL
+  (URL-only options), so there is no verify-then-refetch window. A mismatch
+  throws `V64IntegrityError` naming the artifact before the guest starts; an
+  absent pin is reported as `unrecorded`, not as verified. `stats().integrity`
+  and `stats().iso.sha256Verified` distinguish verified from recorded-only.
+  The 66 MiB ISO remains streamed by default and is labelled "recorded, not
+  verified"; opt-in `iso.verify: true` downloads it, checks size + SHA-256 and
+  boots the buffer, refusing images over `iso.verifyMaxMiB` (128 MiB default).
+  Residual: `libv86.js` already executes before the SDK can hash it, so a
+  same-origin JavaScript compromise is out of scope; the default ISO is not
+  hashed unless opted in; blob delivery needs a CSP that permits `blob:`.
+  Tests: `packages/v64/test/integrity.test.ts`,
+  `tests/browser/v64-demo.spec.ts` (happy path, corrupted SeaBIOS, opt-in ISO).
 - **F5 (low)**: the browser loader verifies every accepted layer's size and
   SHA-256, not just the distro. Test: `apps/web/test/wmi-container.test.ts`
   (“the browser loader verifies every local layer, not just the distro”).
@@ -562,8 +599,8 @@ Fixed on `fix/security-findings`:
   terminal control characters”) and `packages/cli/test/security.test.ts`
   (“CLI errors never echo raw control characters…”).
 
-Remaining/open from the audit (not implemented here): F4 (v64 ISO/firmware/
-wasm hashes at use), F6 (browser key pinning), F12 (attacker-controlled distro/
+Remaining/open from the audit (not implemented here): F6 (browser key pinning),
+F12 (attacker-controlled distro/
 ISO/Wisp URLs), F13 (`?diskname=` namespacing/quota), F14 (unknown
 `machine.display` field canonicalization), F15 (fail-closed keyring policy),
 F16 (release provenance/npm signatures) and F17 (guest-boundary notes).
@@ -580,11 +617,17 @@ F16 (release provenance/npm signatures) and F17 (guest-boundary notes).
   even when a guest draws graphics. No Windows/DOS support is claimed. The
   `/v64.html` and `/windows.html` lab pages need locally staged assets
   (`pnpm setup:v64`, `pnpm setup:v64-demo`, and `-- --tpm` for the LTS ISO);
-  OVMF, Secure Boot and TPM files are staged and hash-checked there. The UEFI
-  and TPM paths have gates (`pnpm test:v64-demo`, `pnpm test:v64-tpm`,
+  OVMF, Secure Boot and TPM files are staged and hash-checked there.
+  `/v64.html` passes the manifest's pins for the used artifacts, so the SDK
+  hashes them before v64 starts; the TPM path is not exercised by the demo
+  because those files are not staged by default. The UEFI and TPM paths have
+  gates (`pnpm test:v64-demo`, `pnpm test:v64-tpm`,
   `pnpm test:v64-tpm-uefi`); Secure Boot has none because no signed ESP is
-  committed. `/windows.html` is a second front end for Windows installer
-  media, but the media/install blocker is unchanged.
+  committed. The ISO is streamed and labelled recorded-not-verified unless
+  `?verifyiso=1`; verification holds the image in memory and is refused above
+  `iso.verifyMaxMiB` (128 MiB default). `libv86.js` runs before the SDK and is
+  not runtime-verified. `/windows.html` is a second front end for Windows
+  installer media, but the media/install blocker is unchanged.
 - Networking requires an external Wisp relay and has Wisp's limits: no
   half-close, placeholder DNS addresses, no IPv6/UDP/inbound connections. The
   bundled test relay is development-only and must not be exposed publicly.
