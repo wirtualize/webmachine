@@ -187,8 +187,11 @@ function readOptions(): WindowsLabOptions {
 	const params = new URLSearchParams(location.search);
 	const firmware: Firmware =
 		params.get("uefi") === "1" || params.get("firmware") === "uefi" ? "uefi" : "bios";
+	// UEFI defaults to q35; an explicit i440fx is supported because the SDK
+	// enables v64's required qemu_compatible layout for that combination.
+	const requested = params.get("machine");
 	const machine: MachineType =
-		firmware === "uefi" || params.get("machine") === "q35" ? "q35" : "i440fx";
+		requested === "q35" || requested === "i440fx" ? requested : firmware === "uefi" ? "q35" : "i440fx";
 	const backend: DiskBackend = params.get("backend") === "memory" ? "memory" : "idb";
 	const diskLimit = backend === "memory" ? MAX_MEMORY_DISK_MIB : MAX_IDB_DISK_MIB;
 	return {
@@ -214,7 +217,7 @@ function readForm(): WindowsLabOptions {
 	memInput.value = String(memMiB);
 	memInput.max = String(MAX_MEMORY_MIB);
 	diskInput.max = String(diskLimit);
-	machineSelect.value = firmware === "uefi" ? "q35" : machineSelect.value === "q35" ? "q35" : "i440fx";
+	machineSelect.value = machineSelect.value === "q35" ? "q35" : "i440fx";
 	return {
 		iso: isoInput.value.trim() || DEFAULT_ISO,
 		firmware,
@@ -223,7 +226,7 @@ function readForm(): WindowsLabOptions {
 		diskMiB,
 		backend,
 		diskName: diskNameInput.value.trim() || DEFAULT_DISK_NAME,
-		machine: firmware === "uefi" ? "q35" : machineSelect.value === "q35" ? "q35" : "i440fx",
+		machine: machineSelect.value === "q35" ? "q35" : "i440fx",
 	};
 }
 
@@ -237,8 +240,8 @@ function syncFormFromOptions(options: WindowsLabOptions): void {
 	diskInput.max = String(options.backend === "memory" ? MAX_MEMORY_DISK_MIB : MAX_IDB_DISK_MIB);
 	backendSelect.value = options.backend;
 	diskNameInput.value = options.diskName;
-	machineSelect.value = options.firmware === "uefi" ? "q35" : options.machine;
-	machineSelect.disabled = options.firmware === "uefi";
+	machineSelect.value = options.machine;
+	machineSelect.disabled = false;
 }
 
 function writeOptionsToUrl(options: WindowsLabOptions): void {
@@ -426,7 +429,7 @@ function fitScreen(): void {
 }
 
 function updateStatus(options: WindowsLabOptions, probe?: IsoProbe): void {
-	const effectiveMachine = options.firmware === "uefi" ? "q35" : options.machine;
+	const effectiveMachine = options.machine;
 	statusCpus.textContent = String(options.cpus);
 	statusMem.textContent = `${options.memMiB} MiB`;
 	statusFirmware.textContent = options.firmware === "uefi" ? "OVMF (UEFI)" : "SeaBIOS";
@@ -584,7 +587,7 @@ function startBoot(): void {
 				);
 			}
 
-			const machineType: MachineType = options.firmware === "uefi" ? "q35" : options.machine;
+			const machineType: MachineType = options.machine;
 			const acpi = options.firmware === "uefi" || machineType === "q35";
 			setState("booting");
 			stageLabel.textContent = "starting the emulator";
@@ -695,9 +698,10 @@ errorRetry.addEventListener("click", () => startBoot());
 serialClear.addEventListener("click", () => resetSerial());
 
 firmwareSelect.addEventListener("change", () => {
-	const uefi = firmwareSelect.value === "uefi";
-	machineSelect.disabled = uefi;
-	if (uefi) machineSelect.value = "q35";
+	// UEFI keeps the layout choice. q35 stays the default when the page had no
+	// explicit machine, but an explicit i440fx is valid (the SDK enables v64's
+	// qemu_compatible for it).
+	if (firmwareSelect.value === "uefi" && !machineSelect.value) machineSelect.value = "q35";
 });
 
 backendSelect.addEventListener("change", () => {

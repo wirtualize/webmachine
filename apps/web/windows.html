@@ -178,7 +178,7 @@
 								/>
 							</label>
 							<label class="field field-wide" for="win-opt-machine">
-								<span>machine (SeaBIOS only; OVMF forces q35 + ACPI)</span>
+								<span>machine (i440fx + UEFI uses QEMU-compatible layout)</span>
 								<select id="win-opt-machine" name="machine">
 									<option value="i440fx">i440fx (IDE)</option>
 									<option value="q35">q35 (AHCI)</option>
@@ -208,7 +208,7 @@
 								are in <code>experiments/windows/unattended/</code>.
 							</li>
 							<li>
-								<b>SeaBIOS or OVMF UEFI.</b> UEFI forces q35 + ACPI and loads the ISO before boot, so it is
+								<b>SeaBIOS or OVMF UEFI.</b> UEFI defaults to q35 + ACPI (i440fx is also supported) and loads the ISO before boot, so it is
 								slower. Secure Boot and TPM 2.0 artifacts are wired into the SDK but not offered here.
 							</li>
 							<li>

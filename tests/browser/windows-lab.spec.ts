@@ -95,9 +95,10 @@ test("boot options rewrite the query string and restart the media check", async 
 
 	await page.locator("#win-opt-iso").fill("/missing-two.iso");
 	await page.locator("#win-opt-firmware").selectOption("uefi");
-	// OVMF forces q35 and disables the machine picker without hiding it.
-	await expect(page.locator("#win-opt-machine")).toBeDisabled();
-	await expect(page.locator("#win-opt-machine")).toHaveValue("q35");
+	// UEFI keeps the machine picker enabled: q35 is the default, and i440fx is
+	// a real path because the SDK enables v64's required qemu_compatible.
+	await expect(page.locator("#win-opt-machine")).toBeEnabled();
+	await page.locator("#win-opt-machine").selectOption("i440fx");
 	await page.locator("#win-opt-cpus").selectOption("2");
 	await page.locator("#win-opt-mem").fill("1024");
 	await page.locator("#win-opt-disk").fill("4096");
@@ -115,7 +116,7 @@ test("boot options rewrite the query string and restart the media check", async 
 	expect(url.searchParams.get("disk")).toBe("4096");
 	expect(url.searchParams.get("backend")).toBe("memory");
 	expect(url.searchParams.get("diskname")).toBe("win-lab-test");
-	expect(url.searchParams.get("machine")).toBe("q35");
+	expect(url.searchParams.get("machine")).toBe("i440fx");
 
 	// The restart really re-ran the check: boot count grew, the notice names
 	// the new ISO, and the machine description followed the form.
@@ -154,16 +155,16 @@ test("boot options rewrite the query string and restart the media check", async 
 		diskMiB: 4096,
 		backend: "memory",
 		diskName: "win-lab-test",
-		machine: "q35",
+		machine: "i440fx",
 	});
 	await expect(page.locator("#win-status-cpus")).toHaveText("2");
 	await expect(page.locator("#win-status-mem")).toHaveText("1024 MiB");
 	await expect(page.locator("#win-status-firmware")).toHaveText("OVMF (UEFI)");
-	await expect(page.locator("#win-status-machine")).toHaveText("q35");
+	await expect(page.locator("#win-status-machine")).toHaveText("i440fx");
 	await expect(page.locator("#win-status-disk")).toContainText("4096 MiB");
 	await expect(page.locator("#win-status-disk")).toContainText("memory");
 
-	// Back to SeaBIOS re-enables the machine picker and clears ?uefi.
+	// Back to SeaBIOS keeps the same layout and clears ?uefi.
 	await page.locator("#win-opt-firmware").selectOption("bios");
 	await expect(page.locator("#win-opt-machine")).toBeEnabled();
 	await page.locator("#win-opt-machine").selectOption("i440fx");
