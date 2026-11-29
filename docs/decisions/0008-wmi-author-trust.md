@@ -47,11 +47,19 @@ authorship:
 5. The browser loader continues to verify the embedded signature only. A
    browser keyring is future work; the loader's current guarantee is integrity
    and "signed by the key in this manifest", not authorship.
+6. Layer hashes are not optional and are checked at the point of use. Every
+   `wmi/1` layer carries `size` and `sha256`; `wm boot --image` downloads each
+   remote sidecar layer into a private temp file and verifies both while
+   streaming before booting that file. `inspect` performs no network I/O and
+   marks remote layers deferred, and `image verify` reports that it checked the
+   signature only (`layerBytesVerified: false` for sidecars).
 
 ## Consequences
 
-- Verification stays offline and dependency-free: Node's `crypto` and
-  WebCrypto, no certificate chain, no clock, no network.
+- Signature verification stays offline and dependency-free: Node's `crypto` and
+  WebCrypto, no certificate chain, no clock, no network. Layer bytes are
+  separate: `boot --image` may fetch remote layers, but only into a private
+  temp file that is size/hash-checked before the runtime sees it.
 - Trust is **trust on first use** for a key obtained out of band. There is no
   revocation list, expiry, transparency log or remote lookup. Rotation means
   `wm key trust --force` with the new key and re-verification of what matters.
@@ -87,4 +95,13 @@ authorship:
   rejected.
 - `tests/browser/boot.spec.ts`: the browser loads a signed container and
   rejects a post-signing change with the running machine untouched.
+- `packages/core/test/image.test.ts`: missing size, missing hash and zero size
+  are rejected for local and remote layers; control characters are rejected.
+- `packages/cli/test/image.test.ts`: `inspect`, `verify` and `boot --image`
+  reject a sidecar layer without size/sha256.
+- `packages/cli/test/security.test.ts`: a remote sidecar layer is not reported
+  verified by `inspect`, mismatched bytes are rejected before boot, matching
+  bytes boot, and a non-http(s) redirect is refused.
+- `apps/web/test/wmi-container.test.ts`: the browser loader rejects a bad
+  `disk` layer hash and stops a gzip expansion at the configured cap.
 - `docs/wmi.md` documents the commands, keyring layout and threat model.

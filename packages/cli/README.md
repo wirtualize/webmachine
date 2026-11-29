@@ -82,8 +82,11 @@ format and trust model are in
   but not wired into `wm boot`.
 - Networking is not exposed by the CLI. The SDK app has an opt-in Wisp path.
 - No PTY, signal or binary-stdin surface beyond the interactive console.
-- Images are decompressed into memory (2 GiB total, 1 GiB per layer), not
-  streamed.
+- Container images are decompressed into memory under a hard cap (2 GiB total,
+  1 GiB per layer) and the decoder aborts while streaming if the cap is
+  exceeded. Sidecar layers are hashed with a stream bounded by their declared
+  size. Remote layers are fetched into a private temp file and verified before
+  boot; `inspect` does not fetch them.
 
 ## Licence
 

@@ -482,6 +482,70 @@ never boots Windows.
 - Playwright browser tests, Node integration tests, benchmark harness.
 - Governance docs, ADR-0001 and ADR-0002.
 
+## Security hardening
+
+Independent audit: `docs/research/security-audit.md` (read-only review of
+untrusted `.wmi` images, layer bytes, signatures/trust and filesystem writes).
+
+Fixed on `fix/security-findings`:
+
+- **F1 (high)**: every layer in `wmi/1` now requires a positive `size` and a
+  64-hex `sha256`, local or remote, sidecar or container. `wm image inspect`,
+  `wm image verify` and `wm boot --image` reject a manifest that omits either.
+  This is an intentional breaking change for old hashless sidecars: they can no
+  longer be inspected or booted, because a signed manifest did not bind their
+  bytes. `wm image create` already emitted both fields, so its output is
+  unchanged. Tests: `packages/core/test/image.test.ts` (“a layer must carry
+  both…”, “remote layers need…”) and `packages/cli/test/image.test.ts`
+  (“image inspect, verify and boot reject a layer without size/sha256”).
+- **F2 (high)**: `wm boot --image` downloads remote sidecar layers into a
+  private `wm-wmi-*` temp file, verifies byte length and SHA-256 while
+  streaming, and boots that local verified file; redirects are followed only to
+  http(s), up to five. `inspect` performs no fetch and reports
+  `remote: true, verified: false`; `image verify` reports
+  `layerBytesVerified: false` for sidecars. Tests:
+  `packages/cli/test/security.test.ts` (“remote sidecar layers are fetched and
+  verified before boot”; mismatched bytes, matching bytes, non-http redirect).
+- **F3 (medium)**: the browser loader streams gunzip with a running byte
+  counter and aborts as soon as the 2 GiB total cap would be exceeded (tests
+  can lower the cap). CLI sidecar hashing streams and stops at the declared
+  size instead of reading the whole layer. Test:
+  `apps/web/test/wmi-container.test.ts` (“the browser loader stops a
+  decompression bomb…”) plus the streaming hash path used by
+  `packages/cli/test/image.test.ts`. Measured locally: a 65,250-byte gzip
+  expanding to 64 MiB, capped at 1 MiB by the test option, is rejected in
+  ~15 ms with ~1 MiB RSS growth (the old loader buffered the full expansion).
+- **F5 (low)**: the browser loader verifies every accepted layer's size and
+  SHA-256, not just the distro. Test: `apps/web/test/wmi-container.test.ts`
+  (“the browser loader verifies every local layer, not just the distro”).
+- **F7 (low)**: `wm image unpack --force` writes a sibling temp file and
+  renames it over the destination, so an existing hardlink is replaced rather
+  than written through. Test: `packages/cli/test/security.test.ts`
+  (“image unpack --force replaces a hardlink…”).
+- **F8 (low)**: `wm image keygen --force` refuses symlinked key paths even with
+  `--force` and writes temp+rename. Test:
+  `packages/cli/test/security.test.ts` (“image keygen --force refuses a
+  symlinked output path”).
+- **F9 (low)**: `wm boot --image ... -- cmd` installs SIGINT/SIGTERM cleanup
+  for its tracked temp directories before re-delivering the signal. Test:
+  `packages/cli/test/security.test.ts` (“boot --image removes its temp
+  directory on SIGTERM”).
+- **F10 (low)**: `wm image create` refuses `--out` that resolves to the
+  `--distro` input (including an existing hardlink to it) and writes its output
+  atomically. Test: `packages/cli/test/security.test.ts` (“image create refuses
+  to overwrite its distro input”).
+- **F11 (low)**: layer paths reject C0/C1 control characters and CLI error
+  output escapes them (`\x1b`), so a manifest cannot inject terminal escape
+  sequences. Tests: `packages/core/test/image.test.ts` (“layer paths reject
+  terminal control characters”) and `packages/cli/test/security.test.ts`
+  (“CLI errors never echo raw control characters…”).
+
+Remaining/open from the audit (not implemented here): F4 (v64 ISO/firmware/
+wasm hashes at use), F6 (browser key pinning), F12 (attacker-controlled distro/
+ISO/Wisp URLs), F13 (`?diskname=` namespacing/quota), F14 (unknown
+`machine.display` field canonicalization), F15 (fail-closed keyring policy),
+F16 (release provenance/npm signatures) and F17 (guest-boundary notes).
+
 ## Known limitations
 
 - The production backend is still only aarch64 Unkernel. The x86-64 v64
@@ -680,8 +744,10 @@ never boots Windows.
   the WebGPU presenter. No result yet.
 - `feat/architecture-visual` (worktree, **in flight**): architecture page and
   demo recording. No result yet.
-- `research/security-audit` (worktree, **in flight**): read-only audit of
-  untrusted `.wmi`/guest input paths. No result yet.
+- `research/security-audit`: merged; `docs/research/security-audit.md` is the
+  read-only audit (F1–F17).
+- `fix/security-findings` (worktree, **in flight**): fixes for F1, F2, F3, F5
+  and F7–F11 from that audit; F4/F6/F12–F17 remain open. Awaiting review.
 - `feat/windows-readable-media` (worktree, **in flight**): rebuild a test ISO
   with a real ISO9660/Joliet tree from the UDF-only tiny10 image, then rerun
   unattended Setup. No result yet.
