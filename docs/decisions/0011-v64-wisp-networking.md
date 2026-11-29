@@ -27,11 +27,14 @@ DHCP server and NAT for a fixed `192.168.86.100/24` guest address.
    because that is the scheme v64 dispatches on. Other schemes, credentials
    and fragments are rejected. Supplying `wispUrl` without `network: "wisp"`
    is rejected instead of ignored.
-2. Attach an **Intel 82540EM e1000**, not virtio-net or NE2000. Windows has an
-   in-box e1000 driver, Linux's virt kernel has both, and virtio-net on
-   Windows would require guest driver media this SDK does not ship. The e1000
-   plugin is fetched and SHA-256-pinned like the display adapter; its verified
-   bytes reach v64 through a blob URL in `net_device.plugin_path`.
+2. Attach an **Intel 82540EM e1000**, not virtio-net or NE2000. It is the card
+   Windows images most often carry a driver for, Linux's virt kernel has both,
+   and virtio-net on Windows would require guest driver media this SDK does not
+   ship. The e1000 plugin is fetched and SHA-256-pinned like the display
+   adapter; its verified bytes reach v64 through a blob URL in
+   `net_device.plugin_path`. A driver must still exist in the guest image: the
+   measured Windows 10 LTSC profile enumerated `8086:100e` but had no e1000
+   driver package, so its `ipconfig` showed no adapter (see Evidence).
 3. Pass `net_device: { type: "e1000", relay_url: wispUrl, plugin_path }` and
    report `capabilities.network = ["wisp"]` plus `stats().network` with the
    relay, NIC and v64's fixed guest/router/DNS values. With `"none"` the SDK
@@ -54,8 +57,10 @@ DHCP server and NAT for a fixed `192.168.86.100/24` guest address.
 - The guest address, router and DNS are v64's fixed adapter values, not SDK
   configuration.
 - The lab pages gain `?net=wisp&wisp=<relay>` and form controls; `none` remains
-  the default. A fresh Windows OOBE should now see an adapter, but OOBE
-  completion is not claimed without a measured run.
+  the default. A fresh Windows OOBE sees the e1000 hardware, but this rebuilt
+  LTSC image has no e1000 driver: `ipconfig` still showed no adapter and the
+  OOBE update step stalled. Driver media remains future work; no Windows TCP
+  claim is made.
 
 ## Evidence
 
@@ -65,3 +70,9 @@ bound `8086:100e` to `e1000`, obtained `192.168.86.100` from `192.168.86.1`,
 had a default route (`/proc/net/route` `0156A8C0`), `nameserver 192.168.86.1`,
 and `wget http://example.com` returned `Example Domain` in 371 ms. See
 `packages/v64/results/network.json`.
+
+The Windows OOBE probe (`experiments/windows/media/results/
+2026-11-29T20-05-00Z-win-net-oobe.json`) booted the installed LTSC disk with the
+same `network: "wisp"` path: PnP listed `PCI\VEN_8086&DEV_100E` as "Ethernet
+Controller", but the driver store had no e1000 package and `ipconfig` showed no
+adapter. The OOBE network page advanced to "Just a moment..." and stalled.

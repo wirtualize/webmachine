@@ -1,0 +1,76 @@
+{
+  "schema": 1,
+  "gate": "measured-negative",
+  "ran_at": "2026-11-29T20:05:00.000Z",
+  "summary": "The installed Windows 10 Enterprise LTSC 2021 disk booted with the new e1000 + Wisp NIC and reached OOBE. Windows enumerated the card as PCI\\VEN_8086&DEV_100E (Ethernet Controller) but had no e1000 driver package installed, so ipconfig still listed no adapter. Selecting Next on the 'Why did my PC restart?' page advanced to 'Just a moment...' (where the update/download path needs a working adapter), not to a usable network. The NIC is no longer missing; a driver is.",
+  "probe": {
+    "profile": "/home/agent/wm-profiles/win-final",
+    "origin": "http://127.0.0.1:4190",
+    "page": "http://127.0.0.1:4190/windows.html?machine=q35&disk=40960&mem=2048&iso=/v64/alpine.iso&diskname=win-final-40g&net=wisp&wisp=wisp%3A%2F%2F127.0.0.1%3A6102%2F",
+    "browser": "HeadlessChrome/159.0.8154.6",
+    "relay": "wisp://127.0.0.1:6102/ (wisp-js-server 0.5.3, -L NONE)",
+    "storage": "navigator.storage.persisted() == true, quota 10 GiB, CDP durableStorage held by unattended/storage-keeper.mjs",
+    "boot_order": "0x312 (HD first) in a temporary local build only to boot the installed disk instead of the CD; the committed SDK still uses 0x123 for installer media. The guest page passed network: \"wisp\" and the verified e1000 plugin unchanged.",
+    "sysprep": "The audit-mode logon was showing the System Preparation Tool dialog. OK ran 'Enter System Out-of-Box Experience (OOBE)' + reboot without Generalize; sysprep completed in ~10 min and OOBE started."
+  },
+  "timeline": [
+    { "at": "19:14Z", "event": "page opened; machine running with capabilities.network == [\"wisp\"]" },
+    { "at": "19:16Z", "event": "Windows logo + spinner (IndexedDB disk reads dominate the first ~90 s)" },
+    { "at": "19:24Z", "event": "installed Windows logon screen (Administrator, audit mode)" },
+    { "at": "19:31Z", "event": "sysprep dialog; OK -> OOBE, no Generalize" },
+    { "at": "19:39Z", "event": "'Restarting'" },
+    { "at": "19:44Z", "event": "OOBE spinner" },
+    { "at": "19:54Z", "event": "OOBE region/language page" },
+    { "at": "19:56Z", "event": "OOBE 'Why did my PC restart?' page (the network/update page)" },
+    { "at": "19:59Z", "event": "Shift+F10 cmd: ipconfig /all shows no adapter" },
+    { "at": "20:00Z", "event": "wmic Win32_PnPEntity lists PCI\\VEN_8086&DEV_100E ... Ethernet Controller" },
+    { "at": "20:01Z", "event": "pnputil /enum-drivers has no e1000 package" },
+    { "at": "20:03Z", "event": "Next -> 'Just a moment...' (stalled; stopped at 20:05Z)" }
+  ],
+  "guest": {
+    "os": "Microsoft Windows [Version 10.0.19044.3324] (Enterprise LTSC 2021)",
+    "nic_enumeration": {
+      "device_id": "PCI\\VEN_8086&DEV_100E&SUBSYS_001E8086&REV_02\\3&11583659&0&10",
+      "pnp_name": "Ethernet Controller",
+      "driver": null
+    },
+    "ipconfig": "Windows IP Configuration: Host Name, Primary Dns Suffix, Node Type, IP Routing Enabled, WINS Proxy Enabled. No adapter section.",
+    "wmic_nic": "Microsoft Kernel Debug Network Adapter (no e1000 entry)",
+    "driver_store": "pnputil /enum-drivers | findstr /i e1000: empty"
+  },
+  "sdk_side": {
+    "capabilities_network": ["wisp"],
+    "stats_network": {
+      "mode": "wisp",
+      "relay": "wisp://127.0.0.1:6102/",
+      "nic": "e1000",
+      "guestAddress": "192.168.86.100",
+      "router": "192.168.86.1",
+      "dns": "192.168.86.1",
+      "dnsMethod": "doh"
+    },
+    "verified_integrity": ["wasm", "graphicsAdapter", "bios", "vgaBios", "netAdapter"]
+  },
+  "result": {
+    "nic_enumerated": true,
+    "driver_bound": false,
+    "adapter_usable": false,
+    "oobe_advanced_past_restart_page": true,
+    "oobe_completed": false,
+    "notes": "The e1000 choice is right for guests with the driver, but this rebuilt LTSC image has no in-box e1000 driver. OOBE cannot use the network until driver media is supplied. The Alpine SDK gate proves the v64/Wisp path itself (DHCP, route, DNS, HTTP)."
+  },
+  "evidence": [
+    "results/win-net-installed-logon.png",
+    "results/win-net-oobe-restart-page.png",
+    "results/win-net-oobe-ipconfig-no-adapter.png",
+    "results/win-net-oobe-pnp-e1000.png",
+    "results/win-net-oobe-no-e1000-driver.png",
+    "results/win-net-oobe-just-a-moment.png"
+  ],
+  "limits": [
+    "The Windows profile was sysprepped from audit mode into OOBE; it is no longer at the Administrator audit logon.",
+    "Boot order was temporarily HD-first for this probe; that change is not committed.",
+    "No driver media was supplied, so this run does not prove Windows TCP over Wisp; it only proves the NIC is enumerated.",
+    "The probe used 2 GiB/1 CPU/q35/SeaBIOS and the existing 40 GiB IdbDisk (5.1 GiB host store)."
+  ]
+}

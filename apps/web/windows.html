@@ -209,9 +209,11 @@
 							missing file shows the setup notice instead of a black screen. More than one guest CPU is
 							allowed by the SDK but stalls the Alpine ISOLINUX ISO; Windows media with 2 CPUs is untested.
 							A fresh Windows OOBE has no network adapter unless <code>net=wisp</code> is set with a
-							reachable <code>wisp</code> relay: the page then attaches an Intel e1000 (in-box Windows
-							driver), the guest DHCPs <code>192.168.86.100</code>, and egress is public only. An installed
-							Windows image also needs <code>diskname</code> pointed at its existing IndexedDB disk.
+							reachable <code>wisp</code> relay: the page then attaches an Intel e1000, the guest DHCPs
+							<code>192.168.86.100</code>, and egress is public only. The guest image must also carry an
+							e1000 driver; the measured LTSC image enumerated the card but had no driver, so
+							<code>ipconfig</code> still showed nothing. An installed Windows image also needs
+							<code>diskname</code> pointed at its existing IndexedDB disk.
 						</p>
 					</section>
 

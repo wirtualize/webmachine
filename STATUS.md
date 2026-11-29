@@ -68,7 +68,7 @@ the tests cover.
 | v64 SDK has a real TPM 2.0 guest device | `V64BootSpec.tpm` + `pnpm test:v64-tpm` (BIOS+ACPI, 992-byte log) and `pnpm test:v64-tpm-uefi` (OVMF+q35, 2837-byte log): Alpine 3.24 standard/LTS, `/dev/tpm0`, `tpm_crb`, version 2, `MSFT0101`, `tpm-rng-0`, GetRandom, SHA-256 PCR 0; `packages/v64/results/tpm.json` |
 | v64 SDK Secure Boot option is wired, not gated | `V64BootSpec.secureBoot` selects OVMF Secure Boot+SMM and Microsoft keys on UEFI/q35; no signed-media boot is committed or measured, so this is not a compatibility claim |
 | v64 boots Debian 13's installer to its language screen (second non-Alpine x86 image) | `pnpm test:v64-debian`: Debian 13.8.0 netinst, SeaBIOS/i440fx/1 CPU/1024 MiB, ISOLINUX edited with Tab to add `console=ttyS0`, debconf "Select a language" screen over serial in **76.6–78.9 s**; installer screen only, no install; `packages/v64/results/debian.json` |
-| Windows guest: installed and first-booted, no desktop yet | With the EnterpriseS KMS key the rebuilt ISO9660+Joliet tiny10 media installs: Setup partitions/formats the 40 GiB `IdbDisk`, completes **Copying Windows files** and **Getting files ready for installation 100%** in **2 h 6 min** (0→39→62→86→97→100%), installs features and updates, reboots and boots the installed **Windows 10 Enterprise LTSC 2021** `10.0.19044.3324` from the emulated disk: **Getting devices ready 14% → Getting ready → OOBE “Just a moment…” → “Why did my PC restart?”**. The 5.1 GB IndexedDB store survived the whole 4 h 44 min run because `persisted()` was held true (`storage: persistent`); the page's own `persist()` was denied, so a CDP `durableStorage` grant was held by `unattended/storage-keeper.mjs` (58/58 verifies). OOBE cannot pass without a NIC (`ipconfig`: no adapters); Ctrl+Shift+F3 audit mode reached the logon screen (`Administrator — Welcome`) but no desktop. No desktop, user session or activation is claimed. `experiments/windows/media/results/2026-11-29T18-52-00Z-win-final-firstboot.json` |
+| Windows guest: installed and first-booted, no desktop yet | With the EnterpriseS KMS key the rebuilt ISO9660+Joliet tiny10 media installs: Setup partitions/formats the 40 GiB `IdbDisk`, completes **Copying Windows files** and **Getting files ready for installation 100%** in **2 h 6 min** (0→39→62→86→97→100%), installs features and updates, reboots and boots the installed **Windows 10 Enterprise LTSC 2021** `10.0.19044.3324` from the emulated disk: **Getting devices ready 14% → Getting ready → OOBE “Just a moment…” → “Why did my PC restart?”**. The 5.1 GB IndexedDB store survived the whole 4 h 44 min run because `persisted()` was held true (`storage: persistent`); the page's own `persist()` was denied, so a CDP `durableStorage` grant was held by `unattended/storage-keeper.mjs` (58/58 verifies). OOBE cannot pass without a NIC (`ipconfig`: no adapters); Ctrl+Shift+F3 audit mode reached the logon screen (`Administrator — Welcome`) but no desktop. No desktop, user session or activation is claimed. `experiments/windows/media/results/2026-11-29T18-52-00Z-win-final-firstboot.json`. Follow-up 2026-11-29: booted the same disk with `network: "wisp"`; Windows enumerated `8086:100e` as Ethernet Controller but had no e1000 driver package, so `ipconfig` still had no adapter and OOBE's update step stalled at "Just a moment..." (`2026-11-29T20-05-00Z-win-net-oobe.json`) |
 | Native aarch64 Wine 10.0 in the Debian guest | `pnpm test:wine`; `experiments/wine/results/2026-11-28T14-09-17Z-wine-smoke.json`: `ARM-42` 5/5, median 506 ms |
 | x86-64 Wine 10.0 under Box64 in the same guest | same report: `X64-42` 5/5, median 42.3 s (first 6.7 s), 83.7× native |
 | Wine packages and the x64 prefix survive a guest reboot | same report: data-disk overlay, `dpkg-query` after reboot, `X64-42` in 39.0 s |
@@ -406,8 +406,18 @@ Honest limits: public egress only. `wisp-js-server` defaults to blocking
 loopback/private destinations; `-L NONE` in the test command only disables its
 logging. There is no inbound/UDP/IPv6 path, the relay is a runtime dependency,
 the guest address is fixed by v64, and DNS resolution uses the page's DoH
-clients rather than the relay. A fresh Windows OOBE still needs a reachable
-relay; the NIC itself is no longer the blocker.
+clients rather than the relay.
+
+Windows OOBE probe (negative, 2026-11-29): the installed Windows 10 LTSC 2021
+`IdbDisk` booted with the same e1000 + Wisp path and reached the OOBE
+"Why did my PC restart?" network page. PnP enumerated
+`PCI\VEN_8086&DEV_100E&SUBSYS_001E8086&REV_02` as "Ethernet Controller", but
+the image's driver store had no e1000 package and `ipconfig /all` still showed
+no adapter; Next advanced to "Just a moment..." and the update step stalled.
+So the NIC is now present in Windows, but this image also needs e1000 driver
+media (or an image that carries the driver) before OOBE can use the network.
+Evidence: `experiments/windows/media/results/2026-11-29T20-05-00Z-win-net-oobe.json`. The Windows OOBE network-page claim is therefore
+**not** made; the Alpine gate is the proof that v64+Wisp works.
 
 ### v64 second x86 guest: Debian 13 installer screen (verified 2026-11-29)
 

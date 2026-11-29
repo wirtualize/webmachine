@@ -218,10 +218,15 @@ like the graphics adapter. `network: "wisp"` without `wispUrl`, a non-wisp
 scheme, credentials or a fragment is rejected before boot. `wispUrl` without
 `network: "wisp"` is also rejected rather than silently ignored.
 
-Why e1000 rather than v64's built-in virtio-net: Windows has an in-box e1000
-driver, Linux's virt kernel has both, and virtio-net on Windows would need guest
-driver media this SDK does not ship. NE2000 is not the default because its
-Windows support is not in-box for the images this lab targets.
+Why e1000 rather than v64's built-in virtio-net: it is the card Windows
+images most often carry a driver for (the Intel PRO/1000 MT driver), Linux's
+virt kernel has both, and virtio-net on Windows would need guest driver media
+this SDK does not ship. NE2000 is not the default because its Windows support
+is not in-box for the images this lab targets. **A driver still has to exist in
+the guest image.** The measured Windows 10 LTSC image in
+`experiments/windows/media/results/2026-11-29T20-05-00Z-win-net-oobe.json`
+enumerated the card as `PCI\VEN_8086&DEV_100E` but had no e1000 driver package,
+so `ipconfig` showed no adapter; see the Windows note below.
 
 What the guest gets (v64's Wisp adapter defaults, not SDK inventions):
 
@@ -250,6 +255,27 @@ Evidence: `packages/v64/results/network.json`, `network-serial.txt`,
 `network-canvas.png`, `network-page.png`; the lab page writes
 `apps/web/v64-results/network.json`.
 
+### Windows OOBE measurement (negative: NIC present, driver missing)
+
+The installed Windows 10 Enterprise LTSC 2021 `IdbDisk` was booted with
+`network: "wisp"` (2 GiB, 1 CPU, q35, SeaBIOS; the probe used a temporary
+HD-first boot order and did not reinstall). It reached OOBE and the
+"Why did my PC restart?" network/update page:
+
+- `capabilities.network` was `["wisp"]` and the e1000 plugin was verified;
+- Windows PnP enumerated
+  `PCI\VEN_8086&DEV_100E&SUBSYS_001E8086&REV_02` as **Ethernet Controller**;
+- `pnputil /enum-drivers | findstr /i e1000` was empty, the guest had no e1000
+  driver package, and `ipconfig /all` still showed **no adapter**;
+- selecting Next advanced to "Just a moment..." (the update/download step),
+  which cannot complete without a usable adapter; the probe stopped there.
+
+So the NIC is no longer the blocker; that image's missing driver is. Supplying
+driver media (a floppy/ISO with the Intel PRO/1000 driver, or a Windows image
+that carries it) is future work this SDK does not implement. Evidence:
+`experiments/windows/media/results/2026-11-29T20-05-00Z-win-net-oobe.json` and
+its six PNGs. The Alpine gate above is the proof that v64+Wisp itself works.
+
 Honest limits:
 
 - **Public egress only.** `wisp-js-server` defaults to blocking loopback and
@@ -266,9 +292,10 @@ Honest limits:
   `ip link set eth0 up` and `udhcpc`. Windows' own DHCP client runs at boot.
 - **DNS via DoH needs public HTTPS** from the page's origin, independent of the
   Wisp relay. A guest that uses raw DNS fails there even if TCP works.
-- **A fresh Windows OOBE still needs a working relay.** The e1000 is what
-  Windows is missing; whether OOBE completes also depends on the relay's egress
-  and on the installed image.
+- **A fresh Windows OOBE needs both the NIC and a driver.** The e1000 is what
+  Windows was missing at the hardware level, but the measured LTSC image had no
+  in-box e1000 driver, so OOBE still had no adapter. A working relay is also
+  required.
 
 ## Run the proof
 
