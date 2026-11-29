@@ -32,15 +32,19 @@ OVMF runs its BDS, prints `BdsDxe: loading/starting Boot0001 "UEFI QEMU
 DVD-ROM"` at ~290 s and (without a key press) falls through to
 `Boot0002 "EFI Internal Shell"` and a `Shell>` prompt at ~300 s, with the page
 responsive and CPU dropping to ~36 %. With Enter delivered every 1.5 s it
-starts **Boot0001 (the CD)** instead; after that the screen stays on the
-TianoCore logo and the Windows loader makes no visible progress in 4.5 min
-(page still responsive, CPU ~108 %). So:
+starts **Boot0001 (the CD)** instead. The loader then **does read the ISO**:
+at t=405 s the Range server had served **135 MB in 30 s** (~4.5 MB/s) to the
+guest. After that burst the reads stop and the screen stays on the TianoCore
+logo for **20.5 min** (page responsive, CPU ~107 %, no further I/O, serial
+unchanged). So:
 
 1. **q35 + OVMF is the first blocker** — a platform-specific v64/OVMF hang at
    the graphics-console/BDS transition (not storage, not Windows).
-2. **On i440fx the next blocker is CD throughput/loader progress** — the
-   SDK's ISO is an asynchronous HTTP Range disk, which upstream documents as
-   ~9× slower than a synchronous one for Windows' disk phase.
+2. **On i440fx the next blocker is the Windows loader itself** — after the
+   initial CD reads it spins on the CPU at the TianoCore logo without touching
+   the CD again. The SDK's ISO is an asynchronous HTTP Range disk (upstream
+   documents it as ~9× slower than a synchronous one), which explains the slow
+   first burst but not the following 20 min without I/O.
 
 **[V] It is not Windows 11-specific.** The Windows 8.1 evaluation ISO
 (`win81-eval-ja`) freezes at the identical q35 point, same canvas transition,
@@ -155,8 +159,11 @@ same `cpus=2`, `mem=1024`, no disk:
 | CD boot option | not reached | `Boot0001 "UEFI QEMU DVD-ROM QM00003"` from `PciRoot(0x0)/Pci(0x1,0x1)/Ata(Secondary,Master)` starts at ~290 s when Enter is sent |
 | Verdict | **v64/OVMF q35 hang** | **BDS works; loader progress is the next problem** |
 
-With Enter every 1.5 s (`/tmp/opencode/runs/h-i440fx-keys/`), the i440fx run
-prints
+Without keys, the i440fx run lands in the UEFI Shell and maps the CD:
+`/tmp/opencode/runs/h-i440fx/t0300.png` shows
+`FS0: Alias(s): CD0c1:;BLK2:` and `BLK1: … /Ata(0x0)/CDROM(0x0)`, i.e. the
+ISO is readable as a UEFI filesystem on the IDE CD. With Enter every 1.5 s
+(`/tmp/opencode/runs/h-i440fx-keys/`), the i440fx run prints
 
 ```
 BdsDxe: loading Boot0001 "UEFI QEMU DVD-ROM QM00003 " from PciRoot(0x0)/Pci(0x1,0x1)/Ata(Secondary,Master,0x0)
@@ -217,7 +224,7 @@ All UEFI rows use q35 + ACPI unless noted. "freeze" = §3 signature.
 | 12 | UEFI OVMF | 2 | 512 | 8 MB | Alpine 3.24 | SDK page, 64 MiB IdbDisk | 1280×800 at ~280 s (empty frame), tab closed at ~285 s during host memory pressure — **inconclusive** **[U]** |
 | 13 | SeaBIOS | 2 | 2048 | 8 MB | nano11 | q35/i440fx | prior workstream: Windows logo, no progress >15 min **[R]** |
 | 14 | UEFI OVMF | 2 | 1024 | 8 MB | nano11 | **i440fx + `qemu_compatible`**, no keys | logo ~270 s, `BdsDxe` starts the EFI Shell, `Shell>` at ~300 s, page responsive, CPU 36 % **[V]** |
-| 15 | UEFI OVMF | 2 | 2048 | 8 MB | nano11 | **i440fx + `qemu_compatible`**, Enter every 1.5 s | `BdsDxe` starts **Boot0001 (CD)** at ~290 s; screen stays on the TianoCore logo, no serial, page responsive, CPU ~108 %, no progress in 4.5 min **[V]** |
+| 15 | UEFI OVMF | 2 | 2048 | 8 MB | nano11 | **i440fx + `qemu_compatible`**, Enter every 1.5 s | `BdsDxe` starts **Boot0001 (CD)** at ~290 s; ISO read at ~4.5 MB/s for one burst, then no I/O and no screen change for **20.5 min**; page responsive, CPU ~107 % **[V]** |
 | 16 | UEFI OVMF | 2 | 512 | 8 MB | nano11 | i440fx, `sync_iso=1` (full ISO as `ArrayBuffer`) | `fetch().arrayBuffer()` failed (<5 s); not feasible at 2.4 GB **[V]** |
 
 Not exercised: `cpu_features=x86-64-v1/v2/v3` on the SDK page (the spec has no
@@ -366,11 +373,18 @@ Hypotheses, in order of current evidence **[U]**:
   and with it on the page dies at 47 s, so we cannot read the assertion.
   Candidate areas: q35 PCI/ECAM/ACPI layout, the SATA/AHCI option ROM path,
   or the graphics console.
-- **H3 — Async CD (now the i440fx blocker).** Once BDS starts the CD on
-  i440fx, the Windows loader makes no visible progress in 4.5 min. The SDK's
-  URL-backed CD completes reads only between batches, documented as ~9×
-  slower for Windows' BIOS phase and the one configuration difference from
-  upstream's verified (synchronous) Windows test.
+- **H3 — Async CD explains the slow start, not the final stall.** Once BDS
+  starts the CD on i440fx the loader reads at ~4.5 MB/s for a burst (135 MB in
+  30 s measured at the server), consistent with boot.wim loading over an
+  asynchronous backend (upstream documents ~9× slower than sync). Then reads
+  stop entirely for 20 min while the CPU stays at ~107 %, so throughput alone
+  does not explain the stall. A synchronous/trimmed ISO is still the right
+  control, but H4 (below) now looks at least as likely.
+- **H4 — The Windows boot manager/winload hits a v64 CPU/device bug.** It runs
+  (BdsDxe hands off, the CD is read), then spins without I/O. Candidate causes:
+  an instruction/feature the loader uses, a timer/APIC behaviour, or the
+  graphics handoff. Win8.1 on the same i440fx path is the control that says
+  whether this is Windows-11-specific or any Windows loader.
 
 Not the cause of the q35 hang: Windows 11 requirements (Win8.1 reproduces),
 CPU features (default is v3-class), memory size, CPU count, VRAM, canvas,
@@ -417,7 +431,9 @@ Secure Boot, TPM (not attached), page tier. Machine type **is** a factor
   `/tmp/opencode/runs/h-noloops/`, `/tmp/opencode/runs/h-vram4/`,
   `/tmp/opencode/runs/h-vram16/`, `/tmp/opencode/runs/h-sb2/`,
   `/tmp/opencode/runs/h-512/`, `/tmp/opencode/runs/h-512-2cpu/`,
-  `/tmp/opencode/runs/h-4cpu-4g/`, `/tmp/opencode/runs/doc-nano-sdk/`.
+  `/tmp/opencode/runs/h-4cpu-4g/`, `/tmp/opencode/runs/doc-nano-sdk/`,
+  `/tmp/opencode/runs/h-i440fx/`, `/tmp/opencode/runs/h-i440fx-keys/`,
+  `/tmp/opencode/runs/h-i440fx-long/`, `/tmp/opencode/runs-win81-i440fx/`.
 - Extra firmware (not staged, not committed): `/tmp/opencode/assets/bios/`.
 
 ## Sources
