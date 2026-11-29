@@ -1,0 +1,2092 @@
+<!doctype html>
+<html lang="en">
+	<head>
+		<meta charset="utf-8" />
+		<meta name="viewport" content="width=device-width, initial-scale=1" />
+		<meta name="color-scheme" content="dark" />
+		<meta
+			name="description"
+			content="How Wirtualize WebMachine is put together: two execution backends, one runtime contract, portable .wmi images, IndexedDB storage and the browser capability boundary."
+		/>
+		<title>WebMachine architecture — two backends, one lifecycle</title>
+		<style>
+			:root {
+				--bg: #070908;
+				--bg-raised: #0b0f0d;
+				--bg-inset: #050706;
+				--line: #1b2620;
+				--line-strong: #2b3b31;
+				--text: #d8e2d9;
+				--muted: #8b9a8f;
+				/* Secondary labels still meet 4.5:1 on --bg and --bg-raised. */
+				--dim: #73827a;
+				--accent: #b8f36a;
+				--accent-soft: rgba(184, 243, 106, 0.09);
+				--cyan: #6be7f3;
+				--cyan-soft: rgba(107, 231, 243, 0.08);
+				--warn: #f3c46a;
+				--warn-soft: rgba(243, 196, 106, 0.08);
+				--bad: #f36a6a;
+				--bad-soft: rgba(243, 106, 106, 0.08);
+				--font-mono: "SFMono-Regular", "Cascadia Mono", "JetBrains Mono", Menlo, Consolas, "Liberation Mono", monospace;
+				--measure: 72ch;
+			}
+
+			* {
+				box-sizing: border-box;
+			}
+
+			html {
+				scroll-behavior: smooth;
+				scroll-padding-top: 72px;
+			}
+
+			body {
+				margin: 0;
+				background:
+					radial-gradient(1100px 620px at 72% -18%, rgba(184, 243, 106, 0.06), transparent 62%),
+					radial-gradient(820px 520px at -8% 108%, rgba(107, 231, 243, 0.045), transparent 58%),
+					var(--bg);
+				color: var(--text);
+				font-family: var(--font-mono);
+				font-size: 14px;
+				line-height: 1.62;
+				-webkit-font-smoothing: antialiased;
+				text-rendering: optimizeLegibility;
+			}
+
+			a {
+				color: var(--accent);
+				text-decoration: none;
+				text-underline-offset: 3px;
+				text-decoration-thickness: 1px;
+			}
+
+			a:hover {
+				text-decoration: underline;
+			}
+
+			a:focus-visible,
+			button:focus-visible,
+			summary:focus-visible {
+				outline: 2px solid var(--accent);
+				outline-offset: 3px;
+				border-radius: 2px;
+			}
+
+			code,
+			kbd {
+				font-family: inherit;
+				font-size: 0.94em;
+				color: var(--text);
+				background: rgba(255, 255, 255, 0.035);
+				border: 1px solid var(--line);
+				border-radius: 3px;
+				padding: 0 4px;
+			}
+
+			.skip-link {
+				position: absolute;
+				left: 12px;
+				top: -48px;
+				z-index: 40;
+				padding: 8px 12px;
+				background: var(--accent);
+				color: #0a0d08;
+				border-radius: 3px;
+			}
+
+			.skip-link:focus {
+				top: 10px;
+			}
+
+			/* ---------- masthead ---------- */
+
+			.masthead {
+				position: sticky;
+				top: 0;
+				z-index: 30;
+				border-bottom: 1px solid var(--line);
+				background: rgba(7, 9, 8, 0.9);
+				backdrop-filter: blur(8px);
+			}
+
+			.masthead-inner {
+				max-width: 1180px;
+				margin: 0 auto;
+				padding: 0 28px;
+				display: flex;
+				align-items: center;
+				gap: 26px;
+				min-height: 56px;
+			}
+
+			.brand {
+				display: flex;
+				align-items: center;
+				gap: 10px;
+				color: var(--text);
+				flex: none;
+			}
+
+			.brand:hover {
+				text-decoration: none;
+			}
+
+			.brand svg {
+				width: 26px;
+				height: 26px;
+				color: var(--accent);
+			}
+
+			.brand-text {
+				display: flex;
+				flex-direction: column;
+				line-height: 1.05;
+				letter-spacing: 0.16em;
+			}
+
+			.brand-text strong {
+				font-size: 11px;
+				font-weight: 600;
+			}
+
+			.brand-text small {
+				color: var(--muted);
+				font-size: 9px;
+				letter-spacing: 0.12em;
+				text-transform: uppercase;
+			}
+
+			.masthead nav {
+				display: flex;
+				gap: 18px;
+				margin-left: auto;
+				overflow-x: auto;
+				scrollbar-width: none;
+				font-size: 11px;
+				letter-spacing: 0.04em;
+				white-space: nowrap;
+			}
+
+			.masthead nav::-webkit-scrollbar {
+				display: none;
+			}
+
+			.masthead nav a {
+				color: var(--muted);
+			}
+
+			.masthead nav a:hover {
+				color: var(--accent);
+			}
+
+			/* ---------- sheet ---------- */
+
+			main {
+				max-width: 1180px;
+				margin: 0 auto;
+				padding: 0 28px 72px;
+			}
+
+			.intro {
+				display: grid;
+				grid-template-columns: minmax(0, 1.5fr) minmax(270px, 0.8fr);
+				gap: 54px;
+				padding: 58px 0 44px;
+				align-items: end;
+			}
+
+			.kicker {
+				margin: 0 0 14px;
+				color: var(--accent);
+				font-size: 11px;
+				letter-spacing: 0.16em;
+				text-transform: uppercase;
+			}
+
+			h1 {
+				margin: 0 0 18px;
+				font-size: clamp(28px, 3.6vw, 40px);
+				line-height: 1.14;
+				font-weight: 600;
+				letter-spacing: -0.015em;
+				max-width: none;
+			}
+
+			.lede {
+				margin: 0;
+				max-width: 62ch;
+				color: var(--muted);
+				font-size: 15px;
+			}
+
+			.lede strong {
+				color: var(--text);
+				font-weight: 500;
+			}
+
+			.read-first {
+				border-left: 1px solid var(--line-strong);
+				padding-left: 20px;
+				font-size: 12px;
+				color: var(--muted);
+			}
+
+			.read-first h2 {
+				margin: 0 0 8px;
+				font-size: 11px;
+				letter-spacing: 0.14em;
+				text-transform: uppercase;
+				color: var(--text);
+				font-weight: 600;
+			}
+
+			.read-first p {
+				margin: 0 0 12px;
+			}
+
+			.read-first p:last-child {
+				margin-bottom: 0;
+			}
+
+			.read-first a {
+				color: var(--text);
+			}
+
+			.legend {
+				display: flex;
+				flex-wrap: wrap;
+				gap: 7px 14px;
+				margin: 12px 0 0;
+				padding: 0;
+				list-style: none;
+				font-size: 11px;
+			}
+
+			.legend li {
+				display: inline-flex;
+				align-items: center;
+				gap: 6px;
+				color: var(--muted);
+			}
+
+			/* ---------- sections ---------- */
+
+			.section {
+				border-top: 1px solid var(--line);
+				padding: 46px 0 10px;
+				display: grid;
+				grid-template-columns: 230px minmax(0, 1fr);
+				gap: 48px;
+			}
+
+			.section.wide {
+				display: block;
+			}
+
+			.section-head h2 {
+				margin: 0 0 12px;
+				font-size: 21px;
+				line-height: 1.25;
+				font-weight: 600;
+				letter-spacing: -0.01em;
+			}
+
+			.section-head p {
+				margin: 0 0 12px;
+				color: var(--muted);
+				font-size: 12.5px;
+				max-width: 30ch;
+			}
+
+			.section-head .links {
+				display: flex;
+				flex-direction: column;
+				gap: 4px;
+				font-size: 11.5px;
+			}
+
+			.section-head .links a {
+				color: var(--dim);
+			}
+
+			.section-head .links a:hover {
+				color: var(--accent);
+			}
+
+			.section-body {
+				min-width: 0;
+			}
+
+			.section-body > p {
+				margin: 0 0 18px;
+				max-width: var(--measure);
+				color: var(--muted);
+			}
+
+			.section-body > p strong {
+				color: var(--text);
+				font-weight: 500;
+			}
+
+			.wide-head {
+				display: flex;
+				align-items: baseline;
+				justify-content: space-between;
+				gap: 24px;
+				flex-wrap: wrap;
+				margin-bottom: 8px;
+			}
+
+			.wide-head h2 {
+				margin: 0;
+				font-size: 21px;
+				font-weight: 600;
+				letter-spacing: -0.01em;
+			}
+
+			.wide-head p {
+				margin: 0;
+				color: var(--muted);
+				font-size: 12px;
+				max-width: 46ch;
+			}
+
+			/* ---------- chips ---------- */
+
+			.chip {
+				display: inline-flex;
+				align-items: center;
+				gap: 5px;
+				padding: 1px 7px;
+				border: 1px solid var(--line-strong);
+				border-radius: 999px;
+				color: var(--muted);
+				font-size: 9.5px;
+				line-height: 1.7;
+				letter-spacing: 0.06em;
+				text-transform: uppercase;
+				white-space: nowrap;
+				vertical-align: 1px;
+			}
+
+			.chip::before {
+				content: "";
+				width: 5px;
+				height: 5px;
+				border-radius: 50%;
+				background: currentColor;
+			}
+
+			.chip[data-state="gated"] {
+				color: var(--accent);
+				border-color: rgba(184, 243, 106, 0.35);
+				background: var(--accent-soft);
+			}
+
+			.chip[data-state="experimental"] {
+				color: var(--cyan);
+				border-color: rgba(107, 231, 243, 0.35);
+				background: var(--cyan-soft);
+			}
+
+			.chip[data-state="wired"] {
+				color: var(--warn);
+				border-color: rgba(243, 196, 106, 0.35);
+				background: var(--warn-soft);
+			}
+
+			.chip[data-state="limit"] {
+				color: var(--bad);
+				border-color: rgba(243, 106, 106, 0.35);
+				background: var(--bad-soft);
+			}
+
+			.chip[data-state="planned"] {
+				color: var(--dim);
+				border-style: dashed;
+				background: transparent;
+			}
+
+			/* ---------- system map ---------- */
+
+			.map-toolbar {
+				display: flex;
+				align-items: center;
+				justify-content: space-between;
+				gap: 16px;
+				flex-wrap: wrap;
+				margin-bottom: 12px;
+			}
+
+			.map-toolbar .map-note {
+				color: var(--dim);
+				font-size: 11px;
+			}
+
+			.focus {
+				display: none;
+				align-items: center;
+				gap: 4px;
+			}
+
+			html.js .focus {
+				display: flex;
+			}
+
+			.focus span {
+				color: var(--dim);
+				font-size: 10px;
+				letter-spacing: 0.1em;
+				text-transform: uppercase;
+				margin-right: 4px;
+			}
+
+			.focus button {
+				font: inherit;
+				font-size: 10px;
+				color: var(--muted);
+				background: transparent;
+				border: 1px solid var(--line-strong);
+				border-radius: 3px;
+				padding: 3px 8px;
+				cursor: pointer;
+				transition: color 120ms ease, border-color 120ms ease, background 120ms ease;
+			}
+
+			.focus button:hover {
+				color: var(--text);
+				border-color: var(--muted);
+			}
+
+			.focus button[aria-pressed="true"] {
+				color: var(--accent);
+				border-color: rgba(184, 243, 106, 0.45);
+				background: var(--accent-soft);
+			}
+
+			.board {
+				display: grid;
+				grid-template-columns: minmax(0, 1.62fr) minmax(250px, 0.75fr);
+				gap: 18px;
+				border: 1px solid var(--line-strong);
+				border-radius: 6px;
+				background:
+					linear-gradient(180deg, rgba(11, 15, 13, 0.92), rgba(7, 9, 8, 0.55)),
+					var(--bg);
+				padding: 18px;
+			}
+
+			.stack {
+				display: flex;
+				flex-direction: column;
+				gap: 0;
+				min-width: 0;
+			}
+
+			.node {
+				border: 1px solid var(--line-strong);
+				border-radius: 4px;
+				background: linear-gradient(180deg, rgba(11, 15, 13, 0.95), rgba(7, 9, 8, 0.68));
+				padding: 12px 14px;
+				min-width: 0;
+				transition: opacity 160ms ease, filter 160ms ease;
+			}
+
+			.node.app {
+				border-color: rgba(184, 243, 106, 0.28);
+				background:
+					linear-gradient(180deg, rgba(184, 243, 106, 0.055), rgba(11, 15, 13, 0.85)),
+					var(--bg-raised);
+			}
+
+			.node-head {
+				display: flex;
+				align-items: center;
+				gap: 8px;
+				flex-wrap: wrap;
+				margin-bottom: 7px;
+			}
+
+			.node-head h3 {
+				margin: 0;
+				font-size: 12.5px;
+				font-weight: 600;
+				letter-spacing: 0.02em;
+			}
+
+			.node-head .path {
+				color: var(--dim);
+				font-size: 10.5px;
+				margin-left: auto;
+			}
+
+			.node p {
+				margin: 0;
+				color: var(--muted);
+				font-size: 11.5px;
+				line-height: 1.55;
+			}
+
+			.node p + p {
+				margin-top: 5px;
+			}
+
+			.node b {
+				color: var(--text);
+				font-weight: 500;
+			}
+
+			.node .sub {
+				color: var(--dim);
+			}
+
+			.split {
+				display: grid;
+				grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+				gap: 12px;
+			}
+
+			.flow {
+				display: flex;
+				align-items: center;
+				gap: 9px;
+				padding: 5px 0 5px 14px;
+				color: var(--dim);
+				font-size: 9.5px;
+				letter-spacing: 0.1em;
+				text-transform: uppercase;
+				line-height: 1;
+			}
+
+			.flow::before {
+				content: "↓";
+				font-size: 12px;
+				color: var(--line-strong);
+			}
+
+			.flow em {
+				font-style: normal;
+			}
+
+			.rail {
+				border-left: 1px dashed var(--line-strong);
+				padding-left: 16px;
+				display: flex;
+				flex-direction: column;
+				gap: 0;
+				min-width: 0;
+			}
+
+			.rail > .rail-title {
+				margin: 0 0 4px;
+				color: var(--dim);
+				font-size: 9.5px;
+				letter-spacing: 0.14em;
+				text-transform: uppercase;
+			}
+
+			.rail .node {
+				background: linear-gradient(180deg, rgba(243, 196, 106, 0.045), rgba(7, 9, 8, 0.7));
+			}
+
+			.rail .flow {
+				padding-left: 0;
+				padding-right: 10px;
+			}
+
+			.rail .flow::before {
+				content: "↓";
+			}
+
+			.rail .aside {
+				margin: 8px 0 0;
+				padding: 7px 9px;
+				border: 1px dashed var(--line-strong);
+				border-radius: 3px;
+				color: var(--dim);
+				font-size: 10.5px;
+				line-height: 1.5;
+			}
+
+			.rail .aside b {
+				color: var(--warn);
+				font-weight: 500;
+			}
+
+			.focus-target {
+				transition: opacity 160ms ease, filter 160ms ease, border-color 160ms ease;
+			}
+
+			.board[data-focus="unkernel"] .focus-target[data-backend="v64"] {
+				opacity: 0.28;
+				filter: grayscale(1);
+			}
+
+			.board[data-focus="v64"] .focus-target[data-backend="unkernel"] {
+				opacity: 0.28;
+				filter: grayscale(1);
+			}
+
+			.board[data-focus="v64"] .focus-target[data-backend="v64"].node {
+				border-color: rgba(107, 231, 243, 0.5);
+			}
+
+			.board[data-focus="unkernel"] .focus-target[data-backend="unkernel"].node {
+				border-color: rgba(184, 243, 106, 0.5);
+			}
+
+			.board-caption {
+				margin: 10px 0 0;
+				color: var(--muted);
+				font-size: 11.5px;
+				max-width: 92ch;
+			}
+
+			.board-caption b {
+				color: var(--text);
+				font-weight: 500;
+			}
+
+			/* ---------- backend cards ---------- */
+
+			.backend-grid {
+				display: grid;
+				grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+				gap: 14px;
+			}
+
+			.backend {
+				border: 1px solid var(--line-strong);
+				border-radius: 5px;
+				padding: 16px 16px 14px;
+				background: linear-gradient(180deg, rgba(11, 15, 13, 0.95), rgba(7, 9, 8, 0.6));
+				min-width: 0;
+			}
+
+			.backend.unkernel {
+				border-top: 2px solid var(--accent);
+			}
+
+			.backend.v64 {
+				border-top: 2px solid var(--cyan);
+			}
+
+			.backend h3 {
+				display: flex;
+				align-items: baseline;
+				gap: 8px;
+				flex-wrap: wrap;
+				margin: 0 0 3px;
+				font-size: 15px;
+				font-weight: 600;
+			}
+
+			.backend .tagline {
+				margin: 0 0 13px;
+				color: var(--dim);
+				font-size: 10.5px;
+				letter-spacing: 0.04em;
+			}
+
+			.backend dl {
+				margin: 0;
+				display: grid;
+				grid-template-columns: 84px minmax(0, 1fr);
+				gap: 6px 12px;
+				font-size: 11.5px;
+				line-height: 1.5;
+			}
+
+			.backend dt {
+				color: var(--dim);
+				font-size: 9.5px;
+				letter-spacing: 0.08em;
+				text-transform: uppercase;
+				padding-top: 2px;
+			}
+
+			.backend dd {
+				margin: 0;
+				color: var(--muted);
+			}
+
+			.backend dd b {
+				color: var(--text);
+				font-weight: 500;
+			}
+
+			.backend .foot {
+				margin: 13px 0 0;
+				padding-top: 10px;
+				border-top: 1px solid var(--line);
+				color: var(--dim);
+				font-size: 10.5px;
+			}
+
+			.backend .foot a {
+				color: var(--muted);
+				text-decoration: underline;
+			}
+
+			.callout {
+				margin-top: 18px;
+				border: 1px solid rgba(243, 196, 106, 0.25);
+				border-left: 2px solid var(--warn);
+				border-radius: 3px;
+				background: var(--warn-soft);
+				padding: 11px 14px;
+				color: var(--muted);
+				font-size: 12px;
+				line-height: 1.55;
+				max-width: var(--measure);
+			}
+
+			.callout b {
+				color: var(--warn);
+				font-weight: 500;
+			}
+
+			/* ---------- state rail ---------- */
+
+			.state-rail {
+				display: flex;
+				align-items: stretch;
+				flex-wrap: wrap;
+				gap: 6px;
+				margin: 0 0 22px;
+				padding: 0;
+				list-style: none;
+			}
+
+			.state-rail li {
+				position: relative;
+				border: 1px solid var(--line-strong);
+				border-radius: 3px;
+				padding: 6px 10px;
+				font-size: 11px;
+				color: var(--text);
+				background: var(--bg-raised);
+			}
+
+			.state-rail li + li {
+				margin-left: 12px;
+			}
+
+			.state-rail li + li::before {
+				content: "→";
+				position: absolute;
+				left: -12px;
+				top: 50%;
+				transform: translate(-50%, -50%);
+				color: var(--line-strong);
+				font-size: 11px;
+			}
+
+			.state-rail .terminal {
+				color: var(--muted);
+			}
+
+			.snapshot-paths {
+				display: grid;
+				grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+				gap: 12px;
+				margin-top: 16px;
+			}
+
+			.snapshot-paths .path-card {
+				border: 1px solid var(--line);
+				border-radius: 4px;
+				padding: 12px 14px;
+				background: var(--bg-inset);
+				font-size: 11.5px;
+				color: var(--muted);
+			}
+
+			.path-card h3 {
+				margin: 0 0 6px;
+				font-size: 11px;
+				letter-spacing: 0.08em;
+				text-transform: uppercase;
+				color: var(--text);
+				font-weight: 600;
+			}
+
+			.path-card p {
+				margin: 0;
+			}
+
+			.path-card code {
+				background: none;
+				border: 0;
+				padding: 0;
+				color: var(--accent);
+			}
+
+			/* ---------- wmi anatomy ---------- */
+
+			.anatomy {
+				display: grid;
+				grid-template-columns: repeat(3, minmax(0, 1fr));
+				gap: 10px;
+				margin-bottom: 16px;
+			}
+
+			.anatomy .part {
+				border: 1px solid var(--line-strong);
+				border-radius: 4px;
+				padding: 11px 12px;
+				background: var(--bg-inset);
+				min-width: 0;
+			}
+
+			.anatomy .part h3 {
+				margin: 0 0 5px;
+				font-size: 11px;
+				color: var(--text);
+				font-weight: 600;
+			}
+
+			.anatomy .part p {
+				margin: 0;
+				color: var(--muted);
+				font-size: 10.5px;
+				line-height: 1.5;
+			}
+
+			.anatomy .part .meta {
+				display: block;
+				margin-top: 6px;
+				color: var(--dim);
+				font-size: 9.5px;
+			}
+
+			.consumers {
+				display: grid;
+				grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+				gap: 12px;
+			}
+
+			.consumer {
+				border: 1px solid var(--line);
+				border-radius: 4px;
+				padding: 12px 14px;
+				font-size: 11.5px;
+				color: var(--muted);
+			}
+
+			.consumer h3 {
+				margin: 0 0 6px;
+				font-size: 11px;
+				letter-spacing: 0.08em;
+				text-transform: uppercase;
+				color: var(--text);
+				font-weight: 600;
+			}
+
+			.consumer ul {
+				margin: 0;
+				padding-left: 16px;
+			}
+
+			.consumer li {
+				margin-bottom: 4px;
+			}
+
+			.consumer li:last-child {
+				margin-bottom: 0;
+			}
+
+			.consumer .gap {
+				color: var(--warn);
+			}
+
+			/* ---------- tables ---------- */
+
+			.table-wrap {
+				border: 1px solid var(--line);
+				border-radius: 4px;
+				overflow: hidden;
+			}
+
+			table {
+				width: 100%;
+				border-collapse: collapse;
+				font-size: 11.5px;
+				line-height: 1.5;
+			}
+
+			caption {
+				caption-side: bottom;
+				padding: 9px 12px;
+				color: var(--dim);
+				font-size: 10.5px;
+				text-align: left;
+				border-top: 1px solid var(--line);
+			}
+
+			th,
+			td {
+				text-align: left;
+				vertical-align: top;
+				padding: 9px 12px;
+				border-bottom: 1px solid var(--line);
+			}
+
+			thead th {
+				color: var(--dim);
+				font-size: 9.5px;
+				letter-spacing: 0.08em;
+				text-transform: uppercase;
+				font-weight: 500;
+				background: var(--bg-inset);
+			}
+
+			tbody tr:last-child td {
+				border-bottom: 0;
+			}
+
+			tbody th {
+				color: var(--text);
+				font-weight: 500;
+				width: 34%;
+			}
+
+			td {
+				color: var(--muted);
+			}
+
+			td b {
+				color: var(--text);
+				font-weight: 500;
+			}
+
+			.src {
+				display: block;
+				margin-top: 3px;
+				color: var(--dim);
+				font-size: 10.5px;
+			}
+
+			.src a {
+				color: var(--dim);
+				text-decoration: underline;
+			}
+
+			.src a:hover {
+				color: var(--muted);
+			}
+
+			.num {
+				font-variant-numeric: tabular-nums;
+				color: var(--text);
+				white-space: nowrap;
+			}
+
+			/* ---------- boundaries ---------- */
+
+			.boundary-list {
+				margin: 0;
+				padding: 0;
+				list-style: none;
+				display: grid;
+				grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+				gap: 1px;
+				background: var(--line);
+				border: 1px solid var(--line);
+				border-radius: 4px;
+				overflow: hidden;
+			}
+
+			.boundary-list li {
+				background: var(--bg);
+				padding: 13px 14px;
+				min-width: 0;
+			}
+
+			.boundary-list h3 {
+				margin: 0 0 5px;
+				font-size: 11.5px;
+				font-weight: 600;
+				color: var(--bad);
+			}
+
+			.boundary-list p {
+				margin: 0;
+				color: var(--muted);
+				font-size: 11px;
+				line-height: 1.55;
+			}
+
+			.boundary-list b {
+				color: var(--text);
+				font-weight: 500;
+			}
+
+			/* ---------- limits / footer ---------- */
+
+			.limits {
+				margin: 0;
+				padding: 0;
+				list-style: none;
+				border-top: 1px solid var(--line);
+			}
+
+			.limits li {
+				display: grid;
+				grid-template-columns: 170px minmax(0, 1fr);
+				gap: 18px;
+				padding: 11px 0;
+				border-bottom: 1px solid var(--line);
+				font-size: 12px;
+			}
+
+			.limits b {
+				color: var(--text);
+				font-weight: 500;
+			}
+
+			.limits span {
+				color: var(--muted);
+			}
+
+			footer {
+				max-width: 1180px;
+				margin: 0 auto;
+				padding: 28px 28px 56px;
+				border-top: 1px solid var(--line-strong);
+				color: var(--dim);
+				font-size: 11px;
+				display: flex;
+				flex-wrap: wrap;
+				gap: 10px 26px;
+				justify-content: space-between;
+			}
+
+			footer a {
+				color: var(--muted);
+			}
+
+			footer a:hover {
+				color: var(--accent);
+			}
+
+			/* ---------- mobile ---------- */
+
+			@media (max-width: 900px) {
+				.intro {
+					grid-template-columns: minmax(0, 1fr);
+					gap: 28px;
+					padding-top: 40px;
+				}
+
+				.read-first {
+					border-left: 0;
+					border-top: 1px solid var(--line);
+					padding: 16px 0 0;
+				}
+
+				.section {
+					grid-template-columns: minmax(0, 1fr);
+					gap: 20px;
+					padding-top: 36px;
+				}
+
+				.section-head p {
+					max-width: 56ch;
+				}
+
+				.section-head .links {
+					flex-direction: row;
+					flex-wrap: wrap;
+					gap: 6px 18px;
+				}
+
+				.board {
+					grid-template-columns: minmax(0, 1fr);
+				}
+
+				.rail {
+					border-left: 0;
+					border-top: 1px dashed var(--line-strong);
+					padding: 14px 0 0;
+				}
+
+				.backend-grid,
+				.snapshot-paths,
+				.consumers,
+				.boundary-list {
+					grid-template-columns: minmax(0, 1fr);
+				}
+
+				.anatomy {
+					grid-template-columns: minmax(0, 1fr);
+				}
+			}
+
+			@media (max-width: 620px) {
+				.masthead-inner {
+					padding: 0 18px;
+					gap: 14px;
+					min-height: 52px;
+				}
+
+				.brand-text {
+					display: none;
+				}
+
+				.masthead nav {
+					gap: 14px;
+					font-size: 10.5px;
+				}
+
+				main {
+					padding: 0 18px 48px;
+				}
+
+				.intro {
+					padding-top: 32px;
+				}
+
+				h1 {
+					font-size: 27px;
+					max-width: none;
+				}
+
+				.lede {
+					font-size: 14px;
+				}
+
+				.split {
+					grid-template-columns: minmax(0, 1fr);
+				}
+
+				.board {
+					padding: 12px;
+					gap: 14px;
+				}
+
+				.node {
+					padding: 11px 12px;
+				}
+
+				.node-head .path {
+					width: 100%;
+					margin-left: 0;
+				}
+
+				.backend dl {
+					grid-template-columns: 76px minmax(0, 1fr);
+				}
+
+				.state-rail {
+					gap: 8px;
+				}
+
+				.state-rail li + li {
+					margin-left: 0;
+				}
+
+				.state-rail li + li::before {
+					content: none;
+				}
+
+				th,
+				td {
+					padding: 8px 10px;
+				}
+
+				tbody th {
+					width: 40%;
+				}
+
+				.limits li {
+					grid-template-columns: minmax(0, 1fr);
+					gap: 2px;
+				}
+
+				footer {
+					padding: 24px 18px 40px;
+				}
+			}
+
+			@media (prefers-reduced-motion: reduce) {
+				html {
+					scroll-behavior: auto;
+				}
+
+				* {
+					transition-duration: 0.01ms !important;
+					animation-duration: 0.01ms !important;
+				}
+			}
+		</style>
+	</head>
+	<body>
+		<a class="skip-link" href="#main">Skip to content</a>
+
+		<header class="masthead">
+			<div class="masthead-inner">
+				<a class="brand" href="../README.md" aria-label="WebMachine README">
+					<svg viewBox="0 0 40 40" aria-hidden="true">
+						<path d="M4 8h32v24H4z" fill="none" stroke="currentColor" stroke-width="1.5" />
+						<path d="M4 14h32M10 11h.01M14 11h.01" fill="none" stroke="currentColor" stroke-width="1.5" />
+						<path d="M10 20l4 7 4-5 3 3 5-5" fill="none" stroke="currentColor" stroke-width="2" />
+					</svg>
+					<span class="brand-text">
+						<strong>WEBMACHINE</strong>
+						<small>architecture</small>
+					</span>
+				</a>
+				<nav aria-label="Page sections">
+					<a href="#map">map</a>
+					<a href="#backends">backends</a>
+					<a href="#lifecycle">lifecycle</a>
+					<a href="#images">images</a>
+					<a href="#storage">storage</a>
+					<a href="#boundaries">boundaries</a>
+					<a href="#evidence">evidence</a>
+					<a href="#limits">limits</a>
+				</nav>
+			</div>
+		</header>
+
+		<main id="main">
+			<header class="intro">
+				<div>
+					<p class="kicker">Architecture · 2026-11-29</p>
+					<h1>Two execution engines,<br />one lifecycle, no server.</h1>
+					<p class="lede">
+						WebMachine runs a real Linux machine inside a web page. The kernel is compiled to
+						WebAssembly and only guest userspace instructions are translated; a second,
+						experimental backend emulates a whole x86-64 PC. <strong>This page maps what is
+						implemented, what is gated by a test and what is only wired.</strong> It describes no
+						planned feature as working.
+					</p>
+				</div>
+				<aside class="read-first" aria-labelledby="read-first-title">
+					<h2 id="read-first-title">How to read this page</h2>
+					<p>
+						Claims come from the committed docs and evidence. <a href="../ARCHITECTURE.md">ARCHITECTURE.md</a>
+						is the implemented design; <a href="../STATUS.md">STATUS.md</a> carries the measurements
+						and gates. Numbers are copied from files under <code>bench/results/</code>,
+						<code>apps/web/v64-results/</code> and <code>packages/v64/results/</code>.
+					</p>
+					<ul class="legend">
+						<li><span class="chip" data-state="gated">gated</span> a test exercises it</li>
+						<li><span class="chip" data-state="wired">wired</span> path exists, not gated</li>
+						<li><span class="chip" data-state="experimental">experimental</span> real, separate SDK</li>
+						<li><span class="chip" data-state="planned">planned</span> not implemented</li>
+					</ul>
+				</aside>
+			</header>
+
+			<!-- ============================== MAP ============================== -->
+			<section id="map" class="section wide" aria-labelledby="map-title">
+				<div class="wide-head">
+					<h2 id="map-title">The whole machine</h2>
+					<p>
+						Read top to bottom on the left: the page loads the runtime, the runtime boots a
+						backend, the backend runs a guest on browser primitives. The right rail is the
+						offline image and CLI path.
+					</p>
+				</div>
+
+				<div class="map-toolbar">
+					<p class="map-note">Solid borders are the current boot path. Dashed lines are build or trust edges.</p>
+					<div class="focus" role="group" aria-label="Highlight a backend in the map">
+						<span>focus</span>
+						<button type="button" data-focus="both" aria-pressed="true">both</button>
+						<button type="button" data-focus="unkernel" aria-pressed="false">unkernel</button>
+						<button type="button" data-focus="v64" aria-pressed="false">v64</button>
+					</div>
+				</div>
+
+				<figure style="margin: 0">
+					<div class="board" id="system-map" role="group" aria-labelledby="map-desc">
+						<div class="stack">
+							<div class="node app">
+								<div class="node-head">
+									<h3>Browser application</h3>
+									<span class="chip" data-state="gated">gated</span>
+									<span class="path">apps/web</span>
+								</div>
+								<p>
+									<b>Terminal</b> (xterm) · <b>framebuffer canvas</b> with evdev keyboard, pointer and
+									wheel forwarding · <b>Web Audio</b> sink for guest ALSA · <b>2D or WebGPU</b>
+									presenter · <b>9p shared folder</b> at <code>/mnt/work</code> · opt-in <b>Wisp</b>
+									networking.
+								</p>
+								<p class="sub">
+									Boots the base shell without any optional asset; an Alpine or Debian
+									<code>.erofs</code> image is attached read-only over HTTP Range when staged.
+									The separate <code>/v64.html</code> and <code>/windows.html</code> labs drive the
+									v64 package.
+								</p>
+							</div>
+
+							<div class="flow" aria-hidden="true"><em>imports</em></div>
+
+							<div class="node">
+								<div class="node-head">
+									<h3>Lifecycle contract</h3>
+									<span class="chip" data-state="gated">gated</span>
+									<span class="path">@wirtualize/webmachine · -runtime</span>
+								</div>
+								<p>
+									The SDK owns the state machine, console replay, disks, events and the capability
+									report. <code>@wirtualize/webmachine-runtime</code> puts both backends behind
+									<code>bootMachine({ backend })</code> → one <code>UnifiedMachine</code>:
+									<b>state</b>, <b>capabilities</b>, <code>onOutput</code>, <code>write</code>,
+									<code>exec</code>, <code>stats</code>, <code>stop</code>.
+								</p>
+								<p class="sub">
+									The app and <code>wm</code> use the Unkernel SDK today; the unified adapter is
+									tested in <code>packages/runtime</code>. v64 stays in its own package and is not
+									part of <code>packages/core</code>.
+								</p>
+							</div>
+
+							<div class="flow" aria-hidden="true"><em>boots one backend</em></div>
+
+							<div class="split">
+								<div class="node focus-target" data-backend="unkernel">
+									<div class="node-head">
+										<h3>Unkernel</h3>
+										<span class="chip" data-state="gated">default</span>
+									</div>
+									<p>
+										<b>aarch64 Linux compiled to wasm.</b> The kernel is not emulated: MMU,
+										scheduler, ext4, TCP/IP and 9p run as compiled code. Only userspace is
+										translated by <b>kwemu</b>, with a wasm JIT tier for hot blocks.
+									</p>
+									<p class="sub">
+										kwblk · kwtty · kwnet · kwfb · kwinput · kwsnd · kwvsock · kwshm, over wasm
+										imports and vsock.
+									</p>
+								</div>
+								<div class="node focus-target" data-backend="v64">
+									<div class="node-head">
+										<h3>v64</h3>
+										<span class="chip" data-state="experimental">experimental</span>
+									</div>
+									<p>
+										<b>Full-system x86-64.</b> A pinned v64 build (a v86 fork, BSD-2-Clause)
+										emulates the PC: firmware, devices and CPU. <b>SeaBIOS or OVMF UEFI</b>,
+										q35 or i440fx, optional <b>TPM 2.0</b>.
+									</p>
+									<p class="sub">
+										Serial console, text VGA, PS/2 keyboard. Text-mode display only; the
+										Windows path is a lab with <b>no install claim</b>.
+									</p>
+								</div>
+							</div>
+
+							<div class="flow" aria-hidden="true"><em>runs a guest</em></div>
+
+							<div class="split">
+								<div class="node focus-target" data-backend="unkernel">
+									<div class="node-head">
+										<h3>Guest</h3>
+									</div>
+									<p>
+										Alpine 3.24 or Debian 13 userspace with unmodified aarch64 binaries, or the
+										bundled <b>base shell</b> (BusyBox + <code>kw</code> tools). Real ptys,
+										processes and files; <code>apk</code>/<code>apt</code> only with a distro image.
+									</p>
+								</div>
+								<div class="node focus-target" data-backend="v64">
+									<div class="node-head">
+										<h3>Guest</h3>
+									</div>
+									<p>
+										Alpine x86_64 live ISO, streamed read-only with HTTP Range. A writable
+										<code>hda</code> is available as memory or sparse IndexedDB; Linux gates
+										stay at one CPU.
+									</p>
+								</div>
+							</div>
+
+							<div class="flow" aria-hidden="true"><em>runs on</em></div>
+
+							<div class="node">
+								<div class="node-head">
+									<h3>Browser primitives</h3>
+									<span class="path">no server execution</span>
+								</div>
+								<p>
+									JSPI (<code>WebAssembly.Suspending</code>) · Web Workers + SharedArrayBuffer
+									(COOP/COEP) · <b>IndexedDB</b> · <b>Web Locks</b> · WebGPU / WebGL2 · Web
+									Audio + AudioWorklet · WebSocket for Wisp.
+								</p>
+							</div>
+						</div>
+
+						<div class="rail">
+							<p class="rail-title">Images &amp; tooling</p>
+
+							<div class="node">
+								<div class="node-head">
+									<h3><code>.wmi</code> machine image</h3>
+									<span class="chip" data-state="gated">gated</span>
+								</div>
+								<p>
+									Canonical <b>manifest</b> + size/SHA-256-checked <b>layers</b> + optional
+									<b>Ed25519 signature</b>. One file as deterministic gzip+ustar, or a manifest
+									with sidecar layers.
+								</p>
+							</div>
+
+							<div class="flow" aria-hidden="true"><em>inspect / verify / unpack</em></div>
+
+							<div class="node">
+								<div class="node-head">
+									<h3>Node CLI <code>wm</code></h3>
+									<span class="chip" data-state="gated">gated</span>
+									<span class="path">packages/cli</span>
+								</div>
+								<p>
+									<code>info</code>, <code>doctor</code>, <code>boot</code> ·
+									<code>image create|pack|sign|verify|inspect|unpack</code> ·
+									<code>key trust|untrust|list</code> · <code>--require-trusted</code>.
+								</p>
+								<p class="sub">Boots Unkernel only; v64 is browser-only.</p>
+							</div>
+
+							<div class="flow" aria-hidden="true"><em>pins authors</em></div>
+
+							<div class="node">
+								<div class="node-head">
+									<h3>Trust store</h3>
+									<span class="chip" data-state="gated">CLI</span>
+								</div>
+								<p>
+									Named Ed25519 public keys in <code>$WM_KEYRING</code> or
+									<code>$XDG_CONFIG_HOME/webmachine/trust</code>. Trust-on-first-use; no
+									revocation, expiry or remote lookup.
+								</p>
+							</div>
+
+							<p class="aside">
+								<b>Browser gap:</b> the loader verifies the container, layer hashes and the
+								<em>embedded</em> signature, so it proves integrity — not authorship. A browser
+								keyring is planned; see <a href="decisions/0008-wmi-author-trust.md">ADR-0008</a>.
+							</p>
+
+							<div class="flow" aria-hidden="true"><em>runs under</em></div>
+
+							<div class="node">
+								<div class="node-head">
+									<h3>Node platform</h3>
+									<span class="path">Node 24+</span>
+								</div>
+								<p>
+									JSPI in Node, real host sockets for the CLI path, no IndexedDB and no
+									framebuffer. The SDK reports those as unavailable instead of emulating them.
+								</p>
+							</div>
+						</div>
+					</div>
+					<figcaption class="board-caption" id="map-desc">
+						<b>Text equivalent.</b> The browser application and the <code>wm</code> CLI are two
+						front ends. Both use the Unkernel SDK; the runtime package also wraps v64 behind the
+						same verbs. The runtime boots either Unkernel (compiled-wasm aarch64 Linux, the default)
+						or v64 (full-system x86-64, experimental). Unkernel runs Alpine, Debian or the base
+						shell; v64 runs an x86-64 live ISO. The browser path executes on JSPI, workers,
+						IndexedDB, Web Locks, WebGPU/WebGL2 and Web Audio; the CLI path runs on Node. Portable
+						<code>.wmi</code> images feed both, with author trust pinned only in the CLI keyring.
+					</figcaption>
+				</figure>
+			</section>
+
+			<!-- ============================== BACKENDS ============================== -->
+			<section id="backends" class="section" aria-labelledby="backends-title">
+				<div class="section-head">
+					<h2 id="backends-title">The two backends</h2>
+					<p>
+						Different execution models, deliberately kept separate. The SDK exposes the same
+						lifecycle verbs; capability reports stay honest.
+					</p>
+					<div class="links">
+						<a href="../ARCHITECTURE.md#1-execution-model">ARCHITECTURE §1</a>
+						<a href="../ARCHITECTURE.md#7-roadmap-level-architecture">ARCHITECTURE §7</a>
+						<a href="decisions/0001-unkernel-initial-backend.md">ADR-0001 Unkernel</a>
+						<a href="decisions/0002-x86-backend.md">ADR-0002 x86</a>
+					</div>
+				</div>
+
+				<div class="section-body">
+					<div class="backend-grid">
+						<article class="backend unkernel" data-backend="unkernel">
+							<h3>Unkernel <span class="chip" data-state="gated">production path</span></h3>
+							<p class="tagline">aarch64 Linux, compiled to wasm · pinned 0.2.0-261127-3b71fa5</p>
+							<dl>
+								<dt>Kernel</dt>
+								<dd><b>Linux 7.3 compiled to wasm.</b> MMU, scheduler, ext4, TCP/IP, 9p and cgroups are real kernel code, not an emulated PC. Task switches use <b>JSPI</b> (<code>WebAssembly.Suspending</code>).</dd>
+								<dt>Userspace</dt>
+								<dd>aarch64 ELF via <b>kwemu</b> + wasm JIT tier; unmodified Alpine and Debian binaries.</dd>
+								<dt>Boot media</dt>
+								<dd>Bundled ~11.3 MB wasm kernel with base initramfs; optional erofs distro read lazily over HTTP Range.</dd>
+								<dt>Devices</dt>
+								<dd>Console, ptys over vsock, kwblk disk, 9p mounts, kwfb framebuffer, evdev input, ALSA audio, kwnet via Node sockets or Wisp.</dd>
+								<dt>Storage</dt>
+								<dd>Copy-on-write data disk in <b>IndexedDB</b>, identity-checked snapshots.</dd>
+								<dt>Measured</dt>
+								<dd><b>129.9 ms</b> SDK boot; <b>422 ms</b> page load → running on the dev server (median of 3, 256 MiB guest).</dd>
+								<dt>SMP</dt>
+								<dd>2 CPUs with the SMP kernel bundle, worker mode and cross-origin isolation; <b>1.35×</b> on two shell loops.</dd>
+							</dl>
+							<p class="foot">
+								Measured in <a href="../STATUS.md#measurements">STATUS.md § Measurements</a>; raw runs in <a href="../bench/results/">bench/results/</a>. Not a compatibility claim beyond the gates.
+							</p>
+						</article>
+
+						<article class="backend v64" data-backend="v64">
+							<h3>v64 <span class="chip" data-state="experimental">Stage 1 SDK</span></h3>
+							<p class="tagline">x86-64 full-system · pinned v64 build · not in packages/core</p>
+							<dl>
+								<dt>Model</dt>
+								<dd><b>Full-system PC emulation</b> (v86 fork with long mode). Firmware, chipset, devices and CPU are emulated.</dd>
+								<dt>Firmware</dt>
+								<dd><b>SeaBIOS</b> or <b>OVMF UEFI</b> (q35 + ACPI; i440fx with v64's <code>qemu_compatible</code>). <b>Secure Boot is wired, not gated.</b></dd>
+								<dt>Devices</dt>
+								<dd>Serial console, 1024×768 text VGA, PS/2 keyboard. <b>TPM 2.0</b> on CRB, gated on BIOS and UEFI. No network, audio, USB or PTY.</dd>
+								<dt>Disk</dt>
+								<dd>In-memory <code>hda</code> or sparse <b>IndexedDB</b> write-back disk (<code>IdbDisk</code>, 1 MiB chunks). No snapshot contract yet.</dd>
+								<dt>CPUs / RAM</dt>
+								<dd>1–8 CPUs and &gt;2 GiB RAM are wired; Linux ISO gates stay at <b>1 CPU</b> because 2+ stall the Alpine ISOLINUX path.</dd>
+								<dt>Measured</dt>
+								<dd><b>70.7 s</b> SDK boot (emulator → serial shell), <b>0.40 s</b> for <code>exec(uname -m)</code>.</dd>
+								<dt>Claim</dt>
+								<dd>Alpine x86_64 boots and executes. Windows media reaches Setup; <b>no Windows install or gaming claim</b>.</dd>
+							</dl>
+							<p class="foot">
+								Evidence: <a href="../apps/web/v64-results/demo.json">apps/web/v64-results/demo.json</a>,
+								<a href="../packages/v64/results/tpm.json">packages/v64/results/tpm.json</a>. Limits:
+								<a href="../STATUS.md#known-limitations">STATUS § Known limitations</a>.
+							</p>
+						</article>
+					</div>
+
+					<p class="callout">
+						<b>Why two?</b> Unkernel avoids emulating hardware the browser can replace, so Linux
+						boots in about a second. v64 is the path to arbitrary x86 operating systems, where the
+						firmware, disk and device model are the point. The runtime deliberately does not
+						hide that difference behind a lowest-common-denominator API.
+					</p>
+				</div>
+			</section>
+
+			<!-- ============================== LIFECYCLE ============================== -->
+			<section id="lifecycle" class="section" aria-labelledby="lifecycle-title">
+				<div class="section-head">
+					<h2 id="lifecycle-title">Lifecycle and state</h2>
+					<p>
+						A machine is a state machine with an explicit failure state. Snapshots are a branch,
+						not a fourth lifecycle verb.
+					</p>
+					<div class="links">
+						<a href="../ARCHITECTURE.md#2-boot-path">ARCHITECTURE §2 boot path</a>
+						<a href="decisions/0003-persistent-disk-snapshots.md">ADR-0003 snapshots</a>
+						<a href="../STATUS.md#verified-functionality">STATUS § Verified</a>
+					</div>
+				</div>
+
+				<div class="section-body">
+					<ol class="state-rail" aria-label="Machine states">
+						<li>created</li>
+						<li>booting</li>
+						<li>running</li>
+						<li>stopping</li>
+						<li class="terminal">stopped</li>
+						<li class="terminal">failed</li>
+					</ol>
+
+					<p>
+						<code>boot()</code> validates the spec and calls <code>checkSupport()</code> before
+						compiling anything — JSPI, BigInt and memory64 are checked, so an unsupported browser
+						fails with a clear message instead of a broken console. The console stream replays
+						output produced before listeners attach, then goes live. <code>exec</code> and
+						<code>spawn</code> are served by the guest's <code>kwtty</code> over vsock; terminal
+						sessions get their own pty.
+					</p>
+
+					<div class="snapshot-paths">
+						<div class="path-card">
+							<h3>Snapshot — same session</h3>
+							<p>
+								<code>snapshot({ stop: true })</code> copies guest memory and device state.
+								<code>WebMachine.restore()</code> resumes it in the same page. Measured:
+								<b>134 MB in ~13 ms</b>, restore <b>~52 ms</b> for a 128 MiB machine.
+							</p>
+						</div>
+						<div class="path-card">
+							<h3>Snapshot — across a reload</h3>
+							<p>
+								<code>snapshotBytes()</code> encodes zero pages away (<b>~16 MB</b> for a 128 MiB
+								guest) and the demo stores it in IndexedDB. The disk is sealed and its
+								<b>store identity and write generation</b> are recorded; a later boot or second
+								writer advances the generation and the resume is refused, never bypassed.
+							</p>
+						</div>
+					</div>
+
+					<p class="callout" style="margin-top: 16px">
+						<b>Not everywhere.</b> Snapshots are supported inline with the bundled kernel and its
+						SDK-held <code>CowDisk</code>. Worker/SMP and custom-kernel machines use a spec-built
+						disk and report <code>persistence.snapshot: false</code>; Wisp-enabled machines hide
+						suspend because the network identity is not proven. v64 has no snapshot/restore yet.
+					</p>
+				</div>
+			</section>
+
+			<!-- ============================== IMAGES ============================== -->
+			<section id="images" class="section" aria-labelledby="images-title">
+				<div class="section-head">
+					<h2 id="images-title">Images and trust</h2>
+					<p>
+						A <code>.wmi</code> image is self-describing and offline-verifiable. Integrity is
+						proven by hashes and a signature; authorship needs a pinned key.
+					</p>
+					<div class="links">
+						<a href="wmi.md">docs/wmi.md</a>
+						<a href="decisions/0008-wmi-author-trust.md">ADR-0008 author trust</a>
+						<a href="../STATUS.md#implemented">STATUS § Implemented</a>
+					</div>
+				</div>
+
+				<div class="section-body">
+					<div class="anatomy">
+						<div class="part">
+							<h3>manifest</h3>
+							<p>
+								Canonical JSON, schema <code>.wmi/1</code>: name, backend and device
+								configuration, layer sizes and SHA-256 digests.
+							</p>
+							<span class="meta">validated for schema and safe paths</span>
+						</div>
+						<div class="part">
+							<h3>layers</h3>
+							<p>
+								Distro or kernel layers, size- and SHA-256-checked. The repository caps
+								decompression at 2 GiB total and 1 GiB per layer.
+							</p>
+							<span class="meta">read-only in the browser</span>
+						</div>
+						<div class="part">
+							<h3>signature</h3>
+							<p>
+								Optional Ed25519 over the canonical manifest with the signature field removed,
+								so the key, layers and configuration are bound together.
+							</p>
+							<span class="meta">does not by itself prove who signed</span>
+						</div>
+					</div>
+
+					<div class="consumers">
+						<div class="consumer">
+							<h3>CLI — validity + authorship</h3>
+							<ul>
+								<li><code>inspect</code> checks structure and hashes; an unsigned image still inspects.</li>
+								<li><code>verify --key</code> pins a public key; <code>verify --trusted</code> requires a match in the named keyring.</li>
+								<li><code>unpack</code> and <code>boot --image</code> accept <code>--require-trusted</code> and refuse unsigned or unknown signers.</li>
+								<li>Outcomes stay distinct: unsigned, invalid signature, valid but untrusted.</li>
+							</ul>
+						</div>
+						<div class="consumer">
+							<h3>Browser loader — integrity only</h3>
+							<ul>
+								<li>Validates the single-file container (gzip/ustar bounds, archive checksums) and layer SHA-256 with WebCrypto.</li>
+								<li>Verifies the signature against the key <em>embedded in the manifest</em>; boots the distro from an in-memory read-only block device.</li>
+								<li class="gap">No browser keyring yet: a post-signing edit fails, but a fully re-signed image is not attributable to an author.</li>
+								<li>An invalid upload is rejected without disturbing the running machine.</li>
+							</ul>
+						</div>
+					</div>
+
+					<p class="callout">
+						<b>Trust-on-first-use.</b> The keyring stores public keys only. There is no revocation
+						list, expiry, transparency log or remote lookup; rotation is manual. A local attacker
+						who can rewrite the keyring can also rewrite the images.
+					</p>
+				</div>
+			</section>
+
+			<!-- ============================== STORAGE ============================== -->
+			<section id="storage" class="section" aria-labelledby="storage-title">
+				<div class="section-head">
+					<h2 id="storage-title">Storage and persistence</h2>
+					<p>
+						Two backends, two disk implementations, one rule: never silently share a writer or
+						claim durability that was not committed.
+					</p>
+					<div class="links">
+						<a href="../ARCHITECTURE.md#4-storage-and-persistence">ARCHITECTURE §4</a>
+						<a href="decisions/0003-persistent-disk-snapshots.md">ADR-0003 CowDisk</a>
+						<a href="decisions/0007-v64-persistent-disk.md">ADR-0007 IdbDisk</a>
+					</div>
+				</div>
+
+				<div class="section-body">
+					<div class="snapshot-paths" style="margin-top: 0">
+						<div class="path-card">
+							<h3>Unkernel · CowDisk</h3>
+							<p>
+								Copy-on-write overlay in IndexedDB, seeded from the bundled kwsparse template;
+								generation counters and flush semantics. <code>sync()</code> waits for disk
+								flushes. Verified: a guest file survives a full page reload.
+							</p>
+						</div>
+						<div class="path-card">
+							<h3>v64 · IdbDisk</h3>
+							<p>
+								Sparse write-back disk: 1 MiB chunks, one database per disk name, only written
+								chunks stored, unwritten ranges read as zero. The Windows lab configures a
+								24 GiB <code>hda</code> without allocating it up front. No snapshot generation
+								contract yet.
+							</p>
+						</div>
+					</div>
+
+					<div class="table-wrap" style="margin-top: 16px">
+						<table>
+							<caption>
+								Behaviours and their limits. Unless a row says otherwise, the source is
+								<a href="../STATUS.md#known-limitations">STATUS § Known limitations</a>.
+							</caption>
+							<thead>
+								<tr>
+									<th scope="col">Situation</th>
+									<th scope="col">What happens</th>
+								</tr>
+							</thead>
+							<tbody>
+								<tr>
+									<th scope="row">Guest writes a file (Unkernel, persistence on)</th>
+									<td><b>Survives reload</b> through the IndexedDB overlay. Gated by a Playwright test.</td>
+								</tr>
+								<tr>
+									<th scope="row">A second tab opens the same machine</th>
+									<td>
+										<b>One-tab lock</b> (<code>navigator.locks</code>, BroadcastChannel fallback)
+										is held for the machine's lifetime. The second tab boots with an in-memory
+										disk and an explicit <code>persistence.notice</code> — never a silent second
+										writer.
+									</td>
+								</tr>
+								<tr>
+									<th scope="row">Saved snapshot after a disk write</th>
+									<td>
+										Resume is <b>refused</b> with the generation mismatch
+										(<code>generation 2, the snapshot has 1</code>), surfaced in the UI.
+									</td>
+								</tr>
+								<tr>
+									<th scope="row">Worker/SMP machine with a persistent disk</th>
+									<td>
+										Uses a spec-built disk; <b>no snapshot</b>, and suspend is hidden. 9p mounts
+										in worker mode are not supported yet.
+									</td>
+								</tr>
+								<tr>
+									<th scope="row">v64 disk reload</th>
+									<td>
+										The sparse IndexedDB write-back path is implemented and wired
+										(<span class="chip" data-state="wired">wired</span>) for the Windows lab;
+										no committed gate covers a reload.
+									</td>
+								</tr>
+								<tr>
+									<th scope="row">Storage quota or eviction</th>
+									<td>Reported by the backend, <b>not stress-tested</b>. Persistence is IndexedDB only; OPFS is planned.</td>
+								</tr>
+							</tbody>
+						</table>
+					</div>
+				</div>
+			</section>
+
+			<!-- ============================== BOUNDARIES ============================== -->
+			<section id="boundaries" class="section" aria-labelledby="boundaries-title">
+				<div class="section-head">
+					<h2 id="boundaries-title">Capability boundary</h2>
+					<p>
+						The browser is the hardware, which means the browser's rules are the machine's rules.
+						These are constraints, not bugs to route around.
+					</p>
+					<div class="links">
+						<a href="../ARCHITECTURE.md#5-browser-constraints-and-how-they-shape-the-design">ARCHITECTURE §5</a>
+						<a href="embedding.md#required-hosting-headers">Embedding headers</a>
+						<a href="../STATUS.md#blockers">STATUS § Blockers</a>
+					</div>
+				</div>
+
+				<div class="section-body">
+					<ul class="boundary-list">
+						<li>
+							<h3>No native code generation</h3>
+							<p>
+								Guest code runs in wasm; the JIT emits <b>wasm modules</b>, not machine code.
+								There is no W^X escape and no native helper process.
+							</p>
+						</li>
+						<li>
+							<h3>No signals</h3>
+							<p>
+								Guest signals are modelled by the kernel and emulator. A host signal never
+								reaches a guest, and a wasm trap ends the session.
+							</p>
+						</li>
+						<li>
+							<h3>No host filesystem</h3>
+							<p>
+								Files cross only through explicit mounts (9p at <code>/mnt/work</code>) or
+								images. The guest cannot browse the host.
+							</p>
+						</li>
+						<li>
+							<h3>No arbitrary TCP</h3>
+							<p>
+								Networking is opt-in and goes through a <b>Wisp</b> WebSocket relay in the
+								browser, or host-mediated sockets in Node. The relay sees destination host
+								names and plain HTTP; guest TLS stays end-to-end.
+							</p>
+						</li>
+						<li>
+							<h3>JSPI is required, not polyfillable</h3>
+							<p>
+								Unkernel needs <code>WebAssembly.Suspending</code>. Boot checks support first
+								and fails with a clear message. Chrome/Edge 137+, Firefox 153+ and Safari 27+
+								are the target; this project gates Chromium, Firefox and WebKit.
+							</p>
+						</li>
+						<li>
+							<h3>COOP/COEP for shared memory</h3>
+							<p>
+								Boot works on the main thread without isolation. <b>SharedArrayBuffer, the
+								zero-copy transport and worker SMP need
+								<code>crossOriginIsolated</code></b>; the dev and preview servers send the
+								headers, and production must too.
+							</p>
+						</li>
+						<li>
+							<h3>Fixed linear memory</h3>
+							<p>
+								Guest RAM is fixed at boot (4 GiB or memory64 limits). Defaults and fallbacks
+								are explicit; memory is not ballooned after start.
+							</p>
+						</li>
+						<li>
+							<h3>One kernel per thread, one writer per disk</h3>
+							<p>
+								Worker mode is opt-in. SMP needs the SMP kernel bundle, worker mode and
+								isolation. The tab lock and disk generation are the write-safety mechanism.
+							</p>
+						</li>
+					</ul>
+				</div>
+			</section>
+
+			<!-- ============================== EVIDENCE ============================== -->
+			<section id="evidence" class="section" aria-labelledby="evidence-title">
+				<div class="section-head">
+					<h2 id="evidence-title">Measured, not assumed</h2>
+					<p>
+						Every number on this page exists in a committed result file. Host, browser and guest
+						size are part of the claim.
+					</p>
+					<div class="links">
+						<a href="../STATUS.md#measurements">STATUS § Measurements</a>
+						<a href="../bench/results/">bench/results/</a>
+						<a href="../ROADMAP.md">ROADMAP</a>
+					</div>
+				</div>
+
+				<div class="section-body">
+					<div class="table-wrap">
+						<table>
+							<caption>
+								Medians unless noted. Development host: 6-thread x86-64 VM, Chromium 159,
+								shared with other work. These are not portable performance promises.
+							</caption>
+							<thead>
+								<tr>
+									<th scope="col">Measurement</th>
+									<th scope="col">Result</th>
+								</tr>
+							</thead>
+							<tbody>
+								<tr>
+									<th scope="row">Unkernel SDK boot (createKernel → running)</th>
+									<td>
+										<span class="num">129.9 ms</span> JIT / 130.3 ms interpreter
+										<span class="src"><a href="../STATUS.md#measurements">STATUS.md § Measurements</a> — median of 3 fresh pages, 256 MiB Alpine</span>
+									</td>
+								</tr>
+								<tr>
+									<th scope="row">Page load → running</th>
+									<td>
+										<span class="num">422 ms</span> dev server / <span class="num">327 ms</span> production preview
+										<span class="src"><a href="../STATUS.md#measurements">STATUS.md § Measurements</a></span>
+									</td>
+								</tr>
+								<tr>
+									<th scope="row">20 000-iteration shell loop</th>
+									<td>
+										<span class="num">1612 ms</span> JIT / <span class="num">2398 ms</span> interpreter — <b>1.49×</b>
+										<span class="src"><a href="../bench/results/2026-11-28T12-12-00Z-jit-1cpu-alpine.json">bench/results/2026-11-28T12-12-00Z-jit-1cpu-alpine.json</a></span>
+									</td>
+								</tr>
+								<tr>
+									<th scope="row">SMP, two guest CPUs, two shell loops</th>
+									<td>
+										<span class="num">2263 ms</span> parallel vs 3064 ms serial — <b>1.35×</b> (68% of ideal)
+										<span class="src"><a href="../STATUS.md#measurements">STATUS.md § Measurements</a></span>
+									</td>
+								</tr>
+								<tr>
+									<th scope="row">Framebuffer presentation, 640×480, 600 frames</th>
+									<td>
+										2D reuse <span class="num">0.910 ms</span> · WebGPU <span class="num">0.765 ms</span> per frame · <b>maxChannelDiff 0</b>
+										<span class="src"><a href="../bench/results/2026-11-28T12-32-20Z-display-webgpu.json">bench/results/2026-11-28T12-32-20Z-display-webgpu.json</a> — SwiftShader; software rasterisation, not GPU throughput</span>
+									</td>
+								</tr>
+								<tr>
+									<th scope="row">v64 SDK boot, Alpine x86_64</th>
+									<td>
+										<span class="num">70.7 s</span> emulator start → serial shell · <code>uname -m</code> <span class="num">0.40 s</span>
+										<span class="src"><a href="../apps/web/v64-results/demo.json">apps/web/v64-results/demo.json</a> — 512 MiB, 1 CPU, shared host; earlier gates 77.6–89.2 s</span>
+									</td>
+								</tr>
+								<tr>
+									<th scope="row">v64 TPM 2.0, OVMF + q35</th>
+									<td>
+										<span class="num">102.6 s</span> boot · 2837-byte event log · <code>tpm_crb</code>, version 2
+										<span class="src"><a href="../packages/v64/results/tpm.json">packages/v64/results/tpm.json</a></span>
+									</td>
+								</tr>
+								<tr>
+									<th scope="row">Snapshot, 128 MiB guest</th>
+									<td>
+										<span class="num">134 MB</span> in <span class="num">~13 ms</span>; restore <span class="num">~52 ms</span>; encoded <span class="num">~16 MB</span>
+										<span class="src"><a href="../STATUS.md#verified-functionality">STATUS.md § Verified functionality</a> — Node integration test</span>
+									</td>
+								</tr>
+							</tbody>
+						</table>
+					</div>
+				</div>
+			</section>
+
+			<!-- ============================== LIMITS ============================== -->
+			<section id="limits" class="section" aria-labelledby="limits-title">
+				<div class="section-head">
+					<h2 id="limits-title">What this page does not claim</h2>
+					<p>
+						The gaps are part of the architecture. Each one has an owner in the roadmap, not a
+						placeholder in the diagram.
+					</p>
+					<div class="links">
+						<a href="../STATUS.md#known-limitations">STATUS § Known limitations</a>
+						<a href="../STATUS.md#blockers">STATUS § Blockers</a>
+						<a href="../ROADMAP.md#phase-2--runtime-infrastructure">ROADMAP Phase 2</a>
+					</div>
+				</div>
+
+				<div class="section-body">
+					<ul class="limits">
+						<li>
+							<b>Windows / Steam</b>
+							<span>
+								v64 renders Windows Setup and WinPE can partition its disk, but Setup cannot
+								read the staged media. <b>No installation, GPU or gaming claim.</b>
+								<a href="../STATUS.md#blockers">Blockers</a>.
+							</span>
+						</li>
+						<li>
+							<b>Secure Boot</b>
+							<span>
+								The OVMF Secure Boot+SMM firmware and Microsoft keys are staged and
+								hash-checked, but no signed ESP or Windows image is committed. Wired, not gated;
+								never a root of trust here.
+							</span>
+						</li>
+						<li>
+							<b>Browser author trust</b>
+							<span>
+								The browser keyring does not exist. The loader proves the manifest, layers and
+								embedded key agree; it does not prove who produced them.
+							</span>
+						</li>
+						<li>
+							<b>v64 feature surface</b>
+							<span>
+								One CPU for Linux gates, text VGA only, no guest network, audio, USB, PTY,
+								snapshot or graphical desktop. The SDK is not in <code>packages/core</code>.
+							</span>
+						</li>
+						<li>
+							<b>Guest OpenGL</b>
+							<span>
+								Opt-in virglrenderer on WebGL2, read back to the guest. It is not presented in
+								the page canvas; virtio-gpu/KMS scanout and Vulkan are unverified.
+							</span>
+						</li>
+						<li>
+							<b>Persistence</b>
+							<span>
+								IndexedDB only, quota and eviction untested. Shared-folder subdirectories,
+								symlinks and worker/SMP mounts are not supported.
+							</span>
+						</li>
+						<li>
+							<b>Networking</b>
+							<span>
+								Wisp has no half-close, IPv6, UDP or inbound connections. The bundled relay is
+								development-only and must not be exposed publicly.
+							</span>
+						</li>
+						<li>
+							<b>Packaging</b>
+							<span>
+								The four npm tarballs are packed and installed offline locally, but not
+								published to a registry. No CDN or transfer-size claim.
+							</span>
+						</li>
+					</ul>
+				</div>
+			</section>
+		</main>
+
+		<footer>
+			<span>
+				Source of truth: <a href="../ARCHITECTURE.md">ARCHITECTURE.md</a> (implemented design),
+				<a href="../STATUS.md">STATUS.md</a> (evidence), <a href="../ROADMAP.md">ROADMAP.md</a>
+				(intent). Updated 2026-11-29.
+			</span>
+			<span>WebMachine is MIT; Unkernel's kernel bundle is GPL-2.0. See <a href="../THIRD_PARTY_NOTICES.md">THIRD_PARTY_NOTICES.md</a>.</span>
+		</footer>
+
+		<script>
+			// Progressive enhancement only: the page and diagram are complete without JS.
+			document.documentElement.classList.add("js");
+			(function () {
+				var map = document.getElementById("system-map");
+				if (!map) return;
+				var buttons = Array.prototype.slice.call(document.querySelectorAll("[data-focus]"));
+				function setFocus(value) {
+					map.setAttribute("data-focus", value);
+					buttons.forEach(function (button) {
+						button.setAttribute("aria-pressed", String(button.getAttribute("data-focus") === value));
+					});
+				}
+				buttons.forEach(function (button) {
+					button.addEventListener("click", function () {
+						setFocus(button.getAttribute("data-focus"));
+					});
+				});
+			})();
+		</script>
+	</body>
+</html>

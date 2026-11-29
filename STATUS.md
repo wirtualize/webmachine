@@ -441,6 +441,14 @@ never boots Windows.
 - Embedding/hosting guide (`docs/embedding.md`): COOP/COEP, JSPI, wasm and
   image MIME types, distro/v64 asset layout, Range requirements, caching, CSP
   starting point and the Node-vs-browser capability difference.
+- Self-contained architecture page (`docs/architecture.html`): the two
+  backends, runtime contract, `.wmi` validation and trust, IndexedDB
+  storage/snapshots and the capability boundary, with status chips and
+  committed measurements. It opens from `file://` with no build or network.
+- Reproducible demo recording (`scripts/record-demo.mjs`, `pnpm demo:record`):
+  headless Chromium boots the base shell with no optional assets, types and
+  verifies real commands, suspends/resumes, and re-encodes to a 40 s / 1.2 MB
+  WebM plus poster in `docs/demo/` (`ffmpeg` required).
 - Unkernel backend pinned to `0.2.0-261127-3b71fa5`.
 - Lifecycle, states, events, output buffering, clean shutdown, `exec`,
   `spawn`, `sync`, `stats`, and in-session `snapshot` / `WebMachine.restore`.
@@ -890,6 +898,7 @@ pnpm test:d3d9 --reuse --disk 8         # wined3d D3D9 frame (llvmpipe)
 pnpm test:d3d9-virgl                    # D3D9 over browser virgl (persistent profile, ~40 s warm)
 pnpm test:wine                          # ~10 min first run; needs network
 pnpm bench
+pnpm demo:record                        # docs/demo/ WebM + poster (ffmpeg)
 ```
 
 Then pick the first unchecked item in `ROADMAP.md` and update this file with
