@@ -6,7 +6,7 @@
 		<meta name="color-scheme" content="dark" />
 		<meta
 			name="description"
-			content="Wirtualize WebMachine x86-64 lab — a real Alpine Linux x86_64 full-system PC booting in the browser through v64. Text VGA console, one CPU, experimental."
+			content="Wirtualize WebMachine x86-64 lab — a real Alpine Linux x86_64 full-system PC booting in the browser through v64. SeaBIOS or OVMF UEFI, text VGA console, optional disk, experimental."
 		/>
 		<link rel="icon" href="/icon.svg" type="image/svg+xml" />
 		<title>WebMachine x86-64 lab — v64</title>
@@ -94,19 +94,43 @@
 						</form>
 					</section>
 
+					<section class="limits-panel options-panel" aria-label="Boot options">
+						<h2>Boot options</h2>
+						<div class="option-grid">
+							<label for="v64-opt-firmware">firmware</label>
+							<select id="v64-opt-firmware" name="firmware">
+								<option value="bios">SeaBIOS</option>
+								<option value="uefi">OVMF (UEFI)</option>
+							</select>
+							<label for="v64-opt-disk">disk (MiB)</label>
+							<input id="v64-opt-disk" name="disk" type="number" min="0" max="4096" step="64" value="0" />
+							<label for="v64-opt-backend">disk storage</label>
+							<select id="v64-opt-backend" name="backend">
+								<option value="memory">memory (lost on stop)</option>
+								<option value="idb">persistent (IndexedDB)</option>
+							</select>
+						</div>
+						<button type="button" class="button button-accent" id="v64-opt-apply">apply and restart</button>
+						<p class="option-note">
+							UEFI boots q35 + ACPI and loads the ISO before start, so it takes longer. A disk is an IDE
+							<code>hda</code>; the page boots one CPU because more cores stall this Alpine ISO.
+						</p>
+					</section>
+
 					<section class="limits-panel">
 						<h2>What this is — and is not</h2>
 						<p>
 							A real Alpine Linux <b>x86-64</b> live ISO booting a full-system PC in your browser through
-							the pinned <code>v64</code> emulator. SeaBIOS, the guest kernel and its userspace run
+							the pinned <code>v64</code> emulator. The firmware, the guest kernel and its userspace run
 							client-side; nothing is remote.
 						</p>
 						<ul>
-							<li><b>One guest CPU</b>, 512 MiB RAM, fixed 1024×768 text VGA.</li>
+							<li><b>1–8 guest CPUs</b> in the SDK; this page boots one. 512 MiB RAM, fixed 1024×768 text VGA.</li>
+							<li><b>SeaBIOS or OVMF UEFI</b> (q35 + ACPI). The UEFI gate checks <code>/sys/firmware/efi</code> and the disk inside the guest. TPM 2.0 is gated in the SDK with Alpine's LTS image but not exposed here.</li>
 							<li><b>Serial shell</b> for commands. <code>exec</code> frames commands with markers and merges stderr into stdout.</li>
-							<li><b>No network, audio, snapshots or PTY.</b> The ISO is a read-only live image. Add <code>?disk=&lt;MiB&gt;</code> to attach an in-memory IDE disk (<code>hda</code>, 1–4096 MiB); writes stay in memory and are lost on stop.</li>
+							<li><b>No network, audio, snapshots or PTY.</b> The ISO is a read-only live image; the optional disk is memory- or IndexedDB-backed.</li>
 							<li><b>Not a desktop and not Windows.</b> No GUI, framebuffer app, GPU, DOS or 32-bit guest claim.</li>
-							<li>Boot takes tens of seconds: SeaBIOS + kernel + initramfs full-system emulation, not a unikernel.</li>
+							<li>Boot takes tens of seconds: firmware + kernel + initramfs full-system emulation, not a unikernel.</li>
 						</ul>
 						<p class="provenance">
 							Pinned v64 <code id="v64-commit">unknown</code> · Alpine ISO SHA-256
@@ -122,6 +146,7 @@
 				<span class="status-item"><b>cpus</b><span id="v64-status-cpus">1</span></span>
 				<span class="status-item"><b>mem</b><span id="v64-status-mem">512 MiB</span></span>
 				<span class="status-item"><b>display</b><span id="v64-status-display">1024×768 text</span></span>
+				<span class="status-item"><b>firmware</b><span id="v64-status-firmware">SeaBIOS</span></span>
 				<span class="status-item"><b>disk</b><span id="v64-status-disk">none</span></span>
 				<span class="status-item"><b>net</b><span id="v64-status-net">none</span></span>
 				<span class="status-item"><b>exec</b><span id="v64-status-exec">serial shell</span></span>

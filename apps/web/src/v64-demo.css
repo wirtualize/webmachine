@@ -373,6 +373,8 @@ code {
 	grid-template-rows: minmax(240px, 1fr) auto;
 	gap: 14px;
 	min-height: 0;
+	overflow-y: auto;
+	padding-right: 2px;
 }
 
 .serial-panel {
@@ -471,6 +473,49 @@ code {
 	font-weight: 600;
 	letter-spacing: 0.1em;
 	text-transform: uppercase;
+}
+
+.options-panel .option-grid {
+	display: grid;
+	grid-template-columns: auto 1fr;
+	gap: 7px 10px;
+	align-items: center;
+	margin: 2px 0 10px;
+}
+
+.options-panel .option-grid label {
+	color: var(--dim);
+	font-size: 9px;
+	letter-spacing: 0.14em;
+	text-transform: uppercase;
+}
+
+.options-panel select,
+.options-panel input {
+	min-width: 0;
+	font: inherit;
+	font-size: 11px;
+	color: var(--text);
+	background: var(--bg-inset);
+	border: 1px solid var(--line-strong);
+	border-radius: 4px;
+	padding: 6px 8px;
+	outline: none;
+}
+
+.options-panel select:focus,
+.options-panel input:focus {
+	border-color: var(--accent);
+}
+
+.options-panel .button {
+	width: 100%;
+}
+
+.options-panel .option-note {
+	margin: 8px 0 0;
+	font-size: 10px;
+	color: var(--muted);
 }
 
 .limits-panel p {

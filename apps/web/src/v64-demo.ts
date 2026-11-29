@@ -35,6 +35,13 @@ const isoHashEl = $<HTMLElement>("#v64-iso-hash");
 const uptimeEl = $<HTMLSpanElement>("#v64-status-uptime");
 const statusMemEl = $<HTMLSpanElement>("#v64-status-mem");
 const statusDisplayEl = $<HTMLSpanElement>("#v64-status-display");
+const statusCpusEl = $<HTMLSpanElement>("#v64-status-cpus");
+const statusDiskEl = $<HTMLSpanElement>("#v64-status-disk");
+const statusFirmwareEl = $<HTMLSpanElement>("#v64-status-firmware");
+const firmwareSelect = $<HTMLSelectElement>("#v64-opt-firmware");
+const diskInput = $<HTMLInputElement>("#v64-opt-disk");
+const diskBackendSelect = $<HTMLSelectElement>("#v64-opt-backend");
+const applyOptionsButton = $<HTMLButtonElement>("#v64-opt-apply");
 
 const STAGE_LABELS: Record<string, string> = {
 	validate: "checking browser support",
@@ -357,6 +364,8 @@ function startBoot(): void {
 	bootStrip.hidden = false;
 	bootStrip.dataset.indeterminate = "true";
 	bootBar.style.width = "0%";
+	applyOptionsButton.disabled = true;
+	applyOptionsButton.title = "wait for the current boot to finish";
 
 	const previous = machine;
 	machine = undefined;
@@ -436,6 +445,11 @@ function startBoot(): void {
 				manifest: current,
 				sendScancodes: (codes: number[]) => created.sendScancodes(codes),
 			};
+			statusCpusEl.textContent = String(created.cpus);
+			statusFirmwareEl.textContent = created.capabilities.firmware === "uefi" ? "OVMF" : "SeaBIOS";
+			statusDiskEl.textContent = created.capabilities.persistence.length
+				? created.capabilities.persistence.join(", ")
+				: "none";
 			setState("running");
 			bootCompleted();
 			fitScreen();
@@ -452,7 +466,11 @@ function startBoot(): void {
 			clockEl.textContent = "—";
 			showError(error);
 		} finally {
-			if (run === generation) booting = false;
+			if (run === generation) {
+				booting = false;
+				applyOptionsButton.disabled = false;
+				applyOptionsButton.title = "restart with these options";
+			}
 		}
 	})();
 }
@@ -473,6 +491,31 @@ commandForm.addEventListener("submit", (event) => {
 
 restartButton.addEventListener("click", () => startBoot());
 retryButton.addEventListener("click", () => startBoot());
+
+function syncOptionsFromUrl(): void {
+	const params = new URLSearchParams(location.search);
+	firmwareSelect.value = params.get("uefi") === "1" ? "uefi" : "bios";
+	diskInput.value = params.get("disk") ?? "0";
+	diskBackendSelect.value = params.get("backend") === "idb" ? "idb" : "memory";
+}
+
+applyOptionsButton.addEventListener("click", () => {
+	if (booting) return;
+	const params = new URLSearchParams(location.search);
+	if (firmwareSelect.value === "uefi") params.set("uefi", "1");
+	else params.delete("uefi");
+	const diskMiB = Number(diskInput.value);
+	if (Number.isFinite(diskMiB) && diskMiB > 0) {
+		params.set("disk", String(Math.min(4096, Math.max(1, Math.round(diskMiB)))));
+		params.set("backend", diskBackendSelect.value === "idb" ? "idb" : "memory");
+	} else {
+		params.delete("disk");
+		params.delete("backend");
+	}
+	history.replaceState(null, "", `${location.pathname}?${params.toString()}`);
+	startBoot();
+});
+syncOptionsFromUrl();
 
 new ResizeObserver(fitScreen).observe(screenShell);
 window.setInterval(() => {
