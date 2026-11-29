@@ -31,15 +31,17 @@ interactive, persistent and programmable.
 - [x] Snapshot/restore API with measured sizes/times (same session).
 - [x] UI suspend/resume for in-memory machines, verified with a guest file.
 - [x] Durable suspend: encoded snapshot (~16 MB for 128 MiB) in IndexedDB,
-  resumed after a page reload.
+  resumed after a page reload; stored compressed (gzip container, ~2.9 MB for
+  a 64 MiB guest, ~3.9 MB for the 128 MiB Alpine guest) with raw snapshots
+  still accepted (ADR-0009).
 - [x] Host↔guest shared folder over 9p (upload/list/download, both directions).
 - [x] Persist shared-folder root files in IndexedDB across reloads.
 - [ ] Shared-folder subdirectories/OPFS and mounts in worker mode.
 - [x] Snapshot with persistent-disk identity: the SDK holds the inline
   `CowDisk`, resumes it in session, reopens the same IndexedDB identity and
   generation after a reload, and surfaces Unkernel's mismatch error.
-- [ ] Streaming/compressed snapshots; worker/SMP and custom-kernel
-  persistent-disk snapshots.
+- [ ] Streaming or chunked snapshots (gzip storage is in ADR-0009);
+  worker/SMP and custom-kernel persistent-disk snapshots.
 - [x] Package the SDK and CLI as installable npm tarballs; document embedding
   and hosting headers (`docs/embedding.md`, `pnpm pack:check`).
 - [x] SMP machine with 2 CPUs (SMP kernel bundle + workers); measured
@@ -51,7 +53,7 @@ interactive, persistent and programmable.
   3/3). Safari itself remains unavailable on a Linux host.
 - [ ] Publish an architecture diagram and a 2-minute demo recording.
 
-Next immediate work: Windows install media, streaming snapshots, damage
+Next immediate work: Windows install media, streaming snapshot chunks, damage
 tracking, browser-side trust, and the architecture/demo recording.
 
 ## Phase 2 — Runtime infrastructure

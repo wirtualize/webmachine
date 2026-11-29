@@ -1,0 +1,16 @@
+{
+  "guest": "base-shell",
+  "memoryMiB": 128,
+  "runs": [
+    {
+      "rawBytes": 16123348,
+      "compressedBytes": 2944518,
+      "ratio": 0.1826,
+      "rawEncodeMs": 21.4,
+      "compressMs": 244.6,
+      "decodeMs": 87.3,
+      "restoreMs": 142.2,
+      "roundTripExact": true
+    }
+  ]
+}

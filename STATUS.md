@@ -33,7 +33,8 @@ the tests cover.
 | Browser loads a single-file `.wmi` and boots its embedded distro | Playwright “boots a single-file .wmi container loaded in the browser” (WebCrypto SHA-256, in-memory block device) |
 | Invalid `.wmi` upload is rejected without disturbing the machine | Playwright “rejects an invalid .wmi upload…” |
 | UI suspend/resume (in-memory snapshot) | Playwright “suspends and resumes a machine in memory” (guest file survives) |
-| Durable suspend across reload | Playwright “resumes a saved snapshot after a page reload” (encoded ~16 MB for 128 MiB guest, IndexedDB) |
+| Durable suspend across reload | Playwright “resumes a saved snapshot after a page reload” (gzip container: 15.3 MB raw → 2.9 MB stored for a 64 MiB guest, IndexedDB, reload + *resume saved*) |
+| Compressed snapshots (gzip container, optional) | Node test “compresses a snapshot, restores it, and rejects damaged containers”: 128 MiB base shell 16.1 MB → 2.95 MB (18.3%), gzip 0.28–0.32 s, decode 0.11–0.28 s, restore 0.18 s; Alpine 3.24 19.0 MB → 3.94 MB (20.8%), 0.28–0.33 s; truncated/flipped/wrong-version data rejected; ADR-0009 |
 | Host↔guest shared folder over 9p | Playwright “shares files between host and guest over 9p” (both directions) |
 | Two independent worker machines at once | Playwright “runs two independent worker machines at the same time” (A-42/B-42, both stopped cleanly) |
 | Snapshot and restore (same session, no persistent disk) | Node test “snapshots and restores a machine” (134 MB in 13 ms; restore 52 ms) |
@@ -138,6 +139,25 @@ post-snapshot write and guest `sync`, reopening the store was refused with:
 (generation 2, the snapshot has 1)`. Reload resume succeeded when the page
 deferred its automatic boot; a boot or another writer advances the generation
 and the same check then refuses the snapshot.
+
+Compressed snapshots, 128 MiB guest, base shell and Alpine 3.24, Node 24.22.2
+on this host, three warm runs each (ADR-0009):
+
+| Guest | Raw `snapshotBytes()` | gzip container | Ratio | gzip encode | decode | restore from compressed |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Base shell | 16.06–16.19 MB | 2.95 MB | 18.3% | 278–302 ms | 107–278 ms | 175–189 ms |
+| Alpine 3.24 | 18.94–19.01 MB | 3.94–3.95 MB | 20.7–20.8% | 284–326 ms | 99–136 ms | 174–211 ms |
+
+A fresh process' first gzip call took 672 ms (lazy initialization); raw
+encoding itself was 39–91 ms. The container round-trips to the exact raw
+bytes. Reproduce with `pnpm bench:snapshot` / `pnpm bench:snapshot:alpine`
+(reports in `bench/results/`). In Chromium the demo's durable base-shell
+suspend (64 MiB guest) went from 15,337,340 raw bytes to 2,939,612 stored
+bytes in 245 ms, and the persistent Alpine 128 MiB UI suspend stored
+3,975,917 bytes in 336 ms; both reload resumes worked. Compression is
+CPU-bound and non-streaming: the encoder holds the raw and compressed buffers
+together, and the decoder needs the full container and allocates the raw
+snapshot.
 
 JIT gives 1.49× on the single-CPU workload. Two guest CPUs run two shell loops
 1.35× faster than one CPU runs them serially; this is a process-level
@@ -436,7 +456,10 @@ never boots Windows.
   rejected without touching the running machine. 26 browser tests pass.
 - Demo suspend/resume: snapshot to memory, verified state transition, resuming
   the same guest with its files intact. Snapshots are also encoded and stored
-  in IndexedDB, so a machine can be resumed after a page reload. With the
+  in IndexedDB, so a machine can be resumed after a page reload. Durable
+  snapshots use the gzip container (`KWZIP01`, ADR-0009) when the runtime has
+  `CompressionStream`; `restoreBytes()` still reads raw snapshots written by
+  older builds. With the
   persistent disk, suspend reuses the sealed `CowDisk` in session and reloads
   reopen the same IndexedDB store; Unkernel checks identity and generation.
   After a reload the demo defers the automatic boot and offers *resume saved*
@@ -501,6 +524,16 @@ never boots Windows.
   a spec-built disk, report `persistence.snapshot: false`, and hide suspend;
   Wisp-enabled machines also hide it because the network identity is not
   proven. Full guest memory is always encoded (no streaming yet).
+- Compressed snapshots are optional and CPU-bound: `snapshotCompressedBytes()`
+  gzips the whole raw encoding on the calling thread (raw and compressed
+  buffers are held together), and `restoreCompressedBytes()` decompresses the
+  complete container, not a stream, so peak memory includes the full raw
+  snapshot. The u32 header length caps a container at 4 GiB - 1 of raw bytes
+  (larger encodings are refused, not truncated). It is not a compatibility
+  change: a restore still requires the same kernel build and devices, and
+  `capabilities.snapshotCompression` is false where the stream classes are
+  missing. Worker/SMP and custom-kernel persistent disks remain unsupported as
+  before (ADR-0003).
 - Boot time measured in Chromium, Firefox 159 and WebKit 27.2 (WPE). All three
   have COI, SAB and JSPI; `pnpm test:cross-browser` boots the guest, runs
   terminal input, snapshots and persists through IndexedDB: Firefox 3/3,
@@ -591,7 +624,8 @@ never boots Windows.
      so prefix/install time is not paid each session.
   4. Partial (rectangle) damage and 720p+ presentation on the measured hardware path.
      Full-frame skip of an unchanged upload is in `cb81ace`.
-  5. Streaming/compressed snapshots; worker/SMP and custom-kernel disks.
+  5. Streaming or chunked snapshots (gzip storage is in ADR-0009);
+     worker/SMP and custom-kernel disks.
   6. Guest-GL page presentation, context-loss recovery and `gpu`/virtio scanout.
   7. Safari on a Mac host (WebKit/WPE is already green) and a second
      non-Alpine x86 image.
@@ -609,6 +643,9 @@ never boots Windows.
   and the Playwright gate live under `apps/web/` and `scripts/`.
 - `feat/persistent-snapshots`: merged into `main`; worktree removed. ADR-0003
   and the SDK-held CowDisk path are in `packages/core/`.
+- `feat/snapshot-compression`: gzip snapshot container (ADR-0009), the
+  `snapshotCompressedBytes`/`restoreCompressedBytes` API, the compressed
+  durable demo path and its Node/Playwright tests. Awaiting review and merge.
 - `feat/guest-gl`: merged into `main`; worktree removed. ADR-0004, the optional
   GL gate and the Debian readback evidence are in the tree.
 - `feat/wmi-container`: merged; worktree removed.

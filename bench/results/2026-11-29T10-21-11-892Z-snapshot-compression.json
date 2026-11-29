@@ -1,0 +1,16 @@
+{
+  "guest": "alpine-erofs",
+  "memoryMiB": 128,
+  "runs": [
+    {
+      "rawBytes": 18941841,
+      "compressedBytes": 3968083,
+      "ratio": 0.2095,
+      "rawEncodeMs": 29.1,
+      "compressMs": 300,
+      "decodeMs": 101.4,
+      "restoreMs": 166.2,
+      "roundTripExact": true
+    }
+  ]
+}

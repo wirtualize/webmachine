@@ -66,6 +66,7 @@ pnpm test:d3d9-virgl  # D3D9 over the browser guest's virgl (~40 s warm; persist
 pnpm bench          # browser benchmark; writes bench/results/*.json
 pnpm bench:smp      # parallel speedup on two guest CPUs
 pnpm bench:display  # 2D vs WebGPU presentation, byte-verified
+pnpm bench:snapshot # raw vs gzip snapshot size/time, base shell (--alpine if staged)
 pnpm test:webgpu    # WebGPU presenter/fallback gate (SwiftShader flags)
 ```
 
