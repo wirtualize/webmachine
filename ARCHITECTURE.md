@@ -126,8 +126,14 @@ when a second backend or a Rust/WASM device implementation requires it.
 - Snapshot/restore: `snapshot({ stop: true })` copies guest memory and device
   state (134 MB in ~13 ms for a 128 MiB machine; restore ~52 ms), and
   `WebMachine.restore()` resumes it in the same session. `snapshotBytes()`
-  encodes it compactly (128 MiB guest with a small workload: ~16 MB), and the
-  demo stores that in IndexedDB so suspend survives a page reload. A snapshot
+  encodes it compactly (128 MiB guest with a small workload: ~16 MB), and
+  `snapshotCompressedBytes()` wraps that exact encoding in a `KWZIP01` gzip
+  container (ADR-0009; measured 18–21% of raw for a 128 MiB base-shell/Alpine
+  guest, ~0.3 s to encode and ~0.1 s to decode here). Compression is
+  CPU-bound and non-streaming: restore needs the complete container and
+  allocates the full raw snapshot. `restoreBytes()` detects either format, so
+  the demo can store compressed containers in IndexedDB and still resume raw
+  snapshots written by older builds. A snapshot
   seals every disk (`snapshotSeal()`) and waits for the IndexedDB commit, so
   the stored write generation is the snapshot's. Inline with the bundled
   kernel the SDK holds the `CowDisk`: an in-session resume passes that exact
