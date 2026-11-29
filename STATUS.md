@@ -1009,6 +1009,13 @@ closed by the browser trust store above.
   stats report verified vs recorded.
 - `feat/shared-folder-tree`: merged into `main`; nested shared folders with
   OPFS, IndexedDB fallback and durable trees (ADR-0010).
+- `feat/windows-install-final` (worktree, **in flight**): LTSC install retry
+  with `navigator.storage.persist()` and `--unlimited-storage`. No result yet.
+- `feat/shared-folder-sync` (worktree, **in flight**): cross-tab Web Locks
+  coordination and presence. No result yet.
+
+These two in-flight branches are not evidence.
+
 ## Blockers
 
 - **Browser D3D9 over virgl**: now **passes byte-exact** 3/3 (`fnv1a32=7a1f26c5`,
