@@ -1027,8 +1027,10 @@ closed by the browser trust store above.
   two-tab Playwright gate plus Node coordination tests (ADR-0010 §8).
 - `feat/windows-install-final` (worktree, **in flight**): LTSC install retry
   with `navigator.storage.persist()` and `--unlimited-storage`. No result yet.
+- `feat/cross-browser-pages` (worktree, **in flight**): Firefox/WebKit gates
+  for diagnostics, multi-machine and shared folders. No result yet.
 
-The install retry is not evidence until it reports.
+These in-flight branches are not evidence until they report.
 
 
 ## Blockers
