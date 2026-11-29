@@ -51,6 +51,8 @@ the tests cover.
 | v64 SDK has a UEFI (OVMF) firmware option | `V64BootSpec.firmware: "uefi"` swaps SeaBIOS for OVMF, forces q35+ACPI, loads vars as a writable buffer; `/windows.html?uefi=1` selects it (`apps/web/src/windows-demo.ts:18-19`); `b30f7bf`, `fc32c86` |
 | v64 boots Alpine through OVMF UEFI (gated) | `/v64.html?uefi=1` now sets `firmware: "uefi"`; `capabilities.firmware === "uefi"`, the guest reports `/sys/firmware/efi` (`EFI_OK`) and `/dev/sda`; OVMF is staged by `pnpm setup:v64` and `pnpm setup:v64-demo` with pinned SHA-256; `pnpm test:v64-demo`; evidence `apps/web/v64-results/uefi.json` |
 | v64 SDK takes 1–8 CPUs and >2 GiB guest RAM | `V64BootSpec.cpus` forces ACPI above 1 and `memoryMiB > 2048` uses `extended_memory_size`; 1 CPU is gated, 2+ still stall the Alpine ISOLINUX ISO; nano11 crashed at 4 GiB with the cause open; `b30f7bf`, `01fa6e7` |
+| v64 SDK has a real TPM 2.0 guest device | `V64BootSpec.tpm` + `pnpm test:v64-tpm` (BIOS+ACPI, 992-byte log) and `pnpm test:v64-tpm-uefi` (OVMF+q35, 2837-byte log): Alpine 3.24 standard/LTS, `/dev/tpm0`, `tpm_crb`, version 2, `MSFT0101`, `tpm-rng-0`, GetRandom, SHA-256 PCR 0; `packages/v64/results/tpm.json` |
+| v64 SDK Secure Boot option is wired, not gated | `V64BootSpec.secureBoot` selects OVMF Secure Boot+SMM and Microsoft keys on UEFI/q35; no signed-media boot is committed or measured, so this is not a compatibility claim |
 | Windows guest: the disk works, Setup's disk list does not | WinPE `diskpart`: `v86 ATA HD`, SATA, Online; clean/create/format NTFS/active/assign → 39 GB Healthy; Setup lists no disks on IDE, q35 AHCI, memory disk, MBR and NTFS; `8117da8`; analysis in `docs/research/windows-disk-enumeration.md` |
 | Native aarch64 Wine 10.0 in the Debian guest | `pnpm test:wine`; `experiments/wine/results/2026-11-28T14-09-17Z-wine-smoke.json`: `ARM-42` 5/5, median 506 ms |
 | x86-64 Wine 10.0 under Box64 in the same guest | same report: `X64-42` 5/5, median 42.3 s (first 6.7 s), 83.7× native |
@@ -286,6 +288,34 @@ Limits: one guest CPU, text-mode VGA only, read-only live ISO, no persistence,
 network, audio, snapshot, PTY, graphical desktop or Windows/DOS claim. It is not
 yet behind the shared `Machine` contract. See `packages/v64/README.md`,
 `docs/research/v64-spike.md` and `experiments/v64/README.md`.
+
+### v64 TPM 2.0 and Secure Boot (TPM verified on BIOS and UEFI; SB wired)
+
+`V64BootSpec.tpm: true` attaches v64's TPM 2.0 (libtpms 0.10.2 in WebAssembly)
+behind the CRB at `0xFED40000`; it requires `acpi: true`. `pnpm setup:v64`
+now builds `build/v86-tpm.js` with the pinned Closure Compiler and copies
+`bios/libtpms.wasm`, and `-- --tpm` also fetches Alpine 3.24's standard/LTS
+ISO (the virt kernel is built with `CONFIG_TCG_TPM` unset). The proof
+(`pnpm test:v64-tpm`) booted the LTS image on 2026-11-29 with SeaBIOS,
+i440FX, 1 CPU and 512 MiB in **117.4 s** (106.3–228.9 s over three boots on
+the shared host) and read the guest's own device:
+`/dev/tpm0`, driver `tpm_crb`, `tpm_version_major` 2, HID `MSFT0101`,
+`tpm-rng-0`, a valid `TPM2_GetRandom` response, a 992-byte firmware event log
+and a SHA-256 PCR 0. Evidence: `packages/v64/results/tpm.json`.
+
+`pnpm test:v64-tpm-uefi` is the same proof on OVMF (q35 + ACPI, synchronous
+ISO). After `feat/v64-uefi` removed the async-CD deadlock it passes: shell in
+**102.6 s**, driver `tpm_crb`, version 2, `MSFT0101`, `tpm-rng-0`, a valid
+GetRandom and a **2837-byte** firmware event log (PCR 0 recorded in the same
+JSON). The q35 hang described in `docs/research/nano11-boot.md` is about
+Windows media, not this Alpine boot.
+
+Limits: the TPM's permanent state is in memory (no state image, persistence,
+PPI or attestation). `V64BootSpec.secureBoot: true` selects
+OVMF's Secure Boot+SMM build with Microsoft's keys on UEFI/q35; the assets are
+staged and validated by the setup script, but no signed ESP or Windows image
+is committed, so **Secure Boot enforcement is not gated here** and must not be
+reported as a working compatibility claim.
 
 ### v64 browser lab `/v64.html` (verified)
 
@@ -526,11 +556,14 @@ kernel, not VGA text readback without OCR.
 - `feat/windows-unattended` (worktree, **in flight**): unattended Setup with a
   `DiskConfiguration` answer file. Uncommitted `experiments/windows/unattended/`;
   no reported result.
-- `feat/v64-tpm` (worktree, **in flight**): TPM/UEFI boot matrix for
-  Windows 11-era media. No commits beyond `main`; no reported result.
+- `feat/v64-tpm`: merged into `main`. TPM 2.0 is gated on SeaBIOS and on
+  OVMF (q35), Secure Boot is wired but not gated, and the v64 README records
+  the device probes and the in-memory-state limit.
+- `feat/v64-uefi`: merged into `main`; `/v64.html?uefi=1` now really selects
+  OVMF and the Playwright gate checks `EFI_OK` inside the guest.
 
-Neither in-flight branch is evidence. Do not cite them as results until they
-commit a measured outcome.
+The Windows-unattended branch is not evidence until it commits a measured
+outcome.
 
 ## Blockers
 
