@@ -174,7 +174,8 @@ pnpm test:v64-sdk       # boot, uname -m, X86-42, exit codes, canvas proof
 
 Measured here: 63–77 s boot, 1024×768 VGA text output, `exec` 0.1–0.9 s. The
 gated Linux lab boots one CPU in text mode with no network or snapshots; the
-SDK also takes 1–8 CPUs, OVMF UEFI, a TPM 2.0 device and an optional disk.
+SDK also takes 1–8 CPUs, OVMF UEFI, a TPM 2.0 device, an optional disk and an
+opt-in e1000 NIC over a Wisp relay.
 This is not a Windows desktop or gaming claim: the SDK does install and
 first-boot Windows 10 LTSC to OOBE from a 40 GiB persistent disk, but the lab
 has no NIC, so OOBE cannot pass and no desktop/user session is claimed. See
@@ -313,7 +314,8 @@ enough for the gate; the optional Alpine case skips when the image is absent.
 | Framebuffer guest game | working (`glimmer`, 60 fps) |
 | WebGPU frame presentation | working, byte-exact; SwiftShader here, hardware Intel UHD 620 measured on `shard` |
 | Guest OpenGL | opt-in `gl: true`; virgl→WebGL2, GLES 3.0 readback; no page presentation |
-| x86-64 full-system | v64 SDK: 1–8 CPUs, SeaBIOS/OVMF, TPM option, optional disk; Alpine and Debian installer gated, 63–90 s boot |
+| x86-64 full-system | v64 SDK: 1–8 CPUs, SeaBIOS/OVMF, TPM option, optional disk, opt-in Wisp NIC; Alpine and Debian installer gated |
+| x86-64 guest networking | opt-in `network: "wisp"`: e1000, DHCP `192.168.86.100`, public TCP egress through a Wisp relay; no inbound/UDP/IPv6 |
 | Windows 10 LTSC 2021 (x64) | installs from rebuilt media and first-boots to OOBE from a 40 GiB IndexedDB disk (2 h 06 min apply, 5.1 GB store); OOBE blocks on the missing NIC; no desktop, user session or activation claimed |
 | Several machines at once | experimental `/multi.html`: 2–4 separate Unkernel machines, per-page guest-memory budget, isolation check; no scheduling or migration |
 | Wine (aarch64) | measured: `ARM-42` in ~0.51 s; 64-bit-only prefixes |

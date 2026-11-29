@@ -1225,10 +1225,9 @@ closed by the browser trust store above.
   installer language screen over serial (second non-Alpine x86 image).
 - `feat/windows-install-final`: merged into `main`; persistent-storage retry
   installs Windows 10 LTSC and reaches first boot/OOBE (no NIC, so no desktop).
-- `feat/v64-network` (worktree, **in flight**): a v64 NIC over a Wisp relay.
-  No result yet.
-
-The network branch is not evidence until it reports.
+- `feat/v64-network`: merged into `main`; opt-in e1000 + Wisp relay gives v64
+  guests public TCP (`192.168.86.100`, DHCP/DNS/HTTP measured); Windows OOBE
+  enumerates the NIC but the image lacks an e1000 driver.
 
 
 ## Blockers
