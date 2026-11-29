@@ -71,7 +71,6 @@ const FIRMWARE = [
         size: 540_672,
         sha256: "939b65c9cde1c802fa5fee66c76e83b9da3ad0bc27c17d03a9a6da9f710e6253",
     },
-]
 ];
 const BUILD = [
     "build/v86.wasm",           // release Rust/Wasm CPU + devices
