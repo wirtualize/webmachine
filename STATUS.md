@@ -152,12 +152,12 @@ A fresh process' first gzip call took 672 ms (lazy initialization); raw
 encoding itself was 39–91 ms. The container round-trips to the exact raw
 bytes. Reproduce with `pnpm bench:snapshot` / `pnpm bench:snapshot:alpine`
 (reports in `bench/results/`). In Chromium the demo's durable base-shell
-suspend (64 MiB guest) went
-from 15,337,340 raw bytes to 2,939,612 stored bytes in 245 ms, and the
-persistent Alpine 128 MiB UI suspend stored 3,975,917 bytes in 336 ms; both
-reload resumes worked. Compression is CPU-bound and non-streaming: the encoder
-holds the raw and compressed buffers together, and the decoder needs the full
-container and allocates the raw snapshot.
+suspend (64 MiB guest) went from 15,337,340 raw bytes to 2,939,612 stored
+bytes in 245 ms, and the persistent Alpine 128 MiB UI suspend stored
+3,975,917 bytes in 336 ms; both reload resumes worked. Compression is
+CPU-bound and non-streaming: the encoder holds the raw and compressed buffers
+together, and the decoder needs the full container and allocates the raw
+snapshot.
 
 JIT gives 1.49× on the single-CPU workload. Two guest CPUs run two shell loops
 1.35× faster than one CPU runs them serially; this is a process-level
