@@ -35,6 +35,9 @@ declare global {
 		};
 		__wmSuspend?: {
 			bytes: number;
+			/** Raw snapshot size before gzip, when the suspend encoded both. */
+			rawBytes?: number;
+			compressed?: boolean;
 			ms: number;
 			persistence: boolean;
 			diskGen?: number;
@@ -481,6 +484,36 @@ test("resumes a saved snapshot after a page reload", async ({ page }) => {
 	await page.getByRole("button", { name: "suspend" }).click();
 	await expect(page.getByTestId("machine-state")).toContainText("suspended", { timeout: 30_000 });
 	await expect(page.getByRole("button", { name: "resume saved" })).toBeVisible({ timeout: 60_000 });
+
+	const measured = await page.evaluate(() => window.__wmSuspend);
+	// Durable snapshots use the gzip container; raw snapshots from older
+	// builds stay readable through the same restore path (tested in Node).
+	expect(measured?.compressed).toBe(true);
+	expect(measured?.bytes ?? 0).toBeLessThan(measured?.rawBytes ?? 0);
+	const stored = await page.evaluate(
+		() =>
+			new Promise<{ bytes?: number; magic?: string } | undefined>((resolve) => {
+				const request = indexedDB.open("webmachine-snapshots", 1);
+				request.onsuccess = () => {
+					const get = request.result.transaction("snapshots", "readonly").objectStore("snapshots").get("latest");
+					get.onsuccess = () => {
+						const value = get.result as { bytes?: Uint8Array } | undefined;
+						const bytes = value?.bytes;
+						resolve({
+							bytes: bytes?.byteLength,
+							magic: bytes ? new TextDecoder().decode(bytes.subarray(0, 8)) : undefined,
+						});
+					};
+					get.onerror = () => resolve(undefined);
+				};
+				request.onerror = () => resolve(undefined);
+			}),
+	);
+	expect(stored?.magic).toBe("KWZIP01\n");
+	expect(stored?.bytes).toBe(measured?.bytes);
+	console.log(
+		`durable snapshot: ${measured?.rawBytes} raw bytes -> ${measured?.bytes} stored bytes in ${measured?.ms.toFixed(1)} ms`,
+	);
 
 	await page.reload();
 	await waitForRunning(page);

@@ -1,7 +1,7 @@
 import { FitAddon } from "@xterm/addon-fit";
 import { Terminal } from "@xterm/xterm";
 import "@xterm/xterm/css/xterm.css";
-import { VERSION, WebMachine, boot as bootMachine, type BootProgress, type MachineDisplayMode, type MachineState } from "@wirtualize/webmachine";
+import { VERSION, WebMachine, boot as bootMachine, compressedSnapshotInfo, type BootProgress, type MachineDisplayMode, type MachineState } from "@wirtualize/webmachine";
 import { BTN_LEFT, BTN_MIDDLE, BTN_RIGHT, MemoryFs, createAudioOut, domCodeToLinux, type CowDisk } from "unkernel";
 import { WebGpuPresenter, type WebGpuPresenterStats } from "./present-webgpu";
 import { openWmiContainer } from "./wmi-container";
@@ -1132,13 +1132,21 @@ async function toggleSuspend(): Promise<void> {
 	try {
 		const disk = current.dataDisk;
 		const started = performance.now();
-		const bytes = await current.snapshotBytes({ stop: true });
+		// Durable snapshots are stored compressed (gzip container); runtimes
+		// without CompressionStream keep the raw encoding. `restoreBytes()`
+		// accepts both, including raw snapshots stored by older builds.
+		const bytes = current.capabilities.snapshotCompression
+			? await current.snapshotCompressedBytes({ stop: true })
+			: await current.snapshotBytes({ stop: true });
 		const elapsed = performance.now() - started;
+		const compression = compressedSnapshotInfo(bytes);
 		suspendedSnapshot = bytes;
 		suspendedDisk = disk;
 		suspendedPersistent = current.persistence.enabled;
 		window.__wmSuspend = {
 			bytes: bytes.byteLength,
+			rawBytes: compression?.rawBytes ?? bytes.byteLength,
+			compressed: compression !== undefined,
 			ms: elapsed,
 			persistence: suspendedPersistent,
 			...(disk ? { diskGen: disk.gen, diskIdentity: disk.identity } : {}),
