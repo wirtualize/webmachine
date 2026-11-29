@@ -247,8 +247,37 @@ Unkernel-style boot.
 | Direct3D 9 | byte-checked clear+triangle frame on x86-64/llvmpipe, x86-64 over guest virgl, 32-bit i386/Box64, and 32-bit over guest virgl (same hash `7a1f26c5`) |
 | Windows / Steam / DXVK / 3D games | experimental Wine/ARM64EC only; 64-bit GUI apps can crash; Vulkan 1.3 and assets are blockers |
 
-Read [ARCHITECTURE.md](ARCHITECTURE.md), [ROADMAP.md](ROADMAP.md) and
+Read the [architecture page](docs/architecture.html),
+[ARCHITECTURE.md](ARCHITECTURE.md), [ROADMAP.md](ROADMAP.md) and
 [STATUS.md](STATUS.md). Current measurements are in `bench/results/`.
+
+## Architecture
+
+[docs/architecture.html](docs/architecture.html) is a self-contained system
+map — both execution backends and the runtime contract, the browser app and
+the `wm` CLI, `.wmi` images and author trust, IndexedDB storage and snapshots,
+and the capability boundary. It cites committed evidence and marks
+experimental or wired-only paths; [ARCHITECTURE.md](ARCHITECTURE.md) remains
+the prose source of truth. Open the file directly in a browser
+(`xdg-open docs/architecture.html`); it needs no build, server or network and
+works from `file://`.
+
+### Demo recording
+
+[![WebMachine demo: base shell boot, real commands, suspend and resume](docs/demo/webmachine-demo.png)](docs/demo/webmachine-demo.webm)
+
+[39.9 s recording (WebM, 1.2 MB)](docs/demo/webmachine-demo.webm): the bundled
+base shell boots, runs real commands, and survives a suspend/resume — no
+Alpine or v64 assets. Reproduce it with:
+
+```bash
+pnpm install
+pnpm exec playwright install chromium   # once
+pnpm demo:record                        # needs ffmpeg/ffprobe; port 5199
+```
+
+The recorder types into the page and asserts each command's guest output;
+details and limits are in [docs/demo/README.md](docs/demo/README.md).
 
 ## Verification
 

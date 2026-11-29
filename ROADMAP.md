@@ -49,10 +49,16 @@ interactive, persistent and programmable.
 - [x] WebKit 27.2 (WPE/WebKitGTK, the closest engine to Safari on Linux)
   passes the same boot/input/snapshot/persistence checks (`pnpm test:webkit`,
   3/3). Safari itself remains unavailable on a Linux host.
-- [ ] Publish an architecture diagram and a 2-minute demo recording.
+- [x] Publish an architecture page (`docs/architecture.html`) with the two
+  backends, runtime contract, `.wmi` trust path, storage and capability
+  boundary, citing committed evidence and labelling wired-only paths.
+- [ ] Publish a two-minute demo recording. A gated 40 s recording is committed
+  at `docs/demo/webmachine-demo.webm` and reproducible with `pnpm demo:record`
+  (boot, commands, file I/O, suspend/resume); a longer walkthrough waits on
+  recordable UI flows.
 
 Next immediate work: Windows install media, streaming snapshots, damage
-tracking, browser-side trust, and the architecture/demo recording.
+tracking, browser-side trust, and a longer demo recording.
 
 ## Phase 2 — Runtime infrastructure
 
