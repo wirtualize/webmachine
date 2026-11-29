@@ -3,12 +3,13 @@
  *
  * The CLI packs `manifest.json` + `layers/<path>` into gzip(ustar). This module
  * streams the gzip through DecompressionStream, validates the tar strictly,
- * checks every layer size/SHA-256 with WebCrypto, and returns a read-only
- * block device for the distro layer. No HTTP Range server is needed: Unkernel
- * reads the in-memory image through the BlockDevice interface.
+ * checks every layer size/SHA-256 with WebCrypto, verifies an embedded Ed25519
+ * signature when present, and returns a read-only block device for the distro
+ * layer. No HTTP Range server is needed: Unkernel reads the in-memory image
+ * through the BlockDevice interface.
  */
 
-import { parseWmiManifest, type WmiManifest } from "@wirtualize/webmachine";
+import { parseWmiManifest, verifyWmiManifestSignature, type WmiManifest } from "@wirtualize/webmachine";
 import { F_RO, type BlockDevice } from "unkernel";
 
 const BLOCK = 512;
@@ -144,6 +145,13 @@ export async function openWmiContainer(bytes: Uint8Array): Promise<WmiImage> {
 	if (!manifestEntry) fail("missing manifest.json");
 	if (manifestEntry.data.byteLength > MAX_MANIFEST) fail("manifest.json is too large");
 	const manifest = parseWmiManifest(new TextDecoder().decode(manifestEntry.data));
+	if (manifest.provenance?.signature) {
+		try {
+			await verifyWmiManifestSignature(manifest);
+		} catch (error) {
+			fail(`signature: ${error instanceof Error ? error.message : String(error)}`);
+		}
+	}
 	if (manifest.machine.backend !== "unkernel") fail(`browser loading supports the unkernel backend, not ${manifest.machine.backend}`);
 	if (manifest.layers.some((layer) => layer.role === "kernel")) {
 		fail("kernel layers are not supported by the browser loader yet; use the bundled kernel");

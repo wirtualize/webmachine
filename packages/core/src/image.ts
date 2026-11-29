@@ -8,6 +8,8 @@
  * machines. A future `wmi/2` can package the same fields into one archive.
  */
 
+import { isBase64 } from "./base64.js";
+
 export type WmiBackend = "unkernel" | "v64";
 
 export type WmiLayerRole = "distro" | "disk" | "kernel";
@@ -33,6 +35,15 @@ export interface WmiMachineConfig {
 	persistence?: boolean;
 }
 
+/** An Ed25519 signature over the canonical manifest bytes. */
+export interface WmiSignature {
+	alg: "Ed25519";
+	/** Base64-encoded SubjectPublicKeyInfo (SPKI) DER public key. */
+	publicKey: string;
+	/** Base64-encoded 64-byte Ed25519 signature. */
+	signature: string;
+}
+
 export interface WmiManifest {
 	format: "wmi/1";
 	name: string;
@@ -48,6 +59,7 @@ export interface WmiManifest {
 		generator?: string;
 		source?: string;
 		license?: string;
+		signature?: WmiSignature;
 	};
 }
 
@@ -156,6 +168,15 @@ export function validateWmiManifest(value: unknown): WmiManifest {
 		manifest.provenance = {};
 		for (const key of ["generator", "source", "license"] as const) {
 			if (provenance[key] !== undefined) manifest.provenance[key] = string(provenance[key], `$.provenance.${key}`);
+		}
+		if (provenance.signature !== undefined) {
+			const signature = record(provenance.signature, "$.provenance.signature");
+			if (signature.alg !== "Ed25519") fail("$.provenance.signature.alg", 'expected "Ed25519"');
+			const publicKey = string(signature.publicKey, "$.provenance.signature.publicKey", 1024);
+			if (!isBase64(publicKey)) fail("$.provenance.signature.publicKey", "expected base64");
+			const value = string(signature.signature, "$.provenance.signature.signature", 1024);
+			if (!isBase64(value)) fail("$.provenance.signature.signature", "expected base64");
+			manifest.provenance.signature = { alg: "Ed25519", publicKey, signature: value };
 		}
 	}
 	return manifest;

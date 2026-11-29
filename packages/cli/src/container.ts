@@ -16,8 +16,11 @@
  * backslashes, duplicate names, links, directories, devices and unknown
  * top-level entries are rejected. Declared sizes are checked against the
  * archive bounds before slicing, and entry/total/path limits bound
- * decompression. The container is unsigned; it proves integrity against the
- * manifest's SHA-256 fields, not authorship.
+ * decompression. A manifest may carry an optional Ed25519 signature; this
+ * module does not check it, because verification is async and lives in the
+ * callers (`wm image inspect|unpack|boot`, the browser loader). Without a
+ * signature a container proves integrity against the manifest's SHA-256
+ * fields, not authorship.
  */
 import { createHash } from "node:crypto";
 import { gunzipSync, gzipSync } from "node:zlib";
