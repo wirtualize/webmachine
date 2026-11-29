@@ -9,6 +9,12 @@
 
 export type V64BackendId = "v64";
 
+/**
+ * Guest networking. `"none"` attaches no NIC (the default); `"wisp"` attaches
+ * an Intel e1000 and carries the guest's TCP through a Wisp relay.
+ */
+export type V64NetworkMode = "none" | "wisp";
+
 export type V64State =
 	| "created"
 	| "booting"
@@ -65,6 +71,11 @@ export interface V64ArtifactUrls {
 	tpmPluginUrl?: string;
 	/** libtpms 0.10.2 compiled to WebAssembly (`build/libtpms.wasm`). */
 	tpmWasmUrl?: string;
+	/**
+	 * v64's Intel e1000 NIC plugin (`build/v86-e1000.js`), loaded only when
+	 * `network: "wisp"`. Built by `pnpm setup:v64` from the pinned checkout.
+	 */
+	netAdapterUrl?: string;
 }
 
 /**
@@ -84,6 +95,7 @@ export interface V64ArtifactHashes {
 	uefiSecureVarsSha256?: string;
 	tpmPluginSha256?: string;
 	tpmWasmSha256?: string;
+	netAdapterSha256?: string;
 }
 
 /** Artifact URLs plus their optional SHA-256 pins. */
@@ -165,6 +177,26 @@ export interface V64BootSpec {
 	 */
 	tpm?: boolean;
 	/**
+	 * Guest networking. `"none"` (default) attaches no NIC, so the guest has
+	 * no adapter at all. `"wisp"` attaches an Intel e1000 and routes the
+	 * guest's TCP through a Wisp relay; it requires `wispUrl`.
+	 *
+	 * The e1000 is chosen over v64's built-in virtio-net because Windows
+	 * ships an in-box e1000 driver while virtio needs guest drivers. Linux
+	 * (Alpine's virt kernel) has both.
+	 */
+	network?: V64NetworkMode;
+	/**
+	 * Wisp relay endpoint for `network: "wisp"`.
+	 *
+	 * Accepts `wisp://host[:port][/path]` (plain WebSocket) or
+	 * `wisps://...` (TLS). `ws://` and `wss://` are accepted as aliases and
+	 * normalized to `wisp://`/`wisps://`, which is the scheme v64's network
+	 * adapter requires to select its Wisp transport. Other schemes,
+	 * credentials and fragments are rejected.
+	 */
+	wispUrl?: string;
+	/**
 	 * ISO source. Default `"cached"`, which reads `/meta.json` written by
 	 * `pnpm setup:v64` and uses `/image/alpine.iso` from the experiment server.
 	 */
@@ -238,8 +270,8 @@ export interface V64Capabilities {
 	secureBoot: boolean;
 	/** A TPM 2.0 (CRB) is attached (`tpm: true`). */
 	tpm: boolean;
-	/** No NIC is attached, so the guest has no network. */
-	network: readonly [];
+	/** A NIC is attached and guest TCP is relayed: `["wisp"]`, else `[]`. */
+	network: readonly string[];
 	audio: false;
 	snapshots: false;
 	pty: false;
@@ -344,6 +376,25 @@ export interface V64IntegrityReport {
 	verificationMs: number | null;
 }
 
+/**
+ * What the attached network path actually is. These are v64's Wisp adapter
+ * defaults, not configuration this SDK invents: its DHCP server hands the
+ * guest `guestAddress/24`, a router and DNS of `router`, and answers UDP:53
+ * through the browser's DoH clients rather than sending DNS over the relay.
+ * The adapter's guest TCP then becomes Wisp streams to the relay.
+ */
+export interface V64NetworkInfo {
+	mode: "wisp";
+	/** Relay URL normalized to `wisp://` or `wisps://`. */
+	relay: string;
+	/** NIC model passed to v64's `net_device`. */
+	nic: "e1000";
+	guestAddress: string;
+	router: string;
+	dns: string;
+	dnsMethod: "doh";
+}
+
 export interface V64CanvasStats {
 	width: number;
 	height: number;
@@ -382,6 +433,8 @@ export interface V64Stats {
 	iso: V64IsoInfo | null;
 	/** Which artifacts were verified against a recorded hash, and which were not. */
 	integrity: V64IntegrityReport;
+	/** Attached guest network, or null when no NIC is configured. */
+	network: V64NetworkInfo | null;
 	display: {
 		mode: "text-vga";
 		canvasWidth: number;

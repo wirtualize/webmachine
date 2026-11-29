@@ -75,6 +75,7 @@ const FIRMWARE = [
 const BUILD = [
     "build/v86.wasm",           // release Rust/Wasm CPU + devices
     "build/v86-bochs-vga.js",   // display adapter plugin
+    "build/v86-e1000.js",       // Intel e1000 NIC plugin (network: "wisp")
     "build/libv86.js",          // release browser bundle (Closure, DEBUG=false)
     "build/v86-tpm.js",         // TPM 2.0 (CRB) device plugin (Closure)
     "build/libtpms.wasm",       // libtpms 0.10.2 + OpenSSL, Emscripten build

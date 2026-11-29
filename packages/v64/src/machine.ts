@@ -35,6 +35,7 @@ import type {
 	V64IntegrityReport,
 	V64IsoInfo,
 	V64IsoSpec,
+	V64NetworkInfo,
 	V64State,
 	V64Stats,
 } from "./types.js";
@@ -46,6 +47,10 @@ const DEFAULT_COMMAND_TIMEOUT_MS = 120_000;
 const DEFAULT_DISPLAY = { width: 1024, height: 768 };
 const DEFAULT_LOGIN_PROMPT = "localhost login:";
 const DEFAULT_SHELL_PROMPT = "localhost:~#";
+// v64's Wisp adapter answers DHCP itself with these fixed addresses and uses
+// the browser's DoH clients for UDP:53 (the adapter's defaults).
+const WISP_GUEST_ADDRESS = "192.168.86.100";
+const WISP_ROUTER = "192.168.86.1";
 const REPLAY_CHARS = 256 * 1024;
 const MAX_EXEC_BUFFER = 4 * 1024 * 1024;
 const VRAM_BYTES = 8 * 1024 * 1024;
@@ -64,6 +69,7 @@ const DEFAULT_ARTIFACTS: Required<V64ArtifactUrls> = {
 	uefiSecureVarsUrl: "/v64/bios/ovmf-vars-ms.fd",
 	tpmPluginUrl: "/v64/build/v86-tpm.js",
 	tpmWasmUrl: "/v64/build/libtpms.wasm",
+	netAdapterUrl: "/v64/build/v86-e1000.js",
 };
 
 const ARTIFACT_LABELS = {
@@ -77,6 +83,7 @@ const ARTIFACT_LABELS = {
 	uefiSecureVars: "OVMF Secure Boot variables",
 	tpmPlugin: "TPM plugin",
 	tpmWasm: "libtpms wasm",
+	netAdapter: "e1000 network adapter",
 } as const;
 
 type SmallArtifactName = keyof typeof ARTIFACT_LABELS;
@@ -92,6 +99,7 @@ interface NormalizedArtifacts {
 	uefiSecureVarsUrl: string;
 	tpmPluginUrl: string;
 	tpmWasmUrl: string;
+	netAdapterUrl: string;
 	wasmSha256?: string;
 	graphicsAdapterSha256?: string;
 	biosSha256?: string;
@@ -102,6 +110,7 @@ interface NormalizedArtifacts {
 	uefiSecureVarsSha256?: string;
 	tpmPluginSha256?: string;
 	tpmWasmSha256?: string;
+	netAdapterSha256?: string;
 }
 
 interface ArtifactPlanEntry {
@@ -146,6 +155,7 @@ function normalizeArtifacts(input: V64Artifacts | undefined): NormalizedArtifact
 		uefiSecureVarsUrl: input?.uefiSecureVarsUrl ?? DEFAULT_ARTIFACTS.uefiSecureVarsUrl,
 		tpmPluginUrl: input?.tpmPluginUrl ?? DEFAULT_ARTIFACTS.tpmPluginUrl,
 		tpmWasmUrl: input?.tpmWasmUrl ?? DEFAULT_ARTIFACTS.tpmWasmUrl,
+		netAdapterUrl: input?.netAdapterUrl ?? DEFAULT_ARTIFACTS.netAdapterUrl,
 		wasmSha256: normalizeSha256(input?.wasmSha256, ARTIFACT_LABELS.wasm),
 		graphicsAdapterSha256: normalizeSha256(input?.graphicsAdapterSha256, ARTIFACT_LABELS.graphicsAdapter),
 		biosSha256: normalizeSha256(input?.biosSha256, ARTIFACT_LABELS.bios),
@@ -156,6 +166,7 @@ function normalizeArtifacts(input: V64Artifacts | undefined): NormalizedArtifact
 		uefiSecureVarsSha256: normalizeSha256(input?.uefiSecureVarsSha256, ARTIFACT_LABELS.uefiSecureVars),
 		tpmPluginSha256: normalizeSha256(input?.tpmPluginSha256, ARTIFACT_LABELS.tpmPlugin),
 		tpmWasmSha256: normalizeSha256(input?.tpmWasmSha256, ARTIFACT_LABELS.tpmWasm),
+		netAdapterSha256: normalizeSha256(input?.netAdapterSha256, ARTIFACT_LABELS.netAdapter),
 	};
 }
 
@@ -198,6 +209,8 @@ interface NormalizedSpec {
 	shellTimeoutMs: number;
 	commandTimeoutMs: number;
 	disk?: { sizeMiB: number; backend: "memory" | "idb"; name: string };
+	network: "none" | "wisp";
+	wispUrl: string | null;
 	onProgress?: (progress: V64BootProgress) => void;
 }
 
@@ -218,6 +231,50 @@ function timeoutValue(value: number | undefined, fallback: number, name: string)
 		throw new RangeError(`${name} must be a positive number of milliseconds`);
 	}
 	return resolved;
+}
+
+/**
+ * Normalize a Wisp relay URL to the scheme v64's adapter selects on.
+ *
+ * v64 chooses its Wisp transport only for `wisp://`/`wisps://`; any other
+ * string goes to its raw Ethernet WebSocket relay, which is a different
+ * protocol. `ws://`/`wss://` are the same endpoint spelled as the WebSocket
+ * URL v64 eventually opens, so they are accepted as aliases. The adapter
+ * itself replaces `wisp://` with `ws://` when it connects.
+ */
+function normalizeWispUrl(value: string): string {
+	if (typeof value !== "string" || !value.trim()) {
+		throw new RangeError('network: "wisp" requires wispUrl (wisp://host or wisps://host)');
+	}
+	const raw = value.trim();
+	let parsed: URL;
+	try {
+		parsed = new URL(raw);
+	} catch {
+		throw new RangeError(`wispUrl is not a valid URL: ${JSON.stringify(raw)}`);
+	}
+	const scheme = parsed.protocol.replace(/:$/, "").toLowerCase();
+	if (scheme !== "wisp" && scheme !== "wisps" && scheme !== "ws" && scheme !== "wss") {
+		throw new RangeError(
+			`wispUrl must use wisp://, wisps://, ws:// or wss:// (got ${JSON.stringify(parsed.protocol)})`,
+		);
+	}
+	if (!parsed.hostname) {
+		throw new RangeError("wispUrl must name a relay host");
+	}
+	if (parsed.username || parsed.password) {
+		// v64's Wisp validator rejects credentials, and they would be visible
+		// in stats; refuse instead of forwarding them.
+		throw new RangeError("wispUrl must not contain credentials");
+	}
+	if (parsed.hash) {
+		throw new RangeError("wispUrl must not contain a fragment");
+	}
+	// The URL protocol setter refuses a special↔non-special switch, so build
+	// the normalized href from the parsed WebSocket-style URL.
+	const secure = scheme === "wisps" || scheme === "wss";
+	const normalized = (secure ? "wisps:" : "wisp:") + parsed.href.slice(parsed.href.indexOf(":") + 1);
+	return normalized;
 }
 
 /**
@@ -301,6 +358,19 @@ function normalizeSpec(spec: V64BootSpec): NormalizedSpec {
 		throw new RangeError("tpm requires ACPI (acpi: true)");
 	}
 
+	const network = spec.network ?? "none";
+	if (network !== "none" && network !== "wisp") {
+		throw new RangeError('network must be "none" or "wisp"');
+	}
+	if (network === "wisp") {
+		if (!spec.wispUrl) {
+			throw new RangeError('network: "wisp" requires wispUrl (wisp://host or wisps://host)');
+		}
+	} else if (spec.wispUrl !== undefined) {
+		throw new RangeError('wispUrl only applies to network: "wisp"; pass network: "wisp" to attach the NIC');
+	}
+	const wispUrl = network === "wisp" ? normalizeWispUrl(spec.wispUrl ?? "") : null;
+
 	const display = spec.display ?? DEFAULT_DISPLAY;
 	const width = positiveInteger(display.width, "display.width");
 	const height = positiveInteger(display.height, "display.height");
@@ -338,6 +408,8 @@ function normalizeSpec(spec: V64BootSpec): NormalizedSpec {
 		firmware,
 		secureBoot,
 		tpm,
+		network,
+		wispUrl,
 		cmdline: spec.cmdline ?? DEFAULT_CMDLINE,
 		autoLogin: spec.autoLogin ?? true,
 		waitForLogin: spec.waitForLogin ?? true,
@@ -381,7 +453,7 @@ export class V64Machine {
 			firmware: this.spec?.firmware ?? "bios",
 			secureBoot: Boolean(this.spec?.secureBoot),
 			tpm: Boolean(this.spec?.tpm),
-			network: Object.freeze([] as const),
+			network: Object.freeze(this.spec.network === "wisp" ? (["wisp"] as const) : ([] as const)),
 			audio: false,
 			snapshots: false,
 			pty: false,
@@ -532,6 +604,7 @@ export class V64Machine {
 				: null;
 			const tpmPlugin = this.spec.tpm ? this.requirePrepared(prepared, "tpmPlugin") : null;
 			const tpmWasm = this.spec.tpm ? this.requirePrepared(prepared, "tpmWasm") : null;
+			const netAdapter = this.spec.network === "wisp" ? this.requirePrepared(prepared, "netAdapter") : null;
 
 			const emulator = new V86({
 				// The verified wasm bytes behind a blob: URL. v64's wasm_path
@@ -605,8 +678,18 @@ export class V64Machine {
 				cpu_cores: this.spec.cpus,
 				...(this.spec.acpi ? { acpi: true } : {}),
 				// The release bundle lazily fetches device plugins. This MVP
-				// attaches no NIC or sound card, so leave them out.
-				net_device: { type: "none" },
+				// has no sound card; the NIC is attached only on request.
+				//
+				// e1000 is a plugin (`v86-e1000.js`), not the bundle's built-in
+				// virtio-net: Windows has an in-box e1000 driver, so the same
+				// option serves Linux and Windows. `relay_url` is what makes
+				// v64 instantiate its Wisp adapter (`network_relay_url` is the
+				// top-level alias). The verified plugin bytes are passed as a
+				// blob URL, like the graphics adapter.
+				net_device:
+					netAdapter && this.spec.wispUrl
+						? { type: "e1000", relay_url: this.spec.wispUrl, plugin_path: netAdapter.url }
+						: { type: "none" },
 				audio_device: "none",
 				screen_container: this.screenContainer,
 				autostart: false,
@@ -754,6 +837,7 @@ export class V64Machine {
 			},
 			iso: this.isoInfo,
 			integrity: this.integrityValue,
+			network: this.networkInfo(),
 			display: canvas
 				? { mode: "text-vga", canvasWidth: canvas.width, canvasHeight: canvas.height }
 				: null,
@@ -1021,6 +1105,17 @@ export class V64Machine {
 					blobType: "application/wasm",
 				},
 			);
+		}
+
+		if (this.spec.network === "wisp") {
+			plan.push({
+				name: "netAdapter",
+				label: ARTIFACT_LABELS.netAdapter,
+				url: artifacts.netAdapterUrl,
+				sha256: artifacts.netAdapterSha256,
+				delivery: "blob-url",
+				blobType: "text/javascript",
+			});
 		}
 
 		return plan;
@@ -1298,6 +1393,19 @@ export class V64Machine {
 
 	private getCanvas(): HTMLCanvasElement | null {
 		return this.canvasOf(this.screenContainer);
+	}
+
+	private networkInfo(): V64NetworkInfo | null {
+		if (this.spec.network !== "wisp" || !this.spec.wispUrl) return null;
+		return {
+			mode: "wisp",
+			relay: this.spec.wispUrl,
+			nic: "e1000",
+			guestAddress: WISP_GUEST_ADDRESS,
+			router: WISP_ROUTER,
+			dns: WISP_ROUTER,
+			dnsMethod: "doh",
+		};
 	}
 
 	private bootTimings(): V64BootTimings {

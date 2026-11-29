@@ -35,6 +35,7 @@ const FILES = {
     "/v64/build/libv86.js": path.join(V64_DIR, "build/libv86.js"),
     "/v64/build/v86.wasm": path.join(V64_DIR, "build/v86.wasm"),
     "/v64/build/v86-bochs-vga.js": path.join(V64_DIR, "build/v86-bochs-vga.js"),
+    "/v64/build/v86-e1000.js": path.join(V64_DIR, "build/v86-e1000.js"),
     "/v64/build/v86-tpm.js": path.join(V64_DIR, "build/v86-tpm.js"),
     "/v64/build/libtpms.wasm": path.join(V64_DIR, "build/libtpms.wasm"),
     "/v64/bios/seabios.bin": path.join(V64_DIR, "bios/seabios.bin"),

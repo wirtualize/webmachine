@@ -101,6 +101,50 @@ test("cpuFeatures accepts only the v64 presets", () => {
 	);
 });
 
+test("network defaults to none and wisp requires a wisp relay URL", () => {
+	// The default must stay an unplugged NIC: Windows OOBE, not the SDK,
+	// decides when a guest wants the network.
+	assert.deepEqual(new V64Machine().capabilities.network, []);
+	assert.equal(new V64Machine().stats().network, null);
+
+	const wisp = new V64Machine({ network: "wisp", wispUrl: "wisp://127.0.0.1:6001/" });
+	assert.deepEqual(wisp.capabilities.network, ["wisp"]);
+	assert.deepEqual(wisp.stats().network, {
+		mode: "wisp",
+		relay: "wisp://127.0.0.1:6001/",
+		nic: "e1000",
+		guestAddress: "192.168.86.100",
+		router: "192.168.86.1",
+		dns: "192.168.86.1",
+		dnsMethod: "doh",
+	});
+
+	// ws/wss are the same endpoint as a WebSocket; normalize to the scheme
+	// v64's adapter selects on, because a literal ws:// URL would choose its
+	// unrelated raw-Ethernet relay instead.
+	assert.equal(
+		new V64Machine({ network: "wisp", wispUrl: "ws://relay.example:6001" }).stats().network?.relay,
+		"wisp://relay.example:6001/",
+	);
+	assert.equal(
+		new V64Machine({ network: "wisp", wispUrl: "wss://relay.example/wisp?token=1" }).stats().network?.relay,
+		"wisps://relay.example/wisp?token=1",
+	);
+
+	assert.throws(() => new V64Machine({ network: "wisp" }), /requires wispUrl/);
+	assert.throws(() => new V64Machine({ network: "wisp", wispUrl: "" }), /requires wispUrl/);
+	assert.throws(() => new V64Machine({ network: "wisp", wispUrl: "http://relay.example/" }), /wisp:\/\/, wisps/);
+	assert.throws(() => new V64Machine({ network: "wisp", wispUrl: "ftp://relay.example/" }), /wisp:\/\/, wisps/);
+	assert.throws(() => new V64Machine({ network: "wisp", wispUrl: "wisp://" }), /name a relay host/);
+	assert.throws(
+		() => new V64Machine({ network: "wisp", wispUrl: "wisp://user:secret@relay.example/" }),
+		/credentials/,
+	);
+	assert.throws(() => new V64Machine({ network: "wisp", wispUrl: "wisp://relay.example/#x" }), /fragment/);
+	assert.throws(() => new V64Machine({ wispUrl: "wisp://relay.example/" }), /only applies to network/);
+	assert.throws(() => new V64Machine({ network: "tap" as never }), /network must be/);
+});
+
 test("exec rejects before a machine is booted", async () => {
 	const machine = new V64Machine();
 	await assert.rejects(() => machine.exec("uname", ["-m"]), /running machine with a ready serial shell/);
