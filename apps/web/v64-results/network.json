@@ -1,0 +1,60 @@
+{
+  "schema": 1,
+  "gate": "passed",
+  "ran_at": "2026-11-29T19:11:56.879Z",
+  "page": "/v64.html?net=wisp&wisp=wisp://127.0.0.1:6101/",
+  "relay": "wisp://127.0.0.1:6101/",
+  "browser": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/159.0.8154.6 Safari/537.36",
+  "capabilities": {
+    "backend": "v64",
+    "guestArch": "x86_64",
+    "execution": "full-system-emulation",
+    "smp": false,
+    "cpus": 1,
+    "display": [
+      "text-vga"
+    ],
+    "persistence": [],
+    "acpi": false,
+    "firmware": "bios",
+    "secureBoot": false,
+    "tpm": false,
+    "network": [
+      "wisp"
+    ],
+    "audio": false,
+    "snapshots": false,
+    "pty": false,
+    "exec": true,
+    "runtimeResize": false
+  },
+  "nic": {
+    "driver": "/sys/bus/pci/drivers/e1000",
+    "pci": "0x8086 0x100e"
+  },
+  "dhcp": {
+    "stdout": "udhcpc: started, v1.37.0\nudhcpc: broadcasting discover\nudhcpc: broadcasting select for 192.168.86.100, server 192.168.86.1\nudhcpc: lease of 192.168.86.100 obtained from 192.168.86.1, lease time 134217728\nDHCP_EXIT=0",
+    "exitCode": 0,
+    "durationMs": 1488.2950000166893
+  },
+  "address": "2: eth0    inet 192.168.86.100/24 scope global eth0\\       valid_lft forever preferred_lft forever",
+  "route": {
+    "proc_net_route": "Iface\tDestination\tGateway \tFlags\tRefCnt\tUse\tMetric\tMask\t\tMTU\tWindow\tIRTT                                                       \neth0\t00000000\t0156A8C0\t0003\t0\t0\t202\t00000000\t0\t0\t0                                                                             \neth0\t0056A8C0\t00000000\t0001\t0\t0\t0\t00FFFFFF\t0\t0\t0",
+    "ip_route": "default via 192.168.86.1 dev eth0  metric 202 \n192.168.86.0/24 dev eth0 scope link  src 192.168.86.100"
+  },
+  "dns": "nameserver 192.168.86.1",
+  "http": {
+    "exitCode": 0,
+    "durationMs": 382.5199999809265,
+    "bytes": 740,
+    "probe": [
+      "<!doctype html><html lang=en><head><meta charset=utf-8><link rel=icon href=data:,><meta name=viewport content=\"width=device-width,initial-scale=1\"><title>Example Domain</title><style>html{color-scheme:light dark;background:light-dark(#eee,#222)}body{font:16px/1.6 system-ui,sans-serif;max-width:26em;margin:auto;padding:25vh 2em 2em;text-align:center}</style></head><body><p>This domain is for use in documentation examples without needing permission. This is not a service; avoid relying on it for testing and monitoring purposes.</p><script src=/s.js></script></body></html>"
+    ]
+  },
+  "boot": {
+    "sdk_boot_ms": 65135.89999997616,
+    "emulator_load_ms": 108.65000003576279,
+    "start_to_login_ms": 64724.72499996424
+  },
+  "page_errors": []
+}

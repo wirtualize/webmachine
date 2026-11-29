@@ -31,6 +31,7 @@ type PageState = V64State | "checking" | "no-media";
 type Firmware = "bios" | "uefi";
 type MachineType = "i440fx" | "q35";
 type DiskBackend = "memory" | "idb";
+type NetworkMode = "none" | "wisp";
 
 export interface WindowsLabOptions {
 	iso: string;
@@ -41,6 +42,8 @@ export interface WindowsLabOptions {
 	backend: DiskBackend;
 	diskName: string;
 	machine: MachineType;
+	network: NetworkMode;
+	wispUrl: string;
 }
 
 export interface WindowsLabDiagnostics {
@@ -99,6 +102,8 @@ const diskInput = $<HTMLInputElement>("#win-opt-disk");
 const backendSelect = $<HTMLSelectElement>("#win-opt-backend");
 const diskNameInput = $<HTMLInputElement>("#win-opt-diskname");
 const machineSelect = $<HTMLSelectElement>("#win-opt-machine");
+const networkSelect = $<HTMLSelectElement>("#win-opt-network");
+const wispInput = $<HTMLInputElement>("#win-opt-wisp");
 const applyButton = $<HTMLButtonElement>("#win-opt-apply");
 const statusCpus = $<HTMLSpanElement>("#win-status-cpus");
 const statusMem = $<HTMLSpanElement>("#win-status-mem");
@@ -107,6 +112,7 @@ const statusMachine = $<HTMLSpanElement>("#win-status-machine");
 const statusDisk = $<HTMLSpanElement>("#win-status-disk");
 const statusStorage = $<HTMLSpanElement>("#win-status-storage");
 const statusIso = $<HTMLSpanElement>("#win-status-iso");
+const statusNet = $<HTMLSpanElement>("#win-status-net");
 const uptimeEl = $<HTMLSpanElement>("#win-status-uptime");
 
 const STATE_LABELS: Record<PageState, string> = {
@@ -158,6 +164,8 @@ const diagnostics: WindowsLabDiagnostics = {
 		backend: "idb",
 		diskName: DEFAULT_DISK_NAME,
 		machine: "i440fx",
+		network: "none",
+		wispUrl: "",
 	},
 	lastForward: null,
 	error: null,
@@ -211,6 +219,8 @@ function readOptions(): WindowsLabOptions {
 		backend,
 		diskName: (params.get("diskname") ?? DEFAULT_DISK_NAME).trim() || DEFAULT_DISK_NAME,
 		machine,
+		network: params.get("net") === "wisp" ? "wisp" : "none",
+		wispUrl: (params.get("wisp") ?? "").trim(),
 	};
 }
 
@@ -235,6 +245,8 @@ function readForm(): WindowsLabOptions {
 		backend,
 		diskName: diskNameInput.value.trim() || DEFAULT_DISK_NAME,
 		machine: machineSelect.value === "q35" ? "q35" : "i440fx",
+		network: networkSelect.value === "wisp" ? "wisp" : "none",
+		wispUrl: wispInput.value.trim(),
 	};
 }
 
@@ -249,6 +261,8 @@ function syncFormFromOptions(options: WindowsLabOptions): void {
 	backendSelect.value = options.backend;
 	diskNameInput.value = options.diskName;
 	machineSelect.value = options.machine;
+	networkSelect.value = options.network;
+	wispInput.value = options.wispUrl;
 	machineSelect.disabled = false;
 }
 
@@ -261,6 +275,13 @@ function writeOptionsToUrl(options: WindowsLabOptions): void {
 	params.set("backend", options.backend);
 	params.set("diskname", options.diskName);
 	params.set("machine", options.machine);
+	if (options.network === "wisp" && options.wispUrl) {
+		params.set("net", "wisp");
+		params.set("wisp", options.wispUrl);
+	} else {
+		params.delete("net");
+		params.delete("wisp");
+	}
 	if (options.firmware === "uefi") {
 		params.set("uefi", "1");
 		params.delete("firmware");
@@ -447,6 +468,10 @@ function updateStatus(options: WindowsLabOptions, probe?: IsoProbe): void {
 	statusIso.textContent = probe?.ok
 		? `${isoFileName(options.iso)} · ${formatBytes(probe.size ?? 0)}`
 		: isoFileName(options.iso);
+	statusNet.textContent =
+		options.network === "wisp"
+			? `e1000 · wisp${options.wispUrl ? ` · ${options.wispUrl}` : " · no relay"}`
+			: "none";
 }
 
 /**
@@ -539,6 +564,16 @@ async function probeIso(url: string): Promise<IsoProbe> {
 
 function startBoot(): void {
 	if (booting) return;
+	const early = readOptions();
+	if (early.network === "wisp" && !early.wispUrl) {
+		showError(
+			new Error(
+				"net=wisp needs a relay URL too, e.g. ?net=wisp&wisp=wisp://127.0.0.1:6001/ " +
+					"(start one with `pnpm wisp`).",
+			),
+		);
+		return;
+	}
 	booting = true;
 	pageState = "checking";
 	const run = ++generation;
@@ -642,6 +677,8 @@ function startBoot(): void {
 				waitForLogin: false,
 				autoLogin: false,
 				cmdline: "",
+				network: options.network,
+				...(options.network === "wisp" ? { wispUrl: options.wispUrl } : {}),
 				display: { width: SCREEN_WIDTH, height: SCREEN_HEIGHT },
 				screenContainer,
 				artifacts: {
@@ -655,6 +692,7 @@ function startBoot(): void {
 					uefiSecureVarsUrl: "/v64/bios/ovmf-vars-ms.fd",
 					tpmPluginUrl: "/v64/build/v86-tpm.js",
 					tpmWasmUrl: "/v64/build/libtpms.wasm",
+					netAdapterUrl: "/v64/build/v86-e1000.js",
 				},
 				bootTimeoutMs: 15 * 60_000,
 				onProgress: (progress) => {
@@ -738,6 +776,14 @@ backendSelect.addEventListener("change", () => {
 applyButton.addEventListener("click", () => {
 	if (booting) return;
 	const options = readForm();
+	if (options.network === "wisp" && !options.wispUrl) {
+		showError(
+			new Error(
+				"a wisp relay URL is required for net=wisp, e.g. wisp://127.0.0.1:6001/ (`pnpm wisp`).",
+			),
+		);
+		return;
+	}
 	writeOptionsToUrl(options);
 	diagnostics.options = options;
 	syncFormFromOptions(options);

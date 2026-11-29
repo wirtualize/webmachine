@@ -43,12 +43,15 @@ const statusCpusEl = $<HTMLSpanElement>("#v64-status-cpus");
 const statusDiskEl = $<HTMLSpanElement>("#v64-status-disk");
 const statusStorageEl = $<HTMLSpanElement>("#v64-status-storage");
 const statusFirmwareEl = $<HTMLSpanElement>("#v64-status-firmware");
+const statusNetEl = $<HTMLSpanElement>("#v64-status-net");
 const firmwareSelect = $<HTMLSelectElement>("#v64-opt-firmware");
 const machineSelect = $<HTMLSelectElement>("#v64-opt-machine");
 const cpuFeaturesSelect = $<HTMLSelectElement>("#v64-opt-cpu");
 const isoIntegritySelect = $<HTMLSelectElement>("#v64-opt-iso");
 const diskInput = $<HTMLInputElement>("#v64-opt-disk");
 const diskBackendSelect = $<HTMLSelectElement>("#v64-opt-backend");
+const networkSelect = $<HTMLSelectElement>("#v64-opt-network");
+const wispInput = $<HTMLInputElement>("#v64-opt-wisp");
 const applyOptionsButton = $<HTMLButtonElement>("#v64-opt-apply");
 
 const STAGE_LABELS: Record<string, string> = {
@@ -224,6 +227,7 @@ function startBoot(): void {
 	hideError();
 	resetSerial();
 	setState("booting");
+	statusNetEl.textContent = "none";
 	stageLabel.textContent = "preparing";
 	bootMessage.textContent = "preparing the v64 emulator";
 	bootStrip.hidden = false;
@@ -268,6 +272,14 @@ function startBoot(): void {
 			const diskMiB = Number(params.get("disk") ?? 0);
 			const diskBackend = params.get("backend") === "idb" ? "idb" : "memory";
 			const diskName = params.get("diskname") ?? "v64-hda";
+			const network = params.get("net") === "wisp" ? "wisp" : "none";
+			const wispUrl = (params.get("wisp") ?? "").trim();
+			if (network === "wisp" && !wispUrl) {
+				throw new Error(
+					"net=wisp needs a relay URL too, e.g. ?net=wisp&wisp=wisp://127.0.0.1:6001/ " +
+						"(start one with `pnpm wisp`).",
+				);
+			}
 			const firmware = params.get("uefi") === "1" ? "uefi" : "bios";
 			// OVMF requires q35 + ACPI; SeaBIOS keeps the default i440fx box.
 			const acpi = params.get("acpi") === "1" || firmware === "uefi";
@@ -313,6 +325,8 @@ function startBoot(): void {
 				...(Number.isFinite(diskMiB) && diskMiB > 0
 					? { disk: { sizeMiB: diskMiB, backend: diskBackend, name: diskName } }
 					: {}),
+				network,
+				...(network === "wisp" ? { wispUrl } : {}),
 				display: { width: SCREEN_WIDTH, height: SCREEN_HEIGHT },
 				screenContainer,
 				// Hashes come from the staging manifest, so the SDK verifies the
@@ -334,6 +348,8 @@ function startBoot(): void {
 					uefiSecureCodeSha256: fileSha256("bios/ovmf-secure-code.fd"),
 					uefiSecureVarsUrl: "/v64/bios/ovmf-vars-ms.fd",
 					uefiSecureVarsSha256: fileSha256("bios/ovmf-vars-ms.fd"),
+					netAdapterUrl: "/v64/build/v86-e1000.js",
+					netAdapterSha256: fileSha256("build/v86-e1000.js"),
 				},
 				onProgress: (progress) => {
 					if (run === generation) setProgress(progress);
@@ -356,6 +372,9 @@ function startBoot(): void {
 			};
 			statusCpusEl.textContent = String(created.cpus);
 			statusFirmwareEl.textContent = created.capabilities.firmware === "uefi" ? "OVMF" : "SeaBIOS";
+			statusNetEl.textContent = created.stats().network
+				? `e1000 · wisp · ${created.stats().network?.guestAddress}`
+				: "none";
 			statusDiskEl.textContent = created.capabilities.persistence.length
 				? created.capabilities.persistence.join(", ")
 				: "none";
@@ -409,6 +428,8 @@ function syncOptionsFromUrl(): void {
 	isoIntegritySelect.value = params.get("verifyiso") === "1" ? "verify" : "stream";
 	diskInput.value = params.get("disk") ?? "0";
 	diskBackendSelect.value = params.get("backend") === "idb" ? "idb" : "memory";
+	networkSelect.value = params.get("net") === "wisp" ? "wisp" : "none";
+	wispInput.value = params.get("wisp") ?? "";
 }
 
 applyOptionsButton.addEventListener("click", () => {
@@ -429,6 +450,18 @@ applyOptionsButton.addEventListener("click", () => {
 	} else {
 		params.delete("disk");
 		params.delete("backend");
+	}
+	if (networkSelect.value === "wisp") {
+		const wisp = wispInput.value.trim();
+		if (!wisp) {
+			showError(new Error("a wisp relay URL is required, e.g. wisp://127.0.0.1:6001/ (`pnpm wisp`)"));
+			return;
+		}
+		params.set("net", "wisp");
+		params.set("wisp", wisp);
+	} else {
+		params.delete("net");
+		params.delete("wisp");
 	}
 	history.replaceState(null, "", `${location.pathname}?${params.toString()}`);
 	startBoot();
