@@ -4,9 +4,14 @@
  * The guest writes XRGB8888 pixels into kernel memory. `FrameView` lends us a
  * view of those bytes; we upload it as `bgra8unorm` (no CPU swizzle), then
  * draw a full-screen triangle that samples the texture and forces alpha to 1
- * (the guest's X byte is not alpha). That is the whole per-frame cost. A
- * frame whose bytes match the previous upload reuses the texture and only
- * draws.
+ * (the guest's X byte is not alpha). That is the whole per-frame cost.
+ *
+ * Uploads are damage-driven: `FrameDamageTracker` compares the view with the
+ * frame last written to the texture and returns either "nothing changed" (draw
+ * only), a bounding rectangle of the changed pixels (one sub-rectangle
+ * `writeTexture` with `origin`), or "full frame" (first frame, resize, a change
+ * too large for a sub-rectangle to pay off, or a layout the API cannot express
+ * as a partial write).
  *
  * Verification never uses `page.screenshot()`: headless Chromium with
  * SwiftShader can composite a WebGPU canvas as blank (or destroy the device at
@@ -56,16 +61,64 @@ export interface WebGpuAdapterReport {
 	fallback: boolean;
 }
 
+/** A half-open pixel rectangle: `[x, x + width) x [y, y + height)`. */
+export interface DamageRect {
+	x: number;
+	y: number;
+	width: number;
+	height: number;
+}
+
+/** What a `FrameDamageTracker` says about one frame against the last upload. */
+export type FrameDamage =
+	/** Every visible byte matches the texture; draw only. */
+	| { readonly kind: "none" }
+	/** Upload the whole frame. */
+	| {
+			readonly kind: "full";
+			readonly reason: "first-frame" | "resize" | "layout" | "short-view" | "large" | "forced";
+	  }
+	/** Upload only this bounding box of changed pixels. */
+	| { readonly kind: "partial"; readonly rect: DamageRect };
+
+/**
+ * A bounding box that covers at least this fraction of the frame is uploaded
+ * as the whole frame instead. One `writeTexture` call then copies exactly the
+ * view bytes with no offset arithmetic, and a pair of small changes in
+ * opposite corners (whose bounding box is nearly the frame) cannot turn into a
+ * full-frame copy with extra row strides.
+ */
+const FULL_UPLOAD_RATIO = 0.5;
+
 export interface WebGpuPresenterStats {
 	/** Successful `present()` calls. */
 	frames: number;
-	/** Frames whose pixels reached `queue.writeTexture`. */
+	/** Frames whose pixels reached `queue.writeTexture` (full frame or sub-rect). */
 	uploads: number;
-	/** Frames drawn from the previous upload because every byte was unchanged. */
+	/**
+	 * Uploads that wrote a sub-rectangle rather than the whole frame. Always
+	 * `uploads - partialUploads` whole-frame writes.
+	 */
+	partialUploads: number;
+	/** Frames drawn from the previous upload because every visible byte was unchanged. */
 	skippedUploads: number;
+	/** Pixels written by `writeTexture` since creation (full frames + sub-rects). */
+	uploadedPixels: number;
+	/** Pixels drawn since creation: `width * height` per successful `present()`. */
+	presentedPixels: number;
+	/** Pixels in the most recent upload; 0 on a skip. */
+	lastUploadPixels: number;
+	/** Destination rectangle of the most recent upload; undefined on a skip. */
+	lastUploadRect: DamageRect | undefined;
 	/** CPU time in `queue.writeTexture`, last frame and since creation. */
 	lastUploadMs: number;
 	uploadMs: number;
+	/**
+	 * CPU time scanning for damage (part of `uploadMs`), last frame and since
+	 * creation. 0 when the caller forced a full upload and no scan ran.
+	 */
+	lastDamageMs: number;
+	damageMs: number;
 	/** CPU time in encode + `queue.submit`, last frame and since creation. */
 	lastDrawMs: number;
 	drawMs: number;
@@ -89,12 +142,21 @@ interface AdapterInfoLike {
 }
 
 /**
- * Remembers the last frame uploaded to the GPU so an unchanged guest frame
- * does not repeat a full `writeTexture`.
+ * Remembers the last frame uploaded to the GPU and computes the bounding
+ * rectangle of the pixels that changed since.
  *
  * `FrameView.data` aliases guest memory and is overwritten in place, so the
- * previous frame must be copied. Comparison covers the whole view (padding
- * included): a byte that differs anywhere is damage.
+ * previous frame must be copied. Only visible pixels are compared: a row's
+ * bytes past `width * 4` are padding that `writeTexture` never reads, and the
+ * last row may be truncated to `width * 4` (`frame-view.ts`). The scan reads
+ * within each row only, so it never leaves either buffer.
+ *
+ * The rectangle is the *bounding box* of every changed pixel, not a minimal
+ * set of rectangles: a moving sprite yields one box that covers both its old
+ * and new position (both really changed in the guest's framebuffer). Two
+ * changes on opposite edges yield a nearly frame-sized box, which is why a box
+ * covering `FULL_UPLOAD_RATIO` or more of the frame is reported as a full
+ * upload instead.
  */
 export class FrameDamageTracker {
 	private width = 0;
@@ -102,19 +164,130 @@ export class FrameDamageTracker {
 	private stride = 0;
 	private pixels: Uint8Array | undefined;
 
-	/** True when `view` has not been uploaded yet or its bytes changed. */
-	differs(view: FrameView): boolean {
-		if (view.width !== this.width || view.height !== this.height || view.stride !== this.stride) return true;
+	/**
+	 * Classify `view` against the snapshot taken by the last `commit()`.
+	 * Pure: it does not change the baseline, so the caller can decide whether
+	 * the upload succeeded before committing.
+	 */
+	inspect(view: FrameView): FrameDamage {
 		const previous = this.pixels;
-		if (!previous || previous.byteLength !== view.data.byteLength) return true;
-		return !sameBytes(previous, view.data);
+		if (view.width !== this.width || view.height !== this.height || view.stride !== this.stride) {
+			return { kind: "full", reason: previous ? "resize" : "first-frame" };
+		}
+		if (!previous) return { kind: "full", reason: "first-frame" };
+		// Rows are `stride` bytes except possibly the last, which may stop at
+		// the last pixel. A baseline of another length cannot be compared.
+		const expected = viewByteLength(view.width, view.height, view.stride);
+		if (previous.byteLength !== expected) return { kind: "full", reason: "layout" };
+		if (view.data.byteLength < expected) return { kind: "full", reason: "short-view" };
+
+		const width = view.width;
+		const height = view.height;
+		const stride = view.stride;
+		const rowBytes = width * 4;
+		const totalPixels = width * height;
+		/** Pixels a bounding box may cover before a full frame upload wins. */
+		const largeArea = totalPixels * FULL_UPLOAD_RATIO;
+
+		let minX = width;
+		let maxX = -1;
+		let minY = height;
+		let maxY = -1;
+
+		// 32-bit compares are the fast path; both byte offsets must be aligned
+		// and the stride must be whole pixels for rows to line up.
+		const wordAligned =
+			(stride & 3) === 0 && (view.data.byteOffset & 3) === 0 && (previous.byteOffset & 3) === 0;
+		if (wordAligned) {
+			const wordsPerRow = stride >>> 2;
+			const pixelsPerRow = rowBytes >>> 2;
+			const current = new Uint32Array(view.data.buffer, view.data.byteOffset, expected >>> 2);
+			const baseline = new Uint32Array(previous.buffer, previous.byteOffset, expected >>> 2);
+			for (let y = 0; y < height; y++) {
+				const row = y * wordsPerRow;
+				const end = row + pixelsPerRow;
+				// Single pass per row: XOR-fold the row and remember the first
+				// and last differing word only when the fold is non-zero.
+				let folded = 0;
+				let index = row;
+				for (; index + 8 <= end; index += 8) {
+					folded |=
+						(current[index]! ^ baseline[index]!) |
+						(current[index + 1]! ^ baseline[index + 1]!) |
+						(current[index + 2]! ^ baseline[index + 2]!) |
+						(current[index + 3]! ^ baseline[index + 3]!) |
+						(current[index + 4]! ^ baseline[index + 4]!) |
+						(current[index + 5]! ^ baseline[index + 5]!) |
+						(current[index + 6]! ^ baseline[index + 6]!) |
+						(current[index + 7]! ^ baseline[index + 7]!);
+				}
+				for (; index < end; index++) folded |= current[index]! ^ baseline[index]!;
+				if (folded === 0) continue;
+
+				let first = row;
+				while (first < end && current[first] === baseline[first]) first++;
+				let last = end - 1;
+				while (last > first && current[last] === baseline[last]) last--;
+				const left = first - row;
+				const right = last - row + 1;
+				if (left < minX) minX = left;
+				if (right > maxX) maxX = right;
+				if (y < minY) minY = y;
+				maxY = y;
+				if ((maxY - minY + 1) * (maxX - minX) >= largeArea) {
+					return { kind: "full", reason: "large" };
+				}
+			}
+		} else {
+			const current = view.data;
+			const baseline = previous;
+			for (let y = 0; y < height; y++) {
+				const row = y * stride;
+				const end = row + rowBytes;
+				let folded = 0;
+				for (let index = row; index < end; index++) folded |= current[index]! ^ baseline[index]!;
+				if (folded === 0) continue;
+
+				let first = row;
+				while (first < end && current[first] === baseline[first]) first++;
+				let last = end - 1;
+				while (last > first && current[last] === baseline[last]) last--;
+				// Byte offsets within the row; whole pixels for the rectangle.
+				const left = (first - row) >>> 2;
+				const right = ((last - row) >>> 2) + 1;
+				if (left < minX) minX = left;
+				if (right > maxX) maxX = right;
+				if (y < minY) minY = y;
+				maxY = y;
+				if ((maxY - minY + 1) * (maxX - minX) >= largeArea) {
+					return { kind: "full", reason: "large" };
+				}
+			}
+		}
+
+		if (maxY < 0) return { kind: "none" };
+		// A partial writeTexture copies from `data.subarray(...)` with the
+		// view's stride, so the row start and the view base must stay on a
+		// 4-byte (bgra8unorm texel) boundary.
+		if ((stride & 3) !== 0 || (view.data.byteOffset & 3) !== 0) {
+			return { kind: "full", reason: "layout" };
+		}
+		return { kind: "partial", rect: { x: minX, y: minY, width: maxX - minX, height: maxY - minY + 1 } };
+	}
+
+	/** True when `view` has not been uploaded yet or any visible byte changed. */
+	differs(view: FrameView): boolean {
+		return this.inspect(view).kind !== "none";
 	}
 
 	/** Snapshot `view` as the new baseline after a successful upload. */
 	commit(view: FrameView): void {
+		const length = viewByteLength(view.width, view.height, view.stride);
 		let copy = this.pixels;
-		if (!copy || copy.byteLength !== view.data.byteLength) copy = new Uint8Array(view.data.byteLength);
-		copy.set(view.data);
+		if (!copy || copy.byteLength !== length) copy = new Uint8Array(length);
+		// Copy exactly the presentable bytes; a longer view may carry a stale
+		// tail and a truncated last row has only width * 4 bytes.
+		copy.set(view.data.subarray(0, Math.min(view.data.byteLength, length)));
 		this.pixels = copy;
 		this.width = view.width;
 		this.height = view.height;
@@ -130,23 +303,9 @@ export class FrameDamageTracker {
 	}
 }
 
-function sameBytes(a: Uint8Array, b: Uint8Array): boolean {
-	const length = a.byteLength;
-	if (length !== b.byteLength) return false;
-	// Frames are XRGB words and normally word-aligned; compare four bytes at a
-	// time and fall back to bytes when a view is not.
-	if ((a.byteOffset & 3) === 0 && (b.byteOffset & 3) === 0 && (length & 3) === 0) {
-		const left = new Uint32Array(a.buffer, a.byteOffset, length >>> 2);
-		const right = new Uint32Array(b.buffer, b.byteOffset, length >>> 2);
-		for (let index = 0; index < left.length; index++) {
-			if (left[index] !== right[index]) return false;
-		}
-		return true;
-	}
-	for (let index = 0; index < length; index++) {
-		if (a[index] !== b[index]) return false;
-	}
-	return true;
+/** Bytes a `FrameView` covers: full rows except a possibly truncated last one. */
+function viewByteLength(width: number, height: number, stride: number): number {
+	return stride * (height - 1) + width * 4;
 }
 
 /**
@@ -194,9 +353,16 @@ export class WebGpuPresenter {
 	readonly stats: WebGpuPresenterStats = {
 		frames: 0,
 		uploads: 0,
+		partialUploads: 0,
 		skippedUploads: 0,
+		uploadedPixels: 0,
+		presentedPixels: 0,
+		lastUploadPixels: 0,
+		lastUploadRect: undefined,
 		lastUploadMs: 0,
 		uploadMs: 0,
+		lastDamageMs: 0,
+		damageMs: 0,
 		lastDrawMs: 0,
 		drawMs: 0,
 		dropped: 0,
@@ -325,7 +491,9 @@ export class WebGpuPresenter {
 			label: "wm-display-source",
 			size: { width, height },
 			format: "bgra8unorm",
-			usage: GPUTextureUsage.COPY_DST | GPUTextureUsage.TEXTURE_BINDING,
+			// COPY_SRC is diagnostic: `readSource()` proves that partial
+			// uploads compose into exactly the frame that was presented.
+			usage: GPUTextureUsage.COPY_DST | GPUTextureUsage.TEXTURE_BINDING | GPUTextureUsage.COPY_SRC,
 		});
 		this.sourceWidth = width;
 		this.sourceHeight = height;
@@ -341,15 +509,37 @@ export class WebGpuPresenter {
 		if (this.canvas.height !== height) this.canvas.height = height;
 	}
 
-	private upload(view: FrameView): void {
+	/**
+	 * Copy one frame, or one sub-rectangle of it, into the source texture.
+	 *
+	 * The full-frame case uploads `view.data` unchanged with the view's own
+	 * stride. The partial case starts the data at the rectangle's first pixel
+	 * (`y * stride + x * 4`) and keeps `bytesPerRow: stride`, so row `n` of
+	 * the write is row `y + n` of the view, of which the API takes the first
+	 * `width * 4` bytes; `size` is the rectangle and `origin` places it.
+	 * `writeTexture` accepts an unaligned `bytesPerRow` and any texel-aligned
+	 * origin, so no row/height padding is needed.
+	 */
+	private upload(view: FrameView, rect?: DamageRect): DamageRect {
 		if (!this.source) throw new Error("source texture is not allocated");
-		// No 256-byte row alignment: writeTexture accepts any bytesPerRow.
+		const area = rect ?? { x: 0, y: 0, width: view.width, height: view.height };
+		if (area.x === 0 && area.y === 0 && area.width === view.width && area.height === view.height) {
+			this.device.queue.writeTexture(
+				{ texture: this.source },
+				view.data,
+				{ bytesPerRow: view.stride, rowsPerImage: view.height },
+				{ width: view.width, height: view.height },
+			);
+			return area;
+		}
+		const offset = area.y * view.stride + area.x * 4;
 		this.device.queue.writeTexture(
-			{ texture: this.source },
-			view.data,
-			{ bytesPerRow: view.stride, rowsPerImage: view.height },
-			{ width: view.width, height: view.height },
+			{ texture: this.source, origin: { x: area.x, y: area.y } },
+			view.data.subarray(offset),
+			{ bytesPerRow: view.stride, rowsPerImage: area.height },
+			{ width: area.width, height: area.height },
 		);
+		return area;
 	}
 
 	private encode(encoder: GPUCommandEncoder, target: GPUTextureView, pipeline: GPURenderPipeline = this.pipeline): void {
@@ -369,20 +559,42 @@ export class WebGpuPresenter {
 		pass.end();
 	}
 
-	/** Upload one frame and draw it to the page canvas. Synchronous by design. */
-	present(view: FrameView): void {
+	/**
+	 * Upload one frame (or its damage rectangle) and draw it to the page
+	 * canvas. Synchronous by design.
+	 *
+	 * `options.full` forces a whole-frame upload and skips the damage scan; a
+	 * benchmark uses it as the no-damage-tracking baseline.
+	 */
+	present(view: FrameView, options: { full?: boolean } = {}): void {
 		if (this.destroyed) throw new Error("presenter is destroyed");
 		if (this.lostReason) throw new Error(`WebGPU device lost: ${this.lostReason}`);
 		this.resize(view.width, view.height);
 
 		const uploadStart = performance.now();
-		if (this.damage.differs(view)) {
-			this.upload(view);
-			this.damage.commit(view);
-			this.stats.uploads++;
+		let damage: FrameDamage;
+		let damageMs = 0;
+		if (options.full) {
+			// The caller wants the no-tracking baseline: no scan at all.
+			damage = { kind: "full", reason: "forced" };
 		} else {
+			const scanStart = performance.now();
+			damage = this.damage.inspect(view);
+			damageMs = performance.now() - scanStart;
+		}
+		if (damage.kind === "none") {
 			// The source texture already holds these exact bytes; only draw.
 			this.stats.skippedUploads++;
+			this.stats.lastUploadPixels = 0;
+			this.stats.lastUploadRect = undefined;
+		} else {
+			const written = this.upload(view, damage.kind === "partial" ? damage.rect : undefined);
+			this.damage.commit(view);
+			this.stats.uploads++;
+			if (damage.kind === "partial") this.stats.partialUploads++;
+			this.stats.uploadedPixels += written.width * written.height;
+			this.stats.lastUploadPixels = written.width * written.height;
+			this.stats.lastUploadRect = { ...written };
 		}
 		const drawStart = performance.now();
 		let texture: GPUTexture;
@@ -397,12 +609,17 @@ export class WebGpuPresenter {
 		this.device.queue.submit([encoder.finish()]);
 		const end = performance.now();
 
+		// `uploadMs` covers the damage scan plus `writeTexture`; `damageMs` is
+		// the scan alone, so a caller can price the tracking itself.
 		const uploadMs = drawStart - uploadStart;
 		const drawMs = end - drawStart;
 		this.stats.frames++;
+		this.stats.presentedPixels += view.width * view.height;
 		this.stats.lastUploadMs = uploadMs;
+		this.stats.lastDamageMs = damageMs;
 		this.stats.lastDrawMs = drawMs;
 		this.stats.uploadMs += uploadMs;
+		this.stats.damageMs += damageMs;
 		this.stats.drawMs += drawMs;
 		// Only claim the path after a frame really reached the swapchain.
 		this.active = true;
@@ -428,11 +645,54 @@ export class WebGpuPresenter {
 		}
 		const uploadStart = performance.now();
 		this.upload(view);
+		// This overwrites the same source texture that `present()` tracks, so
+		// the damage baseline must describe what the texture now holds.
+		this.damage.commit(view);
 		const drawStart = performance.now();
 		const encoder = this.device.createCommandEncoder({ label: "wm-display-offscreen" });
 		this.encode(encoder, this.offscreenTarget.createView(), this.verifyPipeline);
 		this.device.queue.submit([encoder.finish()]);
 		return { uploadMs: drawStart - uploadStart, drawMs: performance.now() - drawStart };
+	}
+
+	/**
+	 * Read the source texture itself back to CPU memory, tightly packed
+	 * `bgra8unorm` (`width * 4` bytes per row). Diagnostic only: the damage
+	 * tests use it to prove that a sequence of partial `writeTexture` calls
+	 * left the texture byte-identical to the last presented frame, which an
+	 * offscreen re-upload in `verify()` could otherwise mask.
+	 */
+	async readSource(): Promise<{ width: number; height: number; data: Uint8Array }> {
+		if (this.destroyed) throw new Error("presenter is destroyed");
+		if (!this.source) throw new Error("source texture is not allocated");
+		const width = this.sourceWidth;
+		const height = this.sourceHeight;
+		const rowBytes = width * 4;
+		const bytesPerRow = Math.ceil(rowBytes / 256) * 256;
+		const buffer = this.device.createBuffer({
+			label: "wm-display-read-source",
+			size: bytesPerRow * height,
+			usage: GPUBufferUsage.COPY_DST | GPUBufferUsage.MAP_READ,
+		});
+		try {
+			const encoder = this.device.createCommandEncoder({ label: "wm-display-read-source" });
+			encoder.copyTextureToBuffer(
+				{ texture: this.source },
+				{ buffer, bytesPerRow, rowsPerImage: height },
+				{ width, height },
+			);
+			this.device.queue.submit([encoder.finish()]);
+			await buffer.mapAsync(GPUMapMode.READ);
+			const mapped = new Uint8Array(buffer.getMappedRange());
+			const data = new Uint8Array(rowBytes * height);
+			for (let row = 0; row < height; row++) {
+				data.set(mapped.subarray(row * bytesPerRow, row * bytesPerRow + rowBytes), row * rowBytes);
+			}
+			buffer.unmap();
+			return { width, height, data };
+		} finally {
+			buffer.destroy();
+		}
 	}
 
 	/**
@@ -444,6 +704,9 @@ export class WebGpuPresenter {
 		if (this.destroyed) throw new Error("presenter is destroyed");
 		this.resize(view.width, view.height);
 		this.upload(view);
+		// `verify()` also uploads the whole frame into the shared source
+		// texture, so a later partial `present()` must diff against these bytes.
+		this.damage.commit(view);
 
 		const width = view.width;
 		const height = view.height;
