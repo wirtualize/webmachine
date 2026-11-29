@@ -516,12 +516,14 @@ guest kernel, not VGA text readback without OCR.
   verified, `?disk=<MiB>`) and ACPI (`?acpi=1`; the ISO boots in ~60 s). Windows
   has a >4 GiB persistent disk backend (sparse IndexedDB write-back). Windows
   10 x64 Setup boots to its language/installation UI, but Setup lists **no
-  disks** on i440fx IDE, q35 AHCI (`8086:2922`, Linux binds `ahci`) or a plain
-  memory disk; **Windows 8.1 x64 eval shows the same empty list**. v64's own
-  preset says 8.1 is verified *"from an existing image; installing from the CD
-  in v86 is not verified"*, so CD installation is an upstream v64 gap, not the
-  IDB backend. A Windows guest needs a preinstalled image (or one produced by
-  another hypervisor). `cpus > 1` stalls the ISO boot. Official Win10 x64 media is staged at
+  disks** on i440fx IDE, q35 AHCI (`8086:2922`), a plain memory disk, a valid
+  MBR and a **formatted NTFS volume**; Win8.1 and tiny10 show the same. But
+  WinPE `diskpart` sees and can partition/format the disk (`v86 ATA HD`, SATA,
+  Online; `format fs=ntfs quick` succeeds), so storage binds and Setup's
+  **UI enumeration** is the defect. v64 verifies 8.1 only *from an existing
+  image*; CD installation is upstream-unverified. Next: unattended Setup
+  (`/unattend`) or a preinstalled image. nano11 hangs at the Win11 logo
+  (needs UEFI/TPM, not exposed by the SDK). `cpus > 1` stalls the ISO boot. Official Win10 x64 media is staged at
   `/home/agent/assets/win10-22h2.iso` (6.1 GB, verified ISO).
 - **neurovoid GPU evidence**: host access is now verified from a local test
   worktree on `feat/gpu-neurovoid`. RX 9070 XT / RADV GFX1201, Mesa 26.3.1,

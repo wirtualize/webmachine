@@ -56,11 +56,21 @@ media-driver dialog. v64's own preset explains it: Windows 8.1 is verified
 WebMachine disk-backend gap. A Windows guest needs a preinstalled disk image
 (or an install produced by another hypervisor) before v64 can boot it.
 
-A valid MBR does not change it: writing a DOS partition table with a 23.9 GiB
-Linux partition to the same 24 GiB IDB disk through an Alpine guest
-(`fdisk`, `0x55AA` signature verified) still leaves Win10 Setup's disk list
-empty. The tiny10/tiny11/nano11 builds are being tested as a lighter media
-variant, but they use the same Windows Setup storage stack.
+The disk is not the problem, and neither is the driver. Inside WinPE,
+Shift+F10 -> `diskpart` reports the 24 GiB IDB disk as `v86 ATA HD`, Type SATA,
+Online, location `PCIROOT(0)#PCI(1F02)#ATA(C00T00L00)`; a second run can
+`clean`, `create partition primary`, `format fs=ntfs quick`, `active` and
+`assign` it (Volume 1, 39 GB NTFS, Healthy). **Setup's own UI still lists no
+disks** after that, and after a 40 GiB disk, a valid MBR, and an explicit
+Rescan. So Windows' storage stack binds and the disk is fully usable from
+WinPE; Setup's disk-selection UI/enumeration is what fails under v64.
+
+A valid MBR alone does not change it, and neither does a formatted NTFS
+volume. The tiny10 23H2 x64 build (NTDEV, 3.58 GB, `TINY10_23H2_X64`) reaches
+the same empty "Select the driver to install" screen. nano11 25H2
+(2.29 GB, `ntfs`-stripped Win11) does not get past the Windows logo within
+15 minutes with this SDK's one-CPU/BIOS/ACPI setup (it likely needs the
+UEFI/TPM path v64 has but this SDK does not expose).
 
 The gate's canvas evidence is written to
 `test-results/.../windows-setup.png` (Playwright output, gitignored). The
