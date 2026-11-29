@@ -89,6 +89,14 @@ export interface V64BootSpec {
 	 */
 	machineType?: "i440fx" | "q35";
 	/**
+	 * Pass v64's `qemu_compatible` layout. i440fx + OVMF needs it: OVMF expects
+	 * QEMU's PC layout, and without it BDS stalls at the TianoCore logo (v64's
+	 * `docs/uefi.md`). Defaults to true for `firmware: "uefi"` on i440fx and is
+	 * rejected on q35, which already uses the QEMU-compatible layout. Wired,
+	 * not gated.
+	 */
+	qemuCompatible?: boolean;
+	/**
 	 * Firmware: "bios" (SeaBIOS, default) or "uefi" (OVMF). UEFI needs
 	 * q35 + ACPI and is required by Windows 11's boot path in practice.
 	 */

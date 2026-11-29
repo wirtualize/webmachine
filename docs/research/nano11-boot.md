@@ -46,10 +46,14 @@ unchanged). So:
    documents it as ~9× slower than a synchronous one), which explains the slow
    first burst but not the following 20 min without I/O.
 
-**[V] It is not Windows 11-specific.** The Windows 8.1 evaluation ISO
+**[V] Neither stall is Windows 11-specific.** The Windows 8.1 evaluation ISO
 (`win81-eval-ja`) freezes at the identical q35 point, same canvas transition,
-same silence. So the q35 blocker is upstream of any Windows 11 requirement
-(TPM 2.0, Secure Boot, CPU model, 4 GB RAM).
+same silence; on i440fx + `qemu_compatible` it also reaches `BdsDxe` →
+`Boot0001`, reads the CD, then sits at the TianoCore logo for 15.2 min at
+~107 % CPU with no I/O — the same second stall as nano11. So both blockers are
+upstream of any Windows 11 requirement (TPM 2.0, Secure Boot, CPU model, 4 GB
+RAM), and the i440fx loader stall is a **v64 browser-path** problem, not a
+Windows 11 one.
 
 **[V] The BIOS path is not an alternative.** SeaBIOS gets nano11 to the Windows
 boot logo and stalls there for >15 min (prior workstream observation; not
@@ -62,12 +66,15 @@ harness bypasses the SDK and freezes identically). It is a **v64/OVMF q35
 platform defect**: q35 stops yielding at the console/BDS transition, while the
 same OVMF on i440fx + `qemu_compatible` proceeds. Whether the q35 loop is in
 the emulator core, in OVMF after an ASSERT, or in a q35 device model is not
-yet separated (§8). After that, the **asynchronous CD** is the leading
-explanation for the lack of Windows-loader progress on i440fx. Secondary
-findings: real **SDK wiring gaps** (no `cpu_features`, no Secure Boot, no TPM,
-no `qemu_compatible`/i440fx+UEFI option) and a **test gap** — the repository's
-"boots Alpine through OVMF UEFI" Playwright test never enables UEFI at all
-(§6).
+yet separated (§8). On i440fx the loader does run and read the CD, then
+stalls without I/O for 15–20 min (Win8.1 and nano11 alike); the **asynchronous
+CD** explains the slow first burst but not that spin, so a **v64 CPU/device bug
+in the Windows loader path** is the leading remaining hypothesis (H4).
+Secondary findings: real **SDK wiring gaps** (then: no `cpu_features`, no
+Secure Boot, no TPM, no `qemu_compatible`/i440fx+UEFI option; the last three
+have since been implemented) and a **test gap** — the repository's "boots
+Alpine through OVMF UEFI" Playwright test never enabled UEFI at all (§6; fixed
+by `feat/v64-uefi`).
 
 ## 2. What was measured, and how
 
@@ -226,6 +233,7 @@ All UEFI rows use q35 + ACPI unless noted. "freeze" = §3 signature.
 | 14 | UEFI OVMF | 2 | 1024 | 8 MB | nano11 | **i440fx + `qemu_compatible`**, no keys | logo ~270 s, `BdsDxe` starts the EFI Shell, `Shell>` at ~300 s, page responsive, CPU 36 % **[V]** |
 | 15 | UEFI OVMF | 2 | 2048 | 8 MB | nano11 | **i440fx + `qemu_compatible`**, Enter every 1.5 s | `BdsDxe` starts **Boot0001 (CD)** at ~290 s; ISO read at ~4.5 MB/s for one burst, then no I/O and no screen change for **20.5 min**; page responsive, CPU ~107 % **[V]** |
 | 16 | UEFI OVMF | 2 | 512 | 8 MB | nano11 | i440fx, `sync_iso=1` (full ISO as `ArrayBuffer`) | `fetch().arrayBuffer()` failed (<5 s); not feasible at 2.4 GB **[V]** |
+| 17 | UEFI OVMF | 2 | 1024 | 8 MB | **Win8.1 eval** | i440fx + `qemu_compatible`, Enter | `BdsDxe` starts Boot0001, CD read, then **15.2 min** at the TianoCore logo, no I/O, CPU ~107 % **[V]** |
 
 Not exercised: `cpu_features=x86-64-v1/v2/v3` on the SDK page (the spec has no
 such field, §7); the v2 harness run was closed at 10 s together with a
@@ -270,6 +278,9 @@ Secure Boot assets *were* fetched and verified against the hashes documented in
   "Press any key" prompt, Setup's first page at ~60 s (Secure Boot ~65 s,
   4 GiB ~75 s). It attaches **no hard disk** and stops at the first page.
   [R] `tests/uefi/windows_setup.mjs`; `docs/uefi.md` "Windows" section.
+  **This is the sharpest contrast with our runs:** the same OVMF, guest
+  (Win8.1), q35 and 1280×800 reach Setup in Node, while in this browser build
+  q35 hangs at BDS and i440fx stalls in the loader.
 - Windows 8.1 itself is verified only **from an existing installed image**
   (`tests/x64/windows_boot.mjs`); installing from CD was not verified.
   [R] same preset, `docs/windows-nt.md`.
@@ -330,6 +341,16 @@ Loading the NVRAM as a writable synchronous buffer (now `fc32c86`) changes
 nothing about the freeze: Secure Boot with `ovmf-vars-ms.fd` reached the same
 point **[V]**.
 
+**Status after this research (2026-11-29, `main`).** The SDK wiring rows above
+have since been closed by `feat/v64-uefi` and `feat/v64-tpm`: `tpm`,
+`secureBoot`, `cpus > 1`, the UEFI/Secure Boot artifact URLs, the synchronous
+ISO for UEFI, and `qemuCompatible` (auto-enabled for i440fx + UEFI, rejected on
+q35) are all in `V64BootSpec`. The i440fx + OVMF Alpine path now boots in
+**130.9 s** with `EFI_OK` and `/dev/sda`, and q35 + OVMF + Alpine is a gated
+Playwright path with the synchronous ISO. Neither Windows stall has been
+re-run against that synchronous path: the q35 hang and the post-read loader
+spin are still the blockers for Windows media.
+
 ## 8. Root cause: what is proven, what is hypothesis
 
 Proven **[V]**:
@@ -383,8 +404,11 @@ Hypotheses, in order of current evidence **[U]**:
 - **H4 — The Windows boot manager/winload hits a v64 CPU/device bug.** It runs
   (BdsDxe hands off, the CD is read), then spins without I/O. Candidate causes:
   an instruction/feature the loader uses, a timer/APIC behaviour, or the
-  graphics handoff. Win8.1 on the same i440fx path is the control that says
-  whether this is Windows-11-specific or any Windows loader.
+  graphics handoff. **Control run:** Win8.1 on the same i440fx path stalls
+  identically (15.2 min, no I/O), so this is not Windows-11-specific. The same
+  OVMF + Win8.1 combination reaches Setup in upstream's Node test, so the
+  differentiator is the browser/release path (devices, async disk, or the
+  release wasm's JIT), not the guest.
 
 Not the cause of the q35 hang: Windows 11 requirements (Win8.1 reproduces),
 CPU features (default is v3-class), memory size, CPU count, VRAM, canvas,
@@ -406,8 +430,9 @@ Secure Boot, TPM (not attached), page tier. Machine type **is** a factor
   ASSERT/H2.
 3. **Reproduce with a minimal synchronous WinPE ISO** (boot files +
    `boot.wim`, El Torito EFI image) as `cdrom: { buffer }` with 512–1024 MiB
-   guest RAM. If it passes 1280×800, async CD is the blocker and the SDK needs
-   a sync/prefetch backend.
+   guest RAM, on i440fx + `qemu_compatible`. If it reaches Setup, the async CD
+   was the blocker; if it still spins at the logo without I/O, H4 (loader/v64
+   bug) stands and the async CD only made the first burst slow.
 4. **Then stage the Windows 11 machine properly:** i440fx + `qemu_compatible`
    (or a fixed q35), `cpu_features: "x86-64-v2"`, `secure_boot: true` with
    `ovmf-secure-code.fd` + `ovmf-vars-ms.fd`, `tpm: { version: "2.0" }`

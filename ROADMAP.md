@@ -113,7 +113,8 @@ Research complete; decision in ADR-0002.
     (`pnpm test:v64-demo`, `apps/web/v64-results/`). The SDK is still not
     behind the shared `Machine` contract.
   - [x] OVMF UEFI (`?uefi=1`) gated with `/sys/firmware/efi` and `/dev/sda`;
-    TPM 2.0 gated on SeaBIOS and on OVMF; Secure Boot wired, not gated.
+    i440fx + `qemu_compatible` UEFI boots and has an opt-in gate; TPM 2.0
+    gated on SeaBIOS and on OVMF; Secure Boot wired, not gated.
   - [x] Writable disk (`?disk=<MiB>`, memory or sparse IndexedDB), ACPI and
     1–8 CPUs.
   - [ ] Snapshot/restore and a declared boot budget for the v64 SDK.

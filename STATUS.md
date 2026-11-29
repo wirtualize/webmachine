@@ -50,6 +50,7 @@ the tests cover.
 | v64 browser lab at `/v64.html` (VGA canvas, serial form, keyboard, Range ISO) | `pnpm test:v64-demo`; `apps/web/v64-results/demo.json` |
 | v64 SDK has a UEFI (OVMF) firmware option | `V64BootSpec.firmware: "uefi"` swaps SeaBIOS for OVMF, forces q35+ACPI, loads vars as a writable buffer; `/windows.html?uefi=1` selects it (`apps/web/src/windows-demo.ts:18-19`); `b30f7bf`, `fc32c86` |
 | v64 boots Alpine through OVMF UEFI (gated) | `/v64.html?uefi=1` now sets `firmware: "uefi"`; `capabilities.firmware === "uefi"`, the guest reports `/sys/firmware/efi` (`EFI_OK`) and `/dev/sda`; OVMF is staged by `pnpm setup:v64` and `pnpm setup:v64-demo` with pinned SHA-256; `pnpm test:v64-demo`; evidence `apps/web/v64-results/uefi.json` |
+| v64 boots OVMF on i440fx with `qemu_compatible` | `machineType: "i440fx"` + UEFI enables v64's required QEMU PIIX layout automatically (explicit `false` is rejected); `/v64.html?uefi=1&machine=i440fx` booted Alpine in **130.9 s** with `EFI_OK` and `/dev/sda`; opt-in gate `WM_V64_I440FX=1 pnpm exec playwright test tests/browser/v64-demo.spec.ts -g i440fx` |
 | v64 SDK takes 1–8 CPUs and >2 GiB guest RAM | `V64BootSpec.cpus` forces ACPI above 1 and `memoryMiB > 2048` uses `extended_memory_size`; 1 CPU is gated, 2+ still stall the Alpine ISOLINUX ISO; nano11 crashed at 4 GiB with the cause open; `b30f7bf`, `01fa6e7` |
 | v64 SDK has a real TPM 2.0 guest device | `V64BootSpec.tpm` + `pnpm test:v64-tpm` (BIOS+ACPI, 992-byte log) and `pnpm test:v64-tpm-uefi` (OVMF+q35, 2837-byte log): Alpine 3.24 standard/LTS, `/dev/tpm0`, `tpm_crb`, version 2, `MSFT0101`, `tpm-rng-0`, GetRandom, SHA-256 PCR 0; `packages/v64/results/tpm.json` |
 | v64 SDK Secure Boot option is wired, not gated | `V64BootSpec.secureBoot` selects OVMF Secure Boot+SMM and Microsoft keys on UEFI/q35; no signed-media boot is committed or measured, so this is not a compatibility claim |
@@ -571,6 +572,16 @@ kernel, not VGA text readback without OCR.
   the device probes and the in-memory-state limit.
 - `feat/v64-uefi`: merged into `main`; `/v64.html?uefi=1` now really selects
   OVMF and the Playwright gate checks `EFI_OK` inside the guest.
+- `feat/wmi-truststore`: merged into `main`; the CLI has a named author
+  keyring and `--require-trusted` on `unpack`/`boot`.
+- `feat/windows-readable-media` (worktree, **in flight**): rebuild a test ISO
+  with a real ISO9660/Joliet tree from the UDF-only tiny10 image, then rerun
+  unattended Setup. No result yet.
+- `feat/windows-lab` (worktree, **in flight**): polished `/windows.html` lab
+  page. No result yet.
+
+The two in-flight branches are not evidence; do not cite them until they
+report a measured outcome.
 
 ## Blockers
 

@@ -159,7 +159,8 @@ with a serial command form and PS/2 keyboard forwarding:
 #### Browser lab: `/v64.html`
 
 The SDK has a separate browser page, `/v64.html`, with a live VGA canvas, the
-serial console/log, a serial command form, PS/2 keyboard forwarding and a
+serial console/log, a serial command form, PS/2 keyboard forwarding, boot
+options (SeaBIOS or OVMF UEFI, q35 or i440fx, disk size and storage) and a
 restart button. It is a lab page alongside the aarch64 demo, not a replacement
 for it.
 
@@ -167,8 +168,16 @@ for it.
 pnpm setup:v64          # once: pinned v64 build, BIOS and verified ISO
 pnpm setup:v64-demo     # stage them in apps/web/public/v64 (gitignored)
 pnpm dev                # open http://localhost:5173/v64.html
-pnpm test:v64-demo      # deterministic Playwright proof
+pnpm test:v64-demo      # deterministic Playwright proof (four gates)
+WM_V64_I440FX=1 pnpm exec playwright test tests/browser/v64-demo.spec.ts -g i440fx
+                        # opt-in OVMF-on-i440fx gate (~2-5 min)
 ```
+
+Adding `?uefi=1` selects OVMF (q35 + ACPI by default); `?machine=i440fx`
+selects the i440fx layout, where the SDK enables v64's required
+`qemu_compatible` mode. TPM 2.0 and Secure Boot are SDK options with their own
+gates (`pnpm test:v64-tpm`, `pnpm test:v64-tpm-uefi`); the lab page does not
+expose them.
 
 `pnpm setup:v64-demo` hard-links or copies the pinned `libv86.js`,
 `v86.wasm`, `v86-bochs-vga.js`, SeaBIOS/VGA BIOS and

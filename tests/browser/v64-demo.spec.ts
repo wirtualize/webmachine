@@ -433,3 +433,35 @@ test("boots Alpine through OVMF UEFI with an IDE disk", async ({ page }) => {
 		) + "\n",
 	);
 });
+
+// Opt-in: the research path that gets past the q35/OVMF BDS stall. It adds
+// another ~2 min OVMF boot to the suite, so it is not in the default run.
+test("boots Alpine through OVMF on i440fx with qemu_compatible", async ({ page }) => {
+	test.skip(process.env.WM_V64_I440FX !== "1", "set WM_V64_I440FX=1 to run the i440fx UEFI gate");
+	test.skip(!existsSync(MANIFEST), "v64 demo assets absent; run `pnpm setup:v64` then `pnpm setup:v64-demo`");
+	test.skip(
+		!existsSync("apps/web/public/v64/bios/ovmf-code.fd"),
+		"OVMF firmware absent; rerun `pnpm setup:v64` then `pnpm setup:v64-demo`",
+	);
+	test.setTimeout(720_000);
+
+	const startedAt = Date.now();
+	await page.goto("/v64.html?uefi=1&machine=i440fx&disk=64&acpi=1", { waitUntil: "domcontentloaded" });
+	await waitForRunning(page, 600_000);
+	const pageToRunningMs = Date.now() - startedAt;
+
+	const capabilities = await page.evaluate(() => window.machine!.capabilities);
+	expect(capabilities.firmware).toBe("uefi");
+	expect(capabilities.acpi).toBe(true);
+
+	// OVMF only proceeds here because V64Machine sets qemu_compatible; v64
+	// rejects UEFI on i440fx without it.
+	const efi = await page.evaluate(() =>
+		window.machine!.exec("sh", ["-c", "test -d /sys/firmware/efi && echo EFI_OK"]),
+	);
+	expect(efi.stdout).toContain("EFI_OK");
+
+	const partitions = await page.evaluate(() => window.machine!.exec("sh", ["-c", "cat /proc/partitions"]));
+	expect(partitions.stdout).toMatch(/\bsda\b/);
+	console.info("[v64-demo] i440fx UEFI page_to_running_ms", pageToRunningMs);
+});

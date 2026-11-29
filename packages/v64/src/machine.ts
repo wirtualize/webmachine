@@ -73,6 +73,7 @@ interface NormalizedSpec {
 	cpus: number;
 	acpi: boolean;
 	machineType: "i440fx" | "q35";
+	qemuCompatible: boolean;
 	iso: V64IsoSpec;
 	display: { width: number; height: number };
 	screenContainer: HTMLElement | null;
@@ -163,6 +164,18 @@ function normalizeSpec(spec: V64BootSpec): NormalizedSpec {
 	if ((machineType === "q35" || firmware === "uefi") && !acpi) {
 		throw new RangeError("q35 and UEFI require ACPI (acpi: true)");
 	}
+	// OVMF on i440fx requires QEMU's PIIX layout; v64 throws without the flag
+	// ("OVMF expects QEMU's PIIX3/PIIX4 functions at 00:01.0 to 00:01.3"), so
+	// default it on for that combination instead of exposing a broken spec.
+	if (firmware === "uefi" && machineType === "i440fx" && spec.qemuCompatible === false) {
+		throw new RangeError('UEFI on i440fx requires qemuCompatible: true (OVMF needs QEMU\'s PIIX layout)');
+	}
+	const qemuCompatible = spec.qemuCompatible ?? (firmware === "uefi" && machineType === "i440fx");
+	if (qemuCompatible && machineType !== "i440fx") {
+		// q35 already presents QEMU's layout; v64 ignores the flag there and
+		// accepting it would suggest it changes something.
+		throw new RangeError('qemuCompatible only applies to machineType: "i440fx"');
+	}
 	const secureBoot = Boolean(spec.secureBoot);
 	if (secureBoot && firmware !== "uefi") {
 		throw new RangeError('secureBoot requires firmware: "uefi"');
@@ -186,6 +199,7 @@ function normalizeSpec(spec: V64BootSpec): NormalizedSpec {
 		cpus,
 		acpi,
 		machineType,
+		qemuCompatible,
 		iso: spec.iso ?? "cached",
 		display: { width, height },
 		screenContainer: spec.screenContainer ?? null,
@@ -448,6 +462,7 @@ export class V64Machine {
 				vram_size: VRAM_BYTES,
 				cpu_type: "x86_64",
 				machine_type: this.spec.machineType,
+				...(this.spec.qemuCompatible ? { qemu_compatible: true } : {}),
 				cpu_cores: this.spec.cpus,
 				...(this.spec.acpi ? { acpi: true } : {}),
 				// The release bundle lazily fetches device plugins. This MVP

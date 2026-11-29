@@ -39,6 +39,7 @@ const statusCpusEl = $<HTMLSpanElement>("#v64-status-cpus");
 const statusDiskEl = $<HTMLSpanElement>("#v64-status-disk");
 const statusFirmwareEl = $<HTMLSpanElement>("#v64-status-firmware");
 const firmwareSelect = $<HTMLSelectElement>("#v64-opt-firmware");
+const machineSelect = $<HTMLSelectElement>("#v64-opt-machine");
 const diskInput = $<HTMLInputElement>("#v64-opt-disk");
 const diskBackendSelect = $<HTMLSelectElement>("#v64-opt-backend");
 const applyOptionsButton = $<HTMLButtonElement>("#v64-opt-apply");
@@ -396,8 +397,15 @@ function startBoot(): void {
 			const firmware = params.get("uefi") === "1" ? "uefi" : "bios";
 			// OVMF requires q35 + ACPI; SeaBIOS keeps the default i440fx box.
 			const acpi = params.get("acpi") === "1" || firmware === "uefi";
+			// UEFI defaults to q35; `?machine=i440fx` selects the i440fx layout,
+			// where the SDK enables v64's required qemu_compatible mode.
+			const requestedMachine = params.get("machine");
 			const machineType =
-				params.get("machine") === "q35" || firmware === "uefi" ? "q35" : "i440fx";
+				requestedMachine === "q35" || requestedMachine === "i440fx"
+					? requestedMachine
+					: firmware === "uefi"
+						? "q35"
+						: "i440fx";
 			const created = new V64Machine({
 				// Pinned local artifacts staged by `pnpm setup:v64-demo`.
 				// `?disk=<MiB>` attaches an IDE disk (hda): `backend=idb`
@@ -495,6 +503,8 @@ retryButton.addEventListener("click", () => startBoot());
 function syncOptionsFromUrl(): void {
 	const params = new URLSearchParams(location.search);
 	firmwareSelect.value = params.get("uefi") === "1" ? "uefi" : "bios";
+	const machine = params.get("machine");
+	machineSelect.value = machine === "q35" || machine === "i440fx" ? machine : "";
 	diskInput.value = params.get("disk") ?? "0";
 	diskBackendSelect.value = params.get("backend") === "idb" ? "idb" : "memory";
 }
@@ -504,6 +514,8 @@ applyOptionsButton.addEventListener("click", () => {
 	const params = new URLSearchParams(location.search);
 	if (firmwareSelect.value === "uefi") params.set("uefi", "1");
 	else params.delete("uefi");
+	if (machineSelect.value === "q35" || machineSelect.value === "i440fx") params.set("machine", machineSelect.value);
+	else params.delete("machine");
 	const diskMiB = Number(diskInput.value);
 	if (Number.isFinite(diskMiB) && diskMiB > 0) {
 		params.set("disk", String(Math.min(4096, Math.max(1, Math.round(diskMiB)))));
