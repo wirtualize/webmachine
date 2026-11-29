@@ -5,12 +5,15 @@ because that UI lists no disks under v64 while WinPE `diskpart` sees and
 formats the same disk. This directory holds the answer file, the WinPE
 deployment method and the measured result.
 
-**Result (2026-11-29): not installed.** The answer file is now accepted by
-Setup (validation passes, the language UI is skipped) and Setup's engine logs
-Disk 0 as supported, but the installation media is unreadable to WinPE, so
-`DiskConfiguration` is never applied and Setup falls back to the "Select the
-driver to install" page. The blocker is the medium, not storage enumeration;
-details below.
+**Result (2026-11-29): not installed.** The answer file is accepted by Setup
+(validation passes, the language UI is skipped) and Setup's engine logs Disk 0
+as supported. The first blocker was the installation media: the staged ISOs are
+UDF-only, so `D:\sources\install.esd` was unreadable to WinPE. A rebuilt
+ISO9660+Joliet image fixed that on the same day (**follow-up below**): WinPE now
+lists and opens `install.esd`, and Setup reads its image metadata. Setup still
+does not install, because the Home product key in the answer file (`EditionID
+Core`) cannot match the ESD's only image (`EnterpriseS`). No disk configuration
+was applied and no file copy started. Details and log lines below.
 
 ## Run configuration
 
@@ -35,6 +38,49 @@ node experiments/windows/unattended/ctl.mjs key shift+f10      # WinPE console
 node experiments/windows/unattended/ctl.mjs line 'diskpart /s X:\dp.txt'
 node experiments/windows/unattended/ctl.mjs shot /tmp/shot.png
 ```
+
+## Follow-up (2026-11-29): readable media moves the blocker to the product key
+
+`../media/build-readable-iso.py` rebuilt tiny10 23H2 as ISO9660 level 2 +
+Joliet 3, keeping the volume label and both El Torito entries. The rebuilt image
+(`/home/agent/assets/tiny10-readable.iso`, 3,835,396,096 bytes, SHA-256
+`14efc4e7…`) was booted in the same v64 lab (q35/AHCI, 40 GiB `IdbDisk`, fresh
+profile/origin at `127.0.0.1:4174`). It drops tiny10's root `autounattend.xml`
+and adds this directory's `unattend.xml` as `/unattend.xml`, so Setup runs
+`X:\sources\setup.exe /unattend:D:\unattend.xml` without base64 typing.
+
+WinPE evidence (`../media/results/`):
+
+```
+X:\Sources> dir D:\sources
+ 173 File(s)  3,697,408,208 bytes
+  12 Dir(s)
+
+X:\Sources> dir D:\sources\install.esd
+11/29/2026  01:46 AM     3,135,611,742 install.esd
+```
+
+Setup then **reads the image** and fails on selection, not on the medium:
+
+```
+10:02:55  CollectInformationForImage: Size of 'D:\Sources\install.esd' is 3135611742
+10:02:55  CollectInformationForImage: Source image file 'D:\Sources\install.esd' has 1 sub-image(s)
+10:04:15  Callback_ProductKey_Validate: EditionID for product key is Core.
+10:04:15  DumpXmlInfoConstraints: Constraint [0]; ElementPath = [EditionID]; ElementValue = [Core]
+10:04:15  CDepImageXmlInfo::GetEditionID: EditionID=EnterpriseS, Flags=EnterpriseS
+10:04:15  SelectOSImages: Using EditionID as constraint and couldn't find any matching image
+10:04:15  Error [0x0603ef] IBS CallBack_SelectImageOrShowUi: There are no matching OS images
+10:04:23  CallBack_DiskConfiguration_ParseUnattend: Parsing unattend.xml's DiskConfiguration setting...
+```
+
+The UI stops at "Select the operating system you want to install — No images are
+available", `ApplyUnattend` still appears 0 times, and the 40 GiB IDB store
+stays at ~80 KB (nothing partitioned). The ESD holds one image, `EnterpriseS`;
+the answer file's Home key `YTMG3-N6DKC-DKB77-7M9GH-8HVX7` makes Setup build an
+`EditionID=Core` constraint, so `/IMAGE/INDEX 1` cannot match. **The next
+measured attempt needs an `EnterpriseS` generic/KMS client key (or no key
+constraint) in `unattend.xml`**; that is not yet measured. Full method,
+timings and evidence: [`../media/`](../media/README.md).
 
 ## What worked
 
@@ -202,6 +248,8 @@ No install, no first boot, no copy-phase timing was reached; do not quote one.
 - The emulated storage is slow: `diskpart` needs minutes to enumerate, and
   Setup's own enumeration window may simply be too short; that hypothesis was
   not tested separately.
-- Setup's `DiskConfiguration` path with a *readable* ISO and a fast storage
-  backend remains unmeasured. Fixing the media (rebuild with ISO9660+Joliet)
-  and/or the WinPE UDF recognizer is the prerequisite for the next attempt.
+- Setup's `DiskConfiguration` path with *readable* media is now measurable: the
+  rebuilt ISO9660+Joliet image removed the medium blocker and Setup reads the
+  ESD. The remaining measured blocker is the answer file's product key edition
+  (`Core` vs `EnterpriseS`). Nothing beyond image selection has been observed;
+  the disk configuration, copy phase and first boot are still unmeasured.
