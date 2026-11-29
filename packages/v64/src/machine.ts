@@ -357,7 +357,11 @@ export class V64Machine {
 							firmware: {
 								type: "uefi",
 								code: { url: this.spec.artifacts.uefiCodeUrl },
-								vars: { url: this.spec.artifacts.uefiVarsUrl },
+								// UEFI writes NVRAM (boot entries, Secure Boot state).
+								// A synchronous load becomes a writable SyncBuffer;
+								// a URL descriptor would be read-only and can crash
+								// the machine when the guest writes vars.
+								vars: { url: this.spec.artifacts.uefiVarsUrl, async: false },
 							},
 						}
 					: {
