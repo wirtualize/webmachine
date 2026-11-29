@@ -675,6 +675,19 @@ body {
 	color: var(--dim);
 }
 
+.files-coordination {
+	margin: 0;
+	padding: 5px 8px;
+	border-bottom: 1px solid var(--line);
+	font-size: 10px;
+	line-height: 1.4;
+	color: var(--warn, #f3c46a);
+}
+
+.files-coordination[hidden] {
+	display: none;
+}
+
 .files-close:hover {
 	color: var(--text);
 }

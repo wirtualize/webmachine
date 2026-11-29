@@ -18,9 +18,28 @@
  * handlers live, and the SDK does not transfer an Fs into a worker. The demo
  * therefore does not mount `/mnt/work` in worker/SMP mode (documented in
  * STATUS.md and ADR-0010).
+ *
+ * Two tabs of the same origin share one durable folder. Every mutation (a host
+ * `write`/`mkdir`/`remove` and each guest→storage mirror task) runs through
+ * `SharedFolderSync.exclusive()`: Web Locks serialise it across tabs and an
+ * in-page queue keeps this page's tasks in call order. Host mutations reload
+ * the stored tree after taking the lock (so a tab that has not seen another
+ * tab's file does not shadow it), then apply. Files are whole-file writes:
+ * serialised last writer wins for the same path, with no merge. BroadcastChannel
+ * presence is reported on `status` but never blocks a second tab from booting.
  */
 
 import { MemoryFs, type MemoryFsChange } from "unkernel";
+
+import {
+	SharedFolderLockTimeoutError,
+	SharedFolderSync,
+	browserSyncEnvironment,
+	type CoordinationMode,
+	type PresenceMode,
+	type SharedFolderRemoteChange,
+	type SharedFolderSyncStatus,
+} from "./shared-folder-sync.ts";
 
 export type SharedFolderBackendKind = "opfs" | "indexeddb" | "memory";
 
@@ -46,6 +65,19 @@ export interface SharedFolderStatus {
 	notice?: string;
 	/** Root files copied out of the old IndexedDB store into OPFS. */
 	migrated: number;
+	/** `web-locks` when mutations are serialised across tabs, else `none`. */
+	coordination: CoordinationMode;
+	/** `broadcast` when other tabs are detected, else `none`. */
+	presence: PresenceMode;
+	/** Tabs using this origin's folder, including this one. */
+	tabs: number;
+	otherTabs: boolean;
+	/** Another tab is inside a serialised mutation right now. */
+	peerBusy: boolean;
+	/** Local and observed remote mutations since this page opened. */
+	revision: number;
+	remoteWrites: number;
+	lastRemoteWrite?: SharedFolderRemoteChange;
 }
 
 export interface SharedFolderWriteResult {
@@ -57,8 +89,16 @@ export interface SharedFolderWriteResult {
 
 export type SharedFolderNotifier = (message: string) => void;
 
+/** A rejected path/operation, as opposed to a storage failure. */
+export class SharedFolderError extends Error {
+	constructor(message: string) {
+		super(message);
+		this.name = "SharedFolderError";
+	}
+}
+
 function invalid(message: string): never {
-	throw new Error(`shared folder: ${message}`);
+	throw new SharedFolderError(`shared folder: ${message}`);
 }
 
 function normalizePath(input: string, allowLeadingSlash: boolean, allowRoot: boolean): string {
@@ -584,12 +624,19 @@ export interface SharedFolderOptions {
 	notice?: string;
 	migrated?: number;
 	notify?: SharedFolderNotifier;
+	/** Cross-tab coordinator; without one the folder is single-tab and silent. */
+	sync?: SharedFolderSync;
+	/** Called whenever `status` changes (tabs, lock activity, remote writes). */
+	onStatusChange?: (status: SharedFolderStatus) => void;
+	/** Called after another tab's change was queued for reload. */
+	onRemoteChange?: (change: SharedFolderRemoteChange) => void;
 }
 
 export class SharedFolder {
 	readonly fs: MemoryFs;
 	readonly backend: SharedFolderBackend;
 	readonly status: SharedFolderStatus;
+	readonly sync: SharedFolderSync;
 
 	private initialized = false;
 	private detach: (() => void) | undefined;
@@ -597,16 +644,34 @@ export class SharedFolder {
 	private initPromise: Promise<SharedFolderStatus> | undefined;
 	private lastReport = "";
 	private lastReportAt = 0;
+	/** Guest paths whose MemoryFs change has not been mirrored yet. */
+	private readonly pending = new Map<string, number>();
+	/** Paths that changed locally but whose last persist failed. */
+	private readonly unpersisted = new Set<string>();
+	private refreshQueued = false;
+	private refreshDeferred = false;
+	private readonly onStatusChange?: (status: SharedFolderStatus) => void;
+	private readonly onRemoteChangeCallback?: (change: SharedFolderRemoteChange) => void;
 
 	constructor(options: SharedFolderOptions) {
 		this.fs = options.fs;
 		this.backend = options.backend;
+		this.sync = options.sync ?? new SharedFolderSync({ locks: null, channel: null });
+		this.onStatusChange = options.onStatusChange;
+		this.onRemoteChangeCallback = options.onRemoteChange;
 		this.status = {
 			backend: options.backend.kind,
 			...(options.notice ? { notice: options.notice } : {}),
 			migrated: options.migrated ?? 0,
+			...this.sync.status(),
 		};
 		this.notify = options.notify;
+		const previousStatus = this.sync.onStatus;
+		this.sync.onStatus = (snapshot) => {
+			this.applySyncStatus(snapshot);
+			previousStatus?.(snapshot);
+		};
+		this.sync.onRemoteChange = (change) => this.onRemoteChange(change);
 	}
 
 	private readonly notify?: SharedFolderNotifier;
@@ -618,6 +683,8 @@ export class SharedFolder {
 	}
 
 	private async doInit(): Promise<SharedFolderStatus> {
+		this.sync.start();
+		this.applySyncStatus(this.sync.status());
 		try {
 			await this.restoreFromBackend("/");
 		} catch (error) {
@@ -632,11 +699,22 @@ export class SharedFolder {
 		return this.status;
 	}
 
-	/** Stop mirroring guest writes (page teardown or tests). */
+	/** Stop mirroring guest writes and leave the presence channel. */
 	close(): void {
 		this.detach?.();
 		this.detach = undefined;
 		this.initialized = false;
+		this.sync.close();
+	}
+
+	/**
+	 * Reload the stored tree into the 9p filesystem. Host mutations call this
+	 * after taking the cross-tab lock; the UI/test API can call it too. Returns
+	 * false when guest changes are still being mirrored (the refresh is then
+	 * retried after they drain) so a guest write is never rolled back.
+	 */
+	async refresh(): Promise<boolean> {
+		return this.run(() => this.refreshTree());
 	}
 
 	async list(path = "/"): Promise<SharedFolderEntry[]> {
@@ -669,27 +747,32 @@ export class SharedFolder {
 	async write(path: string, bytes: Uint8Array): Promise<SharedFolderWriteResult> {
 		const canonical = folderPath(path);
 		if (canonical === "/") invalid("cannot write to the shared-folder root");
-		const stat = this.fs.stat(canonical);
-		if (stat?.type === "dir") invalid(`${canonical} is a directory`);
 		const copy = new Uint8Array(bytes);
-		this.fs.mkdirp(parentSharedPath(canonical));
-		this.fs.writeFile(canonical, copy);
-		return this.persist(canonical, () => this.backend.write(canonical, copy));
+		return this.mutate(canonical, async () => {
+			if (this.fs.stat(canonical)?.type === "dir") invalid(`${canonical} is a directory`);
+			this.fs.mkdirp(parentSharedPath(canonical));
+			this.fs.writeFile(canonical, copy);
+			await this.backend.write(canonical, copy);
+		});
 	}
 
 	async mkdir(path: string): Promise<SharedFolderWriteResult> {
 		const canonical = folderPath(path);
 		if (canonical === "/") return { path: canonical, persisted: true };
-		if (this.fs.stat(canonical)?.type === "file") invalid(`${canonical} is a file`);
-		this.fs.mkdirp(canonical);
-		return this.persist(canonical, () => this.backend.mkdir(canonical));
+		return this.mutate(canonical, async () => {
+			if (this.fs.stat(canonical)?.type === "file") invalid(`${canonical} is a file`);
+			this.fs.mkdirp(canonical);
+			await this.backend.mkdir(canonical);
+		});
 	}
 
 	async remove(path: string): Promise<SharedFolderWriteResult> {
 		const canonical = folderPath(path);
 		if (canonical === "/") invalid("cannot remove the shared-folder root");
-		this.fs.rm(canonical, { recursive: true, force: true });
-		return this.persist(canonical, () => this.backend.remove(canonical));
+		return this.mutate(canonical, async () => {
+			this.fs.rm(canonical, { recursive: true, force: true });
+			await this.backend.remove(canonical);
+		});
 	}
 
 	/** Wait for queued persistence work (guest writes are asynchronous). */
@@ -701,27 +784,143 @@ export class SharedFolder {
 		}
 	}
 
-	private async persist(
+	/**
+	 * Apply a host mutation under the cross-tab lock: reload the stored tree
+	 * first, then change the 9p tree and persist. A storage failure keeps the
+	 * guest-visible change and reports `persisted: false`; a rejected path is
+	 * rethrown; a lock timeout is rethrown because nothing was applied.
+	 */
+	private async mutate(
 		path: string,
 		operation: () => Promise<void>,
 	): Promise<SharedFolderWriteResult> {
 		try {
-			await this.run(operation);
-			return { path, persisted: true };
+			await this.run(async () => {
+				await this.refreshTree();
+				await operation();
+			});
 		} catch (error) {
+			if (error instanceof SharedFolderError || error instanceof SharedFolderLockTimeoutError) throw error;
 			const message = errorMessage(error);
+			this.unpersisted.add(path);
 			this.report(`could not save ${path} to ${this.backend.kind}: ${message}`);
 			return { path, persisted: false, error: message };
 		}
+		this.unpersisted.delete(path);
+		this.sync.announceChange([path]);
+		return { path, persisted: true };
 	}
 
 	private run<T>(task: () => Promise<T>): Promise<T> {
-		const result = this.chain.then(task);
+		const result = this.chain.then(() => this.sync.exclusive(task));
 		this.chain = result.then(
 			() => undefined,
 			() => undefined,
 		);
 		return result;
+	}
+
+	/** Merge the stored tree into the 9p tree. Caller must hold the lock. */
+	private async refreshTree(): Promise<boolean> {
+		// A guest write is applied to MemoryFs synchronously and mirrored soon
+		// after; reloading it from storage before that mirror task would undo it.
+		if (this.pending.size > 0) {
+			this.refreshDeferred = true;
+			return false;
+		}
+		const tree = new Map<string, { kind: "file" | "dir"; bytes?: Uint8Array }>();
+		await this.collectBackendTree("/", tree);
+		// A guest change may have landed while storage was being read; applying
+		// now would overwrite bytes that MemoryFs has not mirrored yet.
+		if (this.pending.size > 0) {
+			this.refreshDeferred = true;
+			return false;
+		}
+		for (const [path, entry] of tree) {
+			if (entry.kind === "dir") {
+				this.fs.mkdirp(path);
+				continue;
+			}
+			if (!entry.bytes) continue;
+			const stat = this.fs.stat(path);
+			if (stat?.type === "dir") continue;
+			if (stat?.type === "file" && sameBytes(this.fs.readFile(path), entry.bytes)) continue;
+			this.fs.mkdirp(parentSharedPath(path));
+			this.fs.writeFile(path, entry.bytes);
+			this.unpersisted.delete(path);
+		}
+		this.pruneLocalTree("/", tree);
+		this.refreshDeferred = false;
+		return true;
+	}
+
+	private async collectBackendTree(
+		directory: string,
+		out: Map<string, { kind: "file" | "dir"; bytes?: Uint8Array }>,
+	): Promise<void> {
+		for (const entry of await this.backend.list(directory)) {
+			const path = joinSharedPath(directory, entry.name);
+			if (entry.kind === "dir") {
+				out.set(path, { kind: "dir" });
+				await this.collectBackendTree(path, out);
+			} else if (entry.kind === "file") {
+				out.set(path, { kind: "file", bytes: await this.backend.read(path) });
+			}
+			// Symlinks are not persisted (ADR-0010); storage never lists them.
+		}
+	}
+
+	/**
+	 * Drop entries another tab removed from storage. Pending guest changes,
+	 * failed local writes and guest symlinks are left alone.
+	 */
+	private pruneLocalTree(
+		directory: string,
+		tree: Map<string, { kind: "file" | "dir"; bytes?: Uint8Array }>,
+	): void {
+		let names: string[];
+		try {
+			names = this.fs.list(directory);
+		} catch {
+			return;
+		}
+		for (const name of names) {
+			const path = joinSharedPath(directory, name);
+			const stat = this.fs.stat(path);
+			if (!stat || stat.type === "symlink") continue;
+			if (this.pending.has(path) || this.unpersisted.has(path)) continue;
+			const stored = tree.get(path);
+			if (!stored) {
+				this.fs.rm(path, { recursive: true, force: true });
+				continue;
+			}
+			if (stored.kind === "dir" && stat.type === "dir") this.pruneLocalTree(path, tree);
+		}
+	}
+
+	/** Queue a coalesced reload after another tab announced a change. */
+	private scheduleRefresh(): void {
+		if (this.refreshQueued) return;
+		this.refreshQueued = true;
+		void this.run(async () => {
+			this.refreshQueued = false;
+			await this.refreshTree();
+		}).catch((error) => {
+			this.refreshQueued = false;
+			this.report(`could not reload the shared folder from ${this.backend.kind}: ${errorMessage(error)}`);
+		});
+	}
+
+	private onRemoteChange(change: SharedFolderRemoteChange): void {
+		if (!this.initialized) return;
+		this.report("another tab changed the shared folder; reloading /mnt/work");
+		this.scheduleRefresh();
+		this.onRemoteChangeCallback?.(change);
+	}
+
+	private applySyncStatus(snapshot: SharedFolderSyncStatus): void {
+		Object.assign(this.status, snapshot);
+		this.onStatusChange?.(this.status);
 	}
 
 	private async restoreFromBackend(directory: string): Promise<void> {
@@ -759,7 +958,11 @@ export class SharedFolder {
 				return;
 			}
 		}
+		const paths = to ? [path, to] : [path];
+		for (const touched of paths) this.markPending(touched);
 		void this.run(async () => {
+			// Deliberately no refreshTree() here: MemoryFs holds the guest's new
+			// bytes, so reloading the old stored bytes first would undo the write.
 			switch (change.type) {
 				case "mkdir":
 					await this.backend.mkdir(path);
@@ -774,9 +977,33 @@ export class SharedFolder {
 				default:
 					await this.persistPath(path);
 			}
-		}).catch((error) => {
-			this.report(`could not mirror a guest change to ${path} into ${this.backend.kind}: ${errorMessage(error)}`);
-		});
+			for (const touched of paths) this.unpersisted.delete(touched);
+			this.sync.announceChange(paths);
+		})
+			.catch((error) => {
+				for (const touched of paths) this.unpersisted.add(touched);
+				const message = errorMessage(error);
+				this.report(
+					`could not mirror a guest change to ${path} into ${this.backend.kind}: ${message}`,
+				);
+			})
+			.finally(() => {
+				for (const touched of paths) this.clearPending(touched);
+				if (this.pending.size === 0 && this.refreshDeferred) {
+					this.refreshDeferred = false;
+					this.scheduleRefresh();
+				}
+			});
+	}
+
+	private markPending(path: string): void {
+		this.pending.set(path, (this.pending.get(path) ?? 0) + 1);
+	}
+
+	private clearPending(path: string): void {
+		const count = this.pending.get(path);
+		if (!count || count <= 1) this.pending.delete(path);
+		else this.pending.set(path, count - 1);
 	}
 
 	private async persistPath(path: string): Promise<void> {
@@ -821,6 +1048,12 @@ export interface OpenSharedFolderOptions {
 	fs: MemoryFs;
 	preference?: SharedFolderPreference;
 	notify?: SharedFolderNotifier;
+	/** `none` disables Web Locks for the degraded/no-lock gate (`?shared-sync=none`). */
+	coordination?: "auto" | "none";
+	/** Inject a coordinator (unit tests, diagnostics). */
+	sync?: SharedFolderSync;
+	onStatusChange?: (status: SharedFolderStatus) => void;
+	onRemoteChange?: (change: SharedFolderRemoteChange) => void;
 }
 
 /** Copy the old root-only IndexedDB files into a preferred backend. */
@@ -921,12 +1154,28 @@ export async function openSharedFolder(options: OpenSharedFolderOptions): Promis
 		}
 	}
 
+	const sync =
+		options.sync ??
+		(options.coordination === "none"
+			? new SharedFolderSync({
+					...browserSyncEnvironment(),
+					locks: null,
+					warnUnsupported: true,
+					...(options.notify ? { notify: options.notify } : {}),
+				})
+			: SharedFolderSync.fromEnvironment({
+					...(options.notify ? { notify: options.notify } : {}),
+				}));
+
 	const folder = new SharedFolder({
 		fs: options.fs,
 		backend,
 		...(notices.length > 0 ? { notice: notices.join(" · ") } : {}),
 		migrated,
+		sync,
 		...(options.notify ? { notify: options.notify } : {}),
+		...(options.onStatusChange ? { onStatusChange: options.onStatusChange } : {}),
+		...(options.onRemoteChange ? { onRemoteChange: options.onRemoteChange } : {}),
 	});
 	await folder.init();
 	return folder;
