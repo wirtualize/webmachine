@@ -121,8 +121,8 @@ the audited commit.
 | --- | --- |
 | F1, F2, F3, F5, F7, F8, F9, F10, F11 | **Fixed** on `main` (`fix/security-findings`): mandatory layer `size`/`sha256`, remote layers fetched and hash-verified before boot, bounded browser decompression, all-layer browser checks, hardlink/symlink-safe writes, signal cleanup, input/output refusal, control-character escaping. Regression tests in `packages/{core,cli}/test` and `apps/web/test`. |
 | F14 | **Fixed**: `validateWmiManifest` rebuilds `machine.display` as `{width,height}`, so unknown nested fields are dropped like every other unknown field; test in `packages/core/test/signature.test.ts`. |
-| F4 | **In progress** on `feat/asset-integrity`: verify small v64 assets at use and label the ISO hash as verified vs recorded. |
-| F6 | **Fixed** on `feat/browser-trust`: per-origin IndexedDB trust store keyed by SHA-256 SPKI, signer badge (`unsigned` / `signed · untrusted` / `signed · trusted (<name>)`), `?requireTrusted=1` and an image-UI checkbox. Trust is TOFU, public-keys-only and separate from layer hashing; see `docs/wmi.md` and ADR-0008. |
+| F4 | **Fixed on `main`** (`feat/asset-integrity`): v64 fetches and hashes wasm/BIOS/OVMF/TPM assets before boot and passes the verified bytes; the streamed ISO is recorded-only unless `iso.verify` is set, and stats distinguish verified from recorded. `libv86.js` still executes before the SDK, so a compromised same-origin script remains out of scope. |
+| F6 | **Fixed on `main`** (`feat/browser-trust`): per-origin IndexedDB trust store keyed by SHA-256 SPKI, signer badge (`unsigned` / `signed · untrusted` / `signed · trusted (<name>)`), `?requireTrusted=1` and an image-UI checkbox. Trust is TOFU, public-keys-only and separate from layer hashing; see `docs/wmi.md` and ADR-0008. |
 | F12, F13, F15, F16, F17 | **Open**, recorded in `STATUS.md`. |
 
 ---
