@@ -1244,9 +1244,11 @@ closed by the browser trust store above.
 - `feat/v64-network`: merged into `main`; opt-in e1000 + Wisp relay gives v64
   guests public TCP (`192.168.86.100`, DHCP/DNS/HTTP measured); Windows OOBE
   enumerated the NIC but the image lacked an e1000 driver.
-- `feat/windows-nic-driver`: `V64BootSpec.bootOrder` (`cd`/`hd`) and
-  `iso: "none"`, `/windows.html?boot=hd`, the pinned Intel PRO/1000 driver
-  fetch/CD builder and the measured Windows NIC run (`experiments/windows/driver/`).
+- `feat/windows-nic-driver`: merged into `main`; `V64BootSpec.bootOrder`
+  (`cd`/`hd`) and `iso: "none"`, `/windows.html?boot=hd`, the pinned Intel
+  PRO/1000 driver fetch/CD builder, and a measured Windows guest with a bound
+  e1000, DHCP and real HTTP (`experiments/windows/driver/`). OOBE still loops
+  on its LocalUser/appxsvc path, not the NIC.
 
 
 ## Blockers
