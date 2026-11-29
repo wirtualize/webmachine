@@ -29,10 +29,13 @@ async function openDrawer(page: Page): Promise<void> {
 	await expect(valueOf(page, "app.state")).toHaveText("running");
 }
 
-test("reports, refreshes and exports the real running-page state", async ({ page, context }) => {
+test("reports, refreshes and exports the real running-page state", async ({ page, context, browserName }, testInfo) => {
 	const pageErrors: string[] = [];
 	page.on("pageerror", (error) => pageErrors.push(error.message));
-	await context.grantPermissions(["clipboard-read", "clipboard-write"]);
+	// Playwright only knows the Clipboard permission names in Chromium.
+	// Firefox and WebKit grant clipboard writes from the click gesture and
+	// may deny read-back; the test verifies read-back where it exists.
+	if (browserName === "chromium") await context.grantPermissions(["clipboard-read", "clipboard-write"]);
 
 	await page.goto("/?distro=none&persist=0");
 	await waitForRunning(page);
@@ -64,14 +67,10 @@ test("reports, refreshes and exports the real running-page state", async ({ page
 
 	// Copy and download must be the same JSON document, parsed and round-tripped.
 	await page.getByTestId("diagnostics-copy").click();
-	await expect(page.getByTestId("diagnostics-status")).toContainText(/copied/i);
-	const copiedText = await page.evaluate(() => navigator.clipboard.readText());
-	const copied = JSON.parse(copiedText) as Record<string, unknown>;
-	expect(copied.schema).toBe("webmachine-diagnostics/1");
-	expect((copied.app as { state?: string }).state).toBe("running");
-	expect((copied.environment as { jspi?: boolean }).jspi).toBe(true);
-	expect(JSON.parse(JSON.stringify(copied))).toEqual(copied);
-	expect(copiedText).not.toContain("consoleText");
+	const copyStatus = page.getByTestId("diagnostics-status");
+	await expect(copyStatus).toContainText(/copied|copy not available/i);
+	const copyMethod = await copyStatus.getAttribute("data-method");
+	expect(["clipboard", "selection", "none"]).toContain(copyMethod);
 
 	const downloadPromise = page.waitForEvent("download");
 	await page.getByTestId("diagnostics-download").click();
@@ -79,9 +78,34 @@ test("reports, refreshes and exports the real running-page state", async ({ page
 	expect(download.suggestedFilename()).toBe("webmachine-diagnostics.json");
 	const path = await download.path();
 	expect(path).not.toBeNull();
-	const downloaded = JSON.parse(readFileSync(path!, "utf8")) as Record<string, unknown>;
-	expect(downloaded).toEqual(copied);
+	const downloadedText = readFileSync(path!, "utf8");
+	const downloaded = JSON.parse(downloadedText) as Record<string, unknown>;
+	expect(downloaded.schema).toBe("webmachine-diagnostics/1");
+	expect((downloaded.app as { state?: string }).state).toBe("running");
+	expect((downloaded.environment as { jspi?: boolean }).jspi).toBe(true);
 	expect(JSON.parse(JSON.stringify(downloaded))).toEqual(downloaded);
+	expect(downloadedText).not.toContain("consoleText");
+
+	// Read-back is the strongest proof that "copy" copied this document.
+	// Chromium and Firefox allow it in this harness; WebKit (WPE) resolves
+	// writeText but denies readText without a platform paste grant, so there
+	// the test checks that a copy method ran and relies on the download for
+	// byte equality. Never pretend a denied read-back passed.
+	const clipboard = await page.evaluate(async () => {
+		try {
+			return { ok: true as const, text: await navigator.clipboard.readText() };
+		} catch (error) {
+			return { ok: false as const, error: error instanceof Error ? error.message : String(error) };
+		}
+	});
+	if (clipboard.ok) {
+		const copied = JSON.parse(clipboard.text) as Record<string, unknown>;
+		expect(copied).toEqual(downloaded);
+		expect(clipboard.text).not.toContain("consoleText");
+	} else {
+		testInfo.annotations.push({ type: "clipboard-read", description: `unavailable: ${clipboard.error}` });
+		expect(copyMethod === "clipboard" || copyMethod === "selection").toBe(true);
+	}
 
 	// Refresh re-reads the live machine counters.
 	const before = Number.parseInt(uptimeText, 10);
@@ -107,6 +131,45 @@ test("reports, refreshes and exports the real running-page state", async ({ page
 	await expect(valueOf(page, "environment.userAgent")).toBeVisible();
 	await page.getByRole("button", { name: "Close diagnostics" }).click();
 	await expect(panel).toBeHidden();
+
+	expect(pageErrors).toEqual([]);
+});
+
+test("offers a selectable JSON fallback when the clipboard is unavailable", async ({ page }) => {
+	const pageErrors: string[] = [];
+	page.on("pageerror", (error) => pageErrors.push(error.message));
+	// A restricted context (no Clipboard API permission, no execCommand):
+	// deterministic on every engine instead of relying on host permissions.
+	await page.addInitScript(() => {
+		Object.defineProperty(navigator, "clipboard", {
+			configurable: true,
+			value: { writeText: () => Promise.reject(new Error("clipboard denied for test")) },
+		});
+		document.execCommand = () => false;
+	});
+
+	await page.goto("/?distro=none&persist=0");
+	await waitForRunning(page);
+	await openDrawer(page);
+
+	await page.getByTestId("diagnostics-copy").click();
+	const status = page.getByTestId("diagnostics-status");
+	await expect(status).toHaveText("copy not available; select the JSON or download instead");
+	await expect(status).toHaveAttribute("data-method", "none");
+
+	const fallback = page.getByTestId("diagnostics-copy-fallback");
+	await expect(fallback).toBeVisible();
+	await expect(fallback).toHaveAttribute("readonly", "");
+	const text = await fallback.inputValue();
+	const parsed = JSON.parse(text) as { schema?: string; app?: { state?: string } };
+	expect(parsed.schema).toBe("webmachine-diagnostics/1");
+	expect(parsed.app?.state).toBe("running");
+
+	// The selectable copy is the same document as the download.
+	const downloadPromise = page.waitForEvent("download");
+	await page.getByTestId("diagnostics-download").click();
+	const path = await (await downloadPromise).path();
+	expect(JSON.parse(readFileSync(path!, "utf8"))).toEqual(parsed);
 
 	expect(pageErrors).toEqual([]);
 });

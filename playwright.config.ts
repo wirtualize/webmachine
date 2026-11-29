@@ -6,6 +6,13 @@ const port = Number(process.env.WM_TEST_PORT ?? 4173);
 const wispPort = Number(process.env.WM_WISP_PORT ?? 6001);
 const baseURL = `http://127.0.0.1:${port}`;
 
+/**
+ * Pages whose browser-facing behaviour is checked in every engine. Firefox
+ * and WebKit run the same files as Chromium; where an engine genuinely lacks
+ * an API the spec states the skip reason (see STATUS.md).
+ */
+const crossBrowserPages = /(cross-browser|diagnostics|multi-machine|shared-folder-sync)\.spec\.ts/;
+
 export default defineConfig({
 	testDir: "./tests/browser",
 	timeout: 180_000,
@@ -66,14 +73,16 @@ export default defineConfig({
 			// `pnpm test:webkit`, `pnpm test:cross-browser`. Both engines
 			// support COI, SAB and JSPI; on Linux Firefox needs GTK 3 and the
 			// WPE WebKit bundle needs the staged system libraries
-			// (see tests/browser/cross-browser.spec.ts).
+			// (see tests/browser/cross-browser.spec.ts). They run the boot
+			// gate plus the diagnostics drawer, multi-machine page and shared
+			// folder so all browser-facing features are measured in both.
 			name: "firefox",
-			testMatch: /cross-browser\.spec\.ts/,
+			testMatch: crossBrowserPages,
 			use: { ...devices["Desktop Firefox"] },
 		},
 		{
 			name: "webkit",
-			testMatch: /cross-browser\.spec\.ts/,
+			testMatch: crossBrowserPages,
 			use: { ...devices["Desktop Safari"] },
 		},
 	],

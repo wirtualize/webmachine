@@ -48,6 +48,7 @@ pnpm test           # Node integration tests (real Linux boot)
 pnpm pack:check     # npm tarball report + clean-room offline install proof
 pnpm check:syntax   # parse-check scripts/*.mjs, benchmarks, experiments
 pnpm test:browser   # Playwright (requires Chromium; WM_TEST_PORT/WM_WISP_PORT isolate runs)
+pnpm test:cross-browser # Firefox + WebKit boot/diagnostics/multi-machine/shared-folder gates
 pnpm setup          # fetch Alpine image (optional, 4 MB, gitignored)
 pnpm setup:debian   # fetch Debian image for guest GL / Wine experiments
 pnpm setup:smp      # fetch the SMP kernel

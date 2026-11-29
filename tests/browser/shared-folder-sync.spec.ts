@@ -9,6 +9,7 @@ import { expect, test, type Page } from "@playwright/test";
 const LOCK_NAME = "webmachine-shared-folder";
 
 interface TabFolder {
+	backend: "opfs" | "indexeddb" | "memory";
 	coordination: "web-locks" | "none";
 	presence: "broadcast" | "none";
 	tabs: number;
@@ -76,8 +77,34 @@ test("two tabs upload concurrently, keep both files, and report each other", asy
 	await openFolder(second);
 
 	// Both pages see the same origin-wide lock and each other's presence.
+	// The default backend follows the engine's actual OPFS capability: probe
+	// the same write path the app uses instead of assuming a browser name.
+	// WebKit/WPE 27.2 exposes getDirectory() but every OPFS operation fails
+	// with UnknownError, so it must report IndexedDB here.
+	const opfsWritable = await page.evaluate(async () => {
+		if (typeof navigator.storage?.getDirectory !== "function") return false;
+		try {
+			const root = await navigator.storage.getDirectory();
+			const probe = await root.getFileHandle(".wm-test-probe", { create: true });
+			const writable = await probe.createWritable();
+			await writable.write(new Uint8Array([0x77, 0x6d]));
+			await writable.close();
+			const ok = (await probe.getFile()).size === 2;
+			await root.removeEntry(".wm-test-probe");
+			return ok;
+		} catch {
+			return false;
+		}
+	});
+	const backend = await page.evaluate(() => (window as TabWindow).__webmachine!.sharedFolder!.backend);
+	expect(backend).toBe(opfsWritable ? "opfs" : "indexeddb");
+	await expect(page.getByTestId("files-backend")).toHaveText(backend);
+	if (!opfsWritable) {
+		await expect(page.getByTestId("files-backend")).toHaveAttribute("title", /OPFS unavailable/);
+	}
 	const coordination = await page.evaluate(() => (window as TabWindow).__webmachine!.sharedFolder!.coordination);
 	expect(coordination).toBe("web-locks");
+	expect(await page.evaluate(() => (window as TabWindow).__webmachine!.sharedFolder!.presence)).toBe("broadcast");
 	await expect
 		.poll(() => second.evaluate(() => (window as TabWindow).__webmachine!.sharedFolder!.tabs))
 		.toBeGreaterThan(1);
@@ -210,5 +237,140 @@ test("reports coordination none and warns once when Web Locks are disabled", asy
 	expect(result.persisted).toBe(true);
 	await expect(page.locator("#toast")).toContainText("coordination: none");
 	expect(await page.evaluate(() => (window as TabWindow).__webmachine!.workFs.readText("/solo.txt"))).toBe("solo\n");
+	expect(pageErrors).toEqual([]);
+});
+
+test("folder upload keeps the engine's webkitRelativePath tree", async ({ page }, testInfo) => {
+	const pageErrors: string[] = [];
+	page.on("pageerror", (error) => pageErrors.push(error.message));
+
+	await page.goto("/?distro=none&persist=0&mem=128");
+	await waitForRunning(page);
+	await openFolder(page);
+
+	// Every engine honours the attribute on the hidden picker (Firefox and
+	// WebKit ship it as `webkitdirectory`); the app relies on
+	// `File.webkitRelativePath` to rebuild the tree.
+	expect(await page.evaluate(() => document.querySelector<HTMLInputElement>("#folder-input")!.webkitdirectory)).toBe(
+		true,
+	);
+
+	// Playwright's setInputFiles does not populate a directory input on Linux
+	// (all three engines end with an empty FileList), so drive the same shape
+	// the picker produces: files carrying `webkitRelativePath`. The attribute
+	// check above is what proves the engine accepts a folder selection.
+	testInfo.annotations.push({
+		type: "folder-picker",
+		description: "native directory picker not populateable by Playwright; FileList with webkitRelativePath injected",
+	});
+	const directory = "/sample";
+	await page.evaluate(() => {
+		const input = document.querySelector<HTMLInputElement>("#folder-input")!;
+		const file = (name: string, relative: string, text: string): File => {
+			const created = new File([text], name, { type: "text/plain" });
+			Object.defineProperty(created, "webkitRelativePath", { value: relative });
+			return created;
+		};
+		// The change handler only iterates the list, so a File[] with the same
+		// shape as a picker FileList is enough here.
+		Object.defineProperty(input, "files", {
+			configurable: true,
+			value: [file("top.txt", "sample/top.txt", "top\n"), file("nested.txt", "sample/sub/nested.txt", "nested\n")],
+		});
+		input.dispatchEvent(new Event("change", { bubbles: true }));
+	});
+
+	await expect.poll(() => rootNames(page), { timeout: 30_000 }).toContain(directory.slice(1));
+	expect(await page.evaluate((dir) => (window as TabWindow).__webmachine!.workFs.list(dir).sort(), directory)).toEqual([
+		"sub",
+		"top.txt",
+	]);
+	expect(
+		await page.evaluate((dir) => (window as TabWindow).__webmachine!.workFs.list(dir).sort(), `${directory}/sub`),
+	).toEqual(["nested.txt"]);
+	const contents = await page.evaluate(async (dir) => {
+		const machine = (window as TabWindow).__webmachine!.machine;
+		return {
+			top: (await machine.exec("cat", [`/mnt/work${dir}/top.txt`])).stdout,
+			nested: (await machine.exec("cat", [`/mnt/work${dir}/sub/nested.txt`])).stdout,
+		};
+	}, directory);
+	expect(contents).toEqual({ top: "top\n", nested: "nested\n" });
+
+	expect(pageErrors).toEqual([]);
+});
+
+test("IndexedDB keeps the folder durable across a reload when OPFS is not selected", async ({ page }) => {
+	const pageErrors: string[] = [];
+	page.on("pageerror", (error) => pageErrors.push(error.message));
+
+	await page.goto("/?distro=none&persist=0&mem=128&shared=indexeddb");
+	await waitForRunning(page);
+	await openFolder(page);
+	await expect(page.getByTestId("files-backend")).toHaveText("indexeddb");
+	expect(await page.evaluate(() => (window as TabWindow).__webmachine!.sharedFolder!.backend)).toBe("indexeddb");
+
+	await page.setInputFiles("#file-input", {
+		name: "idb.txt",
+		mimeType: "text/plain",
+		buffer: Buffer.from("idb-durable\n"),
+	});
+	await expect.poll(() => rootNames(page), { timeout: 30_000 }).toContain("idb.txt");
+	await expect
+		.poll(() => page.evaluate(() => (window as TabWindow).__webmachine!.workFs.readText("/idb.txt")))
+		.toBe("idb-durable\n");
+
+	await page.reload();
+	await waitForRunning(page);
+	await openFolder(page);
+	await expect(page.getByTestId("files-backend")).toHaveText("indexeddb");
+	await expect.poll(() => rootNames(page), { timeout: 30_000 }).toContain("idb.txt");
+	expect(await page.evaluate(() => (window as TabWindow).__webmachine!.workFs.readText("/idb.txt"))).toBe(
+		"idb-durable\n",
+	);
+	expect(pageErrors).toEqual([]);
+});
+
+test("falls back to IndexedDB with presence none when OPFS and BroadcastChannel are absent", async ({ page }) => {
+	const pageErrors: string[] = [];
+	page.on("pageerror", (error) => pageErrors.push(error.message));
+	// Simulate an engine without these APIs before any app code runs. This is
+	// the real feature-detection path, not a query-parameter shortcut.
+	await page.addInitScript(() => {
+		try {
+			Object.defineProperty(globalThis, "BroadcastChannel", { configurable: true, value: undefined });
+		} catch {
+			(globalThis as { BroadcastChannel?: unknown }).BroadcastChannel = undefined;
+		}
+		try {
+			Object.defineProperty(navigator.storage, "getDirectory", { configurable: true, value: undefined });
+		} catch {
+			// A non-configurable StorageManager keeps OPFS; the test will fail
+			// loudly on the backend assertion rather than silently pass.
+		}
+	});
+
+	await page.goto("/?distro=none&persist=0&mem=128");
+	await waitForRunning(page);
+	await openFolder(page);
+
+	await expect(page.getByTestId("files-backend")).toHaveText("indexeddb");
+	const status = await page.evaluate(() => (window as TabWindow).__webmachine!.sharedFolder!);
+	expect(status.backend).toBe("indexeddb");
+	expect(status.presence).toBe("none");
+	expect(status.coordination).toBe("web-locks");
+	// The badge title carries the honest fallback notice.
+	await expect(page.getByTestId("files-backend")).toHaveAttribute("title", /OPFS unavailable/);
+
+	const written = await page.evaluate(async () => {
+		const folder = (window as TabWindow).__webmachine!.sharedFolder!;
+		const result = await folder.write("fallback.txt", new TextEncoder().encode("no-opfs\n"));
+		await folder.flush();
+		return result;
+	});
+	expect(written.persisted).toBe(true);
+	expect(await page.evaluate(() => (window as TabWindow).__webmachine!.workFs.readText("/fallback.txt"))).toBe(
+		"no-opfs\n",
+	);
 	expect(pageErrors).toEqual([]);
 });
