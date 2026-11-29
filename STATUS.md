@@ -55,7 +55,7 @@ the tests cover.
 | v64 SDK takes 1–8 CPUs and >2 GiB guest RAM | `V64BootSpec.cpus` forces ACPI above 1 and `memoryMiB > 2048` uses `extended_memory_size`; 1 CPU is gated, 2+ still stall the Alpine ISOLINUX ISO; nano11 crashed at 4 GiB with the cause open; `b30f7bf`, `01fa6e7` |
 | v64 SDK has a real TPM 2.0 guest device | `V64BootSpec.tpm` + `pnpm test:v64-tpm` (BIOS+ACPI, 992-byte log) and `pnpm test:v64-tpm-uefi` (OVMF+q35, 2837-byte log): Alpine 3.24 standard/LTS, `/dev/tpm0`, `tpm_crb`, version 2, `MSFT0101`, `tpm-rng-0`, GetRandom, SHA-256 PCR 0; `packages/v64/results/tpm.json` |
 | v64 SDK Secure Boot option is wired, not gated | `V64BootSpec.secureBoot` selects OVMF Secure Boot+SMM and Microsoft keys on UEFI/q35; no signed-media boot is committed or measured, so this is not a compatibility claim |
-| Windows guest: the disk works, Setup's media blocker is fixed, install does not | WinPE now reads the rebuilt ISO9660+Joliet tiny10 media: `dir D:\sources` lists 173 files (3,697,408,208 bytes), `install.esd` 3,135,611,742 bytes, and Setup logs `Source image file 'D:\Sources\install.esd' has 1 sub-image(s)`. Setup then stops at "No images are available" because the answer file's Home key constrains `EditionID=Core` while the ESD's only image is `EnterpriseS`; `ApplyUnattend` 0 times, disk untouched. No install or first boot. `experiments/windows/media/`, `unattended/` |
+| Windows guest: Setup applies the image to 97%, no first boot yet | WinPE reads the rebuilt ISO9660+Joliet tiny10 media (`dir D:\sources` 173 files, 3,697,408,208 bytes; `install.esd` 3,135,611,742). The ESD is one image, index 1, `EnterpriseS`, "Windows 10 Enterprise LTSC 2021"; with the EnterpriseS KMS key `M7XTQ-…` in the answer file Setup logs `Disk 0 has the necessary driver support` and `User selected clean install option`, partitions/formats C:, completes **Copying Windows files** and reaches **97% of Getting files ready for installation** (0→43→55→66→73→78→91→97%, ~2 h). The 40 GiB IDB store grew to 4.2 GB, then its host origin directory was unlinked (13:28) and progress stopped. No reboot/first boot. `experiments/windows/media/` |
 | Native aarch64 Wine 10.0 in the Debian guest | `pnpm test:wine`; `experiments/wine/results/2026-11-28T14-09-17Z-wine-smoke.json`: `ARM-42` 5/5, median 506 ms |
 | x86-64 Wine 10.0 under Box64 in the same guest | same report: `X64-42` 5/5, median 42.3 s (first 6.7 s), 83.7× native |
 | Wine packages and the x64 prefix survive a guest reboot | same report: data-disk overlay, `dpkg-query` after reboot, `X64-42` in 39.0 s |
@@ -696,13 +696,14 @@ F16 (release provenance/npm signatures) and F17 (guest-boundary notes).
   adapter `intel/gen-9`, `pnpm test:webgpu` 6/6, 2d-reuse 3.505 ms vs WebGPU
   2.105 ms, byte-exact. Both hosts' numbers are kept in `bench/results/`.
 - Next implementation (in priority order):
-  0. Windows: **media blocker fixed; next is the answer-file product key.**
-     `experiments/windows/media/build-readable-iso.py` rebuilt tiny10 as
-     ISO9660 level 2 + Joliet (same label, BIOS/UEFI El Torito) and WinPE now
-     reads `D:\sources\install.esd` (173 files, 3,135,611,742 bytes) and Setup
-     logs one sub-image. Setup stops at "No images are available" because the
-     Home key yields `EditionID=Core` while the image is `EnterpriseS`; replace
-     the key (or drop it) and rerun to reach `ApplyUnattend`/copy.
+  0. Windows: **Setup now applies the image; the blocker is host-side disk
+     persistence.** Reading the ESD's WIM XML gave index 1, `EnterpriseS`,
+     "Windows 10 Enterprise LTSC 2021"; the EnterpriseS KMS key `M7XTQ-…`
+     removed the "No images" stop. Setup partitioned/formatted C:, completed
+     Copying Windows files and reached 97% of Getting files ready in ~2 h;
+     the 40 GiB IDB store grew to 4.2 GB and was then unlinked on the host
+     (13:28), stalling the guest. Rerun with `--unlimited-storage`/OPFS and
+     free host space to reach first boot.
   1. `.wmi` trust follow-ups: the CLI keyring (`wm key trust`, `verify
      --trusted`, `--require-trusted`) is in `main`, but the browser loader
      still checks only the embedded key. Revocation, expiry and rotation
@@ -817,23 +818,24 @@ F16 (release provenance/npm signatures) and F17 (guest-boundary notes).
   "Select the driver to install"; Win8.1 and tiny10 show the same. WinPE
   `diskpart` sees and can partition/format the disk (`v86 ATA HD`, SATA,
   Online; `format fs=ntfs quick` succeeds).
-  **Unattended `/unattend` was tested 2026-11-29: the media blocker was fixed
-  the same day and the remaining defect moved to the answer-file key.**
-  `experiments/windows/media/` rebuilt tiny10 as ISO9660 level 2 + Joliet (same
-  volume label, BIOS `etfsboot.com` and UEFI `efisys.bin` El Torito entries);
-  WinPE now lists 173 files in `D:\sources` (3,697,408,208 bytes) including
-  `install.esd` at 3,135,611,742 bytes, and Setup logs
-  `CollectInformationForImage: Source image file 'D:\Sources\install.esd' has 1
-  sub-image(s)`. Setup then shows "Select the operating system you want to
-  install — No images are available": the answer file's Home key makes Setup
-  constrain on `EditionID=Core`, while the ESD's only image is `EnterpriseS`
-  (`CDepImageXmlInfo::GetEditionID: EditionID=EnterpriseS`).
-  `Callback_ProductKey_Validate: EditionID for product key is Core` and
-  `SelectOSImages: Using EditionID as constraint and couldn't find any matching
-  image` are the exact lines. `DiskConfiguration` is parsed, `ApplyUnattend`
-  appears 0 times and the 40 GiB IDB store stays ~80 KB: no disk config, no file
-  copy, no first boot. Earlier the answer file was accepted and Setup skipped
-  the language UI and logged `Disk 0 has the necessary driver support`.
+  **Unattended `/unattend` was tested 2026-11-29 across three measured
+  blockers; it now installs until host storage disappears.** (1) The staged
+  media was UDF-only; `experiments/windows/media/` rebuilt tiny10 as ISO9660
+  level 2 + Joliet and WinPE lists `D:\sources` (173 files, 3,697,408,208
+  bytes; `install.esd` 3,135,611,742). (2) Setup then stopped at "No images are
+  available" because the Home key yielded `EditionID=Core` while the ESD's one
+  image is `EnterpriseS` (Windows 10 Enterprise LTSC 2021, build 19044.3324);
+  the EnterpriseS KMS key `M7XTQ-FN8P6-TTKYV-9D4CC-J462D` fixed the match.
+  (3) Setup selected the image, logged `Disk 0 has the necessary driver
+  support` and `User selected clean install option`, partitioned/formatted
+  C: (42,312,187,904 bytes free), completed **Copying Windows files** and took
+  **Getting files ready for installation** to 0→43→55→66→73→78→91→97% over
+  about two hours. The 40 GiB IDB store grew to 4.2 GB, then its host origin
+  directory was unlinked at 13:28 and progress stopped at 97%; no reboot,
+  first boot or OOBE. The next blocker is host-side persistence (use
+  `--unlimited-storage`/OPFS and free host space), not the media, image or
+  storage driver. Earlier the answer file was accepted and Setup skipped the
+  language UI and logged `Disk 0 has the necessary driver support`.
   Because every earlier "no disks" observation used unreadable media, the claim
   that Setup's disk enumeration is the defect is **not established**. The §4
   device measurement is recorded: AHCI function `Started` on `mshdc.inf`

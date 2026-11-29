@@ -1,0 +1,86 @@
+{
+  "kind": "windows-ltsc-unattended-install",
+  "date": "2026-11-29",
+  "result": "stalled-at-97-percent-apply-host-store-lost",
+  "summary": "With the EnterpriseS KMS client key matching the ESD's single image (Windows 10 Enterprise LTSC 2021, index 1), Setup selected the image, partitioned/formatted the 40 GiB IdbDisk as C:, completed 'Copying Windows files' and advanced 'Getting files ready for installation' to 97% over about two hours. The host-side IndexedDB store then disappeared (origin directory unlinked at 13:28) and progress stopped; no reboot, first boot or OOBE happened.",
+  "media": {
+    "path": "/home/agent/assets/tiny10-readable.iso",
+    "bytes": 3835396096,
+    "sha256": "1043b5ebc8cbf8fe7d7db86924a65fa5ad0f929bc6073ede805ae72117d510b4",
+    "answerFileChanges": [
+      "ProductKey YTMG3-N6DKC-DKB77-7M9GH-8HVX7 (Home, EditionID Core) -> M7XTQ-FN8P6-TTKYV-9D4CC-J462D (EnterpriseS KMS client)",
+      "OSImage/WillShowUI OnError added; DiskConfiguration, partitions and /IMAGE/INDEX 1 unchanged"
+    ],
+    "esdMetadata": {
+      "source": "WIM XML resource at byte 3135603008 of sources/install.esd",
+      "images": 1,
+      "image": { "index": 1, "editionId": "EnterpriseS", "name": "Windows 10 Enterprise LTSC 2021", "build": "10.0.19044.3324", "arch": "x64", "language": "en-US" }
+    }
+  },
+  "run": {
+    "page": "http://127.0.0.1:4176/windows.html?machine=q35&disk=40960&mem=2048&iso=/tiny10.iso&diskname=tiny10-ltsc-40g",
+    "profile": "/home/agent/wm-profiles/win-ltsc",
+    "machine": { "type": "q35 + AHCI 8086:2922", "cpus": 1, "memoryMiB": 2048, "display": "1024x768 bochs VGA" },
+    "disk": { "backend": "idb", "sizeMiB": 40960, "name": "tiny10-ltsc-40g", "hostStorePeakBytes": 4510318592, "hostStoreAtEndBytes": 0 }
+  },
+  "phases": [
+    { "phase": "page open", "time": "10:53:08" },
+    { "phase": "Setup language screen", "time": "10:57:50", "durationSec": 282 },
+    { "phase": "setup.exe /unattend started", "time": "10:59:03" },
+    { "phase": "image selected, Disk 0 supported, disk space computed", "time": "11:10:23" },
+    { "phase": "User selected clean install option; PID range RSS X21-83261", "time": "11:10:24" },
+    { "phase": "Copying Windows files (0%)", "time": "11:23:02" },
+    { "phase": "Copying Windows files done; Getting files ready 0%", "time": "11:28:12" },
+    { "phase": "C: populated ($WINDOWS.~BT, $WINDOWS.~LS, Program Files, Windows)", "time": "11:36" },
+    { "phase": "Getting files ready 43%", "time": "12:19:40" },
+    { "phase": "Getting files ready 55%", "time": "12:30:06" },
+    { "phase": "Getting files ready 66%", "time": "12:40:14" },
+    { "phase": "Getting files ready 73%", "time": "12:52:22" },
+    { "phase": "Getting files ready 78%", "time": "13:05:32" },
+    { "phase": "Getting files ready 91% (host store 4.2 GB)", "time": "13:19:41" },
+    { "phase": "Getting files ready 97%; host store origin directory gone (parent mtime 13:28)", "time": "13:31:54" },
+    { "phase": "still 97%, no progress; run stopped", "time": "13:53:06" }
+  ],
+  "logLines": [
+    "11:10:23 DetermineDeviceSupport:Disk 0 has the necessary driver support",
+    "11:10:23 PublishDiskInfoOnBlackboard: Successfully serialized disk info.",
+    "11:10:23 CallBack_EditionID: Build is staged",
+    "11:10:23 DiskSpaceReqs: Windows image size (from metadata) = [7848047135] bytes",
+    "11:10:23 DiskSpaceReqs: Windows image size after padding = [9438158216] bytes",
+    "11:10:24 PANTHR User selected clean install option",
+    "11:10:24 CallBack_EditionID: PID Range Part Number = [RSS]X21-83261"
+  ],
+  "targetVolume": {
+    "rootEntries": ["$WINDOWS.~BT", "$WINDOWS.~LS", "PerfLogs", "Program Files", "Program Files (x86)", "Users", "Windows"],
+    "freeBytes": 42312187904
+  },
+  "hostStore": {
+    "path": "/home/agent/wm-profiles/win-ltsc/Default/IndexedDB/http_127.0.0.1_4176.indexeddb.leveldb",
+    "peakBytes": 4510318592,
+    "observedAt": "13:19:41",
+    "goneBy": "13:31:54",
+    "indexedDbParentMtime": "13:28",
+    "profileBytesAtEnd": 5000000,
+    "chromeRendererRssBytes": 4100000000,
+    "cause": "not established; Chromium storage eviction under host disk pressure (6.3-6.7 GB free of 115 GB) is the plausible explanation"
+  },
+  "evidence": {
+    "screenshots": [
+      "results/tiny10-ltsc-setup-language.png",
+      "results/tiny10-ltsc-install-esd.png",
+      "results/tiny10-ltsc-setupact-disk-supported.png",
+      "results/tiny10-ltsc-setupact-clean-install.png",
+      "results/tiny10-ltsc-copying-files.png",
+      "results/tiny10-ltsc-applying-0.png",
+      "results/tiny10-ltsc-target-c-root.png",
+      "results/tiny10-ltsc-applying-43.png",
+      "results/tiny10-ltsc-applying-55.png",
+      "results/tiny10-ltsc-applying-73.png",
+      "results/tiny10-ltsc-applying-91.png",
+      "results/tiny10-ltsc-applying-97.png",
+      "results/tiny10-ltsc-stalled-97.png"
+    ]
+  },
+  "notReached": ["apply complete", "Installing features", "Installing updates", "reboot", "first boot", "OOBE", "desktop"],
+  "nextBlocker": "Host-side disk backing: the 4.2 GB IndexedDB store was unlinked mid-apply and the guest stalled at 97%. Use --unlimited-storage, OPFS, or a memory disk for a copy-phase proof, and check host free space before starting."
+}

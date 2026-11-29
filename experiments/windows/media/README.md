@@ -231,11 +231,33 @@ applied the answer file's disk configuration:
 free. The 40 GiB sparse IDB store grew from ~80 KB to **2.1 GB**.
 
 Setup progress (real canvas): "Copying Windows files" completed, then
-"Getting files ready for installation" 0% at 11:28 and **43% at 12:19** — about
-1.3 percentage points per minute, i.e. the apply phase alone is on the order of
-an hour and a half. The run was still applying the image when the 12:19
-checkpoint was written; no reboot, first boot or OOBE had happened. Evidence:
-`results/tiny10-ltsc-*.png`.
+"Getting files ready for installation" advanced 0% (11:28), 43% (12:19), 55%
+(12:30), 66% (12:40), 73% (12:52), 78% (13:05), 91% (13:19) and **97% at
+13:31**, where it stopped advancing through 13:53 (22 minutes unchanged). The
+40 GiB sparse IDB store grew from ~80 KB to **4.2 GB** by 13:19.
+
+**The host-side store then disappeared.** At 13:19
+`Default/IndexedDB/http_127.0.0.1_4176.indexeddb.leveldb` held 4.2 GB; by 13:31
+the origin directory was gone (the `IndexedDB` parent's mtime is 13:28) and the
+whole profile is 4.9 MB. Chromium kept the emulator alive at ~4.1 GB RSS and
+the guest still rendered 97%, but no further progress was made. The cause is
+not established: Chromium storage eviction under host disk pressure (6.3–6.7 GB
+free of 115 GB at the time) is the plausible explanation, and nothing in the
+page reported an error. So the apply phase wrote ~4 GB to the host disk and
+then stalled when that backing store vanished; no reboot, first boot or OOBE
+happened. Evidence: `results/tiny10-ltsc-*.png` (notably
+`tiny10-ltsc-applying-91.png` → `tiny10-ltsc-applying-97.png` →
+`tiny10-ltsc-stalled-97.png`).
+
+The run was stopped at 13:53, about 2 h 25 min after Setup started and 2 h
+after the apply phase began; the copy/apply rate was ~0.4–1.1 percentage points
+per minute, so even without the eviction a full apply plus features/updates
+would have taken well over the two-hour budget.
+
+Next step for the install path: give the disk a backing store that survives the
+run (`--unlimited-storage`, OPFS, or a memory disk for a copy-phase proof) and
+check host free space before starting. The product-key/image-selection blocker
+is solved; the open one is host-side persistence and the emulated apply rate.
 
 ## Honest limits
 
