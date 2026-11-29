@@ -36,6 +36,7 @@
       <ImageInstall>
         <OSImage>
           <Compact>true</Compact>
+          <WillShowUI>OnError</WillShowUI>
           <InstallFrom>
             <MetaData wcm:action="add">
               <Key>/IMAGE/INDEX</Key>
@@ -51,7 +52,7 @@
       <UserData>
         <AcceptEula>true</AcceptEula>
         <ProductKey>
-          <Key>YTMG3-N6DKC-DKB77-7M9GH-8HVX7</Key>
+          <Key>M7XTQ-FN8P6-TTKYV-9D4CC-J462D</Key>
           <WillShowUI>OnError</WillShowUI>
         </ProductKey>
       </UserData>

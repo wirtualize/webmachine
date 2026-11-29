@@ -123,10 +123,24 @@ Setup reads it (`Source image file 'D:\Sources\install.esd' has 1 sub-image(s)`)
 and then stops at "Select the operating system you want to install — No images
 are available": the answer file's Home key makes Setup constrain on
 `EditionID=Core`, while the ESD's only image is `EnterpriseS`. So the production
-blocker is now the answer-file product key, not the medium. `DiskConfiguration`
-is parsed but `ApplyUnattend` never appears; the disk is untouched. Method,
-screenshots, log excerpts and timings: [`media/`](media/README.md). No install
-or first boot is claimed.
+blocker moved from the medium to the answer-file product key. Method,
+screenshots, log excerpts and timings: [`media/`](media/README.md).
+
+**Follow-up the same day: the key fix works and Setup installs until the host
+store disappears.** Reading the ESD's WIM XML gave the exact image (index 1,
+`EnterpriseS`, "Windows 10 Enterprise LTSC 2021", 10.0.19044.3324); switching
+the key to the EnterpriseS KMS client key `M7XTQ-FN8P6-TTKYV-9D4CC-J462D`
+removed the "No images" stop. Setup then selected the image, logged
+`Disk 0 has the necessary driver support` and `User selected clean install
+option`, created and formatted `C:`, completed **Copying Windows files**, and
+took **Getting files ready for installation** to 43 / 55 / 66 / 73 / 78 / 91 /
+**97%** over about two hours. The 40 GiB `IdbDisk` grew to 4.2 GB. At 13:28 the
+host-side IndexedDB origin directory was unlinked and progress stopped at 97%;
+Chromium kept the guest alive at ~4.1 GB RSS but wrote nothing more. No reboot,
+first boot or OOBE happened. The apply rate was 0.4–1.1 points/minute, so the
+copy phase alone needs well over two hours even with a stable store. The next
+blocker is host-side persistence (use `--unlimited-storage`/OPFS or a memory
+disk for a copy-phase proof), not the media, the image or the disk driver.
 
 ### SDK options behind these runs
 
@@ -331,12 +345,12 @@ those workstreams report.
 
 Ordered by cost and by what each one can actually disprove.
 
-1. **Unattended Setup with an `EnterpriseS` key** (cheap, one answer-file
-   change; measured prerequisite complete). The rebuilt readable media removed
-   the medium blocker; the ESD's single image is `EnterpriseS`, so replace the
-   Home key in `unattended/unattend.xml` with an `EnterpriseS` generic/KMS
-   client key (or drop the key constraint) and rerun. This is the next
-   measurement that can reach `ApplyUnattend` and the copy phase.
+1. **Unattended Setup with an `EnterpriseS` key** — done 2026-11-29 and it
+   worked: Setup selected the image and applied until 97% of "Getting files
+   ready for installation". The next experiment is now host-side persistence:
+   rerun with `--unlimited-storage` (or OPFS/a memory disk) and enough host free
+   space, then let the apply finish and capture first boot. See
+   `media/README.md` "EnterpriseS key run".
 2. **Read Setup's own logs from WinPE** (cheap, no code). At the empty disk
    screen: Shift+F10, then
    `findstr /i "ahci storahci disk pci" X:\Windows\Panther\setupact.log | more`

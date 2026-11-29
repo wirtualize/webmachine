@@ -195,6 +195,70 @@ the answer file's `<ProductKey>` (or remove the key constraint and accept the
 image picker) and rerun. That must be measured before any install is claimed;
 the disk path and the media are now both ready to be exercised.
 
+## EnterpriseS key run: install in progress (2026-11-29)
+
+The ESD metadata was read from the image header (XML resource at offset
+3,135,603,008): one image, `INDEX 1`, `EDITIONID EnterpriseS`,
+`NAME "Windows 10 Enterprise LTSC 2021"`, build `10.0.19044.3324`, `en-US`.
+`unattend.xml` therefore changed only the product key (Home
+`YTMG3-…` → EnterpriseS KMS client `M7XTQ-FN8P6-TTKYV-9D4CC-J462D`) and added
+`OSImage/WillShowUI=OnError`; `DiskConfiguration`, the partitions and
+`/IMAGE/INDEX 1` are unchanged.
+
+The ISO was rebuilt with that answer file:
+`/home/agent/assets/tiny10-readable.iso`, 3,835,396,096 bytes, SHA-256
+`1043b5ebc8cbf8fe7d7db86924a65fa5ad0f929bc6073ede805ae72117d510b4`
+(previous build `14efc4e7…`). Run: fresh profile `win-ltsc`, port 4176, q35/AHCI,
+40 GiB `IdbDisk` `tiny10-ltsc-40g`, 2048 MiB, 1 vCPU.
+
+The key change worked. Setup skipped the language page, selected the image and
+applied the answer file's disk configuration:
+
+```
+11:10:23  DetermineDeviceSupport:Disk 0 has the necessary driver support
+11:10:23  PublishDiskInfoOnBlackboard: Successfully serialized disk info.
+11:10:23  CallBack_EditionID: Build is staged
+11:10:23  DiskSpaceReqs: Windows image size (from metadata) = [7848047135] bytes
+11:10:23  DiskSpaceReqs: Windows image size after padding = [9438158216] bytes
+11:10:24  PANTHR User selected clean install option
+11:10:24  CallBack_SetSelectedImageInfoOnBB: Exit
+11:10:24  CallBack_EditionID: PID Range Part Number = [RSS]X21-83261
+```
+
+`C:` was created, formatted and populated: `dir C:\` shows `$WINDOWS.~BT`
+(11:24), `$WINDOWS.~LS` (11:25), `PerfLogs`, `Program Files`,
+`Program Files (x86)`, `Users`, `Windows` (11:36), with 42,312,187,904 bytes
+free. The 40 GiB sparse IDB store grew from ~80 KB to **2.1 GB**.
+
+Setup progress (real canvas): "Copying Windows files" completed, then
+"Getting files ready for installation" advanced 0% (11:28), 43% (12:19), 55%
+(12:30), 66% (12:40), 73% (12:52), 78% (13:05), 91% (13:19) and **97% at
+13:31**, where it stopped advancing through 13:53 (22 minutes unchanged). The
+40 GiB sparse IDB store grew from ~80 KB to **4.2 GB** by 13:19.
+
+**The host-side store then disappeared.** At 13:19
+`Default/IndexedDB/http_127.0.0.1_4176.indexeddb.leveldb` held 4.2 GB; by 13:31
+the origin directory was gone (the `IndexedDB` parent's mtime is 13:28) and the
+whole profile is 4.9 MB. Chromium kept the emulator alive at ~4.1 GB RSS and
+the guest still rendered 97%, but no further progress was made. The cause is
+not established: Chromium storage eviction under host disk pressure (6.3–6.7 GB
+free of 115 GB at the time) is the plausible explanation, and nothing in the
+page reported an error. So the apply phase wrote ~4 GB to the host disk and
+then stalled when that backing store vanished; no reboot, first boot or OOBE
+happened. Evidence: `results/tiny10-ltsc-*.png` (notably
+`tiny10-ltsc-applying-91.png` → `tiny10-ltsc-applying-97.png` →
+`tiny10-ltsc-stalled-97.png`).
+
+The run was stopped at 13:53, about 2 h 25 min after Setup started and 2 h
+after the apply phase began; the copy/apply rate was ~0.4–1.1 percentage points
+per minute, so even without the eviction a full apply plus features/updates
+would have taken well over the two-hour budget.
+
+Next step for the install path: give the disk a backing store that survives the
+run (`--unlimited-storage`, OPFS, or a memory disk for a copy-phase proof) and
+check host free space before starting. The product-key/image-selection blocker
+is solved; the open one is host-side persistence and the emulated apply rate.
+
 ## Honest limits
 
 - No Windows installation, first boot, desktop or activation.
