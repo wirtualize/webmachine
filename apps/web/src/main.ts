@@ -5,6 +5,14 @@ import { VERSION, WebMachine, boot as bootMachine, compressedSnapshotInfo, type 
 import { BTN_LEFT, BTN_MIDDLE, BTN_RIGHT, MemoryFs, createAudioOut, domCodeToLinux, type CowDisk } from "unkernel";
 import { WebGpuPresenter, type WebGpuPresenterStats } from "./present-webgpu";
 import { openWmiContainer } from "./wmi-container";
+import {
+	MemoryBackend,
+	SharedFolder,
+	joinSharedPath,
+	openSharedFolder,
+	type SharedFolderPreference,
+	type SharedFolderStatus,
+} from "./shared-folder";
 import type { DistroSource } from "unkernel";
 import "./style.css";
 
@@ -39,10 +47,17 @@ const imageBtn = $<HTMLButtonElement>("#btn-image");
 const imageInput = $<HTMLInputElement>("#image-input");
 const filesPanel = $<HTMLElement>("#files-panel");
 const filesList = $<HTMLUListElement>("#files-list");
-const filesEmpty = $<HTMLSpanElement>("#files-empty");
+const filesEmpty = $<HTMLDivElement>("#files-empty");
+const filesCrumbs = $<HTMLElement>("#files-crumbs");
+const filesBackend = $<HTMLSpanElement>("#files-backend");
+const filesStatus = $<HTMLSpanElement>("#files-status");
 const filesUpload = $<HTMLButtonElement>("#files-upload");
+const filesUploadFolder = $<HTMLButtonElement>("#files-upload-folder");
+const filesMkdir = $<HTMLFormElement>("#files-mkdir");
+const filesMkdirName = $<HTMLInputElement>("#files-mkdir-name");
 const filesClose = $<HTMLButtonElement>("#files-close");
 const fileInput = $<HTMLInputElement>("#file-input");
+const folderInput = $<HTMLInputElement>("#folder-input");
 const ttyTab = $<HTMLButtonElement>("#tab-tty");
 const displayTab = $<HTMLButtonElement>("#tab-display");
 const displayModeEl = $<HTMLSpanElement>("#display-mode");
@@ -60,9 +75,16 @@ const gpuRequested = params.get("gpu") === "1";
 const audio = createAudioOut({ holdSeconds: 10 });
 /** Host-side folder mounted at /mnt/work in the guest over 9p. */
 const workFs = new MemoryFs();
+/** Storage behind the shared folder; created before the first boot. */
+let sharedFolder: SharedFolder | undefined;
+let sharedFolderStatus: SharedFolderStatus | undefined;
+/** Resolves once `initSharedFolder()` finished (uploads wait for it). */
+let sharedFolderReady: Promise<void> | undefined;
+/** The directory shown in the shared-files panel (canonical `/a/b`). */
+let currentDir = "/";
+let filesToken = 0;
+let filesDropActive = false;
 
-const WORKSPACE_DB = "webmachine-workspace";
-const WORKSPACE_STORE = "files";
 const SNAPSHOT_DB = "webmachine-snapshots";
 const SNAPSHOT_STORE = "snapshots";
 
@@ -75,51 +97,6 @@ interface SavedSnapshot {
 	/** The data disk's write generation at the snapshot, when it had one. */
 	diskGen?: number;
 	diskIdentity?: string;
-}
-let workspaceDb: Promise<IDBDatabase | undefined> | undefined;
-let workspaceLoading = true;
-
-function openWorkspaceDb(): Promise<IDBDatabase | undefined> {
-	if (workspaceDb) return workspaceDb;
-	workspaceDb = new Promise((resolve) => {
-		if (typeof indexedDB === "undefined") return resolve(undefined);
-		const request = indexedDB.open(WORKSPACE_DB, 1);
-		request.onupgradeneeded = () => {
-			if (!request.result.objectStoreNames.contains(WORKSPACE_STORE)) {
-				request.result.createObjectStore(WORKSPACE_STORE);
-			}
-		};
-		request.onsuccess = () => resolve(request.result);
-		request.onerror = () => resolve(undefined);
-	});
-	return workspaceDb;
-}
-
-function workspaceKey(path: string): string {
-	return path.replace(/^\/+/, "");
-}
-
-async function saveWorkspaceFile(path: string): Promise<void> {
-	if (workspaceLoading) return;
-	const name = workspaceKey(path);
-	if (!name || name.includes("/")) return;
-	const database = await openWorkspaceDb();
-	if (!database) return;
-	try {
-		const bytes = workFs.readFile(`/${name}`);
-		const tx = database.transaction(WORKSPACE_STORE, "readwrite");
-		tx.objectStore(WORKSPACE_STORE).put(bytes, name);
-	} catch {
-		// A file removed between the event and the read is already handled by remove.
-	}
-}
-
-async function removeWorkspaceFile(path: string): Promise<void> {
-	if (workspaceLoading) return;
-	const name = workspaceKey(path);
-	const database = await openWorkspaceDb();
-	if (!database) return;
-	database.transaction(WORKSPACE_STORE, "readwrite").objectStore(WORKSPACE_STORE).delete(name);
 }
 
 function openSnapshotDb(): Promise<IDBDatabase | undefined> {
@@ -210,35 +187,30 @@ async function deleteSavedSnapshot(): Promise<void> {
 	database.transaction(SNAPSHOT_STORE, "readwrite").objectStore(SNAPSHOT_STORE).delete("latest");
 }
 
-async function loadWorkspace(): Promise<void> {
-	const database = await openWorkspaceDb();
-	if (!database) {
-		workspaceLoading = false;
-		return;
+async function initSharedFolder(): Promise<void> {
+	const requested = params.get("shared");
+	const preference: SharedFolderPreference =
+		requested === "opfs" || requested === "indexeddb" || requested === "memory" ? requested : "auto";
+	try {
+		sharedFolder = await openSharedFolder({
+			fs: workFs,
+			preference,
+			notify: (message) => toast(message),
+		});
+		sharedFolderStatus = sharedFolder.status;
+	} catch (error) {
+		// openSharedFolder is written not to reject; this is the last resort so
+		// the page still boots with a working (non-durable) folder.
+		const message = error instanceof Error ? error.message : String(error);
+		console.error("[webmachine] shared folder", error);
+		sharedFolder = new SharedFolder({ fs: workFs, backend: new MemoryBackend() });
+		await sharedFolder.init();
+		sharedFolder.status.notice = `shared folder unavailable: ${message}`;
+		sharedFolderStatus = sharedFolder.status;
 	}
-	await new Promise<void>((resolve) => {
-		const request = database.transaction(WORKSPACE_STORE, "readonly").objectStore(WORKSPACE_STORE).openCursor();
-		request.onsuccess = () => {
-			const cursor = request.result;
-			if (!cursor) return resolve();
-			if (typeof cursor.key === "string" && cursor.value instanceof Uint8Array) {
-				workFs.writeFile(`/${cursor.key}`, cursor.value);
-			}
-			cursor.continue();
-		};
-		request.onerror = () => resolve();
-	});
-	workspaceLoading = false;
-	workFs.onChange((change) => {
-		if (change.type === "remove") void removeWorkspaceFile(change.path);
-		else if (change.type === "rename") {
-			void removeWorkspaceFile(change.path);
-			if (change.to) void saveWorkspaceFile(change.to);
-		} else if (change.type !== "mkdir" && change.type !== "symlink") {
-			void saveWorkspaceFile(change.path);
-		}
-	});
-	refreshFiles();
+	updateFolderBackend();
+	if (sharedFolderStatus?.notice) toast(`shared folder: ${sharedFolderStatus.notice}`);
+	await refreshFiles();
 }
 
 const terminal = new Terminal({
@@ -1357,42 +1329,251 @@ function formatBytes(bytes: number): string {
 	return `${(bytes / (1024 * 1024)).toFixed(1)} MiB`;
 }
 
-function refreshFiles(): void {
-	filesList.replaceChildren();
-	const names = workFs.list("/").sort();
-	filesEmpty.hidden = names.length > 0;
-	for (const name of names) {
-		const stat = workFs.stat(`/${name}`);
-		if (!stat || stat.type === "dir") continue;
-		const row = document.createElement("li");
-		const label = document.createElement("span");
-		label.className = "file-name";
-		label.textContent = name;
-		label.title = name;
-		const size = document.createElement("span");
-		size.className = "file-size";
-		size.textContent = formatBytes(stat.size ?? 0);
-		const download = document.createElement("button");
-		download.type = "button";
-		download.className = "file-download";
-		download.textContent = "download";
-		download.addEventListener("click", () => {
-			const bytes = workFs.readFile(`/${name}`);
+/** The folder API takes paths under the shared root; `/` is the root. */
+function folderArgument(canonical: string): string {
+	return canonical === "/" ? "/" : canonical.slice(1);
+}
+
+function folderLabel(kind: SharedFolderStatus["backend"]): string {
+	if (kind === "opfs") return "opfs";
+	if (kind === "indexeddb") return "indexeddb";
+	return "memory (not durable)";
+}
+
+function updateFolderBackend(): void {
+	const status = sharedFolderStatus;
+	filesBackend.dataset.backend = status?.backend ?? "pending";
+	filesBackend.textContent = status ? folderLabel(status.backend) : "opening…";
+	filesBackend.title =
+		status?.notice ??
+		(status?.backend === "memory"
+			? "shared files are not durable: reloads lose them"
+			: "shared files are durable across reloads");
+	const statusFiles = $("#status-files");
+	statusFiles.textContent = status ? folderLabel(status.backend) : "—";
+	statusFiles.title = filesBackend.title;
+}
+
+/** Wait for the folder to open (uploads can precede the first boot's attach). */
+async function readyFolder(): Promise<SharedFolder | undefined> {
+	if (!sharedFolder && sharedFolderReady) await sharedFolderReady;
+	return sharedFolder;
+}
+
+function renderCrumbs(): void {
+	filesCrumbs.replaceChildren();
+	const root = document.createElement("button");
+	root.type = "button";
+	root.textContent = "work";
+	root.dataset.path = "/";
+	root.dataset.testid = "crumb";
+	root.setAttribute("aria-current", String(currentDir === "/"));
+	root.addEventListener("click", () => void openFolder("/"));
+	filesCrumbs.append(root);
+	if (currentDir === "/") return;
+	let path = "";
+	for (const segment of currentDir.slice(1).split("/")) {
+		path += `/${segment}`;
+		const separator = document.createElement("span");
+		separator.className = "crumb-sep";
+		separator.textContent = "/";
+		const button = document.createElement("button");
+		button.type = "button";
+		button.textContent = segment;
+		button.dataset.path = path;
+		button.dataset.testid = "crumb";
+		button.setAttribute("aria-current", String(path === currentDir));
+		const target = path;
+		button.addEventListener("click", () => void openFolder(target));
+		filesCrumbs.append(separator, button);
+	}
+}
+
+async function openFolder(path: string): Promise<void> {
+	currentDir = path;
+	await refreshFiles();
+}
+
+function downloadFile(path: string, name: string): void {
+	const folder = sharedFolder;
+	if (!folder) {
+		toast("the shared folder is still opening");
+		return;
+	}
+	void (async () => {
+		try {
+			const bytes = await folder.read(folderArgument(path));
 			const url = URL.createObjectURL(new Blob([bytes as Uint8Array<ArrayBuffer>]));
 			const anchor = document.createElement("a");
 			anchor.href = url;
 			anchor.download = name;
 			anchor.click();
 			window.setTimeout(() => URL.revokeObjectURL(url), 10_000);
-		});
-		row.append(label, size, download);
+		} catch (error) {
+			toast(`download failed: ${error instanceof Error ? error.message : String(error)}`);
+		}
+	})();
+}
+
+function renderFiles(entries: Awaited<ReturnType<SharedFolder["list"]>>): void {
+	filesList.replaceChildren();
+	filesEmpty.hidden = entries.length > 0;
+	if (entries.length === 0) filesEmpty.textContent = "this folder is empty — upload files or create a folder";
+	filesStatus.textContent = `${entries.length} item${entries.length === 1 ? "" : "s"} in /mnt/work${currentDir === "/" ? "" : currentDir}`;
+	for (const entry of entries) {
+		const path = currentDir === "/" ? `/${entry.name}` : `${currentDir}/${entry.name}`;
+		const row = document.createElement("li");
+		row.dataset.testid = "file-row";
+		row.dataset.name = entry.name;
+		row.dataset.kind = entry.kind === "dir" ? "dir" : "file";
+		const label = document.createElement("span");
+		label.className = "file-name";
+		label.textContent = entry.name;
+		label.title = path;
+		const size = document.createElement("span");
+		size.className = "file-size";
+		size.textContent = entry.kind === "dir" ? "folder" : entry.kind === "symlink" ? "link" : formatBytes(entry.size);
+		row.append(label, size);
+		if (entry.kind === "dir") {
+			const open = document.createElement("button");
+			open.type = "button";
+			open.className = "file-open";
+			open.textContent = "open";
+			open.setAttribute("aria-label", `Open ${entry.name}`);
+			open.addEventListener("click", () => void openFolder(path));
+			row.append(open);
+		} else if (entry.kind === "file") {
+			const download = document.createElement("button");
+			download.type = "button";
+			download.className = "file-download";
+			download.textContent = "download";
+			download.setAttribute("aria-label", `Download ${entry.name}`);
+			download.addEventListener("click", () => downloadFile(path, entry.name));
+			row.append(download);
+		}
 		filesList.append(row);
+	}
+}
+
+async function refreshFiles(): Promise<void> {
+	const token = ++filesToken;
+	renderCrumbs();
+	const folder = sharedFolder;
+	if (!folder) {
+		filesList.replaceChildren();
+		filesEmpty.hidden = false;
+		filesEmpty.textContent = "opening the shared folder…";
+		return;
+	}
+	try {
+		const entries = await folder.list(folderArgument(currentDir));
+		if (token !== filesToken) return;
+		renderFiles(entries);
+	} catch (error) {
+		if (token !== filesToken) return;
+		if (currentDir !== "/") {
+			currentDir = "/";
+			await refreshFiles();
+			return;
+		}
+		filesList.replaceChildren();
+		filesEmpty.hidden = false;
+		filesEmpty.textContent = "could not read the shared folder";
+		filesStatus.textContent = error instanceof Error ? error.message : String(error);
+		toast(`shared folder: ${error instanceof Error ? error.message : String(error)}`);
 	}
 }
 
 function toggleFiles(open = filesPanel.hidden): void {
 	filesPanel.hidden = !open;
-	if (open) refreshFiles();
+	if (open) void refreshFiles();
+}
+
+interface UploadItem {
+	/** Absent for a directory carried by a drag/drop operation. */
+	file?: File;
+	/** Path relative to the selected file or directory root. */
+	relative: string;
+}
+
+async function uploadItems(items: UploadItem[]): Promise<void> {
+	const folder = await readyFolder();
+	if (!folder) {
+		toast("the shared folder is still opening");
+		return;
+	}
+	let uploaded = 0;
+	let durable = 0;
+	const failures: string[] = [];
+	for (const item of items) {
+		try {
+			const target = joinSharedPath(currentDir, item.relative);
+			if (!item.file) {
+				const result = await folder.mkdir(folderArgument(target));
+				uploaded++;
+				if (result.persisted) durable++;
+				else failures.push(`${item.relative}: ${result.error ?? "not durable"}`);
+				continue;
+			}
+			const bytes = new Uint8Array(await item.file.arrayBuffer());
+			const result = await folder.write(folderArgument(target), bytes);
+			uploaded++;
+			if (result.persisted) durable++;
+			else failures.push(`${item.relative}: ${result.error ?? "not durable"}`);
+		} catch (error) {
+			failures.push(`${item.relative}: ${error instanceof Error ? error.message : String(error)}`);
+		}
+	}
+	await refreshFiles();
+	const where = currentDir === "/" ? "/mnt/work" : `/mnt/work${currentDir}`;
+	if (failures.length > 0) {
+		toast(`uploaded ${uploaded}/${items.length} to ${where}; ${failures[0]}`);
+	} else if (uploaded > 0) {
+		toast(`uploaded ${uploaded} item${uploaded === 1 ? "" : "s"} to ${where}`);
+	}
+	if (uploaded > durable) {
+		console.warn(`[webmachine] ${uploaded - durable} shared-folder writes did not persist`);
+	}
+}
+
+function relativeName(file: File): string {
+	return file.webkitRelativePath || file.name;
+}
+
+function readDirectoryEntries(directory: FileSystemDirectoryEntry): Promise<FileSystemEntry[]> {
+	return new Promise((resolve, reject) => {
+		const reader = directory.createReader();
+		const all: FileSystemEntry[] = [];
+		const next = (): void => {
+			reader.readEntries((entries) => {
+				if (entries.length === 0) return resolve(all);
+				all.push(...entries);
+				next();
+			}, reject);
+		};
+		next();
+	});
+}
+
+function readEntryFile(entry: FileSystemFileEntry): Promise<File> {
+	return new Promise((resolve, reject) => {
+		entry.file(resolve, reject);
+	});
+}
+
+async function collectDropEntry(entry: FileSystemEntry, prefix: string, out: UploadItem[]): Promise<void> {
+	if (entry.isFile) {
+		const file = await readEntryFile(entry as FileSystemFileEntry);
+		out.push({ file, relative: prefix ? `${prefix}/${file.name}` : file.name });
+		return;
+	}
+	if (!entry.isDirectory) return;
+	const base = prefix ? `${prefix}/${entry.name}` : entry.name;
+	// Keep empty directories that a file-only upload cannot represent.
+	out.push({ relative: base });
+	for (const child of await readDirectoryEntries(entry as FileSystemDirectoryEntry)) {
+		await collectDropEntry(child, base, out);
+	}
 }
 
 function updateGlStatus(): void {
@@ -1502,6 +1683,43 @@ function attachMachine(created: WebMachine): void {
 		WebMachine,
 		version: VERSION,
 		workFs,
+		sharedFolder: {
+			get backend() {
+				return sharedFolder?.status.backend ?? "memory";
+			},
+			get notice() {
+				return sharedFolder?.status.notice;
+			},
+			list: async (path = "/") => {
+				const folder = await readyFolder();
+				if (!folder) throw new Error("shared folder is not open");
+				return folder.list(path);
+			},
+			read: async (path: string) => {
+				const folder = await readyFolder();
+				if (!folder) throw new Error("shared folder is not open");
+				return folder.read(path);
+			},
+			write: async (path: string, bytes: Uint8Array) => {
+				const folder = await readyFolder();
+				if (!folder) throw new Error("shared folder is not open");
+				return folder.write(path, bytes);
+			},
+			mkdir: async (path: string) => {
+				const folder = await readyFolder();
+				if (!folder) throw new Error("shared folder is not open");
+				return folder.mkdir(path);
+			},
+			remove: async (path: string) => {
+				const folder = await readyFolder();
+				if (!folder) throw new Error("shared folder is not open");
+				return folder.remove(path);
+			},
+			flush: async () => {
+				const folder = await readyFolder();
+				if (folder) await folder.flush();
+			},
+		},
 		display: {
 			info: displayInfo,
 			verify: verifyWebGpu,
@@ -1745,6 +1963,10 @@ async function start(): Promise<void> {
 				jit: params.get("jit") !== "0",
 				worker: workerMode,
 				cpus,
+				// Worker-mode machines have no 9p mount: the Fs handlers and the
+				// MemoryFs live on this thread, and the SDK does not transfer an
+				// Fs into a worker. The shared-files button is hidden there; see
+				// STATUS.md and ADR-0010.
 				...(workerMode ? {} : { mounts: { "/mnt/work": workFs } }),
 				...(kernelUrl ? { kernelUrl } : {}),
 				...(imageDisk ? { distroDisk: imageDisk } : { distroUrl }),
@@ -1823,18 +2045,69 @@ imageInput.addEventListener("change", async () => {
 });
 filesClose.addEventListener("click", () => toggleFiles(false));
 filesUpload.addEventListener("click", () => fileInput.click());
-fileInput.addEventListener("change", async () => {
-	const files = [...(fileInput.files ?? [])];
-	for (const file of files) {
-		const path = `/${file.name}`;
-		workFs.writeFile(path, new Uint8Array(await file.arrayBuffer()));
-		// MemoryFs.onChange reports guest changes, not host writes, so persist
-		// an upload explicitly.
-		await saveWorkspaceFile(path);
-	}
+filesUploadFolder.addEventListener("click", () => folderInput.click());
+fileInput.addEventListener("change", () => {
+	const items = [...(fileInput.files ?? [])].map((file) => ({ file, relative: file.name }));
 	fileInput.value = "";
-	refreshFiles();
-	if (files.length > 0) toast(`uploaded ${files.length} file${files.length === 1 ? "" : "s"} to /mnt/work`);
+	void uploadItems(items);
+});
+folderInput.addEventListener("change", () => {
+	const items = [...(folderInput.files ?? [])].map((file) => ({ file, relative: relativeName(file) }));
+	folderInput.value = "";
+	void uploadItems(items);
+});
+filesMkdir.addEventListener("submit", (event) => {
+	event.preventDefault();
+	const name = filesMkdirName.value;
+	if (!name) return;
+	void (async () => {
+		const folder = await readyFolder();
+		if (!folder) {
+			toast("the shared folder is still opening");
+			return;
+		}
+		try {
+			const target = joinSharedPath(currentDir, name);
+			const result = await folder.mkdir(folderArgument(target));
+			filesMkdirName.value = "";
+			await refreshFiles();
+			if (result.persisted) toast(`created /mnt/work${target}`);
+			else toast(`created /mnt/work${target} but it is not durable: ${result.error ?? "write failed"}`);
+		} catch (error) {
+			toast(`could not create folder: ${error instanceof Error ? error.message : String(error)}`);
+		}
+	})();
+});
+filesPanel.addEventListener("dragover", (event) => {
+	event.preventDefault();
+	if (!filesDropActive) {
+		filesDropActive = true;
+		filesPanel.dataset.drop = "true";
+	}
+});
+filesPanel.addEventListener("dragleave", (event) => {
+	if (event.relatedTarget && filesPanel.contains(event.relatedTarget as Node)) return;
+	filesDropActive = false;
+	filesPanel.dataset.drop = "false";
+});
+filesPanel.addEventListener("drop", (event) => {
+	event.preventDefault();
+	filesDropActive = false;
+	filesPanel.dataset.drop = "false";
+	const transfer = event.dataTransfer;
+	if (!transfer) return;
+	const entries = [...transfer.items]
+		.map((item) => item.webkitGetAsEntry())
+		.filter((entry): entry is FileSystemEntry => entry !== null);
+	void (async () => {
+		if (entries.length > 0) {
+			const items: UploadItem[] = [];
+			for (const entry of entries) await collectDropEntry(entry, "", items);
+			await uploadItems(items);
+		} else if (transfer.files.length > 0) {
+			await uploadItems([...transfer.files].map((file) => ({ file, relative: file.name })));
+		}
+	})();
 });
 demoBtn.addEventListener("click", () => {
 	if (!machine) return;
@@ -1927,7 +2200,8 @@ window.addEventListener("pagehide", () => {
 });
 
 setState("booting");
-void Promise.all([loadWorkspace(), loadSavedSnapshot()]).finally(() => {
+sharedFolderReady = initSharedFolder();
+void Promise.all([sharedFolderReady, loadSavedSnapshot()]).finally(() => {
 	if (savedSnapshot?.persistence && params.get("persist") !== "0") void showSavedSession();
 	else void start();
 });
