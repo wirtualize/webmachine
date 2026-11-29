@@ -33,6 +33,23 @@ export const ISO = {
 // BIOS files come from the pinned v64 tree. Recorded for the report; their
 // licences are SeaBIOS/SeaVGABIOS (LGPLv3), not the adapter's BSD-2-Clause.
 const BIOS = ["bios/seabios.bin", "bios/vgabios.bin"];
+// OVMF pflash images, copied from the same pinned commit by
+// prepare-v64-demo.mjs. The digests are the upstream blobs at V64_COMMIT;
+// they are checked here and again when staging so a modified checkout or a
+// tampered cache cannot silently change the firmware. OVMF is licensed
+// BSD-2-Clause-Patent (edk2).
+const FIRMWARE = [
+    {
+        path: "bios/ovmf-code.fd",
+        size: 3_653_632,
+        sha256: "33090cc07675baa5190d9f1e84bf5176b33bcbfa9bacac522961150cdb6dbb2a",
+    },
+    {
+        path: "bios/ovmf-vars.fd",
+        size: 540_672,
+        sha256: "5d2ac383371b408398accee7ec27c8c09ea5b74a0de0ceea6513388b15be5d1e",
+    },
+];
 const BUILD = [
     "build/v86.wasm",           // release Rust/Wasm CPU + devices
     "build/v86-bochs-vga.js",   // display adapter plugin
@@ -140,6 +157,30 @@ async function ensure_v64()
     log(`v64: checked out ${current}`);
 }
 
+// Verify the OVMF blobs in the pinned checkout against the upstream digests.
+// git already pins them by commit; this catches a hand-edited or partial
+// cache before prepare-v64-demo.mjs stages them into the web app.
+function ensure_firmware()
+{
+    for(const firmware of FIRMWARE)
+    {
+        const file = path.join(V64_DIR, firmware.path);
+        assert.ok(
+            fs.existsSync(file),
+            `the pinned v64 checkout is missing ${firmware.path}; delete experiments/v64/.cache/v64 and rerun pnpm setup:v64`,
+        );
+        const size = fs.statSync(file).size;
+        assert.equal(size, firmware.size, `${firmware.path}: size ${size} != pinned ${firmware.size}`);
+        const digest = file_sha256(file);
+        assert.equal(
+            digest,
+            firmware.sha256,
+            `${firmware.path}: SHA-256 ${digest} != pinned ${firmware.sha256} at ${V64_COMMIT}`,
+        );
+        log(`${firmware.path}: OVMF, ${size} bytes, sha256 ${digest}`);
+    }
+}
+
 async function ensure_closure()
 {
     const jar = path.join(V64_DIR, "closure-compiler/compiler.jar");
@@ -207,6 +248,7 @@ async function main()
     assert.match(targets, /\bwasm32-unknown-unknown\b/, "install the Rust target: rustup target add wasm32-unknown-unknown");
 
     await ensure_v64();
+    ensure_firmware();
     await ensure_closure();
     await build_v64();
 
@@ -239,7 +281,7 @@ async function main()
             const full = path.join(V64_DIR, file);
             return [file, { size: fs.statSync(full).size, sha256: file_sha256(full) }];
         })),
-        bios: Object.fromEntries(BIOS.map(file => {
+        bios: Object.fromEntries([...BIOS, ...FIRMWARE.map(firmware => firmware.path)].map(file => {
             const full = path.join(V64_DIR, file);
             assert.ok(fs.existsSync(full), `missing ${file}`);
             return [file, { size: fs.statSync(full).size, sha256: file_sha256(full) }];

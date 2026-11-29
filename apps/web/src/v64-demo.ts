@@ -40,7 +40,7 @@ const STAGE_LABELS: Record<string, string> = {
 	validate: "checking browser support",
 	"resolve-iso": "resolving the Alpine ISO",
 	load: "loading v64 and compiling wasm",
-	start: "starting SeaBIOS and the Alpine kernel",
+	start: "starting the firmware and the Alpine kernel",
 	login: "waiting for the serial login",
 	shell: "logging in on the serial console",
 	running: "serial shell ready",
@@ -384,8 +384,11 @@ function startBoot(): void {
 			const diskMiB = Number(params.get("disk") ?? 0);
 			const diskBackend = params.get("backend") === "idb" ? "idb" : "memory";
 			const diskName = params.get("diskname") ?? "v64-hda";
-			const acpi = params.get("acpi") === "1";
-			const machineType = params.get("machine") === "q35" ? "q35" : "i440fx";
+			const firmware = params.get("uefi") === "1" ? "uefi" : "bios";
+			// OVMF requires q35 + ACPI; SeaBIOS keeps the default i440fx box.
+			const acpi = params.get("acpi") === "1" || firmware === "uefi";
+			const machineType =
+				params.get("machine") === "q35" || firmware === "uefi" ? "q35" : "i440fx";
 			const created = new V64Machine({
 				// Pinned local artifacts staged by `pnpm setup:v64-demo`.
 				// `?disk=<MiB>` attaches an IDE disk (hda): `backend=idb`
@@ -400,6 +403,7 @@ function startBoot(): void {
 				memoryMiB: 512,
 				...(acpi || machineType === "q35" ? { acpi: true } : {}),
 				...(machineType === "q35" ? { machineType } : {}),
+				...(firmware === "uefi" ? { firmware } : {}),
 				...(Number.isFinite(diskMiB) && diskMiB > 0
 					? { disk: { sizeMiB: diskMiB, backend: diskBackend, name: diskName } }
 					: {}),
@@ -410,6 +414,8 @@ function startBoot(): void {
 					graphicsAdapterUrl: "/v64/build/v86-bochs-vga.js",
 					biosUrl: "/v64/bios/seabios.bin",
 					vgaBiosUrl: "/v64/bios/vgabios.bin",
+					uefiCodeUrl: "/v64/bios/ovmf-code.fd",
+					uefiVarsUrl: "/v64/bios/ovmf-vars.fd",
 				},
 				onProgress: (progress) => {
 					if (run === generation) setProgress(progress);
