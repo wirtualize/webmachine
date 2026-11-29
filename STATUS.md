@@ -34,8 +34,9 @@ the tests cover.
 | Browser labels and pins `.wmi` signers (F6) | Per-origin IndexedDB trust store (`webmachine-trust`) keyed by SHA-256 SPKI; badge shows `unsigned`, `signed · untrusted` or `signed · trusted (<name>)`; trust panel pins/removes keys; `?requireTrusted=1` and the image-UI checkbox reject unsigned/untrusted uploads without touching the running machine. Playwright “trusts, labels and untrusts a signed .wmi signer in the browser” and “requireTrusted rejects an unsigned .wmi upload…”; Node tests in `apps/web/test/trust-store.test.ts` |
 | Invalid `.wmi` upload is rejected without disturbing the machine | Playwright “rejects an invalid .wmi upload…” |
 | UI suspend/resume (in-memory snapshot) | Playwright “suspends and resumes a machine in memory” (guest file survives) |
-| Durable suspend across reload | Playwright “resumes a saved snapshot after a page reload” (gzip container: 15.3 MB raw → 2.9 MB stored for a 64 MiB guest, IndexedDB, reload + *resume saved*) |
+| Durable suspend across reload | Playwright “resumes a saved snapshot after a page reload” (chunk manifest + 12 × 256 KiB records for a 64 MiB guest; 2.93 MB container, reload + *resume saved*); “resumes a legacy single-record snapshot after a page reload” still reads the old `{ bytes }` record |
 | Compressed snapshots (gzip container, optional) | Node test “compresses a snapshot, restores it, and rejects damaged containers”: 128 MiB base shell 16.1 MB → 2.95 MB (18.3%), gzip 0.28–0.32 s, decode 0.11–0.28 s, restore 0.18 s; Alpine 3.24 19.0 MB → 3.94 MB (20.8%), 0.28–0.33 s; truncated/flipped/wrong-version data rejected; ADR-0009 |
+| Chunked durable snapshots (manifest + SHA-256 per chunk) | `splitSnapshotChunks`/`joinSnapshotChunks` split the unchanged `KWZIP01` container into 4 MiB pieces by default; Node test rejects corrupt/missing/reordered/duplicate/extra/mis-sized chunks by index; Playwright deletes `latest:chunk:2` and gets a clear missing-chunk error. Browser: 128 MiB Alpine + 6 MiB fill 10.35 MB → 3 chunks, save 113.8 ms with 7 IndexedDB transactions, read 57.7 ms + join 24.9 ms in 1 read transaction; ADR-0009 |
 | Host↔guest shared folder over 9p | Playwright “shares files between host and guest over 9p” (both directions) |
 | Shared-folder directories and durable trees | Playwright “uploads a directory tree over 9p, downloads it, and persists it across a reload”: nested directory upload, `find /mnt/work`, breadcrumb/create-folder, byte-checked download, reload, and API rejection of `..`/absolute/backslash/empty segments; `apps/web/test/shared-folder.test.ts` covers normalisation and both backends |
 | OPFS/IndexedDB backend choice and old-store migration | Playwright “uses IndexedDB for the shared folder when OPFS is not chosen” and “migrates root-only IndexedDB shared files without losing them” (`window.__webmachine.sharedFolder.backend`, bare key removed only after the OPFS copy) |
@@ -185,6 +186,28 @@ bytes in 245 ms, and the persistent Alpine 128 MiB UI suspend stored
 CPU-bound and non-streaming: the encoder holds the raw and compressed buffers
 together, and the decoder needs the full container and allocates the raw
 snapshot.
+
+Chunked durable snapshots, 128 MiB Alpine guest, Node 24.22.2 and Chromium
+159 on this host (`pnpm bench:chunks`, `tests/browser/boot.spec.ts`):
+
+| Case | Raw | Container | Chunks @ 4 MiB | Split | Join |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Alpine idle, 3 warm Node runs | 18.94–19.07 MB | 3.95–3.97 MB | 1 | 13.3–16.9 ms | 6.9–8.0 ms |
+| Alpine + 6 MiB incompressible `/tmp`, 1 Node run | 25.50 MB | 10.20 MB | 3 | 21.4 ms | 21.0 ms |
+
+The idle container is smaller than the default 4 MiB chunk, so it produces
+one chunk; the 6 MiB fill (or `?chunkKiB=`) produces several. Chromium, same
+128 MiB Alpine + 6 MiB fill, default chunks: 10,350,404 stored bytes, 3
+chunks, split 22.2 ms, IndexedDB write + verify 113.8 ms in 7 transactions;
+reload resume read 57.7 ms, joined in 24.9 ms in 1 read transaction, and the
+6 MiB file was present. Base shell 64 MiB at `?chunkKiB=256`: 2.93 MB, 12
+chunks, split 6.1 ms, write 132.3 ms in 16 transactions, read 87.4 ms, join
+9.0 ms. A deleted chunk 2 was refused with
+`snapshot: chunk 2 is missing from IndexedDB (key "latest:chunk:2")`, and a
+seeded legacy `{ bytes }` record resumed unchanged. Chunking bounds each
+record but does not reduce encoder peak memory: the whole raw encoding and
+container are still built in memory, and a missing chunk invalidates the
+snapshot (ADR-0009).
 
 JIT gives 1.49× on the single-CPU workload. Two guest CPUs run two shell loops
 1.35× faster than one CPU runs them serially; this is a process-level
@@ -555,7 +578,11 @@ here.
   in IndexedDB, so a machine can be resumed after a page reload. Durable
   snapshots use the gzip container (`KWZIP01`, ADR-0009) when the runtime has
   `CompressionStream`; `restoreBytes()` still reads raw snapshots written by
-  older builds. With the
+  older builds. The durable copy is now a JSON chunk manifest under `latest`
+  plus records at `latest:chunk:<index>` (4 MiB default, whole-container
+  SHA-256 and a SHA-256 per chunk); missing/corrupt chunks are refused by
+  index, legacy single-record values still load, and a new save replaces them.
+  With the
   persistent disk, suspend reuses the sealed `CowDisk` in session and reloads
   reopen the same IndexedDB store; Unkernel checks identity and generation.
   After a reload the demo defers the automatic boot and offers *resume saved*
@@ -765,7 +792,15 @@ closed by the browser trust store above.
   change: a restore still requires the same kernel build and devices, and
   `capabilities.snapshotCompression` is false where the stream classes are
   missing. Worker/SMP and custom-kernel persistent disks remain unsupported as
-  before (ADR-0003).
+  before (ADR-0003). Chunked durable storage (ADR-0009) bounds each IndexedDB
+  record to 4 MiB by default and validates a SHA-256 per chunk, but it is not
+  an encoder change: the whole raw encoding and the whole container are still
+  built in memory, and a join needs the complete container. The default 4 MiB
+  chunk is larger than the current idle ~3.9 MB Alpine container, so that
+  snapshot is one record; larger/dirtier guests (measured: +6 MiB
+  incompressible pages → 10.2 MB, 3 chunks) or `?chunkKiB=` produce several.
+  A missing chunk invalidates the snapshot; the demo deletes superseded
+  `latest:chunk:*` keys but does not compact or deduplicate snapshots.
 - Boot time measured in Chromium, Firefox 159 and WebKit 27.2 (WPE). All three
   have COI, SAB and JSPI; `pnpm test:cross-browser` boots the guest, runs
   terminal input, snapshots and persists through IndexedDB: Firefox 3/3,
@@ -812,6 +847,12 @@ closed by the browser trust store above.
   exec and evdev keyboard delivery; assets are staged locally and gitignored.
 - Persistent-disk snapshots merged: SDK-held CowDisk, in-session and reload
   resume, real generation mismatch rejection.
+- Chunked durable snapshots on `feat/snapshot-chunks`: the unchanged `KWZIP01`
+  container is split into a manifest plus 4 MiB records with whole-container
+  and per-chunk SHA-256; the demo writes them under `latest` and
+  `latest:chunk:<index>`, joins on resume, refuses a missing chunk by index,
+  and still reads the legacy single-record format. Storage chunking only: no
+  encoder or streaming change; ADR-0009.
 - Windows-on-v64 track: the SDK gained OVMF UEFI, 1–8 CPUs, `extended_memory_size`
   above 2 GiB and the sparse IDB disk (ADR-0007). Win10 22H2, Win8.1 eval and
   tiny10 Setup render but list no disks, while WinPE's `diskpart` partitions and

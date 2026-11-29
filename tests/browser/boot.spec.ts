@@ -18,6 +18,7 @@ interface TestMachine {
 	persistence: { enabled: boolean; snapshot?: boolean; notice?: string };
 	dataDisk?: { gen: number; identity?: string };
 	snapshotBytes(options?: { stop?: boolean }): Promise<Uint8Array>;
+	snapshotCompressedBytes(options?: { stop?: boolean }): Promise<Uint8Array>;
 	exited: Promise<{ code: number }>;
 	stop(): Promise<{ code: number }>;
 	closeDataDisk(): Promise<void>;
@@ -51,8 +52,23 @@ declare global {
 			compressed?: boolean;
 			ms: number;
 			persistence: boolean;
+			chunked?: boolean;
+			chunks?: number;
+			chunkBytes?: number;
+			sha256?: string;
+			splitMs?: number;
+			writeMs?: number;
+			transactions?: number;
 			diskGen?: number;
 			diskIdentity?: string;
+		};
+		__wmSnapshotLoad?: {
+			chunks: number;
+			containerBytes: number;
+			readMs: number;
+			joinMs: number;
+			totalMs: number;
+			transactions: number;
 		};
 	}
 }
@@ -778,11 +794,16 @@ test("snapshots and restores the persistent data disk with a matching identity",
 });
 
 test("resumes a saved snapshot after a page reload", async ({ page }) => {
-	await page.goto("/?distro=none&persist=0&mem=64");
+	// A small chunk size keeps the base-shell snapshot multi-record without
+	// changing the default 4 MiB used by the page.
+	await page.goto("/?distro=none&persist=0&mem=64&chunkKiB=256");
 	await waitForRunning(page);
 	await page.evaluate(() => window.__webmachine!.machine.exec("sh", ["-c", "echo durable-snapshot > /tmp/wm-durable"]));
 
 	await page.getByRole("button", { name: "suspend" }).click();
+	// The state label flips when the guest stops, before compression and the
+	// IndexedDB commit finish; the hook is written once the save is verified.
+	await page.waitForFunction(() => window.__wmSuspend !== undefined, undefined, { timeout: 60_000 });
 	await expect(page.getByTestId("machine-state")).toContainText("suspended", { timeout: 30_000 });
 	await expect(page.getByRole("button", { name: "resume saved" })).toBeVisible({ timeout: 60_000 });
 
@@ -790,30 +811,90 @@ test("resumes a saved snapshot after a page reload", async ({ page }) => {
 	// Durable snapshots use the gzip container; raw snapshots from older
 	// builds stay readable through the same restore path (tested in Node).
 	expect(measured?.compressed).toBe(true);
+	expect(measured?.chunked).toBe(true);
+	expect(measured?.chunks ?? 0).toBeGreaterThan(1);
+	expect(measured?.chunkBytes).toBe(256 * 1024);
+	expect(measured?.sha256).toMatch(/^[0-9a-f]{64}$/);
 	expect(measured?.bytes ?? 0).toBeLessThan(measured?.rawBytes ?? 0);
 	const stored = await page.evaluate(
 		() =>
-			new Promise<{ bytes?: number; magic?: string } | undefined>((resolve) => {
+			new Promise<
+				| {
+						legacyBytes?: number;
+						manifest?: {
+							format?: string;
+							containerBytes?: number;
+							chunkBytes?: number;
+							chunks?: number;
+							sha256?: string;
+							chunkSha256?: string[];
+						};
+						chunkCount?: number;
+						storedChunkBytes?: number;
+						firstMagic?: string;
+				  }
+				| undefined
+			>((resolve) => {
 				const request = indexedDB.open("webmachine-snapshots", 1);
 				request.onsuccess = () => {
-					const get = request.result.transaction("snapshots", "readonly").objectStore("snapshots").get("latest");
-					get.onsuccess = () => {
-						const value = get.result as { bytes?: Uint8Array } | undefined;
-						const bytes = value?.bytes;
-						resolve({
-							bytes: bytes?.byteLength,
-							magic: bytes ? new TextDecoder().decode(bytes.subarray(0, 8)) : undefined,
-						});
+					const store = request.result.transaction("snapshots", "readonly").objectStore("snapshots");
+					const latest = store.get("latest");
+					latest.onsuccess = () => {
+						const value = latest.result as
+							| {
+									bytes?: Uint8Array;
+									format?: string;
+									containerBytes?: number;
+									chunkBytes?: number;
+									chunks?: number;
+									sha256?: string;
+									chunkSha256?: string[];
+							  }
+							| undefined;
+						const chunksRequest = store.getAll(
+							IDBKeyRange.bound("latest:chunk:", "latest:chunk:\uffff"),
+						);
+						chunksRequest.onsuccess = () => {
+							const chunks = chunksRequest.result as Uint8Array[];
+							resolve({
+								legacyBytes: value?.bytes?.byteLength,
+								manifest:
+									value?.format === "wmsnap-chunks/1"
+										? {
+												format: value.format,
+												containerBytes: value.containerBytes,
+												chunkBytes: value.chunkBytes,
+												chunks: value.chunks,
+												sha256: value.sha256,
+												chunkSha256: value.chunkSha256,
+											}
+										: undefined,
+								chunkCount: chunks.length,
+								storedChunkBytes: chunks.reduce((total, chunk) => total + chunk.byteLength, 0),
+								firstMagic: chunks[0] ? new TextDecoder().decode(chunks[0].subarray(0, 8)) : undefined,
+							});
+						};
+						chunksRequest.onerror = () => resolve(undefined);
 					};
-					get.onerror = () => resolve(undefined);
+					latest.onerror = () => resolve(undefined);
 				};
 				request.onerror = () => resolve(undefined);
 			}),
 	);
-	expect(stored?.magic).toBe("KWZIP01\n");
-	expect(stored?.bytes).toBe(measured?.bytes);
+	// The manifest replaces the single `bytes` record and the chunks carry
+	// exactly the container bytes; the legacy field is gone.
+	expect(stored?.legacyBytes).toBeUndefined();
+	expect(stored?.manifest?.format).toBe("wmsnap-chunks/1");
+	expect(stored?.manifest?.containerBytes).toBe(measured?.bytes);
+	expect(stored?.manifest?.chunkBytes).toBe(256 * 1024);
+	expect(stored?.manifest?.chunks).toBe(measured?.chunks);
+	expect(stored?.manifest?.sha256).toBe(measured?.sha256);
+	expect(stored?.manifest?.chunkSha256).toHaveLength(measured?.chunks ?? 0);
+	expect(stored?.chunkCount).toBe(measured?.chunks);
+	expect(stored?.storedChunkBytes).toBe(measured?.bytes);
+	expect(stored?.firstMagic).toBe("KWZIP01\n");
 	console.log(
-		`durable snapshot: ${measured?.rawBytes} raw bytes -> ${measured?.bytes} stored bytes in ${measured?.ms.toFixed(1)} ms`,
+		`durable snapshot: ${measured?.rawBytes} raw bytes -> ${measured?.bytes} stored bytes in ${measured?.ms.toFixed(1)} ms; ${measured?.chunks} chunks of ${measured?.chunkBytes} bytes; split ${measured?.splitMs?.toFixed(1)} ms, write ${measured?.writeMs?.toFixed(1)} ms, ${measured?.transactions} IndexedDB transactions`,
 	);
 
 	await page.reload();
@@ -823,8 +904,131 @@ test("resumes a saved snapshot after a page reload", async ({ page }) => {
 	await expect(page.getByRole("button", { name: "resume saved" })).toBeHidden({ timeout: 60_000 });
 	await waitForRunning(page);
 
+	const load = await page.evaluate(() => window.__wmSnapshotLoad);
+	expect(load?.chunks).toBe(measured?.chunks);
+	expect(load?.containerBytes).toBe(measured?.bytes);
+	expect(load?.transactions).toBe(1);
+	expect(load?.readMs ?? -1).toBeGreaterThanOrEqual(0);
+	expect(load?.joinMs ?? -1).toBeGreaterThanOrEqual(0);
+	console.log(
+		`chunked read: ${load?.chunks} chunks, ${load?.containerBytes} bytes; read ${load?.readMs.toFixed(1)} ms, join ${load?.joinMs.toFixed(1)} ms, ${load?.transactions} IndexedDB transaction`,
+	);
+
 	const restored = await page.evaluate(() => window.__webmachine!.machine.exec("cat", ["/tmp/wm-durable"]));
 	expect(restored.stdout.trim()).toBe("durable-snapshot");
+
+	// A stale key from a larger/older snapshot is removed by the next save.
+	await page.evaluate(
+		() =>
+			new Promise<void>((resolve) => {
+				const request = indexedDB.open("webmachine-snapshots", 1);
+				request.onsuccess = () => {
+					const tx = request.result.transaction("snapshots", "readwrite");
+					tx.objectStore("snapshots").put(new Uint8Array([1, 2, 3]), "latest:chunk:99");
+					tx.oncomplete = () => resolve();
+					tx.onerror = () => resolve();
+				};
+				request.onerror = () => resolve();
+			}),
+	);
+
+	// A missing chunk is a refusal with its index, not a partial resume.
+	await page.getByRole("button", { name: "suspend" }).click();
+	await page.waitForFunction(
+		(sha) => {
+			const current = window.__wmSuspend;
+			return current?.sha256 !== undefined && current.sha256 !== sha;
+		},
+		measured?.sha256,
+		{ timeout: 60_000 },
+	);
+	await expect(page.getByTestId("machine-state")).toContainText("suspended", { timeout: 30_000 });
+	const second = await page.evaluate(() => window.__wmSuspend);
+	expect(second?.chunks ?? 0).toBeGreaterThan(2);
+	const keysAfterOverwrite = await page.evaluate(
+		() =>
+			new Promise<string[]>((resolve) => {
+				const request = indexedDB.open("webmachine-snapshots", 1);
+				request.onsuccess = () => {
+					const get = request.result.transaction("snapshots", "readonly").objectStore("snapshots").getAllKeys();
+					get.onsuccess = () => resolve(get.result as string[]);
+					get.onerror = () => resolve([]);
+				};
+				request.onerror = () => resolve([]);
+			}),
+	);
+	expect(keysAfterOverwrite).not.toContain("latest:chunk:99");
+	expect(keysAfterOverwrite.filter((key) => key.startsWith("latest:chunk:"))).toHaveLength(
+		second?.chunks ?? 0,
+	);
+	await page.evaluate(
+		(index) =>
+			new Promise<void>((resolve) => {
+				const request = indexedDB.open("webmachine-snapshots", 1);
+				request.onsuccess = () => {
+					const tx = request.result.transaction("snapshots", "readwrite");
+					tx.objectStore("snapshots").delete(`latest:chunk:${index}`);
+					tx.oncomplete = () => resolve();
+					tx.onerror = () => resolve();
+				};
+				request.onerror = () => resolve();
+			}),
+		2,
+	);
+	await page.reload();
+	await expect(page.getByRole("button", { name: "resume saved" })).toBeVisible({ timeout: 60_000 });
+	await page.getByRole("button", { name: "resume saved" }).click();
+	await expect(page.locator("#toast")).toContainText(/chunk 2 is missing/i, { timeout: 30_000 });
+});
+
+test("resumes a legacy single-record snapshot after a page reload", async ({ page }) => {
+	await page.goto("/?distro=none&persist=0&mem=64");
+	await waitForRunning(page);
+	const seeded = await page.evaluate(async () => {
+		const machine = window.__webmachine!.machine;
+		await machine.exec("sh", ["-c", "echo legacy-snapshot > /tmp/wm-legacy"]);
+		const bytes = await machine.snapshotCompressedBytes({ stop: true });
+		const magic = new TextDecoder().decode(bytes.subarray(0, 8));
+		// The exact record the pre-chunking demo wrote: one whole container
+		// under `latest`, with no `latest:chunk:*` keys.
+		const stored = await new Promise<boolean>((resolve) => {
+			const request = indexedDB.open("webmachine-snapshots", 1);
+			request.onupgradeneeded = () => {
+				if (!request.result.objectStoreNames.contains("snapshots")) {
+					request.result.createObjectStore("snapshots");
+				}
+			};
+			request.onsuccess = () => {
+				const tx = request.result.transaction("snapshots", "readwrite");
+				tx.objectStore("snapshots").clear();
+				tx.objectStore("snapshots").put(
+					{
+						bytes,
+						createdAt: new Date().toISOString(),
+						memoryMiB: 64,
+						persistence: false,
+					},
+					"latest",
+				);
+				tx.oncomplete = () => resolve(true);
+				tx.onerror = () => resolve(false);
+			};
+			request.onerror = () => resolve(false);
+		});
+		return { bytes: bytes.byteLength, magic, stored };
+	});
+	expect(seeded.stored).toBe(true);
+	expect(seeded.magic).toBe("KWZIP01\n");
+	expect(seeded.bytes).toBeGreaterThan(0);
+
+	await page.reload();
+	await waitForRunning(page);
+	await expect(page.getByRole("button", { name: "resume saved" })).toBeVisible({ timeout: 60_000 });
+	await page.getByRole("button", { name: "resume saved" }).click();
+	await expect(page.getByRole("button", { name: "resume saved" })).toBeHidden({ timeout: 60_000 });
+	await waitForRunning(page);
+	const restored = await page.evaluate(() => window.__webmachine!.machine.exec("cat", ["/tmp/wm-legacy"]));
+	expect(restored.stdout.trim()).toBe("legacy-snapshot");
 });
 
 test("suspends and resumes a persistent-disk machine, in session and after reload", async ({ page }) => {
@@ -845,16 +1049,33 @@ test("suspends and resumes a persistent-disk machine, in session and after reloa
 		name,
 	);
 	expect(written.exitCode).toBe(0);
+	// Incompressible guest pages make this 128 MiB Alpine container larger than
+	// the 4 MiB default chunk, so the durable write really is split.
+	const filled = await page.evaluate(() =>
+		window.__webmachine!.machine.exec("dd", [
+			"if=/dev/urandom",
+			"of=/tmp/wm-snapshot-fill",
+			"bs=1M",
+			"count=6",
+		]),
+	);
+	expect(filled.exitCode).toBe(0);
 
 	await page.getByRole("button", { name: "suspend" }).click();
+	await page.waitForFunction(() => window.__wmSuspend !== undefined, undefined, { timeout: 120_000 });
 	await expect(page.getByTestId("machine-state")).toContainText("suspended", { timeout: 60_000 });
 	const measured = await page.evaluate(() => window.__wmSuspend);
 	expect(measured?.persistence).toBe(true);
 	expect(measured?.bytes ?? 0).toBeGreaterThan(0);
 	expect(measured?.bytes ?? 0).toBeLessThan(128 * 1024 * 1024);
 	expect(measured?.ms ?? 0).toBeGreaterThan(0);
+	// The default 4 MiB chunk size is kept; the 6 MiB fill pushes this 128 MiB
+	// Alpine guest past one chunk without a test-only chunk size.
+	expect(measured?.chunked).toBe(true);
+	expect(measured?.chunkBytes).toBe(4 * 1024 * 1024);
+	expect(measured?.chunks ?? 0).toBeGreaterThan(1);
 	console.log(
-		`persistent UI snapshot: ${measured?.bytes} bytes in ${measured?.ms.toFixed(1)} ms; disk generation ${measured?.diskGen}`,
+		`persistent UI snapshot: ${measured?.bytes} bytes in ${measured?.ms.toFixed(1)} ms; ${measured?.chunks} chunks of ${measured?.chunkBytes} bytes; split ${measured?.splitMs?.toFixed(1)} ms, write ${measured?.writeMs?.toFixed(1)} ms, ${measured?.transactions} IndexedDB transactions; disk generation ${measured?.diskGen}`,
 	);
 
 	await page.getByRole("button", { name: "resume", exact: true }).click();
@@ -863,14 +1084,26 @@ test("suspends and resumes a persistent-disk machine, in session and after reloa
 	expect(inSession.stdout.trim()).toBe("wm-snapshot-42");
 	const inSessionTmp = await page.evaluate((file) => window.__webmachine!.machine.exec("cat", [file]), tmp);
 	expect(inSessionTmp.stdout.trim()).toBe("tmp-42");
+	const inSessionFill = await page.evaluate(() =>
+		window.__webmachine!.machine.exec("sh", ["-c", "wc -c < /tmp/wm-snapshot-fill"]),
+	);
+	expect(inSessionFill.stdout.trim()).toBe(String(6 * 1024 * 1024));
 
 	// Suspend again so the stored snapshot is the one a reload resumes.
 	await page.getByRole("button", { name: "suspend" }).click();
+	await page.waitForFunction(
+		(sha) => {
+			const current = window.__wmSuspend;
+			return current?.sha256 !== undefined && current.sha256 !== sha;
+		},
+		measured?.sha256,
+		{ timeout: 120_000 },
+	);
 	await expect(page.getByTestId("machine-state")).toContainText("suspended", { timeout: 60_000 });
 	const second = await page.evaluate(() => window.__wmSuspend);
 	const stored = await page.evaluate(
 		() =>
-			new Promise<{ diskGen?: number; bytes?: number } | undefined>((resolve) => {
+			new Promise<{ diskGen?: number; bytes?: number; chunks?: number } | undefined>((resolve) => {
 				const request = indexedDB.open("webmachine-snapshots", 1);
 				request.onsuccess = () => {
 					const get = request.result
@@ -879,9 +1112,13 @@ test("suspends and resumes a persistent-disk machine, in session and after reloa
 						.get("latest");
 					get.onsuccess = () => {
 						const value = get.result as
-							| { diskGen?: number; bytes?: Uint8Array }
+							| { diskGen?: number; containerBytes?: number; chunks?: number }
 							| undefined;
-						resolve({ diskGen: value?.diskGen, bytes: value?.bytes?.byteLength });
+						resolve({
+							diskGen: value?.diskGen,
+							bytes: value?.containerBytes,
+							chunks: value?.chunks,
+						});
 					};
 					get.onerror = () => resolve(undefined);
 				};
@@ -890,7 +1127,11 @@ test("suspends and resumes a persistent-disk machine, in session and after reloa
 	);
 	// The reload must resume the snapshot just taken, not an older one: the
 	// disk's new generation is what makes the difference.
-	expect(stored).toMatchObject({ diskGen: second?.diskGen, bytes: second?.bytes });
+	expect(stored).toMatchObject({
+		diskGen: second?.diskGen,
+		bytes: second?.bytes,
+		chunks: second?.chunks,
+	});
 
 	await page.reload();
 	// A persistent snapshot must be resumed before anything boots: booting
@@ -902,11 +1143,22 @@ test("suspends and resumes a persistent-disk machine, in session and after reloa
 	await page.getByRole("button", { name: "resume saved" }).click();
 	await expect(page.getByRole("button", { name: "resume saved" })).toBeHidden({ timeout: 120_000 });
 	await waitForRunning(page);
+	const load = await page.evaluate(() => window.__wmSnapshotLoad);
+	expect(load?.chunks).toBe(second?.chunks);
+	expect(load?.containerBytes).toBe(second?.bytes);
+	expect(load?.transactions).toBe(1);
+	console.log(
+		`persistent chunked read: ${load?.chunks} chunks, ${load?.containerBytes} bytes; read ${load?.readMs.toFixed(1)} ms, join ${load?.joinMs.toFixed(1)} ms`,
+	);
 
 	const afterReload = await page.evaluate((file) => window.__webmachine!.machine.exec("cat", [file]), name);
 	expect(afterReload.stdout.trim()).toBe("wm-snapshot-42");
 	const afterReloadTmp = await page.evaluate((file) => window.__webmachine!.machine.exec("cat", [file]), tmp);
 	expect(afterReloadTmp.stdout.trim()).toBe("tmp-42");
+	const afterReloadFill = await page.evaluate(() =>
+		window.__webmachine!.machine.exec("sh", ["-c", "wc -c < /tmp/wm-snapshot-fill"]),
+	);
+	expect(afterReloadFill.stdout.trim()).toBe(String(6 * 1024 * 1024));
 	expect(await page.evaluate(() => window.__webmachine!.machine.persistence)).toMatchObject({
 		enabled: true,
 		snapshot: true,

@@ -45,7 +45,10 @@ interactive, persistent and programmable.
 - [x] Snapshot with persistent-disk identity: the SDK holds the inline
   `CowDisk`, resumes it in session, reopens the same IndexedDB identity and
   generation after a reload, and surfaces Unkernel's mismatch error.
-- [ ] Streaming or chunked snapshots (gzip storage is in ADR-0009);
+- [x] Chunked durable snapshots: the unchanged gzip container is stored as a
+  manifest plus 4 MiB records with per-chunk SHA-256; a missing/corrupt chunk
+  is refused by index and legacy whole records still restore (ADR-0009).
+- [ ] Streaming snapshots (gzip storage and chunked storage are in ADR-0009);
   worker/SMP and custom-kernel persistent-disk snapshots.
 - [x] Package the SDK and CLI as installable npm tarballs; document embedding
   and hosting headers (`docs/embedding.md`, `pnpm pack:check`).

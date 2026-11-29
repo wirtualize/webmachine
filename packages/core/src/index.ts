@@ -12,6 +12,25 @@ export {
 } from "./snapshot-compression.js";
 export type { CompressedSnapshotInfo } from "./snapshot-compression.js";
 export {
+	isSnapshotChunkManifest,
+	joinSnapshotChunks,
+	SNAPSHOT_CHUNKS_FORMAT,
+	SNAPSHOT_CHUNK_BYTES,
+	SNAPSHOT_CHUNK_MAX_BYTES,
+	SNAPSHOT_CHUNK_MAX_CHUNKS,
+	SNAPSHOT_CHUNK_MAX_CONTAINER_BYTES,
+	SNAPSHOT_CHUNK_MIN_BYTES,
+	splitSnapshotChunks,
+	validateSnapshotChunkManifest,
+} from "./snapshot-chunks.js";
+export type {
+	SnapshotChunk,
+	SnapshotChunkInput,
+	SnapshotChunkManifest,
+	SplitSnapshotChunkOptions,
+	SplitSnapshotChunks,
+} from "./snapshot-chunks.js";
+export {
 	createWmiManifest,
 	isWmiManifest,
 	parseWmiManifest,

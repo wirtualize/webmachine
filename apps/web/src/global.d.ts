@@ -70,8 +70,30 @@ declare global {
 			/** suspend duration in ms, disk save and gzip included. */
 			ms: number;
 			persistence: boolean;
+			/** True when the durable copy is a manifest plus chunk records. */
+			chunked?: boolean;
+			/** Number of chunk records written under `latest:chunk:<index>`. */
+			chunks?: number;
+			chunkBytes?: number;
+			/** SHA-256 of the whole stored container. */
+			sha256?: string;
+			/** Time spent hashing and slicing the container into chunks. */
+			splitMs?: number;
+			/** Time spent writing chunks and the manifest to IndexedDB. */
+			writeMs?: number;
+			/** IndexedDB transactions used by the durable save (reads included). */
+			transactions?: number;
 			diskGen?: number;
 			diskIdentity?: string;
+		};
+		/** Diagnostics for the chunked read/join path used by *resume saved*. */
+		__wmSnapshotLoad?: {
+			chunks: number;
+			containerBytes: number;
+			readMs: number;
+			joinMs: number;
+			totalMs: number;
+			transactions: number;
 		};
 	}
 }
