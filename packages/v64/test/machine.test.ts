@@ -20,6 +20,7 @@ test("reports honest MVP capabilities before boot", () => {
 		display: ["text-vga"],
 		persistence: [],
 		acpi: false,
+		firmware: "bios",
 		network: [],
 		audio: false,
 		snapshots: false,
@@ -32,10 +33,16 @@ test("reports honest MVP capabilities before boot", () => {
 
 test("accepts 1-8 CPUs and rejects invalid specs", () => {
 	const two = new V64Machine({ cpus: 2 });
+	assert.equal(two.cpus, 2);
 	assert.equal(two.capabilities.cpus, 2);
 	assert.equal(two.capabilities.smp, true);
 	assert.equal(two.capabilities.acpi, true);
 	assert.equal(new V64Machine({ cpus: 1 }).capabilities.smp, false);
+
+	// Firmware is reported honestly and is never the default.
+	assert.equal(new V64Machine().capabilities.firmware, "bios");
+	assert.equal(new V64Machine({ firmware: "uefi", acpi: true }).capabilities.firmware, "uefi");
+
 	assert.throws(() => new V64Machine({ cpus: 0 }), /cpus/);
 	assert.throws(() => new V64Machine({ cpus: 9 }), /cpus/);
 	assert.throws(() => new V64Machine({ memoryMiB: 8 }), /memoryMiB/);

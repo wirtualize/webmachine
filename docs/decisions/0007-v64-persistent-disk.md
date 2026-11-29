@@ -92,30 +92,23 @@ boot spec around it grew the options Windows 11-era media needs.
 
 Evidence:
 
+- **Verified by run** (2026-11-29, `feat/v64-uefi`): `/v64.html?uefi=1`
+  constructs a `V64Machine` with `firmware: "uefi"` (q35 + ACPI implied) and
+  `capabilities.firmware` reports `"uefi"`. The Playwright gate asserts the
+  firmware, `EFI_OK` from `/sys/firmware/efi` inside the guest and `/dev/sda`;
+  see `tests/browser/v64-demo.spec.ts` and `apps/web/v64-results/uefi.json`.
 - **Verified by code read** (not a run): `V64Machine` passes
   `firmware: { type: "uefi" }` plus a synchronously loaded vars image when
   `firmware === "uefi"`, and `/windows.html?uefi=1` selects it
   (`apps/web/src/windows-demo.ts:18-19`). The nano11 UEFI tab crash came through
   this page option (`b30f7bf`), so OVMF ran there.
-- **Reported, not gated**: Alpine boots under OVMF (`fc32c86`, `b30f7bf` commit
-  messages), but no automated test actually enables it. The committed test
-  navigates to `/v64.html?uefi=1&disk=64&acpi=1`, while the page module
-  `apps/web/src/v64-demo.ts` reads only `disk`, `backend`, `diskname`, `acpi`
-  and `machine` — it never constructs a `firmware` key. `V64Capabilities` has no
-  `firmware` field either, so the gate cannot distinguish SeaBIOS from OVMF and
-  its green result proves BIOS + disk + ACPI only
-  (`tests/browser/v64-demo.spec.ts:353-370`). Wiring that option (or asserting
-  the firmware) is open.
-- **Open**: OVMF is *not* staged by `scripts/fetch-v64.mjs` or
-  `scripts/prepare-v64-demo.mjs` (both copy `seabios.bin`/`vgabios.bin` only).
-  The UEFI test skips without the files, so a clean checkout cannot reach
-  `firmware: "uefi"` with the documented setup commands; the two `.fd` files in
-  `apps/web/public/v64/bios/` were placed by hand. Staging them is
-  implementation work, not a decision.
-- **Open**: `V64Machine.cpus` still returns a hard-coded `1`
-  (`packages/v64/src/machine.ts:298`) while `capabilities.cpus` reports the
-  configured count. The package README's capability sample is stale for the
-  same reason. API consistency only; no measured behaviour depends on it.
+- **Resolved** (2026-11-29, `feat/v64-uefi`): OVMF is staged by
+  `scripts/fetch-v64.mjs` and `scripts/prepare-v64-demo.mjs` from the pinned
+  v64 checkout. Both files are checked against their upstream SHA-256, then
+  copied to `apps/web/public/v64/bios/` (gitignored like the other demo
+  assets). A clean checkout no longer needs hand-placed firmware.
+- **Resolved** (2026-11-29, `feat/v64-uefi`): `V64Machine.cpus` returns
+  `this.spec.cpus`; the unit test covers 1-8 CPUs and `capabilities.cpus`.
 
 ## Outcome: the disk is reachable, Setup's enumeration is not
 
