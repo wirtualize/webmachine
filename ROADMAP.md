@@ -73,7 +73,15 @@ chunks, browser-side trust, and a longer demo recording.
   (`@wirtualize/webmachine-runtime`), preserving backend-specific capabilities.
 - [ ] Device abstraction informed by a second backend's devices (not yet needed).
 - [x] Two independent worker-backed machines in one page (API-level test).
-- [ ] Multiple-machine UI, resource limits, scheduling and isolation; SMP backend.
+- [x] Multiple-machine UI and isolation at the API/page level: `/multi.html`
+  runs 2–4 separate Unkernel machines in one page, each with its own xterm,
+  lifecycle and guest-memory reservation; a boot that would exceed the page
+  budget (512 MiB default) is refused with an explicit message, and `run in
+  all` proves each machine returns only its own marker (`pnpm test:multi`).
+  Still separate machines: no scheduling, time-sharing, migration or
+  cross-machine snapshot.
+- [ ] Scheduling, migration and resource accounting beyond the per-page memory
+  budget.
 - [x] `.wmi/1` machine definitions: schema, path validation, layer sizes and
   checksums, `wm image create|inspect`, `wm boot --image` (manifest + sidecar
   layers).
