@@ -100,8 +100,9 @@ await machine.stop();
 An experimental full-system x86-64 backend lives in
 `packages/v64` (`@wirtualize/webmachine-v64`). It boots a real Alpine x86_64
 live ISO through v64 and exposes lifecycle, serial console/`exec`, stats and VGA
-canvas access. It is one CPU, text-mode VGA, no persistence/network/snapshot,
-and is not yet integrated into `packages/core`:
+canvas access. It takes 1–8 CPUs, BIOS or OVMF UEFI, text-mode VGA and an
+optional memory/IndexedDB disk; it has no network, audio or snapshots and is
+not yet integrated into `packages/core` (the runtime package adapts it):
 
 ```sh
 pnpm setup:v64 -- --no-iso   # reuse the verified spike cache
@@ -155,9 +156,11 @@ pnpm setup:v64          # build v64 at the pinned commit + verified ISO
 pnpm test:v64-sdk       # boot, uname -m, X86-42, exit codes, canvas proof
 ```
 
-Measured here: 63–77 s boot, 1024×768 VGA text output, `exec` 0.1–0.9 s. It is
-one CPU, text mode, no disk/network/snapshot/PTY, and **not** Windows or gaming
-support. See `packages/v64/README.md` and ADR-0002.
+Measured here: 63–77 s boot, 1024×768 VGA text output, `exec` 0.1–0.9 s. The
+gated Linux lab boots one CPU in text mode with no network or snapshots; the
+SDK also takes 1–8 CPUs, OVMF UEFI, a TPM 2.0 device and an optional disk. It
+is **not** Windows or gaming support. See `packages/v64/README.md` and
+ADR-0002.
 
 The browser lab at `/v64.html` (after staging assets) boots the same machine
 with a serial command form and PS/2 keyboard forwarding:
@@ -226,11 +229,11 @@ PS/2 set-1 for the emulated US layout, not a character translator; the gate
 proves the guest kernel receives the six mapped keys, not that a VGA text
 console can be read back without OCR.
 
-Honest limits of this page: one guest CPU, 512 MiB, fixed text-mode VGA, a
-read-only live ISO, and no disk, network, audio, snapshot, PTY or GUI. It is
-**not** a desktop and does not claim Windows, DOS, 32-bit guests, GPU or gaming
-support. Boot is tens of seconds because it is full-system emulation, not a
-Unkernel-style boot.
+Honest limits of this page: one guest CPU (the SDK takes 1–8), 512 MiB, fixed
+text-mode VGA, a read-only live ISO, an optional memory/IndexedDB disk, and no
+network, audio, snapshot, PTY or GUI. It is **not** a desktop and does not claim
+Windows, DOS, 32-bit guests, GPU or gaming support. Boot is tens of seconds
+because it is full-system emulation, not a Unkernel-style boot.
 
 ### Verified compatibility snapshot
 
