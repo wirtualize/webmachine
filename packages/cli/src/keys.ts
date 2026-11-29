@@ -5,9 +5,9 @@
  * same encodings WebCrypto and OpenSSL use. PEM files are accepted on input
  * for convenience; `keygen` always writes DER so the files are unambiguous.
  */
-import { createPrivateKey, createPublicKey, type KeyObject } from "node:crypto";
-import { lstat, mkdir, readFile, writeFile } from "node:fs/promises";
-import { join } from "node:path";
+import { createPrivateKey, createPublicKey, randomBytes, type KeyObject } from "node:crypto";
+import { lstat, mkdir, readFile, rename, rm, writeFile } from "node:fs/promises";
+import { basename, dirname, join } from "node:path";
 import { importEd25519PrivateKey } from "@wirtualize/webmachine";
 
 export const PRIVATE_KEY_FILE = "private.pkcs8";
@@ -76,6 +76,21 @@ export interface KeyFiles {
 	publicKey: string;
 }
 
+async function writeKeyFile(path: string, data: Uint8Array, mode: number): Promise<void> {
+	const temporary = join(dirname(path), `.${basename(path)}.${randomBytes(8).toString("hex")}.tmp`);
+	try {
+		// "wx" creates a new file and fails on an existing path, so a planted
+		// symlink at the temp name cannot redirect the write. The final rename
+		// replaces the destination directory entry rather than writing through
+		// an existing symlink or hardlink.
+		await writeFile(temporary, data, { flag: "wx", mode });
+		await rename(temporary, path);
+	} catch (error) {
+		await rm(temporary, { force: true }).catch(() => undefined);
+		throw error;
+	}
+}
+
 export async function writeKeyPair(
 	directory: string,
 	pair: { privateKeyPkcs8: Uint8Array; publicKeySpki: Uint8Array },
@@ -84,13 +99,17 @@ export async function writeKeyPair(
 	await mkdir(directory, { recursive: true });
 	const privatePath = join(directory, PRIVATE_KEY_FILE);
 	const publicPath = join(directory, PUBLIC_KEY_FILE);
-	if (!force) {
-		for (const path of [privatePath, publicPath]) {
-			const existing = await lstat(path).catch(() => undefined);
-			if (existing) throw new Error(`refusing to overwrite existing key file: ${path} (use --force)`);
-		}
+	// Preflight both paths before writing either file. A symlinked key path is
+	// refused even with --force: writing through it could overwrite arbitrary
+	// files or destroy the private key with public-key bytes.
+	for (const path of [privatePath, publicPath]) {
+		const existing = await lstat(path).catch(() => undefined);
+		if (!existing) continue;
+		if (existing.isSymbolicLink()) throw new Error(`refusing to overwrite symlink: ${path}`);
+		if (!existing.isFile()) throw new Error(`refusing to overwrite non-file: ${path}`);
+		if (!force) throw new Error(`refusing to overwrite existing key file: ${path} (use --force)`);
 	}
-	await writeFile(privatePath, pair.privateKeyPkcs8, { mode: 0o600 });
-	await writeFile(publicPath, pair.publicKeySpki, { mode: 0o644 });
+	await writeKeyFile(privatePath, pair.privateKeyPkcs8, 0o600);
+	await writeKeyFile(publicPath, pair.publicKeySpki, 0o644);
 	return { directory, privateKey: privatePath, publicKey: publicPath };
 }
