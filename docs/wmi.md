@@ -112,9 +112,18 @@ pnpm exec wm key untrust alpine-maintainers
 ```
 
 `wm image create` computes each local layer's size and SHA-256 and writes
-relative layer paths so the manifest directory can be moved. `wm image inspect`
-validates the schema; for sidecars it checks paths, sizes and checksums relative
-to the manifest, and for containers it also validates the archive.
+relative layer paths so the manifest directory can be moved. Every layer in
+`wmi/1` — sidecar or container, local or remote — **must** carry both a positive
+`size` and a lowercase hex `sha256`; the schema rejects a manifest that omits
+either. That is an intentional tightening: a hashless sidecar layer is not bound
+to the bytes a trusted author signed, so it is no longer a valid image.
+
+`wm image inspect` validates the schema; for sidecars it checks each local
+path, size and checksum and streams the file with the declared size as a bound
+(it does not read the whole layer into memory). It performs no network I/O, so a
+remote (`http`/`https`) layer is reported as `remote: true, verified: false` and
+the report's top-level `layerBytesVerified` is `false`. For containers it also
+validates the archive and verifies every embedded layer.
 
 `wm image pack` requires `size` and `sha256` for every layer, rejects remote
 (`http`/`https`) layers, and refuses missing, non-regular, resized or
@@ -128,7 +137,12 @@ are still relative to the original sidecar location; use the container with
 
 `wm boot --image` verifies a container, unpacks it to a private
 `wm-wmi-*` directory under the OS temp dir, boots, and removes the directory on
-success, failure and normal signal-driven shutdown. An image with no layers
+success, failure and SIGINT/SIGTERM as well. A sidecar's remote layers are
+downloaded into the same kind of private directory one at a time, hashed while
+streaming, checked against the signed `size` and `sha256`, and only then handed
+to the runtime as local files. Redirects are followed only to `http`/`https`
+(at most five), non-2xx responses fail, and the URL itself is never passed to
+the SDK, so there is no verify-then-refetch window. An image with no layers
 boots the bundled base shell. A `kernel` layer may reference the SMP bundle,
 and `cpus > 1` enables it.
 
@@ -309,17 +323,22 @@ Hard caps:
 
 Inspect, unpack and boot decompress the archive into memory and verify hashes
 there, so practical image size is bounded by available RAM as well as the
-table above. There is no streaming extraction yet. Images that fit the limits
-but exceed free memory fail rather than being partially extracted.
+table above. The decompressor counts output bytes while streaming and aborts as
+soon as the total would exceed the cap, in the browser and in the CLI; a
+small compressed file cannot expand without bound. There is no streaming
+extraction yet. Sidecar hashing streams the file and stops if it grows past the
+declared `size`. Images that fit the limits but exceed free memory fail rather
+than being partially extracted.
 
 ## Load in the browser
 
 The demo's **open image** action reads a single-file `.wmi` container,
-decompresses it with `DecompressionStream`, validates the tar (bounds, paths,
-checksums, duplicate/unreferenced entries), checks the embedded layer sizes and
-SHA-256 with WebCrypto, verifies an embedded Ed25519 signature when present, and
-boots the distro layer through an in-memory read-only `BlockDevice`. No HTTP
-Range server is needed.
+decompresses it with `DecompressionStream` under the same total output cap,
+validates the tar (bounds, paths, checksums, duplicate/unreferenced entries),
+checks **every** embedded layer's size and SHA-256 with WebCrypto, verifies an
+embedded Ed25519 signature when present, and boots the distro layer through an
+in-memory read-only `BlockDevice`. A bad non-distro layer hash rejects the whole
+container, matching the CLI. No HTTP Range server is needed.
 
 The browser loader currently supports the `unkernel` backend and an embedded
 `distro` layer. Kernel layers, remote layers and sidecar-only JSON manifests
@@ -330,18 +349,27 @@ files leave the running machine untouched.
 
 - Schema and path validation reject malformed manifests and path traversal.
 - Layer integrity is checked against declared size/SHA-256 in both sidecars and
-  containers; container inspection never trusts tar boundaries.
+  containers; container inspection never trusts tar boundaries. Every layer
+  must declare both values.
 - Extraction refuses to follow symlinked parents or write outside `--out`;
   existing files require `--force`.
-- Remote HTTPS layers are accepted by the sidecar schema; `inspect` does not
-  fetch them, and `wm boot --image` passes a remote distro/kernel URL through.
-  `wm image pack` refuses them because a container must embed its layers.
+- Remote HTTP(S) layers are accepted by the sidecar schema with mandatory
+  `size`/`sha256`. `inspect` does not fetch them and marks them
+  `remote: true, verified: false`; it never claims their bytes were checked.
+  `wm boot --image` downloads each remote layer to a private temp file, verifies
+  its length and SHA-256 while streaming, boots that local copy, and removes the
+  copy on exit or signal. `wm image verify` checks signatures only; its output
+  includes `layerBytesVerified` (`true` only for a container, whose layers are
+  opened and verified) and never implies that remote bytes were fetched.
+  `wm image pack` refuses remote layers because a container must embed them.
 - The manifest does not embed credentials, game images or copyrighted OS
   images; layer provenance and distribution are the caller's responsibility.
 - An optional Ed25519 signature binds the manifest and its layer hashes. It is
   checked when present but does not establish a trust anchor by itself; pin the
   public key with `wm image verify --key` or the local keyring with
-  `wm image verify --trusted`.
+  `wm image verify --trusted`. `image verify` checks the signature only: for a
+  sidecar it does not read local or remote layer bytes, and reports
+  `layerBytesVerified: false`.
 - The keyring pins named keys locally. It has no revocation, expiry or remote
   lookup, and trusting a key is trust-on-first-use unless that key came from a
   channel you trust.

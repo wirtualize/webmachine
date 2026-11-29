@@ -46,9 +46,13 @@ declare global {
 		/** Type text through the emulated PS/2 keyboard (US layout). */
 		typeText?(text: string): void;
 		__wmSuspend?: {
-			/** Encoded snapshot size in bytes. */
+			/** Snapshot size stored (compressed container when supported). */
 			bytes: number;
-			/** snapshotBytes({ stop: true }) duration in ms, disk save included. */
+			/** Raw encoded snapshot size before gzip. */
+			rawBytes: number;
+			/** True when the stored bytes are the `KWZIP01` gzip container. */
+			compressed: boolean;
+			/** suspend duration in ms, disk save and gzip included. */
 			ms: number;
 			persistence: boolean;
 			diskGen?: number;

@@ -33,7 +33,8 @@ the tests cover.
 | Browser loads a single-file `.wmi` and boots its embedded distro | Playwright “boots a single-file .wmi container loaded in the browser” (WebCrypto SHA-256, in-memory block device) |
 | Invalid `.wmi` upload is rejected without disturbing the machine | Playwright “rejects an invalid .wmi upload…” |
 | UI suspend/resume (in-memory snapshot) | Playwright “suspends and resumes a machine in memory” (guest file survives) |
-| Durable suspend across reload | Playwright “resumes a saved snapshot after a page reload” (encoded ~16 MB for 128 MiB guest, IndexedDB) |
+| Durable suspend across reload | Playwright “resumes a saved snapshot after a page reload” (gzip container: 15.3 MB raw → 2.9 MB stored for a 64 MiB guest, IndexedDB, reload + *resume saved*) |
+| Compressed snapshots (gzip container, optional) | Node test “compresses a snapshot, restores it, and rejects damaged containers”: 128 MiB base shell 16.1 MB → 2.95 MB (18.3%), gzip 0.28–0.32 s, decode 0.11–0.28 s, restore 0.18 s; Alpine 3.24 19.0 MB → 3.94 MB (20.8%), 0.28–0.33 s; truncated/flipped/wrong-version data rejected; ADR-0009 |
 | Host↔guest shared folder over 9p | Playwright “shares files between host and guest over 9p” (both directions) |
 | Two independent worker machines at once | Playwright “runs two independent worker machines at the same time” (A-42/B-42, both stopped cleanly) |
 | Snapshot and restore (same session, no persistent disk) | Node test “snapshots and restores a machine” (134 MB in 13 ms; restore 52 ms) |
@@ -157,6 +158,25 @@ post-snapshot write and guest `sync`, reopening the store was refused with:
 (generation 2, the snapshot has 1)`. Reload resume succeeded when the page
 deferred its automatic boot; a boot or another writer advances the generation
 and the same check then refuses the snapshot.
+
+Compressed snapshots, 128 MiB guest, base shell and Alpine 3.24, Node 24.22.2
+on this host, three warm runs each (ADR-0009):
+
+| Guest | Raw `snapshotBytes()` | gzip container | Ratio | gzip encode | decode | restore from compressed |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Base shell | 16.06–16.19 MB | 2.95 MB | 18.3% | 278–302 ms | 107–278 ms | 175–189 ms |
+| Alpine 3.24 | 18.94–19.01 MB | 3.94–3.95 MB | 20.7–20.8% | 284–326 ms | 99–136 ms | 174–211 ms |
+
+A fresh process' first gzip call took 672 ms (lazy initialization); raw
+encoding itself was 39–91 ms. The container round-trips to the exact raw
+bytes. Reproduce with `pnpm bench:snapshot` / `pnpm bench:snapshot:alpine`
+(reports in `bench/results/`). In Chromium the demo's durable base-shell
+suspend (64 MiB guest) went from 15,337,340 raw bytes to 2,939,612 stored
+bytes in 245 ms, and the persistent Alpine 128 MiB UI suspend stored
+3,975,917 bytes in 336 ms; both reload resumes worked. Compression is
+CPU-bound and non-streaming: the encoder holds the raw and compressed buffers
+together, and the decoder needs the full container and allocates the raw
+snapshot.
 
 JIT gives 1.49× on the single-CPU workload. Two guest CPUs run two shell loops
 1.35× faster than one CPU runs them serially; this is a process-level
@@ -410,6 +430,17 @@ never boots Windows.
 
 - pnpm monorepo: `@wirtualize/webmachine` SDK, `@wirtualize/webmachine-web`
   demo, `@wirtualize/webmachine-cli` (`wm`).
+- Installable npm packages: all four publishable packages declare `engines`
+  (Node >= 24), `publishConfig.access: public`, consistent
+  `homepage`/`bugs`/`repository`, and ship `dist`, README and a per-package
+  MIT LICENSE (copied from the root text). `pnpm pack:check` prints packed and
+  unpacked sizes/entries and `pnpm check:install` extracts the tarballs into an
+  empty project offline, imports the SDK and both runtime backends, and runs
+  `wm --version`. Measured 2026-11-29: 116.9 KiB packed / 448.6 KiB unpacked
+  across 92 files, excluding the 10.8 MiB `unkernel` wasm dependency.
+- Embedding/hosting guide (`docs/embedding.md`): COOP/COEP, JSPI, wasm and
+  image MIME types, distro/v64 asset layout, Range requirements, caching, CSP
+  starting point and the Node-vs-browser capability difference.
 - Unkernel backend pinned to `0.2.0-261127-3b71fa5`.
 - Lifecycle, states, events, output buffering, clean shutdown, `exec`,
   `spawn`, `sync`, `stats`, and in-session `snapshot` / `WebMachine.restore`.
@@ -447,7 +478,10 @@ never boots Windows.
   rejected without touching the running machine. 26 browser tests pass.
 - Demo suspend/resume: snapshot to memory, verified state transition, resuming
   the same guest with its files intact. Snapshots are also encoded and stored
-  in IndexedDB, so a machine can be resumed after a page reload. With the
+  in IndexedDB, so a machine can be resumed after a page reload. Durable
+  snapshots use the gzip container (`KWZIP01`, ADR-0009) when the runtime has
+  `CompressionStream`; `restoreBytes()` still reads raw snapshots written by
+  older builds. With the
   persistent disk, suspend reuses the sealed `CowDisk` in session and reloads
   reopen the same IndexedDB store; Unkernel checks identity and generation.
   After a reload the demo defers the automatic boot and offers *resume saved*
@@ -469,6 +503,70 @@ never boots Windows.
   aarch64 demo; assets are staged locally and gitignored.
 - Playwright browser tests, Node integration tests, benchmark harness.
 - Governance docs, ADR-0001 and ADR-0002.
+
+## Security hardening
+
+Independent audit: `docs/research/security-audit.md` (read-only review of
+untrusted `.wmi` images, layer bytes, signatures/trust and filesystem writes).
+
+Fixed on `fix/security-findings`:
+
+- **F1 (high)**: every layer in `wmi/1` now requires a positive `size` and a
+  64-hex `sha256`, local or remote, sidecar or container. `wm image inspect`,
+  `wm image verify` and `wm boot --image` reject a manifest that omits either.
+  This is an intentional breaking change for old hashless sidecars: they can no
+  longer be inspected or booted, because a signed manifest did not bind their
+  bytes. `wm image create` already emitted both fields, so its output is
+  unchanged. Tests: `packages/core/test/image.test.ts` (“a layer must carry
+  both…”, “remote layers need…”) and `packages/cli/test/image.test.ts`
+  (“image inspect, verify and boot reject a layer without size/sha256”).
+- **F2 (high)**: `wm boot --image` downloads remote sidecar layers into a
+  private `wm-wmi-*` temp file, verifies byte length and SHA-256 while
+  streaming, and boots that local verified file; redirects are followed only to
+  http(s), up to five. `inspect` performs no fetch and reports
+  `remote: true, verified: false`; `image verify` reports
+  `layerBytesVerified: false` for sidecars. Tests:
+  `packages/cli/test/security.test.ts` (“remote sidecar layers are fetched and
+  verified before boot”; mismatched bytes, matching bytes, non-http redirect).
+- **F3 (medium)**: the browser loader streams gunzip with a running byte
+  counter and aborts as soon as the 2 GiB total cap would be exceeded (tests
+  can lower the cap). CLI sidecar hashing streams and stops at the declared
+  size instead of reading the whole layer. Test:
+  `apps/web/test/wmi-container.test.ts` (“the browser loader stops a
+  decompression bomb…”) plus the streaming hash path used by
+  `packages/cli/test/image.test.ts`. Measured locally: a 65,250-byte gzip
+  expanding to 64 MiB, capped at 1 MiB by the test option, is rejected in
+  ~15 ms with ~1 MiB RSS growth (the old loader buffered the full expansion).
+- **F5 (low)**: the browser loader verifies every accepted layer's size and
+  SHA-256, not just the distro. Test: `apps/web/test/wmi-container.test.ts`
+  (“the browser loader verifies every local layer, not just the distro”).
+- **F7 (low)**: `wm image unpack --force` writes a sibling temp file and
+  renames it over the destination, so an existing hardlink is replaced rather
+  than written through. Test: `packages/cli/test/security.test.ts`
+  (“image unpack --force replaces a hardlink…”).
+- **F8 (low)**: `wm image keygen --force` refuses symlinked key paths even with
+  `--force` and writes temp+rename. Test:
+  `packages/cli/test/security.test.ts` (“image keygen --force refuses a
+  symlinked output path”).
+- **F9 (low)**: `wm boot --image ... -- cmd` installs SIGINT/SIGTERM cleanup
+  for its tracked temp directories before re-delivering the signal. Test:
+  `packages/cli/test/security.test.ts` (“boot --image removes its temp
+  directory on SIGTERM”).
+- **F10 (low)**: `wm image create` refuses `--out` that resolves to the
+  `--distro` input (including an existing hardlink to it) and writes its output
+  atomically. Test: `packages/cli/test/security.test.ts` (“image create refuses
+  to overwrite its distro input”).
+- **F11 (low)**: layer paths reject C0/C1 control characters and CLI error
+  output escapes them (`\x1b`), so a manifest cannot inject terminal escape
+  sequences. Tests: `packages/core/test/image.test.ts` (“layer paths reject
+  terminal control characters”) and `packages/cli/test/security.test.ts`
+  (“CLI errors never echo raw control characters…”).
+
+Remaining/open from the audit (not implemented here): F4 (v64 ISO/firmware/
+wasm hashes at use), F6 (browser key pinning), F12 (attacker-controlled distro/
+ISO/Wisp URLs), F13 (`?diskname=` namespacing/quota), F14 (unknown
+`machine.display` field canonicalization), F15 (fail-closed keyring policy),
+F16 (release provenance/npm signatures) and F17 (guest-boundary notes).
 
 ## Known limitations
 
@@ -517,6 +615,16 @@ never boots Windows.
   a spec-built disk, report `persistence.snapshot: false`, and hide suspend;
   Wisp-enabled machines also hide it because the network identity is not
   proven. Full guest memory is always encoded (no streaming yet).
+- Compressed snapshots are optional and CPU-bound: `snapshotCompressedBytes()`
+  gzips the whole raw encoding on the calling thread (raw and compressed
+  buffers are held together), and `restoreCompressedBytes()` decompresses the
+  complete container, not a stream, so peak memory includes the full raw
+  snapshot. The u32 header length caps a container at 4 GiB - 1 of raw bytes
+  (larger encodings are refused, not truncated). It is not a compatibility
+  change: a restore still requires the same kernel build and devices, and
+  `capabilities.snapshotCompression` is false where the stream classes are
+  missing. Worker/SMP and custom-kernel persistent disks remain unsupported as
+  before (ADR-0003).
 - Boot time measured in Chromium, Firefox 159 and WebKit 27.2 (WPE). All three
   have COI, SAB and JSPI; `pnpm test:cross-browser` boots the guest, runs
   terminal input, snapshots and persists through IndexedDB: Firefox 3/3,
@@ -541,6 +649,16 @@ never boots Windows.
   remote lookup). Inspect/unpack/boot decompress the archive into memory
   (capped at 2 GiB total, 1 GiB per layer) rather than streaming.
 - The `wm` CLI is intentionally minimal.
+- The packages are packed and clean-room installed locally but are **not
+  published to a registry** in this change. Version stays 0.1.0; registry
+  auth, `publishConfig` enforcement, provenance/signing and CDN transfer sizes
+  are unmeasured. The offline proof extracts the four tarballs and copies the
+  pinned `unkernel` package from the local pnpm store instead of resolving it
+  from a registry, so registry metadata is not exercised.
+- All four packages declare Node >= 24 for tooling, but
+  `@wirtualize/webmachine-v64` is browser-only at runtime and ships no v64
+  bundle, BIOS, firmware or ISO. Distro images and v64 media remain
+  user-staged assets, not npm content.
 
 ## Active work
 
@@ -597,12 +715,12 @@ never boots Windows.
      so prefix/install time is not paid each session.
   4. Partial (rectangle) damage and 720p+ presentation on the measured hardware path.
      Full-frame skip of an unchanged upload is in `cb81ace`. Rectangle damage
-     tracking is implemented on `feat/damage-rect` (2026-11-29): a moving-block
-     scene uploads 1.6% of the pixels but is break-even in time under
-     SwiftShader because the byte scan costs as much as the copy it saves;
-     `glimmer` frames are 1.2–1.8× faster. 720p+/hardware presentation is
-     still unmeasured.
-  5. Streaming/compressed snapshots; worker/SMP and custom-kernel disks.
+     tracking is in `main` (2026-11-29): a moving-block scene uploads 1.6% of
+     the pixels but is break-even in time under SwiftShader because the byte
+     scan costs as much as the copy it saves; `glimmer` frames are 1.2–1.8×
+     faster. 720p+/hardware presentation is still unmeasured.
+  5. Streaming or chunked snapshots (gzip storage is in ADR-0009);
+     worker/SMP and custom-kernel disks.
   6. Guest-GL page presentation, context-loss recovery and `gpu`/virtio scanout.
   7. Safari on a Mac host (WebKit/WPE is already green) and a second
      non-Alpine x86 image.
@@ -620,6 +738,8 @@ never boots Windows.
   and the Playwright gate live under `apps/web/` and `scripts/`.
 - `feat/persistent-snapshots`: merged into `main`; worktree removed. ADR-0003
   and the SDK-held CowDisk path are in `packages/core/`.
+- `feat/snapshot-compression`: merged into `main`; gzip snapshot container
+  (ADR-0009), the compressed bytes API and the compressed durable demo path.
 - `feat/guest-gl`: merged into `main`; worktree removed. ADR-0004, the optional
   GL gate and the Debian readback evidence are in the tree.
 - `feat/wmi-container`: merged; worktree removed.
@@ -644,17 +764,26 @@ never boots Windows.
   OVMF and the Playwright gate checks `EFI_OK` inside the guest.
 - `feat/wmi-truststore`: merged into `main`; the CLI has a named author
   keyring and `--require-trusted` on `unpack`/`boot`.
-- `feat/damage-rect` (worktree, **in flight**): rectangle damage tracking for
-  the WebGPU presenter, with node tests, a byte-exact Playwright gate and a
-  moving-block benchmark. No merge yet.
+- `feat/windows-lab`: merged into `main`; `/windows.html` is a real lab page
+  with media probing, boot options and shared PS/2 keyboard handling.
+- `feat/snapshot-compression`: merged into `main`; gzip snapshot containers
+  (`KWZIP01`) with a chunked expansion cap, used by durable suspend.
+- `feat/package-release`: merged into `main`; publishable tarballs, licences,
+  clean-room offline install (`pnpm check:install`) and `docs/embedding.md`.
+- `feat/damage-rect`: merged into `main`; partial rectangle uploads with node
+  tests, a byte-exact WebGPU gate and a moving-block benchmark.
+- `research/security-audit`: merged; `docs/research/security-audit.md` is the
+  read-only audit (F1–F17).
+- `fix/security-findings`: merged into `main`; F1/F2/F3/F5/F7–F11 closed,
+  F4/F6/F12–F17 remain open.
+- `feat/architecture-visual` (worktree, **in flight**): architecture page and
+  demo recording. No result yet.
 - `feat/windows-readable-media` (worktree, **in flight**): rebuild a test ISO
   with a real ISO9660/Joliet tree from the UDF-only tiny10 image, then rerun
   unattended Setup. No result yet.
-- `feat/windows-lab` (worktree, **in flight**): polished `/windows.html` lab
-  page. No result yet.
 
-The two in-flight branches are not evidence; do not cite them until they
-report a measured outcome.
+The in-flight branches are not evidence; do not cite them until they report a
+measured outcome.
 
 ## Blockers
 

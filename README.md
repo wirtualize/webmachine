@@ -61,6 +61,14 @@ pnpm wisp                  # local relay on ws://127.0.0.1:6001
 
 ## Programmatic use
 
+The SDK, runtime and CLI are packaged as installable npm tarballs
+(`@wirtualize/webmachine`, `@wirtualize/webmachine-runtime`,
+`@wirtualize/webmachine-v64`, `@wirtualize/webmachine-cli`), ESM and MIT.
+`pnpm pack:check` packs them, installs the tarballs into an empty project
+offline, imports both backends and runs the `wm` binary. Hosting headers,
+static asset layout, MIME types, caching, CSP and the Node-vs-browser
+difference are in [docs/embedding.md](docs/embedding.md).
+
 ```ts
 import { WebMachine } from "@wirtualize/webmachine";
 
@@ -246,6 +254,7 @@ Read [ARCHITECTURE.md](ARCHITECTURE.md), [ROADMAP.md](ROADMAP.md) and
 
 ```bash
 pnpm test           # SDK integration: boot, exec, console, frameView (Node)
+pnpm pack:check     # npm tarball report + clean-room offline install proof
 pnpm test:browser   # Playwright: Chromium boot, Alpine, persistence, display
 pnpm test:firefox   # Playwright: Firefox boot, input, snapshots, persistence
 pnpm test:webkit    # Playwright: WebKit/WPE, same cross-browser checks

@@ -37,6 +37,13 @@ export interface MachineCapabilities {
 	network: Array<"wisp" | "direct">;
 	audio: boolean;
 	snapshots: boolean;
+	/**
+	 * `snapshotCompressedBytes()` works in this runtime: gzip through
+	 * `CompressionStream`/`DecompressionStream`. Compression is CPU-bound and
+	 * the whole raw snapshot is decompressed at once on restore; it does not
+	 * change the snapshot format version or the kernel build a restore needs.
+	 */
+	snapshotCompression: boolean;
 	pty: boolean;
 	exec: boolean;
 }

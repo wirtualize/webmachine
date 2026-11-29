@@ -64,4 +64,4 @@ Negative: an in-session resume needs the `CowDisk` object; a reload restore
 needs no writes between snapshot and resume, because any boot or other writer
 advances the store generation. Worker/SMP and custom-kernel machines keep the
 spec path and do not support snapshots with persistence. Snapshots still carry
-full guest memory; streaming/compressed storage is separate work.
+full guest memory; compressed storage is ADR-0009, streaming is separate work.

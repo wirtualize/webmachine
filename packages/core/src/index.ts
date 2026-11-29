@@ -1,5 +1,17 @@
 export { WebMachine, boot, backends, VERSION, SPEC_VERSION } from "./machine.js";
 export {
+	compressedSnapshotInfo,
+	compressSnapshotBytes,
+	decodeSnapshotBytes,
+	decompressSnapshotBytes,
+	isCompressedSnapshotBytes,
+	SNAPSHOT_COMPRESSED_CODEC_GZIP,
+	SNAPSHOT_COMPRESSED_HEADER_BYTES,
+	SNAPSHOT_COMPRESSED_MAGIC,
+	SNAPSHOT_COMPRESSED_VERSION,
+} from "./snapshot-compression.js";
+export type { CompressedSnapshotInfo } from "./snapshot-compression.js";
+export {
 	createWmiManifest,
 	isWmiManifest,
 	parseWmiManifest,

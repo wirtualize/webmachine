@@ -45,6 +45,7 @@ pnpm install
 pnpm build          # tsc for packages; Vite build for the app
 pnpm typecheck
 pnpm test           # Node integration tests (real Linux boot)
+pnpm pack:check     # npm tarball report + clean-room offline install proof
 pnpm test:browser   # Playwright (requires Chromium; WM_TEST_PORT/WM_WISP_PORT isolate runs)
 pnpm setup          # fetch Alpine image (optional, 4 MB, gitignored)
 pnpm setup:debian   # fetch Debian image for guest GL / Wine experiments
@@ -65,6 +66,7 @@ pnpm test:d3d9-virgl  # D3D9 over the browser guest's virgl (~40 s warm; persist
 pnpm bench          # browser benchmark; writes bench/results/*.json
 pnpm bench:smp      # parallel speedup on two guest CPUs
 pnpm bench:display  # 2D vs WebGPU presentation, byte-verified
+pnpm bench:snapshot # raw vs gzip snapshot size/time, base shell (--alpine if staged)
 pnpm test:webgpu    # WebGPU presenter/fallback gate (SwiftShader flags)
 ```
 
