@@ -12,6 +12,39 @@ Status: Stage 1 SDK MVP, 2026-11-29. It is not integrated into
 `@wirtualize/webmachine` or the shared `Machine` contract. A separate browser
 lab page, `/v64.html`, uses the package directly.
 
+## Install
+
+```sh
+npm install @wirtualize/webmachine-v64
+```
+
+This package is **browser-only** and ships no emulator or guest media. Load the
+pinned v64 browser bundle as a classic script before the SDK module, and serve
+the pinned `v86.wasm`, VGA adapter, BIOS/OVMF files and ISO yourself:
+
+```html
+<script src="/v64/build/libv86.js"></script>
+<script type="module">
+  import { V64Machine } from "@wirtualize/webmachine-v64";
+  const machine = await V64Machine.boot({
+    iso: { url: "/v64/alpine.iso", size: 69_206_016 },
+    artifacts: {
+      wasmUrl: "/v64/build/v86.wasm",
+      graphicsAdapterUrl: "/v64/build/v86-bochs-vga.js",
+      biosUrl: "/v64/bios/seabios.bin",
+      vgaBiosUrl: "/v64/bios/vgabios.bin",
+    },
+    memoryMiB: 512,
+  });
+</script>
+```
+
+The artifact URLs and their SHA-256 pins are listed below; `pnpm setup:v64`
+builds and verifies them in this repository. No v64 source, wasm, firmware or
+ISO is published in this npm package. Hosting headers, MIME types and caching
+for these assets are in
+[`docs/embedding.md`](https://github.com/wirtualize/webmachine/blob/main/docs/embedding.md).
+
 ## API
 
 ```ts
@@ -334,6 +367,11 @@ Windows setup's "Press any key to boot from CD". `cpus` accepts 1–8 and forces
 ACPI; with 2 cores the Alpine ISOLINUX path stalls after Enter, so the lab
 boots Alpine with one CPU. Windows 11 expects at least 2 cores; the Windows
 lab passes `?cpus=2`.
+
+`cpuFeatures: "x86-64-v1" | "x86-64-v2" | "x86-64-v3"` pins v64's CPU feature
+preset. Omitted means v64's `x86_64` default, which already has every released
+extension (v3-class). Use it to pin the documented Windows 11 baseline
+(`x86-64-v2`) or to compare presets; it is wired, not yet gated.
 
 ## Machine type and i440fx UEFI
 

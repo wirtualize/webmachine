@@ -89,6 +89,18 @@ test("i440fx UEFI enables v64's required qemu_compatible layout", () => {
 	);
 });
 
+test("cpuFeatures accepts only the v64 presets", () => {
+	for (const preset of ["x86-64-v1", "x86-64-v2", "x86-64-v3"] as const) {
+		assert.doesNotThrow(() => new V64Machine({ cpuFeatures: preset }));
+	}
+	// Omitting it is the documented default (v64's full x86_64 feature set).
+	assert.doesNotThrow(() => new V64Machine());
+	assert.throws(
+		() => new V64Machine({ cpuFeatures: "x86-64-v4" as never }),
+		/cpuFeatures must be/,
+	);
+});
+
 test("exec rejects before a machine is booted", async () => {
 	const machine = new V64Machine();
 	await assert.rejects(() => machine.exec("uname", ["-m"]), /running machine with a ready serial shell/);

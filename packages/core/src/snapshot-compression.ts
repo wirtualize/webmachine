@@ -147,13 +147,36 @@ async function gzip(raw: Uint8Array): Promise<Uint8Array> {
 	}
 }
 
-async function gunzip(payload: Uint8Array): Promise<Uint8Array> {
+async function gunzip(payload: Uint8Array, expectedRawBytes: number): Promise<Uint8Array> {
 	try {
 		// The payload is a subarray; enqueue it as-is and let the stream read
-		// its byteOffset/byteLength rather than copying it into a Blob.
-		const stream = byteStream(payload).pipeThrough(gunzipPair());
-		return new Uint8Array(await new Response(stream).arrayBuffer());
+		// its byteOffset/byteLength rather than copying it into a Blob. Read in
+		// chunks so a container that claims a small raw length cannot expand
+		// into an arbitrarily large allocation before the header is checked.
+		const reader = byteStream(payload).pipeThrough(gunzipPair()).getReader();
+		const chunks: Uint8Array[] = [];
+		let total = 0;
+		for (;;) {
+			const { done, value } = await reader.read();
+			if (done) break;
+			total += value.byteLength;
+			if (total > expectedRawBytes) {
+				await reader.cancel().catch(() => undefined);
+				throw new Error(
+					`snapshot: compressed snapshot expands past the ${expectedRawBytes} bytes its header declares (truncated or corrupt)`,
+				);
+			}
+			chunks.push(value);
+		}
+		const raw = new Uint8Array(total);
+		let offset = 0;
+		for (const chunk of chunks) {
+			raw.set(chunk, offset);
+			offset += chunk.byteLength;
+		}
+		return raw;
 	} catch (error) {
+		if (error instanceof Error && error.message.startsWith("snapshot:")) throw error;
 		const reason = error instanceof Error ? error.message : String(error);
 		throw new Error(
 			`snapshot: compressed snapshot is corrupt or truncated (gzip: ${reason || "decompression failed"})`,
@@ -210,7 +233,7 @@ export async function decompressSnapshotBytes(bytes: Uint8Array): Promise<Uint8A
 	}
 	const rawBytes = readHeader(bytes);
 	requireCompressionStreams();
-	const raw = await gunzip(bytes.subarray(SNAPSHOT_COMPRESSED_HEADER_BYTES));
+	const raw = await gunzip(bytes.subarray(SNAPSHOT_COMPRESSED_HEADER_BYTES), rawBytes);
 	if (raw.byteLength !== rawBytes) {
 		throw new Error(
 			`snapshot: decompressed ${raw.byteLength} bytes but the compressed header says ${rawBytes} (truncated or corrupt)`,

@@ -84,6 +84,14 @@ export interface V64BootSpec {
 	/** Enable ACPI (required by Windows and by more than one CPU). Default false. */
 	acpi?: boolean;
 	/**
+	 * v64 CPU feature preset. Omitted means v64's `x86_64` default, which
+	 * already carries every released extension (v3-class: SSSE3/SSE4.x/XSAVE/
+	 * AVX/AVX2/FMA/BMI/LZCNT/MOVBE). Select `"x86-64-v2"` to pin a Windows
+	 * 11-era baseline or to compare presets; `"x86-64-v1"` is the bare
+	 * x86-64 baseline. Wired, not gated.
+	 */
+	cpuFeatures?: "x86-64-v1" | "x86-64-v2" | "x86-64-v3";
+	/**
 	 * PC machine type: "i440fx" (default, IDE) or "q35" (ICH9 AHCI, PCIe).
 	 * Windows 8.1+ installs on q35/AHCI; ACPI is required with q35.
 	 */

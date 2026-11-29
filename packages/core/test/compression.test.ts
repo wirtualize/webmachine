@@ -104,6 +104,14 @@ test("compresses a snapshot, restores it, and rejects damaged containers", async
 		() => WebMachine.restoreCompressedBytes(damaged, { display: false }),
 		/corrupt or truncated|decompressed|incorrect data|invalid/i,
 	);
+	// A header that claims a tiny raw snapshot must not let the gzip stream
+	// expand into an arbitrarily large allocation.
+	const lying = live.slice();
+	new DataView(lying.buffer, lying.byteOffset, lying.byteLength).setUint32(MAGIC.byteLength + 2, 1024, true);
+	await assert.rejects(
+		() => WebMachine.restoreCompressedBytes(lying, { display: false }),
+		/expands past|header says/i,
+	);
 
 	console.log(
 		`snapshot compression: raw ${raw.byteLength} bytes in ${rawMs.toFixed(1)} ms; compressed ${compressedRaw.byteLength} bytes (${(ratio * 100).toFixed(1)}%) in ${compressMs.toFixed(1)} ms; decode ${decodeMs.toFixed(1)} ms; live snapshotCompressedBytes raw ${liveInfo.rawBytes} -> ${live.byteLength} bytes in ${liveMs.toFixed(1)} ms`,

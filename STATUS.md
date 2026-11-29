@@ -411,6 +411,17 @@ never boots Windows.
 
 - pnpm monorepo: `@wirtualize/webmachine` SDK, `@wirtualize/webmachine-web`
   demo, `@wirtualize/webmachine-cli` (`wm`).
+- Installable npm packages: all four publishable packages declare `engines`
+  (Node >= 24), `publishConfig.access: public`, consistent
+  `homepage`/`bugs`/`repository`, and ship `dist`, README and a per-package
+  MIT LICENSE (copied from the root text). `pnpm pack:check` prints packed and
+  unpacked sizes/entries and `pnpm check:install` extracts the tarballs into an
+  empty project offline, imports the SDK and both runtime backends, and runs
+  `wm --version`. Measured 2026-11-29: 116.9 KiB packed / 448.6 KiB unpacked
+  across 92 files, excluding the 10.8 MiB `unkernel` wasm dependency.
+- Embedding/hosting guide (`docs/embedding.md`): COOP/COEP, JSPI, wasm and
+  image MIME types, distro/v64 asset layout, Range requirements, caching, CSP
+  starting point and the Node-vs-browser capability difference.
 - Unkernel backend pinned to `0.2.0-261127-3b71fa5`.
 - Lifecycle, states, events, output buffering, clean shutdown, `exec`,
   `spawn`, `sync`, `stats`, and in-session `snapshot` / `WebMachine.restore`.
@@ -547,6 +558,16 @@ never boots Windows.
   remote lookup). Inspect/unpack/boot decompress the archive into memory
   (capped at 2 GiB total, 1 GiB per layer) rather than streaming.
 - The `wm` CLI is intentionally minimal.
+- The packages are packed and clean-room installed locally but are **not
+  published to a registry** in this change. Version stays 0.1.0; registry
+  auth, `publishConfig` enforcement, provenance/signing and CDN transfer sizes
+  are unmeasured. The offline proof extracts the four tarballs and copies the
+  pinned `unkernel` package from the local pnpm store instead of resolving it
+  from a registry, so registry metadata is not exercised.
+- All four packages declare Node >= 24 for tooling, but
+  `@wirtualize/webmachine-v64` is browser-only at runtime and ships no v64
+  bundle, BIOS, firmware or ISO. Distro images and v64 media remain
+  user-staged assets, not npm content.
 
 ## Active work
 

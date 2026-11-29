@@ -12,7 +12,7 @@
     },
     "./package.json": "./package.json"
   },
-  "files": ["dist", "README.md"],
+  "files": ["dist", "README.md", "LICENSE"],
   "scripts": {
     "build": "tsc -p tsconfig.build.json",
     "typecheck": "tsc -p tsconfig.json --noEmit",
@@ -28,5 +28,15 @@
     "type": "git",
     "url": "git+https://github.com/wirtualize/webmachine.git",
     "directory": "packages/v64"
+  },
+  "homepage": "https://github.com/wirtualize/webmachine#readme",
+  "bugs": {
+    "url": "https://github.com/wirtualize/webmachine/issues"
+  },
+  "engines": {
+    "node": ">=24"
+  },
+  "publishConfig": {
+    "access": "public"
   }
 }

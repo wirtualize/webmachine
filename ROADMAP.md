@@ -42,7 +42,8 @@ interactive, persistent and programmable.
   generation after a reload, and surfaces Unkernel's mismatch error.
 - [ ] Streaming or chunked snapshots (gzip storage is in ADR-0009);
   worker/SMP and custom-kernel persistent-disk snapshots.
-- [ ] Package the SDK and CLI; document embedding and hosting headers.
+- [x] Package the SDK and CLI as installable npm tarballs; document embedding
+  and hosting headers (`docs/embedding.md`, `pnpm pack:check`).
 - [x] SMP machine with 2 CPUs (SMP kernel bundle + workers); measured
   1.35× parallel speedup on two shell loops.
 - [x] Firefox 159 boots the guest, terminal input, snapshots and IndexedDB
@@ -52,7 +53,7 @@ interactive, persistent and programmable.
   3/3). Safari itself remains unavailable on a Linux host.
 - [ ] Publish an architecture diagram and a 2-minute demo recording.
 
-Next immediate work: Windows install media, streaming snapshots, damage
+Next immediate work: Windows install media, streaming snapshot chunks, damage
 tracking, browser-side trust, and the architecture/demo recording.
 
 ## Phase 2 — Runtime infrastructure
