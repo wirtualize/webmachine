@@ -1097,9 +1097,15 @@ body {
 		padding: 10px 14px;
 	}
 	.brand-text small,
-	.machine-title,
 	.frame-title,
 	.status-item:nth-child(6) {
+		display: none;
+	}
+	/* Keep the signer badge reachable on narrow screens, but not the long
+	   machine name/source text. */
+	.machine-title .prompt-glyph,
+	.machine-title #machine-name,
+	.machine-title .machine-source {
 		display: none;
 	}
 	.state-pill {
