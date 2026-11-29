@@ -1,8 +1,8 @@
 {
   "schema": 1,
   "proof": "v64-sdk-alpine-x86_64",
-  "started_at": "2026-11-28T12:19:49.521Z",
-  "finished_at": "2026-11-28T12:20:53.507Z",
+  "started_at": "2026-11-29T14:57:06.230Z",
+  "finished_at": "2026-11-29T14:58:13.232Z",
   "gate": "passed",
   "failure": null,
   "budget": {
@@ -18,12 +18,12 @@
     "console": {
       "chunks": 58,
       "has_marker": true,
-      "replay_chars": 1299
+      "replay_chars": 1304
     },
     "canvas": {
       "width": 1024,
       "height": 768,
-      "lit": 29183,
+      "lit": 29199,
       "colours": 4
     },
     "frame": {
@@ -32,40 +32,40 @@
       "bytes": 3145728
     },
     "serial": {
-      "chars": 1299,
+      "chars": 1304,
       "login_prompt": true,
       "x86_64": true,
       "x86_42": true,
       "console_marker": true
     },
     "iso_range": {
-      "range_requests": 669,
-      "range_status_206": 669,
+      "range_requests": 656,
+      "range_status_206": 656,
       "full_iso_requests": 0,
-      "iso_bytes_sent": 52144128
+      "iso_bytes_sent": 51628032
     },
     "stop": {
       "state": "stopped",
       "booted": false,
       "stopped": true,
-      "uptime_ms": 63665.594999969006
+      "uptime_ms": 66700.04500001669
     },
     "page_errors": [],
     "console_errors": []
   },
   "measurements": {
-    "page_boot_wall_ms": 62996,
-    "sdk_boot_ms": 62900.87999999523,
-    "load_ms": 93.65000003576279,
-    "start_to_login_ms": 62524.04500001669,
-    "login_to_shell_ms": 376.82499998807907,
-    "exec_uname_ms": 411.92500001192093,
-    "exec_arith_ms": 103.39499998092651,
-    "exec_exit_ms": 73.00999999046326,
+    "page_boot_wall_ms": 65995,
+    "sdk_boot_ms": 65878.52000004053,
+    "load_ms": 75.7950000166893,
+    "start_to_login_ms": 65478.97000002861,
+    "login_to_shell_ms": 399.5400000214577,
+    "exec_uname_ms": 482.86500000953674,
+    "exec_arith_ms": 100.36000001430511,
+    "exec_exit_ms": 72.28999996185303,
     "canvas": {
       "width": 1024,
       "height": 768,
-      "lit": 29183,
+      "lit": 29199,
       "colours": 4
     }
   },
@@ -83,6 +83,10 @@
         "text-vga"
       ],
       "persistence": [],
+      "acpi": false,
+      "firmware": "bios",
+      "secureBoot": false,
+      "tpm": false,
       "network": [],
       "audio": false,
       "snapshots": false,
@@ -97,16 +101,16 @@
       "memoryMiB": 512,
       "cpus": 1,
       "smp": false,
-      "uptimeMs": 62920.594999969006,
+      "uptimeMs": 65896.83000004292,
       "boot": {
-        "loadMs": 93.65000003576279,
-        "startToLoginMs": 62524.04500001669,
-        "loginToShellMs": 376.82499998807907,
-        "bootMs": 62900.87999999523
+        "loadMs": 75.7950000166893,
+        "startToLoginMs": 65478.97000002861,
+        "loginToShellMs": 399.5400000214577,
+        "bootMs": 65878.52000004053
       },
       "serial": {
-        "bytes": 499,
-        "bufferedChars": 499
+        "bytes": 504,
+        "bufferedChars": 504
       },
       "exec": {
         "calls": 0,
@@ -117,7 +121,68 @@
         "url": "/image/alpine.iso",
         "size": 69206016,
         "sha256": "6cd1a38ae05cf96a5d0cbb2ddd6c630834babfeca1ecc5d1f05ec0b06b886102",
+        "sha256Verified": false,
         "name": "alpine-virt-3.24.0-x86_64.iso"
+      },
+      "integrity": {
+        "verified": [],
+        "recordedOnly": [
+          "iso"
+        ],
+        "unrecorded": [
+          "wasm",
+          "graphicsAdapter",
+          "bios",
+          "vgaBios"
+        ],
+        "assets": [
+          {
+            "name": "wasm",
+            "label": "v86 wasm core",
+            "sha256": "1325eeb2807a710de3397a5963a54482fdaef8446eb61f9e68845ada0bb7284d",
+            "recordedSha256": null,
+            "verified": false,
+            "bytes": 2941336,
+            "delivery": "blob-url"
+          },
+          {
+            "name": "graphicsAdapter",
+            "label": "graphics adapter plugin",
+            "sha256": "ce8415006ca38dc53bd807323fc01fcfc47e9d3c31b7aad3934636e4408d1984",
+            "recordedSha256": null,
+            "verified": false,
+            "bytes": 44376,
+            "delivery": "blob-url"
+          },
+          {
+            "name": "bios",
+            "label": "SeaBIOS",
+            "sha256": "73e3f359102e3a9982c35fce98eb7cd08f18303ac7f1ba6ebfbe6cdc1c244d98",
+            "recordedSha256": null,
+            "verified": false,
+            "bytes": 131072,
+            "delivery": "buffer"
+          },
+          {
+            "name": "vgaBios",
+            "label": "VGA BIOS",
+            "sha256": "a4bc0d80cc3ca028c73dafa8fee396b8d054ce87ebd8abfbd31b06b437607880",
+            "recordedSha256": null,
+            "verified": false,
+            "bytes": 36352,
+            "delivery": "buffer"
+          }
+        ],
+        "iso": {
+          "name": "alpine-virt-3.24.0-x86_64.iso",
+          "size": 69206016,
+          "recordedSha256": "6cd1a38ae05cf96a5d0cbb2ddd6c630834babfeca1ecc5d1f05ec0b06b886102",
+          "sha256": null,
+          "verified": false,
+          "delivery": "streamed",
+          "verificationMs": null
+        },
+        "verificationMs": 39.0349999666214
       },
       "display": {
         "mode": "text-vga",
@@ -132,27 +197,88 @@
       "memoryMiB": 512,
       "cpus": 1,
       "smp": false,
-      "uptimeMs": 63652.06999999285,
+      "uptimeMs": 66689.02000004053,
       "boot": {
-        "loadMs": 93.65000003576279,
-        "startToLoginMs": 62524.04500001669,
-        "loginToShellMs": 376.82499998807907,
-        "bootMs": 62900.87999999523
+        "loadMs": 75.7950000166893,
+        "startToLoginMs": 65478.97000002861,
+        "loginToShellMs": 399.5400000214577,
+        "bootMs": 65878.52000004053
       },
       "serial": {
-        "bytes": 1299,
-        "bufferedChars": 1299
+        "bytes": 1304,
+        "bufferedChars": 1304
       },
       "exec": {
         "calls": 3,
         "failures": 0,
-        "lastDurationMs": 73.00999999046326
+        "lastDurationMs": 72.28999996185303
       },
       "iso": {
         "url": "/image/alpine.iso",
         "size": 69206016,
         "sha256": "6cd1a38ae05cf96a5d0cbb2ddd6c630834babfeca1ecc5d1f05ec0b06b886102",
+        "sha256Verified": false,
         "name": "alpine-virt-3.24.0-x86_64.iso"
+      },
+      "integrity": {
+        "verified": [],
+        "recordedOnly": [
+          "iso"
+        ],
+        "unrecorded": [
+          "wasm",
+          "graphicsAdapter",
+          "bios",
+          "vgaBios"
+        ],
+        "assets": [
+          {
+            "name": "wasm",
+            "label": "v86 wasm core",
+            "sha256": "1325eeb2807a710de3397a5963a54482fdaef8446eb61f9e68845ada0bb7284d",
+            "recordedSha256": null,
+            "verified": false,
+            "bytes": 2941336,
+            "delivery": "blob-url"
+          },
+          {
+            "name": "graphicsAdapter",
+            "label": "graphics adapter plugin",
+            "sha256": "ce8415006ca38dc53bd807323fc01fcfc47e9d3c31b7aad3934636e4408d1984",
+            "recordedSha256": null,
+            "verified": false,
+            "bytes": 44376,
+            "delivery": "blob-url"
+          },
+          {
+            "name": "bios",
+            "label": "SeaBIOS",
+            "sha256": "73e3f359102e3a9982c35fce98eb7cd08f18303ac7f1ba6ebfbe6cdc1c244d98",
+            "recordedSha256": null,
+            "verified": false,
+            "bytes": 131072,
+            "delivery": "buffer"
+          },
+          {
+            "name": "vgaBios",
+            "label": "VGA BIOS",
+            "sha256": "a4bc0d80cc3ca028c73dafa8fee396b8d054ce87ebd8abfbd31b06b437607880",
+            "recordedSha256": null,
+            "verified": false,
+            "bytes": 36352,
+            "delivery": "buffer"
+          }
+        ],
+        "iso": {
+          "name": "alpine-virt-3.24.0-x86_64.iso",
+          "size": 69206016,
+          "recordedSha256": "6cd1a38ae05cf96a5d0cbb2ddd6c630834babfeca1ecc5d1f05ec0b06b886102",
+          "sha256": null,
+          "verified": false,
+          "delivery": "streamed",
+          "verificationMs": null
+        },
+        "verificationMs": 39.0349999666214
       },
       "display": {
         "mode": "text-vga",
@@ -186,6 +312,14 @@
       "build/libv86.js": {
         "size": 957632,
         "sha256": "e92ecd48c2fd7e4dcfb179864a285dca057193c8e24d46b4ea39cad8066ab2b0"
+      },
+      "build/v86-tpm.js": {
+        "size": 10071,
+        "sha256": "1362cd21d22cc2097b34140ca45d0499cc5264e96b5285ad1ec54298fd61d1f1"
+      },
+      "build/libtpms.wasm": {
+        "size": 2127439,
+        "sha256": "90be68ea3cb48371fa70bcbe52f06e482f9939165e20ac5dd5feacd8c2bc2f5f"
       }
     },
     "bios": {
@@ -196,6 +330,22 @@
       "bios/vgabios.bin": {
         "size": 36352,
         "sha256": "a4bc0d80cc3ca028c73dafa8fee396b8d054ce87ebd8abfbd31b06b437607880"
+      },
+      "bios/ovmf-code.fd": {
+        "size": 3653632,
+        "sha256": "33090cc07675baa5190d9f1e84bf5176b33bcbfa9bacac522961150cdb6dbb2a"
+      },
+      "bios/ovmf-vars.fd": {
+        "size": 540672,
+        "sha256": "5d2ac383371b408398accee7ec27c8c09ea5b74a0de0ceea6513388b15be5d1e"
+      },
+      "bios/ovmf-secure-code.fd": {
+        "size": 3653632,
+        "sha256": "32807682a9e5c0e2d192ecb6077941d4be8bcfa6b9cd6e60830c3a9f48c0555a"
+      },
+      "bios/ovmf-vars-ms.fd": {
+        "size": 540672,
+        "sha256": "939b65c9cde1c802fa5fee66c76e83b9da3ad0bc27c17d03a9a6da9f710e6253"
       }
     },
     "host": {
@@ -205,9 +355,9 @@
       "cpu": "11th Gen Intel(R) Core(TM) i5-11400F @ 2.60GHz",
       "cpus": 6,
       "memory_kib": 15777804,
-      "date": "2026-11-28T12:08:40.321Z"
+      "date": "2026-11-29T14:42:46.545Z"
     },
-    "built_at": "2026-11-28T12:08:40.321Z"
+    "built_at": "2026-11-29T14:42:46.546Z"
   },
   "browser": {
     "version": "159.0.8154.6",
@@ -218,8 +368,8 @@
     "canvas": "packages/v64/results/canvas.png",
     "serial_log": "packages/v64/results/serial.txt"
   },
-  "serial_bytes": 1299,
-  "serial_tail": "\r\nISOLINUX 6.04 6.04-pre1  Copyright (C) 1994-2015 H. Peter Anvin et al\r\nboot: \r\n\r\r\nWelcome to Alpine Linux 3.24\r\n\rKernel 6.18.35-0-virt on x86_64 (/dev/ttyS0)\r\n\r\r\n\rlocalhost login: root\r\nWelcome to Alpine!\r\n\r\nThe Alpine Wiki contains a large amount of how-to guides and general\r\ninformation about administrating Alpine systems.\r\nSee <https://wiki.alpinelinux.org/>.\r\n\r\nYou can setup the system with the command: setup-alpine\r\n\r\nYou may change this message by editing /etc/motd.\r\n\r\nlocalhost:~# \u001b[6nprintf '\\n__WM_BEGIN_WM8dddbee9dc3bc49a__\\n'; ( uname -m ) 2>&1; __\r\r\nwm_status=$?; printf '\\n__WM_END_WM8dddbee9dc3bc49a__:%s\\n' \"$__wm_status\"\r\n\r\n__WM_BEGIN_WM8dddbee9dc3bc49a__\r\nx86_64\r\n\r\n__WM_END_WM8dddbee9dc3bc49a__:0\r\nlocalhost:~# \u001b[6nprintf '\\n__WM_BEGIN_WM69ed33d2c6274391__\\n'; ( sh -c 'echo X86-$((\r\r\n6*7))' ) 2>&1; __wm_status=$?; printf '\\n__WM_END_WM69ed33d2c6274391__:%s\\n' \"$_\r\r\n_wm_status\"\r\n\r\n__WM_BEGIN_WM69ed33d2c6274391__\r\nX86-42\r\n\r\n__WM_END_WM69ed33d2c6274391__:0\r\nlocalhost:~# \u001b[6nprintf '\\n__WM_BEGIN_WMdd66e85f19f1ec52__\\n'; ( sh -c 'exit 7' ) 2>\r\r\n&1; __wm_status=$?; printf '\\n__WM_END_WMdd66e85f19f1ec52__:%s\\n' \"$__wm_status\"\r\r\n\r\n__WM_BEGIN_WMdd66e85f19f1ec52__\r\n\r\n__WM_END_WMdd66e85f19f1ec52__:7\r\nlocalhost:~# \u001b[6necho WM_CONSOLE-$((6*7))\r\nWM_CONSOLE-42\r\nlocalhost:~# \u001b[6n",
+  "serial_bytes": 1304,
+  "serial_tail": "\r\nISOLINUX 6.04 6.04-pre1  Copyright (C) 1994-2015 H. Peter Anvin et al\r\nboot: \u001b[?7h\r\n\r\r\nWelcome to Alpine Linux 3.24\r\n\rKernel 6.18.35-0-virt on x86_64 (/dev/ttyS0)\r\n\r\r\n\rlocalhost login: root\r\nWelcome to Alpine!\r\n\r\nThe Alpine Wiki contains a large amount of how-to guides and general\r\ninformation about administrating Alpine systems.\r\nSee <https://wiki.alpinelinux.org/>.\r\n\r\nYou can setup the system with the command: setup-alpine\r\n\r\nYou may change this message by editing /etc/motd.\r\n\r\nlocalhost:~# \u001b[6nprintf '\\n__WM_BEGIN_WMf66d931cc7ffeadf__\\n'; ( uname -m ) 2>&1; __\r\r\nwm_status=$?; printf '\\n__WM_END_WMf66d931cc7ffeadf__:%s\\n' \"$__wm_status\"\r\n\r\n__WM_BEGIN_WMf66d931cc7ffeadf__\r\nx86_64\r\n\r\n__WM_END_WMf66d931cc7ffeadf__:0\r\nlocalhost:~# \u001b[6nprintf '\\n__WM_BEGIN_WM8fb1e017223ac562__\\n'; ( sh -c 'echo X86-$((\r\r\n6*7))' ) 2>&1; __wm_status=$?; printf '\\n__WM_END_WM8fb1e017223ac562__:%s\\n' \"$_\r\r\n_wm_status\"\r\n\r\n__WM_BEGIN_WM8fb1e017223ac562__\r\nX86-42\r\n\r\n__WM_END_WM8fb1e017223ac562__:0\r\nlocalhost:~# \u001b[6nprintf '\\n__WM_BEGIN_WMce1221fbc30eb5de__\\n'; ( sh -c 'exit 7' ) 2>\r\r\n&1; __wm_status=$?; printf '\\n__WM_END_WMce1221fbc30eb5de__:%s\\n' \"$__wm_status\"\r\r\n\r\n__WM_BEGIN_WMce1221fbc30eb5de__\r\n\r\n__WM_END_WMce1221fbc30eb5de__:7\r\nlocalhost:~# \u001b[6necho WM_CONSOLE-$((6*7))\r\nWM_CONSOLE-42\r\nlocalhost:~# \u001b[6n",
   "page_errors": [],
   "console_errors": []
 }

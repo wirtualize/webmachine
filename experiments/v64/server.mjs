@@ -14,8 +14,10 @@ export const ROOT = path.dirname(fileURLToPath(import.meta.url));
 export const CACHE = path.join(ROOT, ".cache");
 export const V64_DIR = path.join(CACHE, "v64");
 export const IMAGE_DIR = path.join(CACHE, "images");
+export const DEBIAN_DIR = path.join(CACHE, "debian");
 export const RESULT_DIR = path.join(ROOT, "results");
 const ARTIFACTS = path.join(CACHE, "artifacts.json");
+const DEBIAN_METADATA = path.join(DEBIAN_DIR, "debian.json");
 
 const MIME = {
     ".html": "text/html; charset=utf-8",
@@ -81,6 +83,22 @@ function optional_iso_path(artifacts)
     return artifacts.tpm_iso ? path.join(IMAGE_DIR, artifacts.tpm_iso.name) : null;
 }
 
+/**
+ * The optional Debian netinst image, staged by `pnpm setup:v64-debian`. It is
+ * kept in its own small metadata file so `setup:v64` does not have to know
+ * about it. Absent is not an error: the Alpine harness and proofs still work.
+ */
+function read_debian()
+{
+    if(!fs.existsSync(DEBIAN_METADATA)) return null;
+    const metadata = JSON.parse(fs.readFileSync(DEBIAN_METADATA, "utf8"));
+    if(!metadata?.name || !Number.isSafeInteger(metadata.size) || typeof metadata.sha256 !== "string")
+    {
+        throw new Error("invalid " + DEBIAN_METADATA + ": expected {name,size,sha256}");
+    }
+    return { ...metadata, path: path.join(DEBIAN_DIR, metadata.name) };
+}
+
 function common_headers(response)
 {
     // The production page is cross-origin isolated. Single-core v64 does not
@@ -103,6 +121,11 @@ export async function start_server({ port = 0, host = "127.0.0.1", harnessDir = 
     {
         throw new Error("missing Alpine LTS ISO " + tpm_iso + ": run `pnpm setup:v64 -- --tpm`");
     }
+    const debian = read_debian();
+    if(debian && !fs.existsSync(debian.path))
+    {
+        throw new Error("missing Debian ISO " + debian.path + ": run `pnpm setup:v64-debian`");
+    }
     const sdk_root = sdkDir ? path.resolve(sdkDir) : null;
 
     const iso_size = fs.statSync(iso).size;
@@ -113,6 +136,14 @@ export async function start_server({ port = 0, host = "127.0.0.1", harnessDir = 
         if(tpm_iso_size !== artifacts.tpm_iso.size)
         {
             throw new Error(`LTS ISO size changed: ${tpm_iso_size} != ${artifacts.tpm_iso.size}`);
+        }
+    }
+    if(debian)
+    {
+        const debian_size = fs.statSync(debian.path).size;
+        if(debian_size !== debian.size)
+        {
+            throw new Error(`Debian ISO size changed: ${debian_size} != ${debian.size}; rerun \`pnpm setup:v64-debian\``);
         }
     }
 
@@ -168,7 +199,15 @@ export async function start_server({ port = 0, host = "127.0.0.1", harnessDir = 
 
         if(url.pathname === "/meta.json")
         {
-            const body = Buffer.from(JSON.stringify(artifacts, null, 2) + "\n");
+            // The Debian metadata is additive and optional; the harness and
+            // proofs read it only when they ask for the Debian image.
+            const meta = debian
+                ? {
+                    ...artifacts,
+                    debian: { name: debian.name, size: debian.size, sha256: debian.sha256, release: debian.release ?? null },
+                }
+                : artifacts;
+            const body = Buffer.from(JSON.stringify(meta, null, 2) + "\n");
             response.setHeader("Content-Type", MIME[".json"]);
             response.setHeader("Content-Length", body.length);
             response.end(request.method === "HEAD" ? undefined : body);
@@ -178,6 +217,17 @@ export async function start_server({ port = 0, host = "127.0.0.1", harnessDir = 
         if(url.pathname === "/image/alpine.iso")
         {
             return send_file(request, response, iso, MIME[".iso"], stats);
+        }
+
+        if(url.pathname === "/image/debian.iso")
+        {
+            if(!debian)
+            {
+                response.statusCode = 404;
+                response.end("the Debian ISO is not staged; run `pnpm setup:v64-debian`\n");
+                return;
+            }
+            return send_file(request, response, debian.path, MIME[".iso"], stats);
         }
 
         if(url.pathname === "/image/alpine-standard.iso")
@@ -222,6 +272,9 @@ export async function start_server({ port = 0, host = "127.0.0.1", harnessDir = 
         port: address.port,
         server,
         artifacts,
+        debian: debian
+            ? { name: debian.name, size: debian.size, sha256: debian.sha256, release: debian.release ?? null, url: "/image/debian.iso" }
+            : null,
         stats,
         close: () => new Promise(resolve => server.close(() => resolve())),
     };
@@ -237,7 +290,7 @@ function send_file(request, response, file, content_type, stats)
 
     if(!range_header)
     {
-        if(stats && stats.paths.has("/image/alpine.iso")) stats.full_iso_requests++;
+        if(stats && file.endsWith(".iso")) stats.full_iso_requests++;
         response.setHeader("Content-Length", size);
         if(request.method === "HEAD")
         {

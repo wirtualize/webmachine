@@ -83,6 +83,8 @@ const diagnosticsRefresh = $<HTMLButtonElement>("#diagnostics-refresh");
 const diagnosticsCopy = $<HTMLButtonElement>("#diagnostics-copy");
 const diagnosticsDownload = $<HTMLButtonElement>("#diagnostics-download");
 const diagnosticsStatus = $<HTMLSpanElement>("#diagnostics-status");
+const diagnosticsCopyFallback = $<HTMLDivElement>("#diagnostics-copy-fallback");
+const diagnosticsCopyText = $<HTMLTextAreaElement>("#diagnostics-copy-text");
 const toastEl = $<HTMLDivElement>("#toast");
 const restartBtn = $<HTMLButtonElement>("#btn-restart");
 const resetBtn = $<HTMLButtonElement>("#btn-reset");
@@ -99,6 +101,7 @@ const filesList = $<HTMLUListElement>("#files-list");
 const filesEmpty = $<HTMLDivElement>("#files-empty");
 const filesCrumbs = $<HTMLElement>("#files-crumbs");
 const filesBackend = $<HTMLSpanElement>("#files-backend");
+const filesCoordination = $<HTMLParagraphElement>("#files-coordination");
 const filesStatus = $<HTMLSpanElement>("#files-status");
 const filesUpload = $<HTMLButtonElement>("#files-upload");
 const filesUploadFolder = $<HTMLButtonElement>("#files-upload-folder");
@@ -495,11 +498,22 @@ async function initSharedFolder(): Promise<void> {
 	const requested = params.get("shared");
 	const preference: SharedFolderPreference =
 		requested === "opfs" || requested === "indexeddb" || requested === "memory" ? requested : "auto";
+	const coordination = params.get("shared-sync") === "none" ? "none" : "auto";
 	try {
 		sharedFolder = await openSharedFolder({
 			fs: workFs,
 			preference,
+			coordination,
 			notify: (message) => toast(message),
+			onStatusChange: () => updateFolderBackend(),
+			onRemoteChange: () => {
+				if (filesPanel.hidden) return;
+				// Wait for the queued reload/guest mirrors, then re-render.
+				void (async () => {
+					await sharedFolder?.flush();
+					if (!filesPanel.hidden) await refreshFiles();
+				})();
+			},
 		});
 		sharedFolderStatus = sharedFolder.status;
 	} catch (error) {
@@ -1890,18 +1904,42 @@ function folderLabel(kind: SharedFolderStatus["backend"]): string {
 	return "memory (not durable)";
 }
 
+/** Concise cross-tab message for the panel/status bar, or "" when quiet. */
+function folderCoordinationNotice(status: SharedFolderStatus): string {
+	if (status.peerBusy) return "another tab is writing to this folder — waiting for it to finish";
+	if (status.otherTabs) {
+		return status.coordination === "web-locks"
+			? "another tab is using this folder — writes are serialised across tabs"
+			: "another tab is using this folder — this browser has no cross-tab lock";
+	}
+	if (status.lastRemoteWrite && Date.now() - status.lastRemoteWrite.at < 15_000) {
+		return "another tab changed this folder — reloaded from storage";
+	}
+	return "";
+}
+
 function updateFolderBackend(): void {
 	const status = sharedFolderStatus;
 	filesBackend.dataset.backend = status?.backend ?? "pending";
 	filesBackend.textContent = status ? folderLabel(status.backend) : "opening…";
-	filesBackend.title =
+	const durable =
 		status?.notice ??
 		(status?.backend === "memory"
 			? "shared files are not durable: reloads lose them"
 			: "shared files are durable across reloads");
+	filesBackend.title =
+		status && status.coordination === "none"
+			? `${durable} · no Web Locks: tabs are not serialised`
+			: durable;
+
+	const coordination = status ? folderCoordinationNotice(status) : "";
+	filesCoordination.hidden = coordination === "";
+	filesCoordination.textContent = coordination;
+
 	const statusFiles = $("#status-files");
-	statusFiles.textContent = status ? folderLabel(status.backend) : "—";
-	statusFiles.title = filesBackend.title;
+	const tabs = status && status.tabs > 1 ? ` · ${status.tabs} tabs` : "";
+	statusFiles.textContent = status ? `${folderLabel(status.backend)}${tabs}` : "—";
+	statusFiles.title = coordination ? `${durable} · ${coordination}` : durable;
 }
 
 /** Wait for the folder to open (uploads can precede the first boot's attach). */
@@ -2512,6 +2550,24 @@ function renderDiagnostics(report: WebMachineDiagnostics): void {
 			{ key: "environment.opfs", label: "opfs", value: report.environment.opfs },
 			{ key: "environment.hardwareConcurrency", label: "hardware threads", value: report.environment.hardwareConcurrency },
 			{ key: "environment.webgpu", label: "webgpu", value: report.environment.webgpu },
+			{
+				key: "environment.persistentStorage",
+				label: "persistent storage",
+				value:
+					report.environment.persistentStorage.supported === null
+						? null
+						: report.environment.persistentStorage.persisted
+							? "persistent"
+							: "best-effort",
+			},
+			{
+				key: "environment.storageQuota",
+				label: "storage quota",
+				value:
+					report.environment.persistentStorage.quotaBytes === null
+						? null
+						: `${report.environment.persistentStorage.quotaBytes} bytes · ${report.environment.persistentStorage.usageBytes ?? 0} used`,
+			},
 			{ key: "environment.userAgent", label: "user agent", value: report.environment.userAgent },
 		]),
 		diagnosticsSection("error", "last failure", [
@@ -2532,6 +2588,11 @@ function diagnosticsJson(): string | undefined {
 async function refreshDiagnostics(): Promise<void> {
 	const token = ++diagnosticsRefreshToken;
 	diagnosticsStatus.textContent = "collecting…";
+	// The fallback textarea holds the previous document; renderDiagnostics
+	// replaces the document below, so do not leave stale JSON selectable.
+	diagnosticsCopyFallback.hidden = true;
+	delete diagnosticsStatus.dataset.method;
+	diagnosticsCopyText.value = "";
 	try {
 		const report = await collectDiagnostics();
 		if (token !== diagnosticsRefreshToken) return;
@@ -2552,21 +2613,32 @@ async function copyDiagnostics(): Promise<void> {
 		diagnosticsStatus.textContent = "nothing to copy yet; refresh first";
 		return;
 	}
+	diagnosticsStatus.dataset.method = "clipboard";
 	try {
+		// Async Clipboard is optional and needs a permission/user gesture in
+		// some engines; a rejection must not leave the user without the JSON.
 		await navigator.clipboard.writeText(json);
+		diagnosticsCopyFallback.hidden = true;
 		diagnosticsStatus.textContent = "copied diagnostics JSON";
 	} catch {
-		// Clipboard permission is optional; keep the button useful without it.
-		const area = document.createElement("textarea");
-		area.value = json;
-		area.setAttribute("readonly", "");
-		area.style.position = "fixed";
-		area.style.opacity = "0";
-		document.body.append(area);
-		area.select();
-		const copied = document.execCommand("copy");
-		area.remove();
-		diagnosticsStatus.textContent = copied ? "copied diagnostics JSON" : "copy failed; download instead";
+		// Keep a visible, selectable copy in the drawer. execCommand("copy")
+		// may still work from the click gesture, but never rely on its answer:
+		// the textarea stays so the user can copy manually.
+		diagnosticsStatus.dataset.method = "selection";
+		diagnosticsCopyText.value = json;
+		diagnosticsCopyFallback.hidden = false;
+		diagnosticsCopyText.focus();
+		diagnosticsCopyText.select();
+		let copied = false;
+		try {
+			copied = document.execCommand("copy");
+		} catch {
+			copied = false;
+		}
+		diagnosticsStatus.textContent = copied
+			? "copied diagnostics JSON (selection fallback)"
+			: "copy not available; select the JSON or download instead";
+		if (!copied) diagnosticsStatus.dataset.method = "none";
 	}
 }
 
@@ -2690,6 +2762,28 @@ function attachMachine(created: WebMachine): void {
 			},
 			get notice() {
 				return sharedFolder?.status.notice;
+			},
+			get coordination() {
+				return sharedFolder?.status.coordination ?? "none";
+			},
+			get presence() {
+				return sharedFolder?.status.presence ?? "none";
+			},
+			get tabs() {
+				return sharedFolder?.status.tabs ?? 1;
+			},
+			get otherTabs() {
+				return sharedFolder?.status.otherTabs ?? false;
+			},
+			get peerBusy() {
+				return sharedFolder?.status.peerBusy ?? false;
+			},
+			get status() {
+				return sharedFolder ? { ...sharedFolder.status } : undefined;
+			},
+			refresh: async () => {
+				const folder = await readyFolder();
+				return folder ? folder.refresh() : false;
 			},
 			list: async (path = "/") => {
 				const folder = await readyFolder();
@@ -3040,13 +3134,22 @@ terminal.onResize(({ cols, rows }) => {
 	machine?.resize(cols, rows);
 });
 
+// Fit on the next frame, not inside the observer callback: fit.fit() changes
+// the terminal element's size, and resizing an observed element synchronously
+// makes WebKit report "ResizeObserver loop completed with undelivered
+// notifications" as a page error.
+let resizeFrame = 0;
 const resizeObserver = new ResizeObserver(() => {
-	try {
-		fit.fit();
-		if (machine) machine.resize(terminal.cols, terminal.rows);
-	} catch {
-		// The terminal can be mid-teardown during a resize; ignore.
-	}
+	if (resizeFrame) return;
+	resizeFrame = requestAnimationFrame(() => {
+		resizeFrame = 0;
+		try {
+			fit.fit();
+			if (machine) machine.resize(terminal.cols, terminal.rows);
+		} catch {
+			// The terminal can be mid-teardown during a resize; ignore.
+		}
+	});
 });
 resizeObserver.observe(terminalEl);
 

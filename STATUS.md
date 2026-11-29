@@ -40,6 +40,8 @@ the tests cover.
 | Host↔guest shared folder over 9p | Playwright “shares files between host and guest over 9p” (both directions) |
 | Shared-folder directories and durable trees | Playwright “uploads a directory tree over 9p, downloads it, and persists it across a reload”: nested directory upload, `find /mnt/work`, breadcrumb/create-folder, byte-checked download, reload, and API rejection of `..`/absolute/backslash/empty segments; `apps/web/test/shared-folder.test.ts` covers normalisation and both backends |
 | OPFS/IndexedDB backend choice and old-store migration | Playwright “uses IndexedDB for the shared folder when OPFS is not chosen” and “migrates root-only IndexedDB shared files without losing them” (`window.__webmachine.sharedFolder.backend`, bare key removed only after the OPFS copy) |
+| Two tabs sharing one durable folder (Web Locks + presence) | Playwright `shared-folder-sync.spec.ts`: two pages in one context upload `a.txt`/`b.txt` concurrently, both files are in storage, both 9p trees and both panels, and B reports `tabs > 1`/`otherTabs` plus the “another tab …” notice; a write queues behind another tab's held lock and completes; `?shared-sync=none` reports `coordination: none` and warns once. Node tests `shared-folder-sync.test.ts` cover FIFO order, cross-page mutual exclusion, the 15 s timeout/abort message, the no-Web-Locks fallback and presence/TTL; `shared-folder.test.ts` covers reload-before-write, remote pruning and an unseen file surviving a second tab's write (ADR-0010 §8) |
+| Diagnostics, multi-machine and shared folder in Firefox and WebKit | `pnpm test:cross-browser` runs the boot gate, diagnostics drawer, multi-machine page and shared-folder specs in Firefox 159 and WebKit/WPE 27.2: **28 passed, 4 skipped, 1.3 min** (14/2 per engine; the skips are the unstaged-Alpine cases). WebKit/WPE exposes OPFS but every operation throws `UnknownError`, so the shared folder reports `indexeddb`; Firefox's `persist()` prompt is bounded at 2 s instead of blocking boot. Table and gaps in “Cross-browser pages” below |
 | Two independent worker machines at once | Playwright “runs two independent worker machines at the same time” (A-42/B-42, both stopped cleanly) |
 | Multi-machine lab: 2–4 separate machines, budget and isolation | Playwright `multi-machine.spec.ts` “runs two isolated machines…” and “refuses a machine that would exceed the guest-memory budget”: two cards reach `running` with their own `uname -m` = `aarch64`, API `exec` returns `A-42`/`B-42`, typing in A’s terminal appears only in A, “run in all” passes 2/2, stopping and restarting A leaves B running and executable; `?machines=3&mem=256&budget=512` refuses C with an explicit “exceeds the 512 MiB guest-memory budget” message, never boots it, and lets it start after A stops. Optional Alpine case skips without the image |
 | Snapshot and restore (same session, no persistent disk) | Node test “snapshots and restores a machine” (134 MB in 13 ms; restore 52 ms) |
@@ -62,6 +64,7 @@ the tests cover.
 | v64 SDK takes 1–8 CPUs and >2 GiB guest RAM | `V64BootSpec.cpus` forces ACPI above 1 and `memoryMiB > 2048` uses `extended_memory_size`; 1 CPU is gated, 2+ still stall the Alpine ISOLINUX ISO; nano11 crashed at 4 GiB with the cause open; `b30f7bf`, `01fa6e7` |
 | v64 SDK has a real TPM 2.0 guest device | `V64BootSpec.tpm` + `pnpm test:v64-tpm` (BIOS+ACPI, 992-byte log) and `pnpm test:v64-tpm-uefi` (OVMF+q35, 2837-byte log): Alpine 3.24 standard/LTS, `/dev/tpm0`, `tpm_crb`, version 2, `MSFT0101`, `tpm-rng-0`, GetRandom, SHA-256 PCR 0; `packages/v64/results/tpm.json` |
 | v64 SDK Secure Boot option is wired, not gated | `V64BootSpec.secureBoot` selects OVMF Secure Boot+SMM and Microsoft keys on UEFI/q35; no signed-media boot is committed or measured, so this is not a compatibility claim |
+| v64 boots Debian 13's installer to its language screen (second non-Alpine x86 image) | `pnpm test:v64-debian`: Debian 13.8.0 netinst, SeaBIOS/i440fx/1 CPU/1024 MiB, ISOLINUX edited with Tab to add `console=ttyS0`, debconf "Select a language" screen over serial in **76.6–78.9 s**; installer screen only, no install; `packages/v64/results/debian.json` |
 | Windows guest: installed and first-booted, no desktop yet | With the EnterpriseS KMS key the rebuilt ISO9660+Joliet tiny10 media installs: Setup partitions/formats the 40 GiB `IdbDisk`, completes **Copying Windows files** and **Getting files ready for installation 100%** in **2 h 6 min** (0→39→62→86→97→100%), installs features and updates, reboots and boots the installed **Windows 10 Enterprise LTSC 2021** `10.0.19044.3324` from the emulated disk: **Getting devices ready 14% → Getting ready → OOBE “Just a moment…” → “Why did my PC restart?”**. The 5.1 GB IndexedDB store survived the whole 4 h 44 min run because `persisted()` was held true (`storage: persistent`); the page's own `persist()` was denied, so a CDP `durableStorage` grant was held by `unattended/storage-keeper.mjs` (58/58 verifies). OOBE cannot pass without a NIC (`ipconfig`: no adapters); Ctrl+Shift+F3 audit mode reached the logon screen (`Administrator — Welcome`) but no desktop. No desktop, user session or activation is claimed. `experiments/windows/media/results/2026-11-29T18-52-00Z-win-final-firstboot.json` |
 | Native aarch64 Wine 10.0 in the Debian guest | `pnpm test:wine`; `experiments/wine/results/2026-11-28T14-09-17Z-wine-smoke.json`: `ARM-42` 5/5, median 506 ms |
 | x86-64 Wine 10.0 under Box64 in the same guest | same report: `X64-42` 5/5, median 42.3 s (first 6.7 s), 83.7× native |
@@ -103,6 +106,8 @@ fresh pages (`tests/bench/boot.mjs`, 20 000-iteration shell loop):
 | v64 demo page: small-artifact verification (BIOS path / UEFI path) | 76.6–94.9 ms / 133.9 ms (wasm + plugin + 2 firmware files; includes fetch) | — |
 | v64 demo page: `exec(uname -m)` / arithmetic / UI serial form | 0.54 s / 0.13 s / 0.13 s | — |
 | v64 demo page: ISO Range stream (default) | 656 `206`, 0 `200`, 51.6 MiB | — |
+| v64 Debian 13 netinst: emulator → first serial byte | 17.7–20.2 s | — |
+| v64 Debian 13 netinst: emulator → installer language screen | 76.6–78.9 s (four runs; latest 76.9 s) | — |
 
 Guest OpenGL (Debian 13.7, Mesa 25.0.7, Chromium 159 + SwiftShader WebGL2,
 fresh page, `pnpm test:gl`, 2026-11-28):
@@ -360,6 +365,52 @@ network, audio, snapshot, PTY, graphical desktop or Windows/DOS claim. It is not
 yet behind the shared `Machine` contract. See `packages/v64/README.md`,
 `docs/research/v64-spike.md` and `experiments/v64/README.md`.
 
+### v64 second x86 guest: Debian 13 installer screen (verified 2026-11-29)
+
+The x86 path is no longer Alpine-only. `pnpm test:v64-debian` boots the official
+Debian 13 (trixie) **netinst** ISO (`debian-13.8.0-amd64-netinst.iso`,
+794 820 608 bytes, sha256 `3770c7a5…a857931e`) with SeaBIOS, i440fx, one CPU and
+1024 MiB, edits the ISOLINUX entry with **Tab** to append
+`console=ttyS0,115200n8`, and waits for the installer's own debconf language
+screen on serial. It is installer-**screen** compatibility: no disk is attached,
+nothing is partitioned, downloaded or installed, and no desktop is claimed.
+
+`pnpm setup:v64-debian` (`scripts/fetch-v64-debian.mjs`) streams the ISO into
+the gitignored `experiments/v64/.cache/debian/`, checks the pinned digest from
+the mirror's `SHA256SUMS`, deletes partial or mismatched downloads, refuses to
+start below 5 GB free space and reuses a verified cache on rerun. The harness
+server gained an optional `/image/debian.iso` route and the page
+`?iso=debian&login=0`; the Alpine routes are unchanged.
+
+Latest gate (`packages/v64/results/debian.json`, Chromium 159, shared host):
+emulator → first serial byte **17.7–20.2 s**, emulator → installer language
+screen **76.6–78.9 s** across four runs (latest 76.9 s), page → emulator
+0.12–0.13 s, 1 613 serial chars, 1 460 HTTP `206` and 0 whole-file ISO fetches
+(90 144 768 bytes served). The first Tab attempt at 8.0 s was too early; the
+one at 14.2 s booted. Exact serial evidence:
+
+```text
+Starting system log daemon: syslogd, klogd.
+Framebuffer not available; disabling graphical frontend
+[!!] Select a language
+Choose the language to be used for the installation process. The
+selected language will also be the default language for the installed
+system.
+Language:
+English
+<Go Back>
+<Tab> moves; <Space> selects; <Enter> activates buttons
+```
+
+The VGA boot menu (`results/debian-boot-menu.png`, 640×480, "Debian GNU/Linux
+installer menu (BIOS mode)") is captured before the edit; the VGA canvas at the
+marker is blank because debconf renders on ttyS0, and is recorded as such.
+Honest limits: only the default `Graphical install` entry with the serial
+argument was exercised (the shell logs "Framebuffer not available; disabling
+graphical frontend" and d-i uses the text frontend); the `install`/`expert`
+entries, the graphical frontend, network, package fetch, installation and first
+boot are unmeasured. The ISO is gitignored and never committed.
+
 ### v64 TPM 2.0 and Secure Boot (TPM verified on BIOS and UEFI; SB wired)
 
 `V64BootSpec.tpm: true` attaches v64's TPM 2.0 (libtpms 0.10.2 in WebAssembly)
@@ -517,6 +568,80 @@ networking, and the unified runtime contract has no guest resize, so each
 terminal keeps the guest’s boot geometry. No v64 multi-machine run is measured
 here.
 
+### Cross-browser pages: Firefox + WebKit (measured 2026-11-29)
+
+`pnpm test:cross-browser` runs four page specs in Playwright Firefox 159 and
+WebKit/WPE 27.2 (Playwright 1.65.1): the boot/COI gate, the diagnostics
+drawer, `/multi.html` and the shared-folder sync gates. Latest run on this
+host with isolated ports: **Firefox 14 passed / 2 skipped, WebKit 14 passed /
+2 skipped, 28 passed / 4 skipped / 1.3 min**. Both skips per engine need the
+Alpine image (`cross-browser` snapshot, two-Alpine multi), which is not staged
+in this worktree; they are environment skips, not engine gaps. The specs use
+feature probes (`navigator.storage.getDirectory`, Web Locks,
+`BroadcastChannel`, clipboard read-back), not browser-name branching; only
+Chromium's Clipboard permission grant is conditional because Playwright knows
+that permission name only there.
+
+| Feature (same assertion) | Chromium | Firefox 159 | WebKit/WPE 27.2 | Evidence / fallback exercised |
+| --- | --- | --- | --- | --- |
+| COI, SharedArrayBuffer, JSPI; SDK reports `framebuffer` only | pass | pass | pass | `cross-browser.spec.ts` |
+| Base-shell boot, guest `exec`, xterm pointer focus + keyboard | pass | pass | pass | boot gate and multi-machine |
+| Diagnostics fields, refresh, uptime, console counters | pass | pass | pass | `diagnostics.spec.ts` |
+| `<dialog>` modal, Escape close, focus return, 390 px layout | pass | pass | pass | native `<dialog>` in both; no fallback needed |
+| Clipboard write / status | pass | pass | pass | `writeText()` resolves in all three |
+| Clipboard read-back (round-trip) | pass | pass | **denied** (`NotAllowedError`) | WebKit has no Playwright paste grant; download byte-check is the proof there |
+| Selectable textarea fallback when clipboard + `execCommand` fail | pass | pass | pass | `diagnostics.spec.ts` stubs both APIs and reads the textarea |
+| Download via Blob URL, filename, bytes equal the drawer JSON | pass | pass | pass | download event in all three |
+| Multi-machine: 2 × 128 MiB, 512 MiB budget, stop/restart, per-card focus | pass | pass | pass | `multi-machine.spec.ts`; no Chrome-only API |
+| Shared folder on OPFS | pass | pass | **OPFS unusable** | WPE `getDirectory()`/writes throw `UnknownError`; app probes and reports IndexedDB |
+| Shared folder on IndexedDB, durable across reload | pass | pass | pass | forced `?shared=indexeddb` test |
+| Web Locks serialisation (`coordination: web-locks`) | pass | pass | pass | two-tab concurrent upload + held-lock queue |
+| BroadcastChannel presence (`presence: broadcast`, 2 tabs) | pass | pass | pass | two-tab gate |
+| No Web Locks (`?shared-sync=none`) still writes and warns once | pass | pass | pass | `coordination: none` gate |
+| OPFS missing → IndexedDB + notice (probe path) | pass | pass | pass | `getDirectory` removed before load |
+| BroadcastChannel missing → `presence: none` | pass | pass | pass | `BroadcastChannel` removed before load |
+| Folder upload: `webkitdirectory` attribute, `webkitRelativePath` tree | pass | pass | pass | attribute native in all three; Playwright cannot populate a native directory picker on Linux, so the same FileList shape is injected (annotated in the test) |
+| `navigator.storage.persist()` request | granted/auto | **prompt waits** | **denied** | Firefox headless never resolves it; app bounds at 2 s, boots best-effort, and updates the state if answered later. WebKit returns false immediately |
+| Persistent IndexedDB disk across reload (snapshot) | pass (staged image) | skip (no image) | skip (no image) | existing gate |
+
+Fixes made for these engines:
+
+- `requestPersistentStorage()` races `persist()` against a 2 s bound (default
+  configurable) and reports `timedOut` instead of hanging the boot. A late
+  permission answer updates the same state object. Without this, every
+  `?persist=1` boot in headless Firefox stopped at “starting linux”.
+- The diagnostics copy button now keeps a **visible, selectable textarea** with
+  the exact JSON when `navigator.clipboard.writeText()` rejects, still tries
+  `execCommand("copy")` from the click gesture, and labels the result via
+  `data-method` (`clipboard`/`selection`/`none`). The download path is
+  unchanged (Blob URL).
+- The terminal `ResizeObserver` now fits on the next animation frame instead of
+  inside the callback; WebKit otherwise emitted “ResizeObserver loop completed
+  with undelivered notifications” as a page error when the drawer/viewport
+  resized.
+- No browser sniffing was added to the app. OPFS, IndexedDB, Web Locks and
+  BroadcastChannel were already feature-detected; the tests now prove the
+  fallbacks, including OPFS that exists but throws.
+
+Remaining cross-browser gaps:
+
+- **Safari is not tested or claimed.** WebKit/WPE 27.2 is the same engine
+  family, not Safari; the WebKitGTK build (non-headless) and macOS/iOS are
+  unavailable on this Linux host.
+- WebKit/WPE 27.2 OPFS is unusable in this harness (`UnknownError` on
+  `getDirectory`/write), so its durable folder is IndexedDB. Whether a newer
+  WebKit or WebKitGTK has working OPFS is unmeasured.
+- Clipboard **read-back** is denied in WebKit/WPE without a platform paste
+  grant; the test verifies the copy method and byte equality through download,
+  not the clipboard bytes. The fallback path is tested by stubbing.
+- Playwright 1.65 cannot populate a native `webkitdirectory` picker on Linux
+  (empty FileList in all three engines); the app's relative-path tree logic is
+  driven with an injected FileList, and the attribute is asserted. A manual
+  picker run is not automated.
+- Only the base shell is exercised here (Alpine not staged); guest graphics,
+  WebGPU and GL in Firefox/WebKit are not claimed (headless Firefox has no
+  WebGL2/WebGPU; WebKit has WebGL2 but no WebGPU).
+
 ## Implemented
 
 - pnpm monorepo: `@wirtualize/webmachine` SDK, `@wirtualize/webmachine-web`
@@ -612,8 +737,13 @@ here.
   the existing `webmachine-workspace` IndexedDB store, otherwise in memory
   with an explicit "memory (not durable)" badge. Paths are validated in the
   host-side folder API (no `..`, absolute paths, backslashes or empty
-  segments). Old root-only IndexedDB files are migrated without loss
-  (ADR-0010).
+  segments). Old root-only IndexedDB files are migrated without loss.
+  Two tabs of the same origin share the folder: mutations run under
+  `navigator.locks.request("webmachine-shared-folder")`, a host mutation
+  reloads the stored tree after taking the lock, and a BroadcastChannel reports
+  `tabs`/`otherTabs`/`peerBusy` with an “another tab …” notice. Without Web
+  Locks it still works and reports `coordination: none` with a one-time warning
+  (ADR-0010 §8).
 - Concurrent machines: two independent worker-backed machines boot and execute
   programs in parallel in one page; the demo still presents one at a time. The
   experimental `/multi.html` lab goes further at the API/page level: 2–4
@@ -762,7 +892,9 @@ closed by the browser trust store above.
   `?verifyiso=1`; verification holds the image in memory and is refused above
   `iso.verifyMaxMiB` (128 MiB default). `libv86.js` runs before the SDK and is
   not runtime-verified. `/windows.html` is a second front end for Windows
-  installer media, but the media/install blocker is unchanged.
+  installer media, but the media/install blocker is unchanged. Only two x86
+  guests are gated: Alpine (serial shell) and Debian 13's netinst **installer
+  language screen** (`pnpm test:v64-debian`, no installation).
 - Networking requires an external Wisp relay and has Wisp's limits: no
   half-close, placeholder DNS addresses, no IPv6/UDP/inbound connections. The
   bundled test relay is development-only and must not be exposed publicly.
@@ -785,8 +917,14 @@ closed by the browser trust store above.
   (ADR-0010). OPFS is still origin storage and may be evicted under quota
   pressure; the demo does not request persistent storage. A browser with
   neither keeps the folder in memory and says so. Symlinks created in the
-  guest are readable over 9p but not persisted; there is no cross-tab lock for
-  the shared folder (two tabs writing one path race). Worker/SMP mounts are
+  guest are readable over 9p but not persisted. Two tabs of one origin
+  serialise mutations with Web Locks (15 s wait, then a documented failure with
+  nothing written) and host writes reload storage first, so a tab does not
+  shadow a file it has not seen. Files are whole-file writes: serialised
+  last-writer-wins for the same path, no merge; a guest directory rename
+  rewrites that subtree. BroadcastChannel presence/change notices are
+  best-effort, there is no stored revision counter, and OPFS/IndexedDB
+  eviction is still possible (ADR-0010 §8). Worker/SMP mounts are
   not supported: Unkernel mounts an `Fs` where the 9p server runs and the SDK
   has no transfer/proxy for a page-thread `Fs` into a worker, so the demo
   hides the panel there.
@@ -820,16 +958,26 @@ closed by the browser trust store above.
   A missing chunk invalidates the snapshot; the demo deletes superseded
   `latest:chunk:*` keys but does not compact or deduplicate snapshots.
 - Boot time measured in Chromium, Firefox 159 and WebKit 27.2 (WPE). All three
-  have COI, SAB and JSPI; `pnpm test:cross-browser` boots the guest, runs
-  terminal input, snapshots and persists through IndexedDB: Firefox 3/3,
-  WebKit 3/3, 12.4 s total. Headless Firefox has no WebGL2/WebGPU here, WebKit
+  have COI, SAB and JSPI; `pnpm test:cross-browser` now runs the boot gate,
+  diagnostics, multi-machine and shared-folder specs: Firefox 14 passed / 2
+  skipped, WebKit 14/2, 28 passed / 4 skipped / 1.3 min (the skips need the
+  unstaged Alpine image). The earlier 3-check boot/input/snapshot run was
+  Firefox 3/3, WebKit 3/3, 12.4 s. Headless Firefox has no WebGL2/WebGPU here, WebKit
   has WebGL2 but no WebGPU, and the SDK reports the framebuffer only in both.
   WebKitGTK is not Safari, but it is the same WebKit/JavaScriptCore engine
   family; Safari itself is not available on a Linux host. On Linux,
   Playwright's Firefox needs GTK 3 and the WPE bundle wrapper needs the staged
   system libraries (host setup, not WebMachine).
 - Persistence is IndexedDB only; quota/eviction behavior is reported by the
-  backend but not yet stress-tested.
+  backend but not yet stress-tested. `navigator.storage.persist()` is bounded
+  at 2 s so a pending permission prompt cannot block boot; Firefox headless
+  leaves that prompt unanswered and is reported best-effort. A late answer
+  updates the state, but durability is still a browser decision.
+- Cross-browser page gates cover Firefox 159 and WebKit/WPE 27.2, not Safari.
+  WebKit/WPE 27.2 exposes OPFS but every operation throws `UnknownError`, so
+  the shared folder runs on IndexedDB there and reports the fallback. WebKit
+  also denies clipboard read-back; the diagnostics copy is write-verified
+  and byte-checked through download. See “Cross-browser pages” above.
 - Alpine/Debian images are not committed; the demo falls back to the base
   shell without them.
 - `.wmi` images may carry an Ed25519 signature over the canonical manifest
@@ -1011,6 +1159,22 @@ closed by the browser trust store above.
   stats report verified vs recorded.
 - `feat/shared-folder-tree`: merged into `main`; nested shared folders with
   OPFS, IndexedDB fallback and durable trees (ADR-0010).
+- `feat/shared-folder-sync`: merged into `main`; Web Locks serialisation for
+  shared-folder mutations, reload-before-write, BroadcastChannel presence
+  (`tabs`, `otherTabs`, `peerBusy`, `remoteWrites`) and the no-lock fallback;
+  two-tab Playwright gate plus Node coordination tests (ADR-0010 §8).
+- `feat/cross-browser-pages`: merged into `main`; Firefox and WebKit run the
+  diagnostics, multi-machine and shared-folder gates; persistence has a
+  2 s bound, clipboard has a visible fallback, and WebKit's OPFS failure
+  falls back to IndexedDB (table above).
+- `feat/v64-debian`: merged into `main`; the Debian 13 netinst reaches its
+  installer language screen over serial (second non-Alpine x86 image).
+- `feat/windows-install-final` (worktree, **in flight**): LTSC install retry
+  with `navigator.storage.persist()` and `--unlimited-storage`. No result yet.
+
+The install retry is not evidence until it reports.
+
+
 ## Blockers
 
 - **Browser D3D9 over virgl**: now **passes byte-exact** 3/3 (`fnv1a32=7a1f26c5`,
@@ -1025,10 +1189,15 @@ closed by the browser trust store above.
   Chromium 159 with ANGLE/Vulkan reports `intel/gen-9`, `pnpm test:webgpu`
   passes 6/6, and the display benchmark is byte-exact. Absolute numbers differ
   from SwiftShader; both are recorded in `bench/results/`.
-- **Safari**: not available on Linux. WebKitGTK/WPE 27.2 passes the same three
-  checks as Firefox (`pnpm test:webkit`, 3/3); no Safari-specific claim.
-- **Firefox**: 159 boots the guest, passes terminal input, snapshots and
-  IndexedDB persistence (`pnpm test:firefox`, 3/3). No page errors.
+- **Safari**: not available on Linux and not claimed. WebKit/WPE 27.2 passes
+  the four page specs (`pnpm test:webkit`: 14 passed, 2 Alpine skips) but has
+  an unusable OPFS here, so its shared folder falls back to IndexedDB and its
+  clipboard read-back is denied. WebKitGTK non-headless and macOS/iOS are
+  unmeasured.
+- **Firefox**: 159 boots the guest, runs diagnostics, two machines and the
+  shared folder (`pnpm test:firefox`: 14 passed, 2 Alpine skips). Its
+  `persist()` permission prompt never answers headless, so the app bounds the
+  request at 2 s and boots best-effort; no page errors.
 - **32-bit FEX**: `HODLL=libwow64fex.dll` selects FEX in Hangover 11.16, but
   the 32-bit FEX runtime crashes `c0000005` before the fixture runs. A newer
   FEX CI build (2611, 2026-11-27) also crashes at the same address while its
@@ -1105,7 +1274,8 @@ pnpm setup:debian                       # optional Debian image (GL/Wine gates)
 pnpm test:browser
 pnpm test:firefox                       # optional: Firefox boot/input/snapshot gate
 pnpm test:webkit                        # optional: WebKit/WPE gate
-pnpm test:cross-browser                 # both engines (6 tests, ~12 s)
+pnpm test:cross-browser                 # both engines (32 tests, ~1.3 min;
+                                        # 4 skips need the Alpine image)
 pnpm test:gl                            # optional browser GL/virgl gate
 # hardware GPU: set WM_WEBGPU_ARGS=--enable-unsafe-webgpu,--enable-features=Vulkan,--use-angle=vulkan
 # (plus the host's Vulkan ICD) and rerun test:webgpu, test:gl or bench:display

@@ -26,11 +26,18 @@ interface TestMachine {
 	sharedFolder?: {
 		backend: "opfs" | "indexeddb" | "memory";
 		notice?: string;
+		coordination?: "web-locks" | "none";
+		presence?: "broadcast" | "none";
+		tabs?: number;
+		otherTabs?: boolean;
+		peerBusy?: boolean;
+		status?: Record<string, unknown>;
 		list(path?: string): Promise<Array<{ name: string; kind: string; size: number }>>;
 		read(path: string): Promise<Uint8Array>;
 		write(path: string, bytes: Uint8Array): Promise<{ path: string; persisted: boolean; error?: string }>;
 		mkdir(path: string): Promise<{ path: string; persisted: boolean; error?: string }>;
 		remove(path: string): Promise<{ path: string; persisted: boolean; error?: string }>;
+		refresh(): Promise<boolean>;
 		flush(): Promise<void>;
 	};
 }

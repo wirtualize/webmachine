@@ -12,6 +12,7 @@ import {
 	parentSharedPath,
 	sharedPathName,
 } from "../src/shared-folder.ts";
+import { SharedFolderSync, type BroadcastChannelLike, type LockManagerLike } from "../src/shared-folder-sync.ts";
 
 test("normaliseSharedPath accepts relative names and returns /a/b", () => {
 	assert.equal(normalizeSharedPath("file.txt"), "/file.txt");
@@ -151,4 +152,137 @@ test("SharedFolder rejects traversal before touching the filesystem or storage",
 
 	assert.deepEqual(fs.list("/"), []);
 	assert.deepEqual(await backend.list("/"), []);
+});
+
+/** FIFO mutex standing in for one origin-wide Web Locks lock. */
+class OriginLocks implements LockManagerLike {
+	private tail: Promise<void> = Promise.resolve();
+
+	request<T>(_name: string, _options: { signal?: AbortSignal } | null, callback: () => Promise<T>): Promise<T> {
+		const previous = this.tail;
+		let release!: () => void;
+		this.tail = new Promise<void>((resolve) => (release = resolve));
+		return previous.then(async () => {
+			try {
+				return await callback();
+			} finally {
+				release();
+			}
+		});
+	}
+}
+
+class TestChannel implements BroadcastChannelLike {
+	onmessage: ((event: { data: unknown }) => void) | null = null;
+	peer?: TestChannel;
+	closed = false;
+
+	postMessage(message: unknown): void {
+		if (this.closed) return;
+		const copy = JSON.parse(JSON.stringify(message)) as unknown;
+		queueMicrotask(() => {
+			if (!this.peer?.closed) this.peer?.onmessage?.({ data: copy });
+		});
+	}
+
+	close(): void {
+		this.closed = true;
+	}
+}
+
+function pairedChannels(): [TestChannel, TestChannel] {
+	const a = new TestChannel();
+	const b = new TestChannel();
+	a.peer = b;
+	b.peer = a;
+	return [a, b];
+}
+
+const settle = (): Promise<void> => new Promise((resolve) => setTimeout(resolve, 5));
+
+function twoTabs(backend: MemoryBackend): {
+	a: SharedFolder;
+	b: SharedFolder;
+	fsA: MemoryFs;
+	fsB: MemoryFs;
+} {
+	const locks = new OriginLocks();
+	const [channelA, channelB] = pairedChannels();
+	const fsA = new MemoryFs();
+	const fsB = new MemoryFs();
+	const a = new SharedFolder({
+		fs: fsA,
+		backend,
+		sync: new SharedFolderSync({ locks, channel: channelA, tabId: "a", heartbeatMs: 0 }),
+	});
+	const b = new SharedFolder({
+		fs: fsB,
+		backend,
+		sync: new SharedFolderSync({ locks, channel: channelB, tabId: "b", heartbeatMs: 0 }),
+	});
+	return { a, b, fsA, fsB };
+}
+
+test("two tabs writing concurrently keep both files and see each other's tree", async () => {
+	const backend = new MemoryBackend();
+	const { a, b, fsA, fsB } = twoTabs(backend);
+	await a.init();
+	await b.init();
+	await settle();
+	assert.equal(a.status.otherTabs, true);
+	assert.equal(b.status.otherTabs, true);
+
+	const encoder = new TextEncoder();
+	const [resultA, resultB] = await Promise.all([
+		a.write("a.txt", encoder.encode("A")),
+		b.write("b.txt", encoder.encode("B")),
+	]);
+	assert.equal(resultA.persisted, true);
+	assert.equal(resultB.persisted, true);
+	await a.flush();
+	await b.flush();
+	await settle();
+
+	assert.deepEqual((await backend.list("/")).map((entry) => entry.name), ["a.txt", "b.txt"]);
+	// The write reloaded the stored tree, so neither tab is missing the other's file.
+	assert.equal(fsA.readText("/a.txt"), "A");
+	assert.equal(fsA.readText("/b.txt"), "B");
+	assert.equal(fsB.readText("/a.txt"), "A");
+	assert.equal(fsB.readText("/b.txt"), "B");
+
+	a.close();
+	b.close();
+});
+
+test("a host write reloads files another tab wrote without a broadcast", async () => {
+	const backend = new MemoryBackend();
+	const { a, b, fsB } = twoTabs(backend);
+	await a.init();
+	await b.init();
+	// Simulate a write that reached storage without a presence message.
+	await backend.write("/unseen.txt", new TextEncoder().encode("from another tab"));
+	await b.write("later.txt", new TextEncoder().encode("B"));
+	assert.equal(fsB.readText("/unseen.txt"), "from another tab");
+	assert.equal(fsB.readText("/later.txt"), "B");
+	a.close();
+	b.close();
+});
+
+test("a remote removal is pruned on the next refresh", async () => {
+	const backend = new MemoryBackend();
+	const { a, b, fsB } = twoTabs(backend);
+	await a.init();
+	await b.init();
+	await a.write("gone.txt", new TextEncoder().encode("x"));
+	await a.flush();
+	await settle();
+	assert.equal(fsB.exists("/gone.txt"), true);
+
+	await a.remove("gone.txt");
+	await settle();
+	const refreshed = await b.refresh();
+	assert.equal(refreshed, true);
+	assert.equal(fsB.exists("/gone.txt"), false);
+	a.close();
+	b.close();
 });

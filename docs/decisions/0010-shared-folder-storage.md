@@ -2,6 +2,7 @@
 
 - Status: accepted
 - Date: 2026-11-29
+- Updated: 2026-11-29 (cross-tab Web Locks coordination, ADR-0010 §8)
 
 ## Context
 
@@ -60,6 +61,34 @@ and never silently lose a file when a write fails.
    process where the 9p server runs, and the SDK has no transfer/proxy for a
    host `Fs` into a worker. The demo hides the panel there rather than
    pretending the folder exists.
+8. Two tabs of one origin share the same durable folder and coordinate:
+   - **Mutations are serialised with Web Locks.** `SharedFolderSync`
+     (`apps/web/src/shared-folder-sync.ts`) wraps every mutating operation in
+     `navigator.locks.request("webmachine-shared-folder")`. That covers host
+     `write`/`mkdir`/`remove`, the guest→storage mirror tasks and the reload
+     that precedes a host mutation. An in-page FIFO queue keeps one page's
+     operations in call order. Reads (`list`, `read`) stay lock-free; the
+     initial restore is a lock-free snapshot and the BroadcastChannel change
+     notice triggers a coalesced reload afterwards.
+   - **Reload before apply.** A host mutation acquires the lock, re-lists and
+     reads the stored tree, merges it into the 9p `MemoryFs`, then applies the
+     change and persists. A tab that has not seen another tab's file therefore
+     does not shadow it. Entries removed from storage are pruned from the local
+     tree, except guest symlinks, paths with an in-flight guest mirror and
+     paths whose last persist failed. Guest mirror tasks deliberately do *not*
+     reload first: `MemoryFs` already holds the guest's new bytes and reloading
+     would undo the write.
+   - **Presence is informational.** A BroadcastChannel
+     (`webmachine-shared-folder`) sends `hello`/`beat`/`bye` presence and
+     `busy`/`idle`/`changed` beacons. `SharedFolderStatus` exposes
+     `coordination`, `presence`, `tabs`, `otherTabs`, `peerBusy`, `revision`,
+     `remoteWrites` and `lastRemoteWrite`; the panel and status bar show a
+     concise "another tab …" notice. Presence never blocks a second tab from
+     booting, and a peer that stops beating expires after the TTL.
+   - **Fallback.** Without Web Locks the folder still works and reports
+     `coordination: "none"` with a one-time warning. Without BroadcastChannel
+     it reports `presence: "none"` and cannot see other tabs. `?shared-sync=none`
+     exercises the no-lock path in tests.
 
 ## Consequences
 
@@ -70,8 +99,25 @@ and never silently lose a file when a write fails.
   mirrored as whole-file snapshots rather than blocks. This is acceptable for
   the demo's files and is serialised; it is not a general-purpose filesystem
   cache.
-- There is no cross-tab lock for the shared folder (the data disk has one).
-  Two tabs writing the same path race; this is documented, not hidden.
+- Conflict rule: every persisted file is a whole-file write, so concurrent
+  writes to the *same path* are serialised last-writer-wins — there is no byte
+  or line merge. Within one lock-held host mutation there is no lost update:
+  the tree is reloaded after taking the lock, and a file another tab created is
+  kept. A guest rename of a directory rewrites that whole moved subtree, so the
+  subtree (not the individual file) is the last-writer-wins unit for renames.
+  A visible "another tab changed the shared folder" toast plus
+  `remoteWrites`/`lastRemoteWrite` records the overwrite instead of hiding it.
+- A mutation waits at most 15 s for another tab's lock and then fails with
+  `another tab kept the folder lock for 15s; nothing was written` (the
+  guest-visible tree is untouched too). Web Locks are released when a tab
+  closes or crashes; presence expires via the heartbeat TTL, so a dead tab
+  cannot hold the folder forever.
+- Remaining cross-tab limits: presence and change notices are best-effort and
+  can be missing (no BroadcastChannel, dropped message, tab suspended); the
+  next host mutation's reload still reconciles storage, but the local 9p view
+  can lag until then. There is no revision counter in storage, no merge and no
+  cross-origin sharing. Coordination is per origin and per folder name; a
+  different origin (or a private window) has its own storage.
 - OPFS data is still origin storage: it can be evicted under quota pressure,
   and the demo does not request persistent storage. IndexedDB is subject to
   the same browser policy.

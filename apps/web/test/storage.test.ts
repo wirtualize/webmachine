@@ -78,6 +78,56 @@ test("a thrown persist request is captured", async () => {
 	assert.match(state.error ?? "", /denied by policy/);
 });
 
+test("a persist() that waits for a permission prompt times out instead of blocking boot", async () => {
+	const storage = {
+		async persisted() {
+			return false;
+		},
+		persist() {
+			return new Promise<boolean>(() => undefined);
+		},
+		async estimate() {
+			return {};
+		},
+	};
+	const started = performance.now();
+	const state = await requestPersistentStorage(storage as never, 25);
+	assert.ok(performance.now() - started < 1_000);
+	assert.equal(state.supported, true);
+	assert.equal(state.persisted, false);
+	assert.equal(state.granted, null);
+	assert.equal(state.timedOut, true);
+	assert.match(state.error ?? "", /did not answer within 25 ms/);
+	assert.equal(persistentStorageLabel(state), "best-effort");
+});
+
+test("a late permission answer updates the returned state", async () => {
+	let answer!: (value: boolean) => void;
+	const storage = {
+		async persisted() {
+			return false;
+		},
+		persist() {
+			return new Promise<boolean>((resolve) => {
+				answer = resolve;
+			});
+		},
+		async estimate() {
+			return {};
+		},
+	};
+	const state = await requestPersistentStorage(storage as never, 10);
+	assert.equal(state.timedOut, true);
+	assert.equal(state.persisted, false);
+	answer(true);
+	await new Promise((resolve) => setTimeout(resolve, 0));
+	assert.equal(state.timedOut, false);
+	assert.equal(state.persisted, true);
+	assert.equal(state.granted, true);
+	assert.equal(state.error, undefined);
+	assert.equal(persistentStorageLabel(state), "persistent");
+});
+
 test("a failing estimate does not invalidate the persistence answer", async () => {
 	const { storage } = fakeStorage({ grant: true, estimate: new Error("no estimate") });
 	const state = await requestPersistentStorage(storage as never);

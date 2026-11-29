@@ -144,6 +144,13 @@
 							<button type="button" id="files-close" class="files-close" aria-label="Close shared files">×</button>
 						</header>
 						<nav class="files-crumbs" id="files-crumbs" aria-label="Shared folder path"></nav>
+						<p
+							id="files-coordination"
+							class="files-coordination"
+							data-testid="files-coordination"
+							role="status"
+							hidden
+						></p>
 						<ul id="files-list" class="files-list"></ul>
 						<div id="files-empty" class="files-empty">
 							this folder is empty — upload files or create a folder
@@ -274,6 +281,16 @@
 				<button type="button" class="btn btn-quiet" id="diagnostics-download" data-testid="diagnostics-download">
 					download
 				</button>
+			</div>
+			<div class="diagnostics-fallback" id="diagnostics-copy-fallback" hidden>
+				<label for="diagnostics-copy-text">clipboard unavailable — select the JSON below or download it</label>
+				<textarea
+					id="diagnostics-copy-text"
+					data-testid="diagnostics-copy-fallback"
+					readonly
+					rows="4"
+					spellcheck="false"
+				></textarea>
 			</div>
 			<div class="diagnostics-body" id="diagnostics-body" data-testid="diagnostics-body"></div>
 			<p class="diagnostics-note">
