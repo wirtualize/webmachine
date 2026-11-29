@@ -33,8 +33,14 @@ const FILES = {
     "/v64/build/libv86.js": path.join(V64_DIR, "build/libv86.js"),
     "/v64/build/v86.wasm": path.join(V64_DIR, "build/v86.wasm"),
     "/v64/build/v86-bochs-vga.js": path.join(V64_DIR, "build/v86-bochs-vga.js"),
+    "/v64/build/v86-tpm.js": path.join(V64_DIR, "build/v86-tpm.js"),
+    "/v64/build/libtpms.wasm": path.join(V64_DIR, "build/libtpms.wasm"),
     "/v64/bios/seabios.bin": path.join(V64_DIR, "bios/seabios.bin"),
     "/v64/bios/vgabios.bin": path.join(V64_DIR, "bios/vgabios.bin"),
+    "/v64/bios/ovmf-code.fd": path.join(V64_DIR, "bios/ovmf-code.fd"),
+    "/v64/bios/ovmf-vars.fd": path.join(V64_DIR, "bios/ovmf-vars.fd"),
+    "/v64/bios/ovmf-secure-code.fd": path.join(V64_DIR, "bios/ovmf-secure-code.fd"),
+    "/v64/bios/ovmf-vars-ms.fd": path.join(V64_DIR, "bios/ovmf-vars-ms.fd"),
 };
 
 /** @param {string} header @param {number} size */
@@ -70,6 +76,11 @@ function iso_path(artifacts)
     return path.join(IMAGE_DIR, artifacts.iso.name);
 }
 
+function optional_iso_path(artifacts)
+{
+    return artifacts.tpm_iso ? path.join(IMAGE_DIR, artifacts.tpm_iso.name) : null;
+}
+
 function common_headers(response)
 {
     // The production page is cross-origin isolated. Single-core v64 does not
@@ -87,10 +98,23 @@ export async function start_server({ port = 0, host = "127.0.0.1", harnessDir = 
     if(!artifacts) throw new Error("missing " + ARTIFACTS + ": run `pnpm setup:v64` first");
     const iso = iso_path(artifacts);
     if(!fs.existsSync(iso)) throw new Error("missing Alpine ISO " + iso + ": run `pnpm setup:v64`");
+    const tpm_iso = optional_iso_path(artifacts);
+    if(tpm_iso && !fs.existsSync(tpm_iso))
+    {
+        throw new Error("missing Alpine LTS ISO " + tpm_iso + ": run `pnpm setup:v64 -- --tpm`");
+    }
     const sdk_root = sdkDir ? path.resolve(sdkDir) : null;
 
     const iso_size = fs.statSync(iso).size;
     if(iso_size !== artifacts.iso.size) throw new Error(`ISO size changed: ${iso_size} != ${artifacts.iso.size}`);
+    if(tpm_iso)
+    {
+        const tpm_iso_size = fs.statSync(tpm_iso).size;
+        if(tpm_iso_size !== artifacts.tpm_iso.size)
+        {
+            throw new Error(`LTS ISO size changed: ${tpm_iso_size} != ${artifacts.tpm_iso.size}`);
+        }
+    }
 
     const stats = {
         requests: 0,
@@ -154,6 +178,17 @@ export async function start_server({ port = 0, host = "127.0.0.1", harnessDir = 
         if(url.pathname === "/image/alpine.iso")
         {
             return send_file(request, response, iso, MIME[".iso"], stats);
+        }
+
+        if(url.pathname === "/image/alpine-standard.iso")
+        {
+            if(!tpm_iso)
+            {
+                response.statusCode = 404;
+                response.end("the LTS ISO is not staged; run `pnpm setup:v64 -- --tpm`\n");
+                return;
+            }
+            return send_file(request, response, tpm_iso, MIME[".iso"], stats);
         }
 
         if(Object.hasOwn(FILES, url.pathname))

@@ -50,6 +50,10 @@ const DEFAULT_ARTIFACTS: Required<V64ArtifactUrls> = {
 	vgaBiosUrl: "/v64/bios/vgabios.bin",
 	uefiCodeUrl: "/v64/bios/ovmf-code.fd",
 	uefiVarsUrl: "/v64/bios/ovmf-vars.fd",
+	uefiSecureCodeUrl: "/v64/bios/ovmf-secure-code.fd",
+	uefiSecureVarsUrl: "/v64/bios/ovmf-vars-ms.fd",
+	tpmPluginUrl: "/v64/build/v86-tpm.js",
+	tpmWasmUrl: "/v64/build/libtpms.wasm",
 };
 
 interface V86Instance {
@@ -74,6 +78,8 @@ interface NormalizedSpec {
 	screenContainer: HTMLElement | null;
 	artifacts: Required<V64ArtifactUrls>;
 	firmware: "bios" | "uefi";
+	secureBoot: boolean;
+	tpm: boolean;
 	cmdline: string;
 	autoLogin: boolean;
 	waitForLogin: boolean;
@@ -157,6 +163,19 @@ function normalizeSpec(spec: V64BootSpec): NormalizedSpec {
 	if ((machineType === "q35" || firmware === "uefi") && !acpi) {
 		throw new RangeError("q35 and UEFI require ACPI (acpi: true)");
 	}
+	const secureBoot = Boolean(spec.secureBoot);
+	if (secureBoot && firmware !== "uefi") {
+		throw new RangeError('secureBoot requires firmware: "uefi"');
+	}
+	if (secureBoot && machineType !== "q35") {
+		throw new RangeError("secureBoot requires machineType: \"q35\" (the firmware runs its variable services in SMM)");
+	}
+	const tpm = Boolean(spec.tpm);
+	if (tpm && !acpi) {
+		// The guest finds the CRB through ACPI's TPM2 table and MSFT0101
+		// device; the firmware logs its measurements in that table too.
+		throw new RangeError("tpm requires ACPI (acpi: true)");
+	}
 
 	const display = spec.display ?? DEFAULT_DISPLAY;
 	const width = positiveInteger(display.width, "display.width");
@@ -177,8 +196,14 @@ function normalizeSpec(spec: V64BootSpec): NormalizedSpec {
 			vgaBiosUrl: spec.artifacts?.vgaBiosUrl ?? DEFAULT_ARTIFACTS.vgaBiosUrl,
 			uefiCodeUrl: spec.artifacts?.uefiCodeUrl ?? "/v64/bios/ovmf-code.fd",
 			uefiVarsUrl: spec.artifacts?.uefiVarsUrl ?? "/v64/bios/ovmf-vars.fd",
+			uefiSecureCodeUrl: spec.artifacts?.uefiSecureCodeUrl ?? "/v64/bios/ovmf-secure-code.fd",
+			uefiSecureVarsUrl: spec.artifacts?.uefiSecureVarsUrl ?? "/v64/bios/ovmf-vars-ms.fd",
+			tpmPluginUrl: spec.artifacts?.tpmPluginUrl ?? "/v64/build/v86-tpm.js",
+			tpmWasmUrl: spec.artifacts?.tpmWasmUrl ?? "/v64/build/libtpms.wasm",
 		},
 		firmware,
+		secureBoot,
+		tpm,
 		cmdline: spec.cmdline ?? DEFAULT_CMDLINE,
 		autoLogin: spec.autoLogin ?? true,
 		waitForLogin: spec.waitForLogin ?? true,
@@ -219,6 +244,9 @@ export class V64Machine {
 				this.spec?.disk ? ([this.spec.disk.backend === "idb" ? "idb-disk" : "memory-disk"] as const) : ([] as const),
 			),
 			acpi: Boolean(this.spec?.acpi),
+			firmware: this.spec?.firmware ?? "bios",
+			secureBoot: Boolean(this.spec?.secureBoot),
+			tpm: Boolean(this.spec?.tpm),
 			network: Object.freeze([] as const),
 			audio: false,
 			snapshots: false,
@@ -295,8 +323,8 @@ export class V64Machine {
 		return this.spec.memoryMiB;
 	}
 
-	get cpus(): 1 {
-		return 1;
+	get cpus(): number {
+		return this.spec.cpus;
 	}
 
 	get iso(): V64IsoInfo | null {
@@ -356,16 +384,51 @@ export class V64Machine {
 					? {
 							firmware: {
 								type: "uefi",
-								code: { url: this.spec.artifacts.uefiCodeUrl },
-								vars: { url: this.spec.artifacts.uefiVarsUrl },
+								...(this.spec.secureBoot ? { secure_boot: true } : {}),
+								code: {
+									url: this.spec.secureBoot
+										? this.spec.artifacts.uefiSecureCodeUrl
+										: this.spec.artifacts.uefiCodeUrl,
+								},
+								// UEFI writes NVRAM (boot entries, Secure Boot state).
+								// A synchronous load becomes a writable SyncBuffer;
+								// a URL descriptor would be read-only and can crash
+								// the machine when the guest writes vars.
+								vars: {
+									url: this.spec.secureBoot
+										? this.spec.artifacts.uefiSecureVarsUrl
+										: this.spec.artifacts.uefiVarsUrl,
+									async: false,
+								},
 							},
 						}
 					: {
 							bios: { url: this.spec.artifacts.biosUrl },
 							vga_bios: { url: this.spec.artifacts.vgaBiosUrl },
 						}),
-				// Streamed with HTTP Range, never downloaded whole.
-				cdrom: { url: this.isoInfo.url, async: true, size: this.isoInfo.size },
+				// v64 loads the TPM's device plugin and libtpms module from
+				// explicit URLs; without them it looks beside libv86.js,
+				// which is the same pinned build directory here.
+				...(this.spec.tpm
+					? {
+							tpm: {
+								version: "2.0",
+								interface: "crb",
+								plugin_path: this.spec.artifacts.tpmPluginUrl,
+								wasm_path: this.spec.artifacts.tpmWasmUrl,
+							},
+						}
+					: {}),
+				// Streamed with HTTP Range, never downloaded whole. OVMF's
+				// ATAPI driver deadlocks on v64's lazily loaded Range-backed
+				// CD (the first 2048-byte read never completes and Bds waits
+				// at the TianoCore logo), so UEFI loads the image into memory
+				// before boot. SeaBIOS keeps the streaming path.
+				cdrom: {
+					url: this.isoInfo.url,
+					async: this.spec.firmware !== "uefi",
+					size: this.isoInfo.size,
+				},
 				// Optional in-memory IDE disk. v64 accepts an ArrayBuffer as a
 				// writable SyncBuffer (`{ buffer }`); it is not persisted across stops yet.
 				...(this.spec.disk
@@ -377,7 +440,11 @@ export class V64Machine {
 							boot_order: 0x123,
 						}
 					: {}),
-				memory_size: this.spec.memoryMiB * 1024 * 1024,
+				// v64 keeps wasm32 memory at <= 2048 MiB and reports more
+				// through extended_memory_size (its own Windows test does this).
+				memory_size: Math.min(this.spec.memoryMiB, 2048) * 1024 * 1024,
+				extended_memory_size:
+					this.spec.memoryMiB > 2048 ? (this.spec.memoryMiB - 2048) * 1024 * 1024 : undefined,
 				vram_size: VRAM_BYTES,
 				cpu_type: "x86_64",
 				machine_type: this.spec.machineType,
@@ -397,7 +464,10 @@ export class V64Machine {
 
 			await loaded;
 			this.loadedAt ??= nowMs();
-			this.progress("start", "starting SeaBIOS and the Alpine kernel");
+			this.progress(
+				"start",
+				`starting ${this.spec.firmware === "uefi" ? "OVMF" : "SeaBIOS"} and the guest kernel`,
+			);
 			await emulator.run();
 			this.startedAt ??= nowMs();
 

@@ -14,6 +14,8 @@ interface DemoMachine {
 		backend: string;
 		guestArch: string;
 		cpus: number;
+		acpi: boolean;
+		firmware: string;
 		display: readonly string[];
 		network: readonly string[];
 		persistence: readonly string[];
@@ -50,12 +52,13 @@ const RESULT_DIR = path.join(ROOT, "apps/web/v64-results");
 const RESULT_JSON = path.join(RESULT_DIR, "demo.json");
 const RESULT_CANVAS = path.join(RESULT_DIR, "demo-canvas.png");
 const RESULT_PAGE = path.join(RESULT_DIR, "demo-page.png");
+const RESULT_UEFI = path.join(RESULT_DIR, "uefi.json");
 
 test.use({ viewport: { width: 1440, height: 900 } });
 
-async function waitForRunning(page: import("@playwright/test").Page): Promise<void> {
+async function waitForRunning(page: import("@playwright/test").Page, timeout = 300_000): Promise<void> {
 	await page.waitForFunction(() => window.machine?.state === "running", undefined, {
-		timeout: 300_000,
+		timeout,
 		polling: 250,
 	});
 }
@@ -138,6 +141,8 @@ test("boots x86-64, execs and accepts UI input", async ({ page }) => {
 			backend: "v64",
 			guestArch: "x86_64",
 			cpus: 1,
+			acpi: false,
+			firmware: "bios",
 			display: ["text-vga"],
 			network: [],
 			persistence: [],
@@ -325,6 +330,14 @@ test("attaches an in-memory IDE disk and boots ACPI", async ({ page }) => {
 	const capabilities = await page.evaluate(() => window.machine!.capabilities);
 	expect(capabilities.persistence).toEqual(["memory-disk"]);
 	expect(capabilities.cpus).toBe(1);
+	expect(capabilities.firmware).toBe("bios");
+
+	// Negative control for the OVMF test below: SeaBIOS does not expose an
+	// EFI runtime, so this Alpine guest must not report /sys/firmware/efi.
+	const efi = await page.evaluate(() =>
+		window.machine!.exec("sh", ["-c", "test -d /sys/firmware/efi && echo EFI_OK"]),
+	);
+	expect(efi.stdout).not.toContain("EFI_OK");
 
 	const partitions = await page.evaluate(() => window.machine!.exec("sh", ["-c", "cat /proc/partitions"]));
 	expect(partitions.exitCode).toBe(0);
@@ -353,17 +366,70 @@ test("attaches an in-memory IDE disk and boots ACPI", async ({ page }) => {
 
 test("boots Alpine through OVMF UEFI with an IDE disk", async ({ page }) => {
 	test.skip(!existsSync(MANIFEST), "v64 demo assets absent; run `pnpm setup:v64` then `pnpm setup:v64-demo`");
-	test.skip(!existsSync("apps/web/public/v64/bios/ovmf-code.fd"), "OVMF firmware absent");
-	test.setTimeout(420_000);
+	test.skip(
+		!existsSync("apps/web/public/v64/bios/ovmf-code.fd"),
+		"OVMF firmware absent; rerun `pnpm setup:v64` then `pnpm setup:v64-demo`",
+	);
+	test.setTimeout(720_000);
 
+	const startedAt = Date.now();
 	await page.goto("/v64.html?uefi=1&disk=64&acpi=1", { waitUntil: "domcontentloaded" });
-	await waitForRunning(page);
+	// OVMF's Bds + the ISO's GRUB loader are far slower than SeaBIOS, and the
+	// UEFI path loads the ISO before boot (see V64Machine's cdrom comment).
+	await waitForRunning(page, 600_000);
+	const pageToRunningMs = Date.now() - startedAt;
 
 	const capabilities = await page.evaluate(() => window.machine!.capabilities);
+	// The URL must actually select OVMF; a SeaBIOS boot with the same knobs
+	// would pass every other assertion here.
+	expect(capabilities.firmware).toBe("uefi");
 	expect(capabilities.acpi).toBe(true);
 	expect(capabilities.persistence).toEqual(["memory-disk"]);
+
+	// EFI runtime evidence from inside the guest. Alpine creates
+	// /sys/firmware/efi only when it was booted through UEFI; OVMF sets it,
+	// SeaBIOS cannot. An empty result fails the test.
+	const efi = await page.evaluate(() =>
+		window.machine!.exec("sh", ["-c", "test -d /sys/firmware/efi && echo EFI_OK"]),
+	);
+	expect(efi.exitCode).toBe(0);
+	expect(efi.stdout).toContain("EFI_OK");
 
 	const partitions = await page.evaluate(() => window.machine!.exec("sh", ["-c", "cat /proc/partitions"]));
 	expect(partitions.exitCode).toBe(0);
 	expect(partitions.stdout).toMatch(/\bsda\b/);
+	expect(partitions.stdout).toMatch(/65536\s+sda/);
+
+	const stats = await page.evaluate(() => window.machine!.stats());
+	mkdirSync(RESULT_DIR, { recursive: true });
+	writeFileSync(
+		RESULT_UEFI,
+		JSON.stringify(
+			{
+				schema: 1,
+				gate: "passed",
+				ran_at: new Date().toISOString(),
+				page: "/v64.html?uefi=1&disk=64&acpi=1",
+				browser: await page.evaluate(() => navigator.userAgent),
+				capabilities,
+				efi_probe: {
+					command: "test -d /sys/firmware/efi && echo EFI_OK",
+					stdout: efi.stdout.trim(),
+					exitCode: efi.exitCode,
+					durationMs: efi.durationMs,
+				},
+				partitions: partitions.stdout.replace(/\u001b\[[0-9;]*m/g, "").trim(),
+				boot: {
+					page_start_to_running_ms: pageToRunningMs,
+					sdk_boot_ms: stats.boot.bootMs,
+					emulator_load_ms: stats.boot.loadMs,
+					start_to_login_ms: stats.boot.startToLoginMs,
+					login_to_shell_ms: stats.boot.loginToShellMs,
+				},
+				serial_bytes: stats.serial.bytes,
+			},
+			null,
+			2,
+		) + "\n",
+	);
 });

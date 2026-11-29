@@ -8,11 +8,17 @@
  *   wm image create --name NAME --distro ./alpine.erofs --out machine.wmi
  *   wm image pack machine.wmi --out machine.wmi.gz
  *   wm image inspect machine.wmi[.gz]
+ *   wm image keygen --out ./keys
+ *   wm image sign machine.wmi[.gz] --key ./keys/private.pkcs8 | generate
+ *   wm image verify machine.wmi[.gz] --key ./keys/public.spki
  *   wm image unpack machine.wmi.gz --out ./dir [--force]
  *
  * `wm image pack` writes a single-file gzip+ustar container; `inspect`,
  * `unpack` and `boot --image` accept both containers and plain JSON manifests.
- * Without a command `wm boot` gives an interactive console on stdin/stdout.
+ * A manifest may carry an Ed25519 signature; a present signature is verified
+ * by inspect, unpack, boot and the browser loader. Unsigned images keep
+ * working. Without a command `wm boot` gives an interactive console on
+ * stdin/stdout.
  */
 import { createHash } from "node:crypto";
 import { constants } from "node:fs";
@@ -25,8 +31,13 @@ import {
 	WebMachine,
 	VERSION,
 	createWmiManifest,
+	generateEd25519KeyPair,
+	importEd25519PrivateKey,
 	parseWmiManifest,
 	serializeWmiManifest,
+	signWmiManifest,
+	verifyWmiManifestSignature,
+	encodeBase64,
 	type WmiLayer,
 	type WmiManifest,
 } from "@wirtualize/webmachine";
@@ -38,6 +49,7 @@ import {
 	sha256Bytes,
 	type OpenedContainer,
 } from "./container.js";
+import { loadPublicKey, loadSigningKey, writeKeyPair, type KeyFiles, type SigningKey } from "./keys.js";
 
 const require = createRequire(import.meta.url);
 const unkernelVersion = (require("unkernel/package.json") as { version: string }).version;
@@ -52,6 +64,11 @@ Usage:
   wm image pack <file> --out <file.wmi>
                                 Pack a manifest and its layers into one file
   wm image inspect <file.wmi>   Validate an image and its layer hashes
+  wm image keygen --out <dir>   Write an Ed25519 keypair (public.spki/private.pkcs8)
+  wm image sign <file.wmi> --key <private.pkcs8|generate>
+                                Sign a manifest or packed container
+  wm image verify <file.wmi> --key <public.spki>
+                                Check a signature against a trusted public key
   wm image unpack <file.wmi> --out <dir> [--force]
                                 Extract a packed container safely
   wm --version                  Print the version
@@ -73,6 +90,18 @@ Image create options:
 Image pack options:
   --out <file.wmi>              Output single-file container (required)
 
+Image keygen options:
+  --out <dir>                   Output directory (required)
+  --force                       Overwrite existing key files
+
+Image sign options:
+  --key <path|generate>         PKCS#8 private key, or "generate" for a new pair
+  --key-out <dir>               Generated key directory (default: <file>.keys)
+  --force                       Overwrite existing generated key files
+
+Image verify options:
+  --key <path>                  Trusted SPKI public key (required)
+
 Image unpack options:
   --out <dir>                   Output directory (required)
   --force                       Overwrite existing regular files
@@ -82,6 +111,9 @@ Examples:
   wm boot --mem 512 -- sh -c 'cat /etc/os-release'
   wm image create --name alpine-dev --distro ./alpine.erofs --out alpine.wmi
   wm image pack alpine.wmi --out alpine-dev.wmi
+  wm image keygen --out ./keys
+  wm image sign alpine-dev.wmi --key ./keys/private.pkcs8
+  wm image verify alpine-dev.wmi --key ./keys/public.spki
   wm image inspect alpine-dev.wmi
   wm image unpack alpine-dev.wmi --out ./alpine-dev
   wm boot --image alpine-dev.wmi -- uname -m
@@ -306,6 +338,36 @@ async function verifyLayers(manifest: WmiManifest, manifestPath: string): Promis
 	return checks;
 }
 
+interface SignatureReport {
+	present: boolean;
+	ok: boolean;
+	alg?: "Ed25519";
+	publicKey?: string;
+	error?: string;
+}
+
+/**
+ * Verify a manifest's embedded signature, if present. Unsigned manifests are
+ * accepted so every pre-signature image keeps working. A signature that is
+ * present but does not verify is a hard failure for the caller.
+ */
+async function signatureReport(manifest: WmiManifest): Promise<SignatureReport> {
+	const signature = manifest.provenance?.signature;
+	if (!signature) return { present: false, ok: true };
+	try {
+		await verifyWmiManifestSignature(manifest);
+		return { present: true, ok: true, alg: signature.alg, publicKey: signature.publicKey };
+	} catch (error) {
+		return {
+			present: true,
+			ok: false,
+			alg: signature.alg,
+			publicKey: signature.publicKey,
+			error: error instanceof Error ? error.message : String(error),
+		};
+	}
+}
+
 interface ExtractEntry {
 	/** Archive-relative path using forward slashes. */
 	path: string;
@@ -441,10 +503,20 @@ async function bootImage(imagePath: string, parsed: Parsed): Promise<number> {
 			console.error(`wm: ${error instanceof Error ? error.message : String(error)}`);
 			return 2;
 		}
+		const signature = await signatureReport(archive.manifest);
+		if (!signature.ok) {
+			console.error(`wm: image signature: ${signature.error}`);
+			return 2;
+		}
 		return bootContainer(parsed, archive);
 	}
 
 	const manifest = parseWmiManifest(bytes.toString("utf8"));
+	const signature = await signatureReport(manifest);
+	if (!signature.ok) {
+		console.error(`wm: image signature: ${signature.error}`);
+		return 2;
+	}
 	const checks = await verifyLayers(manifest, file);
 	const failed = checks.filter((check) => !check.ok);
 	if (failed.length > 0) {
@@ -556,6 +628,184 @@ async function imageCreate(parsed: Parsed): Promise<number> {
 	return 0;
 }
 
+async function imageKeygen(parsed: Parsed): Promise<number> {
+	const out = parsed.flags.get("out");
+	if (!out) {
+		console.error("wm: image keygen needs --out <dir>");
+		return 2;
+	}
+	try {
+		const pair = await generateEd25519KeyPair();
+		const files = await writeKeyPair(resolve(out), pair, parsed.flags.get("force") === "true");
+		console.log(
+			JSON.stringify(
+				{
+					written: files,
+					alg: "Ed25519",
+					publicKey: encodeBase64(pair.publicKeySpki),
+				},
+				null,
+				2,
+			),
+		);
+		return 0;
+	} catch (error) {
+		console.error(`wm: ${error instanceof Error ? error.message : String(error)}`);
+		return 2;
+	}
+}
+
+async function imageSign(parsed: Parsed): Promise<number> {
+	const file = parsed.command[0];
+	const keyArgument = parsed.flags.get("key");
+	if (!file || !keyArgument) {
+		console.error("wm: image sign needs <file.wmi> --key <private.pkcs8|generate>");
+		return 2;
+	}
+	const target = resolve(file);
+	const force = parsed.flags.get("force") === "true";
+
+	let signing: SigningKey;
+	let generated: KeyFiles | undefined;
+	try {
+		if (keyArgument === "generate") {
+			const directory = resolve(parsed.flags.get("key-out") ?? `${target}.keys`);
+			const pair = await generateEd25519KeyPair();
+			generated = await writeKeyPair(directory, pair, force);
+			signing = { privateKey: await importEd25519PrivateKey(pair.privateKeyPkcs8), publicKeySpki: pair.publicKeySpki };
+		} else {
+			signing = await loadSigningKey(keyArgument);
+		}
+	} catch (error) {
+		console.error(`wm: ${error instanceof Error ? error.message : String(error)}`);
+		return 2;
+	}
+
+	let bytes: Buffer;
+	try {
+		bytes = await readFile(target);
+	} catch (error) {
+		console.error(`wm: cannot read ${target}: ${error instanceof Error ? error.message : String(error)}`);
+		return 2;
+	}
+
+	const container = isContainer(bytes);
+	try {
+		if (container) {
+			// Re-pack the already verified archive with a signed manifest. Layer
+			// bytes and paths are unchanged, so their hashes still match.
+			const archive = openContainer(bytes);
+			const signed = await signWmiManifest(archive.manifest, signing.privateKey, signing.publicKeySpki);
+			const manifestBytes = Buffer.from(serializeWmiManifest(signed), "utf8");
+			const packed = packContainer(
+				manifestBytes,
+				archive.layers.map(({ layer, data }) => ({ path: layer.path, data })),
+			);
+			await writeFile(target, packed);
+			console.log(
+				JSON.stringify(
+					{
+						signed: target,
+						container: true,
+						alg: "Ed25519",
+						publicKey: signed.provenance?.signature?.publicKey,
+						signature: signed.provenance?.signature?.signature,
+						...(generated ? { keys: generated } : {}),
+					},
+					null,
+					2,
+				),
+			);
+			return 0;
+		}
+
+		const manifest = parseWmiManifest(bytes.toString("utf8"));
+		const signed = await signWmiManifest(manifest, signing.privateKey, signing.publicKeySpki);
+		await writeFile(target, serializeWmiManifest(signed));
+		console.log(
+			JSON.stringify(
+				{
+					signed: target,
+					container: false,
+					alg: "Ed25519",
+					publicKey: signed.provenance?.signature?.publicKey,
+					signature: signed.provenance?.signature?.signature,
+					...(generated ? { keys: generated } : {}),
+				},
+				null,
+				2,
+			),
+		);
+		return 0;
+	} catch (error) {
+		console.error(`wm: cannot sign ${target}: ${error instanceof Error ? error.message : String(error)}`);
+		return 1;
+	}
+}
+
+async function imageVerify(parsed: Parsed): Promise<number> {
+	const file = parsed.command[0];
+	const keyPath = parsed.flags.get("key");
+	if (!file || !keyPath) {
+		console.error("wm: image verify needs <file.wmi> --key <public.spki>");
+		return 2;
+	}
+	let publicKey: Uint8Array;
+	try {
+		publicKey = await loadPublicKey(keyPath);
+	} catch (error) {
+		console.error(`wm: cannot load public key ${keyPath}: ${error instanceof Error ? error.message : String(error)}`);
+		return 2;
+	}
+
+	let manifest: WmiManifest;
+	let container = false;
+	try {
+		const bytes = await readFile(file);
+		if (isContainer(bytes)) {
+			container = true;
+			manifest = openContainer(bytes).manifest;
+		} else {
+			manifest = parseWmiManifest(bytes.toString("utf8"));
+		}
+	} catch (error) {
+		const message = error instanceof Error ? error.message : String(error);
+		console.log(JSON.stringify({ file, signed: false, ok: false, error: message }, null, 2));
+		console.error(`wm: ${message}`);
+		return 1;
+	}
+
+	const signature = manifest.provenance?.signature;
+	if (!signature) {
+		console.log(JSON.stringify({ file, container, signed: false, ok: false, error: "image is not signed" }, null, 2));
+		console.error("wm: image is not signed");
+		return 1;
+	}
+
+	try {
+		await verifyWmiManifestSignature(manifest, publicKey);
+	} catch (error) {
+		const message = error instanceof Error ? error.message : String(error);
+		console.log(
+			JSON.stringify(
+				{ file, container, signed: true, alg: signature.alg, publicKey: signature.publicKey, ok: false, error: message },
+				null,
+				2,
+			),
+		);
+		console.error(`wm: image signature: ${message}`);
+		return 1;
+	}
+	console.log(
+		JSON.stringify(
+			{ file, container, signed: true, alg: signature.alg, publicKey: signature.publicKey, ok: true },
+			null,
+			2,
+		),
+	);
+	return 0;
+}
+
 async function imageInspect(parsed: Parsed): Promise<number> {
 	const file = parsed.command[0];
 	if (!file) {
@@ -566,6 +816,7 @@ async function imageInspect(parsed: Parsed): Promise<number> {
 	if (isContainer(bytes)) {
 		try {
 			const archive = openContainer(bytes);
+			const signature = await signatureReport(archive.manifest);
 			const entries = archive.entries.map((entry) => ({
 				path: entry.path,
 				type: "file",
@@ -580,9 +831,20 @@ async function imageInspect(parsed: Parsed): Promise<number> {
 				sha256: sha256Bytes(data),
 				ok: true,
 			}));
+			if (!signature.ok) {
+				console.log(
+					JSON.stringify(
+						{ file, container: true, entries, manifest: archive.manifest, verification, signature, ok: false },
+						null,
+						2,
+					),
+				);
+				console.error(`wm: image signature: ${signature.error}`);
+				return 1;
+			}
 			console.log(
 				JSON.stringify(
-					{ file, container: true, entries, manifest: archive.manifest, verification, ok: true },
+					{ file, container: true, entries, manifest: archive.manifest, verification, signature, ok: true },
 					null,
 					2,
 				),
@@ -599,9 +861,11 @@ async function imageInspect(parsed: Parsed): Promise<number> {
 	const manifest = parseWmiManifest(bytes.toString("utf8"));
 	// Always verify layer hashes; `--no-verify` is intentionally not honored.
 	const checks = await verifyLayers(manifest, file);
-	const ok = checks.every((check) => check.ok);
-	console.log(JSON.stringify({ file, container: false, manifest, verification: checks, ok }, null, 2));
+	const signature = await signatureReport(manifest);
+	const ok = checks.every((check) => check.ok) && signature.ok;
+	console.log(JSON.stringify({ file, container: false, manifest, verification: checks, signature, ok }, null, 2));
 	if (!ok) {
+		if (!signature.ok) console.error(`wm: image signature: ${signature.error}`);
 		for (const check of checks.filter((entry) => !entry.ok)) {
 			console.error(`wm: layer ${check.layer.role} ${check.layer.path}: ${check.problem}`);
 		}
@@ -689,6 +953,11 @@ async function imageUnpack(parsed: Parsed): Promise<number> {
 		console.error(`wm: ${error instanceof Error ? error.message : String(error)}`);
 		return 1;
 	}
+	const signature = await signatureReport(archive.manifest);
+	if (!signature.ok) {
+		console.error(`wm: image signature: ${signature.error}`);
+		return 1;
+	}
 	try {
 		await extractEntries(out, containerEntries(archive), parsed.flags.get("force") === "true");
 	} catch (error) {
@@ -719,6 +988,12 @@ async function image(args: string[]): Promise<number> {
 			return imagePack(parse(rest));
 		case "inspect":
 			return imageInspect(parse(rest));
+		case "keygen":
+			return imageKeygen(parse(rest));
+		case "sign":
+			return imageSign(parse(rest));
+		case "verify":
+			return imageVerify(parse(rest));
 		case "unpack":
 			return imageUnpack(parse(rest));
 		case undefined:

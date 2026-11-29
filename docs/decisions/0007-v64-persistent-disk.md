@@ -1,7 +1,11 @@
 # ADR-0007: A persistent IndexedDB disk for v64
 
 - Status: accepted
-- Date: 2026-11-28
+- Date: 2026-11-28 (revised 2026-11-29)
+
+Evidence labels used below: **Verified** = reproduced in this repository;
+**Reported** = upstream v64 documentation/test or vendor statement; **Open** =
+not measured.
 
 ## Context
 
@@ -37,8 +41,9 @@ reports `["idb-disk"]` (or `["memory-disk"]`).
 
 ## How it is wired
 
-- `V64BootSpec` calls: 24 GiB `hda` (`disk=24576`), `backend: "idb"`, name
-  `win10-hda`; `cpus: 1`; `acpi: true`.
+- `V64BootSpec` for the Windows 10 lab calls: 24 GiB `hda` (`disk=24576`),
+  `backend: "idb"`, name `win10-hda`; `cpus: 1`; `acpi: true`. One core is a
+  lab choice, not a limit of the spec (see the revision below).
 - CD-first boot (`boot_order: 0x123`); the ISO is still v64's streamed
   `cdrom` with HTTP Range and a probed size.
 - `waitForLogin: false`, `autoLogin: false`, empty `cmdline`: the installer has
@@ -67,19 +72,85 @@ reports `["idb-disk"]` (or `["memory-disk"]`).
   screen in about 3.6 min; the README records roughly 3–5 min across manual
   runs. Without `WM_WIN10=1` (or the ISO) the test skips immediately.
 
-## Open question: IDE vs q35/AHCI
+## Revision 2026-11-29: firmware, CPU count and guest RAM
 
-On the default i440fx IDE controller, Win10 Setup shows an empty disk list
-("media driver missing"): the 24 GiB IDB disk is attached, but the installer
-does not see it. `machineType: "q35"` (ICH9 AHCI/PCIe, which requires ACPI) was
-added since the first draft, but the storage path has not been shown to reach
-the disk-selection screen, let alone partition or install. This is unresolved,
-not a fix.
+Commits `b30f7bf` (UEFI + 1–8 CPUs), `fc32c86` (writable OVMF vars) and
+`01fa6e7` (`extended_memory_size`). The IDB disk decision is unchanged; the
+boot spec around it grew the options Windows 11-era media needs.
+
+- `V64BootSpec.firmware: "bios" | "uefi"` (default `"bios"`). `"uefi"` uses
+  OVMF (`ovmf-code.fd`, `ovmf-vars.fd`) and forces q35 + ACPI. The vars image is
+  loaded with `async: false` so v64 wraps it in a writable `SyncBuffer`: UEFI
+  writes NVRAM (boot entries, Secure Boot state) and a URL descriptor is
+  read-only (`fc32c86`).
+- `cpus` accepts 1–8 and forces `acpi: true` above 1. `capabilities.cpus` and
+  `capabilities.smp` report the configured values.
+- Guest RAM above 2048 MiB is passed as v64's `extended_memory_size`; wasm32
+  linear memory stays at ≤2048 MiB, and handing 4096 MiB to `memory_size` can
+  crash the tab (`01fa6e7`; **Reported**: v64's own UEFI Windows test passes
+  more memory this way).
+
+Evidence:
+
+- **Verified by run** (2026-11-29, `feat/v64-uefi`): `/v64.html?uefi=1`
+  constructs a `V64Machine` with `firmware: "uefi"` (q35 + ACPI implied) and
+  `capabilities.firmware` reports `"uefi"`. The Playwright gate asserts the
+  firmware, `EFI_OK` from `/sys/firmware/efi` inside the guest and `/dev/sda`;
+  see `tests/browser/v64-demo.spec.ts` and `apps/web/v64-results/uefi.json`.
+- **Verified by code read** (not a run): `V64Machine` passes
+  `firmware: { type: "uefi" }` plus a synchronously loaded vars image when
+  `firmware === "uefi"`, and `/windows.html?uefi=1` selects it
+  (`apps/web/src/windows-demo.ts:18-19`). The nano11 UEFI tab crash came through
+  this page option (`b30f7bf`), so OVMF ran there.
+- **Resolved** (2026-11-29, `feat/v64-uefi`): OVMF is staged by
+  `scripts/fetch-v64.mjs` and `scripts/prepare-v64-demo.mjs` from the pinned
+  v64 checkout. Both files are checked against their upstream SHA-256, then
+  copied to `apps/web/public/v64/bios/` (gitignored like the other demo
+  assets). A clean checkout no longer needs hand-placed firmware.
+- **Resolved** (2026-11-29, `feat/v64-uefi`): `V64Machine.cpus` returns
+  `this.spec.cpus`; the unit test covers 1-8 CPUs and `capabilities.cpus`.
+
+## Outcome: the disk is reachable, Setup's enumeration is not
+
+The earlier draft's open question (does the installer see the disk?) is now
+answered, and the answer is not what the controller choice predicted.
+
+- **Verified**: Windows 10 22H2 and Windows 8.1 Enterprise x64 evaluation Setup
+  both render their real UI but list **no disks** on i440fx IDE, q35 AHCI
+  (`8086:2922`), a plain 4 GiB memory disk, a disk with a valid DOS MBR, and a
+  disk carrying a formatted NTFS volume (`116910f`, `9d17c10`, `438c170`).
+- **Verified**: inside WinPE, Shift+F10 → `diskpart` reports the 24/40 GiB disk
+  as `v86 ATA HD`, Type SATA, Online, and `clean` / `create partition primary` /
+  `format fs=ntfs quick` / `active` / `assign` produce Volume 1, 39 GB NTFS,
+  Healthy. Setup's UI still shows an empty list after that and after Rescan
+  (`8117da8`).
+- **Verified**: tiny10 23H2 x64 reaches the same empty list; its
+  `autounattend.xml` has no `DiskConfiguration`, so nothing pre-partitions the
+  target. nano11 25H2 hangs at the Windows logo under BIOS (2/4 GiB, 1–2 CPUs)
+  and crashes the tab with the UEFI firmware option (`/windows.html?uefi=1` is
+  the only lab page that honours it), so OVMF ran (`b30f7bf`).
+  Alpine booting on the same OVMF path is **Reported** in the commit message,
+  not covered by a gate.
+- **Reported**: v64 verifies Windows 8.1 only *from an existing installed
+  image*; installing from the CD is explicitly not verified upstream
+  (`src/app/guest_presets.js` at the pin, `06f70a3`).
+- **Open**: *why* Setup's own enumeration is empty while the same WinPE can
+  partition and format the disk. Candidates are a device-start/problem-code
+  state inside Setup, a WinPE loading-order/power-probing requirement, or
+  async-backend completion timing; the analysis is in
+  `docs/research/windows-disk-enumeration.md` §1 and §4.
+
+The IDB disk is therefore not implicated: neither backend, controller, partition
+table nor filesystem changes the result. The next work is Setup-side
+(unattended answer file, USB mass-storage target, or a preinstalled image), not
+a disk-backend change.
 
 ## Consequences and limits
 
-- One emulated CPU with `smp: false`; the SDK rejects `cpus !== 1` because 2+
-  cores stall the ISOLINUX ISO boot path. Every Setup screen is slow.
+- The Windows 10 lab uses one emulated CPU (`cpus: 1`, `smp: false`). The spec
+  accepts 1–8, but two or more cores still stall the Alpine ISOLINUX ISO path,
+  so every Linux/ISO gate stays single-core; no multi-core Windows result is
+  claimed.
 - No guest network (`net_device: none`, `network: []`), no audio, no USB, no
   GPU, and input only as PS/2 scancodes. `exec` and serial login do not apply
   to the installer.
@@ -89,8 +160,9 @@ not a fix.
   IndexedDB quota, eviction and "clear site data" can destroy the disk.
 - Writes commit per transaction and `flush` does nothing; there is no batching,
   so a crash inside a multi-chunk `set()` can leave it partially applied.
-- No installation, partition, reboot-to-desktop or performance claim. The gate
-  ends at the Setup language screen.
+- No installation, reboot-to-desktop or performance claim. The gate ends at the
+  Setup language screen; partitioning/formatting is verified only from WinPE's
+  `diskpart`, never from Setup itself.
 - ISO streaming needs HTTP Range; a server that ignores `Range` is unsupported.
 
 ## References
@@ -98,6 +170,11 @@ not a fix.
 - `packages/v64/src/idb-disk.ts`, `packages/v64/src/machine.ts`,
   `packages/v64/src/types.ts`
 - `apps/web/src/windows-demo.ts`, `apps/web/src/v64-demo.ts`,
-  `apps/web/vite.config.ts`
-- `experiments/windows/README.md`, `tests/browser/windows-setup.spec.ts`
+  `apps/web/vite.config.ts`, `scripts/fetch-v64.mjs`,
+  `scripts/prepare-v64-demo.mjs`
+- `experiments/windows/README.md`, `tests/browser/windows-setup.spec.ts`,
+  `tests/browser/v64-demo.spec.ts`
+- `docs/research/windows-disk-enumeration.md` (failure analysis and workarounds)
+- Commits `b30f7bf`, `fc32c86`, `01fa6e7` (firmware/CPU/RAM revision) and
+  `116910f`, `9d17c10`, `438c170`, `8117da8`, `06f70a3` (Setup evidence)
 - ADR-0002 (x86 backend), ADR-0003 (persistent disk snapshots)

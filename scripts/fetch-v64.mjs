@@ -5,6 +5,7 @@
 //
 //   pnpm setup:v64
 //   pnpm setup:v64 -- --force      rebuild/re-download
+//   pnpm setup:v64 -- --tpm        also fetch the LTS ISO used by the TPM gate
 //
 // Requires: git, node >= 24, rustc + wasm32-unknown-unknown, make, cc, java
 // (the stock v64 Makefile uses Google Closure Compiler for the browser bundle;
@@ -30,17 +31,59 @@ export const ISO = {
     url: "https://dl-cdn.alpinelinux.org/alpine/v3.24/releases/x86_64/alpine-virt-3.24.0-x86_64.iso",
     sha256: "6cd1a38ae05cf96a5d0cbb2ddd6c630834babfeca1ecc5d1f05ec0b06b886102",
 };
+// TPM 2.0 needs Alpine's LTS kernel: the virt kernel is built without
+// CONFIG_TCG_TPM (a pinned fact from its boot/config-6.18.35-0-virt). The
+// standard ISO is the image v64's tests/tpm/linux_tpm.mjs boots. Fetched only
+// with --tpm because it is 352 MiB.
+export const TPM_ISO = {
+    name: "alpine-standard-3.24.0-x86_64.iso",
+    url: "https://dl-cdn.alpinelinux.org/alpine/v3.24/releases/x86_64/alpine-standard-3.24.0-x86_64.iso",
+    sha256: "9f8bf67c1604381bf056f907d77adaf301fad9cc7b9e1fb73660c1b66f3ebd9f",
+};
 // BIOS files come from the pinned v64 tree. Recorded for the report; their
-// licences are SeaBIOS/SeaVGABIOS (LGPLv3), not the adapter's BSD-2-Clause.
+// licences are SeaBIOS/SeaVGABIOS (LGPLv3) and edk2/OVMF
+// (BSD-2-Clause-Patent), not the adapter's BSD-2-Clause.
 const BIOS = ["bios/seabios.bin", "bios/vgabios.bin"];
+// OVMF pflash images, copied from the same pinned commit by
+// prepare-v64-demo.mjs. The digests are the upstream blobs at V64_COMMIT;
+// they are checked here and again when staging so a modified checkout or a
+// tampered cache cannot silently change the firmware. `-ms` are the Secure
+// Boot variants with Microsoft's enrolled keys. OVMF is licensed
+// BSD-2-Clause-Patent (edk2).
+const FIRMWARE = [
+    {
+        path: "bios/ovmf-code.fd",
+        size: 3_653_632,
+        sha256: "33090cc07675baa5190d9f1e84bf5176b33bcbfa9bacac522961150cdb6dbb2a",
+    },
+    {
+        path: "bios/ovmf-vars.fd",
+        size: 540_672,
+        sha256: "5d2ac383371b408398accee7ec27c8c09ea5b74a0de0ceea6513388b15be5d1e",
+    },
+    {
+        path: "bios/ovmf-secure-code.fd",
+        size: 3_653_632,
+        sha256: "32807682a9e5c0e2d192ecb6077941d4be8bcfa6b9cd6e60830c3a9f48c0555a",
+    },
+    {
+        path: "bios/ovmf-vars-ms.fd",
+        size: 540_672,
+        sha256: "939b65c9cde1c802fa5fee66c76e83b9da3ad0bc27c17d03a9a6da9f710e6253",
+    },
+]
+];
 const BUILD = [
     "build/v86.wasm",           // release Rust/Wasm CPU + devices
     "build/v86-bochs-vga.js",   // display adapter plugin
     "build/libv86.js",          // release browser bundle (Closure, DEBUG=false)
+    "build/v86-tpm.js",         // TPM 2.0 (CRB) device plugin (Closure)
+    "build/libtpms.wasm",       // libtpms 0.10.2 + OpenSSL, Emscripten build
 ];
 
 const force = process.argv.includes("--force");
 const no_iso = process.argv.includes("--no-iso");
+const want_tpm = process.argv.includes("--tpm");
 
 function log(message)
 {
@@ -140,6 +183,30 @@ async function ensure_v64()
     log(`v64: checked out ${current}`);
 }
 
+// Verify the OVMF blobs in the pinned checkout against the upstream digests.
+// git already pins them by commit; this catches a hand-edited or partial
+// cache before prepare-v64-demo.mjs stages them into the web app.
+function ensure_firmware()
+{
+    for(const firmware of FIRMWARE)
+    {
+        const file = path.join(V64_DIR, firmware.path);
+        assert.ok(
+            fs.existsSync(file),
+            `the pinned v64 checkout is missing ${firmware.path}; delete experiments/v64/.cache/v64 and rerun pnpm setup:v64`,
+        );
+        const size = fs.statSync(file).size;
+        assert.equal(size, firmware.size, `${firmware.path}: size ${size} != pinned ${firmware.size}`);
+        const digest = file_sha256(file);
+        assert.equal(
+            digest,
+            firmware.sha256,
+            `${firmware.path}: SHA-256 ${digest} != pinned ${firmware.sha256} at ${V64_COMMIT}`,
+        );
+        log(`${firmware.path}: OVMF, ${size} bytes, sha256 ${digest}`);
+    }
+}
+
 async function ensure_closure()
 {
     const jar = path.join(V64_DIR, "closure-compiler/compiler.jar");
@@ -207,6 +274,7 @@ async function main()
     assert.match(targets, /\bwasm32-unknown-unknown\b/, "install the Rust target: rustup target add wasm32-unknown-unknown");
 
     await ensure_v64();
+    ensure_firmware();
     await ensure_closure();
     await build_v64();
 
@@ -222,6 +290,30 @@ async function main()
         await download(ISO.url, iso_file, ISO.sha256, "ISO");
     }
 
+    // The LTS image is optional: only the TPM gate needs it. Record it when
+    // requested or already cached, so setup:v64-demo can stage it.
+    const tpm_iso_file = path.join(IMAGE_DIR, TPM_ISO.name);
+    let tpm_iso = null;
+    if(want_tpm || fs.existsSync(tpm_iso_file))
+    {
+        if(no_iso)
+        {
+            assert.ok(fs.existsSync(tpm_iso_file), "--no-iso --tpm was given but the LTS ISO is not cached");
+            assert.equal(file_sha256(tpm_iso_file), TPM_ISO.sha256, "cached LTS ISO SHA-256");
+            log("LTS ISO: using the cached image (--no-iso)");
+        }
+        else
+        {
+            await download(TPM_ISO.url, tpm_iso_file, TPM_ISO.sha256, "LTS ISO");
+        }
+        tpm_iso = {
+            name: TPM_ISO.name,
+            url: TPM_ISO.url,
+            size: fs.statSync(tpm_iso_file).size,
+            sha256: file_sha256(tpm_iso_file),
+        };
+    }
+
     const artifacts = {
         v64: {
             repo: V64_REPO,
@@ -235,11 +327,12 @@ async function main()
             size: fs.statSync(iso_file).size,
             sha256: file_sha256(iso_file),
         },
+        ...(tpm_iso ? { tpm_iso } : {}),
         artifacts: Object.fromEntries(BUILD.map(file => {
             const full = path.join(V64_DIR, file);
             return [file, { size: fs.statSync(full).size, sha256: file_sha256(full) }];
         })),
-        bios: Object.fromEntries(BIOS.map(file => {
+        bios: Object.fromEntries([...BIOS, ...FIRMWARE.map(firmware => firmware.path)].map(file => {
             const full = path.join(V64_DIR, file);
             assert.ok(fs.existsSync(full), `missing ${file}`);
             return [file, { size: fs.statSync(full).size, sha256: file_sha256(full) }];
@@ -249,7 +342,8 @@ async function main()
     };
     fs.writeFileSync(path.join(CACHE, "artifacts.json"), JSON.stringify(artifacts, null, 2) + "\n");
     log("wrote " + path.relative(ROOT, path.join(CACHE, "artifacts.json")));
-    log("next: pnpm test:v64");
+    log("next: pnpm test:v64-sdk");
+    log(want_tpm ? "next: pnpm setup:v64-demo && pnpm test:v64-tpm" : "TPM gate: rerun with `-- --tpm` to fetch the LTS ISO");
 }
 
 await main();

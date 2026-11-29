@@ -6,10 +6,11 @@ formats the same disk. This directory holds the answer file, the WinPE
 deployment method and the measured result.
 
 **Result (2026-11-29): not installed.** The answer file is now accepted by
-Setup (validation passes, the language UI is skipped), but Setup's own disk
-discovery still returns nothing, so `DiskConfiguration` is never applied and
-the UI falls back to the empty "Select the driver to install" page. Two
-independent blockers were measured; details below.
+Setup (validation passes, the language UI is skipped) and Setup's engine logs
+Disk 0 as supported, but the installation media is unreadable to WinPE, so
+`DiskConfiguration` is never applied and Setup falls back to the "Select the
+driver to install" page. The blocker is the medium, not storage enumeration;
+details below.
 
 ## Run configuration
 

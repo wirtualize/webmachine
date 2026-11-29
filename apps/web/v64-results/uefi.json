@@ -1,0 +1,43 @@
+{
+  "schema": 1,
+  "gate": "passed",
+  "ran_at": "2026-11-29T08:08:19.643Z",
+  "page": "/v64.html?uefi=1&disk=64&acpi=1",
+  "browser": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/159.0.8154.6 Safari/537.36",
+  "capabilities": {
+    "backend": "v64",
+    "guestArch": "x86_64",
+    "execution": "full-system-emulation",
+    "smp": false,
+    "cpus": 1,
+    "display": [
+      "text-vga"
+    ],
+    "persistence": [
+      "memory-disk"
+    ],
+    "acpi": true,
+    "firmware": "uefi",
+    "network": [],
+    "audio": false,
+    "snapshots": false,
+    "pty": false,
+    "exec": true,
+    "runtimeResize": false
+  },
+  "efi_probe": {
+    "command": "test -d /sys/firmware/efi && echo EFI_OK",
+    "stdout": "EFI_OK",
+    "exitCode": 0,
+    "durationMs": 873.3799999952316
+  },
+  "partitions": "major minor  #blocks  name\n\n   7        0      22332 loop0\n   8        0      65536 sda\n  11        0      67584 sr0",
+  "boot": {
+    "page_start_to_running_ms": 136041,
+    "sdk_boot_ms": 135163.87000000477,
+    "emulator_load_ms": 594.9849999547005,
+    "start_to_login_ms": 133832.82499998808,
+    "login_to_shell_ms": 1331.0149999856949
+  },
+  "serial_bytes": 4909
+}

@@ -31,25 +31,43 @@ async function main()
     const start = async () =>
     {
         const began = performance.now();
-        set_status("booting the pinned Alpine x86_64 ISO through v64…");
-        const machine = await V64Machine.boot({
+        const firmware = params.get("firmware") === "uefi" ? "uefi" : "bios";
+        const tpm = params.get("tpm") === "1";
+        const secureBoot = params.get("secureboot") === "1";
+        // The LTS image (Alpine's standard ISO) is the TPM-capable one: the
+        // virt kernel is built without CONFIG_TCG_TPM.
+        const useLts = params.get("iso") === "lts";
+        const image = useLts ? meta.tpm_iso : meta.iso;
+        if(!image) throw new Error("the LTS ISO is not staged; run `pnpm setup:v64 -- --tpm`");
+        const memoryMiB = Number(params.get("mem")) || (firmware === "uefi" ? 768 : 512);
+        const diskMiB = Number(params.get("disk")) || 0;
+        set_status(`booting ${image.name} through v64 (${firmware}${tpm ? " + TPM 2.0" : ""})…`);
+        const machine = new V64Machine({
             // Explicit source instead of "cached" so the proof records the size
             // and hash that the setup script verified.
             iso: {
-                url: "/image/alpine.iso",
-                size: meta.iso.size,
-                sha256: meta.iso.sha256,
-                name: meta.iso.name,
+                url: useLts ? "/image/alpine-standard.iso" : "/image/alpine.iso",
+                size: image.size,
+                sha256: image.sha256,
+                name: image.name,
             },
-            memoryMiB: 512,
+            memoryMiB,
             cpus: 1,
+            firmware,
+            secureBoot,
+            tpm,
+            ...(diskMiB > 0 ? { disk: { sizeMiB: diskMiB } } : {}),
+            ...(firmware === "uefi" || tpm ? { acpi: true } : {}),
             display: { width: 1024, height: 768 },
             screenContainer: container,
             onProgress: record_progress,
         });
+        // Expose the instance while it boots too: a slow firmware stage must
+        // not look like a missing page, and proofs can read progress/serial.
         window.machine = machine;
+        await machine.start();
         window.__v64BootWallMs = Math.round(performance.now() - began);
-        set_status(`running · v64 ${meta.v64.commit.slice(0, 12)} · ${meta.iso.name}`);
+        set_status(`running · v64 ${meta.v64.commit.slice(0, 12)} · ${image.name}`);
         return machine;
     };
 

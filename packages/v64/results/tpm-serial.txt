@@ -1,0 +1,58 @@
+[2J[01;01H[=3h[2J[01;01H[2J[01;01H[=3h[2J[01;01H[2J[01;01H[=3h[2J[01;01HBdsDxe: loading Boot0001 "UEFI v86 ATAPI CD-ROM" from PciRoot(0x0)/Pci(0x1F,0x2)/Sata(0x2,0xFFFF,0x0)
+BdsDxe: starting Boot0001 "UEFI v86 ATAPI CD-ROM" from PciRoot(0x0)/Pci(0x1F,0x2)/Sata(0x2,0xFFFF,0x0)
+[0m[30m[40m[2J[01;01H[0m[37m[40m[02;40HGNU GRUB  version 2.14
+
+[04;02Hââââââââââââââââââââââââââââââââââââââââââââââââââââââââââââââââââââââââââââââââââââââââââââââââââ[05;02Hââ[06;02Hââ[07;02Hââ[08;02Hââ[09;02Hââ[10;02Hââ[11;02Hââ[12;02Hââ[13;02Hââ[14;02Hââ[15;02Hââ[16;02Hââ[17;02Hââ[18;02Hââ[19;02Hââ[20;02Hââ[21;02Hââ[22;02Hââ[23;02Hââ[24;02Hââââââââââââââââââââââââââââââââââââââââââââââââââââââââââââââââââââââââââââââââââââââââââââââââââ[25;02H[26;02H     Use the â² and â¼ keys to select which entry is highlighted.                              
+      Press enter to boot the selected OS, `e' to edit the commands before booting or `c' for 
+      a command-line.                                                                          [0m[30m[47m[05;03H*Linux lts                                                                                      [0m[37m[40m[06;03H                                                                                                [07;03H                                                                                                [08;03H                                                                                                [09;03H                                                                                                [10;03H                                                                                                [11;03H                                                                                                [12;03H                                                                                                [13;03H                                                                                                [14;03H                                                                                                [15;03H                                                                                                [16;03H                                                                                                [17;03H                                                                                                [18;03H                                                                                                [19;03H                                                                                                [20;03H                                                                                                [21;03H                                                                                                [22;03H                                                                                                [23;03H                                                                                                 [29;01H   The highlighted entry will be executed automatically in 1s.                                     [29;01H   The highlighted entry will be executed automatically in 0s.                                     [0m[30m[40m[2J[01;01H[0m[37m[40m  Booting `Linux lts'
+
+
+Welcome to Alpine Linux 3.24
+Kernel 6.18.35-0-lts on x86_64 (/dev/ttyS0)
+
+localhost login: root
+Welcome to Alpine!
+
+The Alpine Wiki contains a large amount of how-to guides and general
+information about administrating Alpine systems.
+See <https://wiki.alpinelinux.org/>.
+
+You can setup the system with the command: setup-alpine
+
+You may change this message by editing /etc/motd.
+
+localhost:~# [6nprintf '\n__WM_BEGIN_WM9901f21308b59843__\n'; ( sh -c 'for i in $(s
+eq 60); do [ -e /dev/tpm0 ] && break; modprobe tpm_crb 2>/dev/null; sleep 1; don
+e; echo VERSION=$(cat /sys/class/tpm/tpm0/tpm_version_major); echo DRIVER=$(base
+name $(readlink /sys/class/tpm/tpm0/device/driver)); echo HID=$(cat /sys/class/t
+pm/tpm0/device/hid 2>/dev/null); echo HWRNG=$(cat /sys/class/misc/hw_random/rng_
+available 2>/dev/null)' ) 2>&1; __wm_status=$?; printf '\n__WM_END_WM9901f21308b
+59843__:%s\n' "$__wm_status"
+
+__WM_BEGIN_WM9901f21308b59843__
+VERSION=2
+DRIVER=tpm_crb
+HID=MSFT0101
+HWRNG=tpm-rng-0 none
+
+__WM_END_WM9901f21308b59843__:0
+localhost:~# [6nprintf '\n__WM_BEGIN_WMd15f86374a949929__\n'; ( sh -c 'exec 3<>/dev
+/tpm0; printf '\''\200\001\000\000\000\014\000\000\001\173\000\020'\'' >&3; dd b
+s=4096 count=1 <&3 2>/dev/null | od -An -v -tx1 | tr -d '\'' \n'\''; exec 3>&-' 
+) 2>&1; __wm_status=$?; printf '\n__WM_END_WMd15f86374a949929__:%s\n' "$__wm_sta
+tus"
+
+__WM_BEGIN_WMd15f86374a949929__
+80010000001c000000000010d6dbbbe4ccf0a6c64322fcf76dfca102
+__WM_END_WMd15f86374a949929__:0
+localhost:~# [6nprintf '\n__WM_BEGIN_WMa841f7761ecac037__\n'; ( sh -c 'echo LOG=$(w
+c -c < /sys/kernel/security/tpm0/binary_bios_measurements 2>/dev/null || echo 0)
+; echo PCR0=$(cat /sys/class/tpm/tpm0/pcr-sha256/0)' ) 2>&1; __wm_status=$?; pri
+ntf '\n__WM_END_WMa841f7761ecac037__:%s\n' "$__wm_status"
+
+__WM_BEGIN_WMa841f7761ecac037__
+LOG=2837
+PCR0=1DC5C72501E65FD8166213E3D9BE55B0ED30680F0D95AE2DD2B04038AC5AFA5E
+
+__WM_END_WMa841f7761ecac037__:0
+localhost:~# [6n

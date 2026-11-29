@@ -1,19 +1,28 @@
-# Windows 10 x64 Setup on v64
+# Windows Setup on v64
 
-Can the pinned v64 emulator boot an unmodified Windows 10 x64 installation ISO
-to the real Windows Setup UI inside headless Chromium, using only browser
-storage as the target disk? This directory documents that experiment and the
-opt-in gate that checks it. It is **not** a claim that Windows installs or
-boots.
+Can the pinned v64 emulator boot an unmodified Windows installation ISO to the
+real Windows Setup UI inside headless Chromium, using only browser storage as
+the target disk — and can that disk be installed onto? This directory documents
+the experiment and the opt-in gate that checks it. It is **not** a claim that
+Windows installs or boots: Setup reaches its disk screen and lists nothing,
+while WinPE's own `diskpart` partitions and formats the same disk.
 
-## Proven result (2026-11-28)
+Media under test: Windows 10 22H2 x64, Windows 8.1 Enterprise x64 evaluation
+(Japanese), tiny10 23H2 x64, nano11 25H2 (stripped Windows 11).
+
+Evidence labels: **Verified** = reproduced on this host in this repository;
+**Reported** = upstream v64 documentation/test or vendor statement;
+**Open** = not measured. Commit references are to `main`.
+
+## Proven results (2026-11-28 and 2026-11-29)
 
 With the ISO attached as a CD-ROM and a 24 GiB sparse IndexedDB disk as
 `hda`, v64 boots the DVD through SeaBIOS, Windows Setup loads, and the
 1024x768 bochs-VGA canvas shows the genuine **Windows Setup language screen**
 (Install language: English (United States), Time and currency format: English
 (United States), Keyboard: US, `Next`). Pressing `Next` reaches the
-"Install now" screen. Nothing beyond that was attempted.
+"Install now" screen. Everything after this table records what happens from
+there.
 
 Measured on this host:
 
@@ -41,11 +50,13 @@ through `ata4/ata6` SATA, so the disk attaches, and the controller is the
 standard `8086:2922` ICH9 AHCI (class `010601`). **Windows 10 Setup still
 lists no disks**: i440fx IDE, q35 AHCI and a plain 4 GiB in-memory disk all
 reach "Select the driver to install" with an empty list and the automatic
-"media driver … is missing" dialog. The backend is therefore not the cause;
-Win10's storage stack does not bind to this emulated controller (v64's verified
-Windows target is 8.1 x64, not 10). The next tests are Windows 8.1 media or
-loading an inbox storage driver through the dialog; installing Win10 is not
-claimed.
+"media driver … is missing" dialog. The backend is therefore not the cause, and
+neither is a missing driver: WinPE's storage stack binds this controller well
+enough for `diskpart` to partition and format the disk (below). The unattended
+run (§ "unattended/") then showed Setup's engine logging Disk 0 as supported,
+so the empty list itself is **not established as an enumeration bug**: the
+local media's WinPE cannot read `sources\install.esd`, and the dialog's text is
+about that missing medium. Installing Win10 is not claimed.
 
 The same happens with **Windows 8.1 Enterprise x64 evaluation** (official
 Japanese eval ISO, 4,023,949,312 bytes, `IR3_CENA_X64FREE_JA-JP_DV9`): Setup
@@ -75,6 +86,45 @@ Setup, and an unattended TPM/Secure Boot bypass cannot be applied to it today.
 tiny10's root `autounattend.xml` only sets OOBE/product-key/compact behaviour;
 it has no `DiskConfiguration`, which is why Setup still asks for a disk.
 
+### Boot matrix (2026-11-29)
+
+| Media | Firmware / machine | Result | Label |
+| --- | --- | --- | --- |
+| Win10 22H2 x64 | BIOS, i440fx IDE, `IdbDisk` 24 GiB | Setup UI, empty disk list; `diskpart` partitions/formats | Verified |
+| Win10 22H2 x64 | BIOS, q35 AHCI `8086:2922`, `IdbDisk` | same empty list | Verified |
+| Win10 22H2 x64 | BIOS, memory disk 4 GiB | same empty list | Verified |
+| Win10 22H2 x64 | BIOS, 40 GiB disk, valid MBR | same empty list | Verified |
+| Win10 22H2 x64 | BIOS, formatted NTFS volume present | same empty list | Verified |
+| Win8.1 eval x64 | BIOS, i440fx IDE and q35 AHCI | Setup UI, empty list ("インストールするドライバーの選択") | Verified |
+| tiny10 23H2 x64 | BIOS | Setup UI, empty list; no `DiskConfiguration` in its answer file | Verified |
+| nano11 25H2 | BIOS, 2/4 GiB, 1–2 CPUs | hangs at the Windows logo, no Setup | Verified |
+| nano11 25H2 | OVMF UEFI (only `/windows.html?uefi=1` honours it) | tab crashes, so OVMF ran; Alpine-on-OVMF is only reported in `fc32c86`, not gated | Verified (crash) / Reported (Alpine) |
+| Windows 11-class media, TPM/Secure Boot path | OVMF UEFI, 2 CPUs, TPM | unattended bypass | Open — in flight on `feat/v64-tpm`, no result reported |
+
+The verified rows are reproduced by `116910f`, `9d17c10`, `438c170`,
+`8117da8` and `b30f7bf`; the raw Playwright PNGs are gitignored under
+`test-results/`.
+
+### SDK options behind these runs
+
+Commits `b30f7bf`, `fc32c86` and `01fa6e7` extended `V64BootSpec` for this work;
+ADR-0007 records the decision.
+
+| Option | Behaviour | Label |
+| --- | --- | --- |
+| `firmware: "uefi"` | OVMF (`ovmf-code.fd` + `ovmf-vars.fd`), forces q35 + ACPI; vars are a writable `SyncBuffer` so NVRAM writes work | Used by `/windows.html?uefi=1` (the nano11 crash path); **no working gate** — `/v64.html` ignores `?uefi=1`, so the "OVMF" Alpine test runs SeaBIOS. Open |
+| `cpus: 1–8` | accepted; `> 1` forces ACPI; `capabilities.cpus`/`smp` report it | Verified at 1 CPU (gated); 2+ cores stall the Alpine ISOLINUX ISO and have no Windows result. Open |
+| `acpi: true` | i440fx or q35 ACPI tables | Verified |
+| `disk.backend: "idb"` | sparse IndexedDB write-back `hda`, 1–65536 MiB | Verified (reload) |
+| memoryMiB > 2048 | passed as `extended_memory_size`; wasm32 memory stays ≤2048 MiB | Implemented (`01fa6e7`); a 4 GiB nano11 run still crashed the tab, cause Open |
+| guest network, USB, TPM, Secure Boot | not exposed | Open |
+
+Lab URLs: `/windows.html?iso=/nano11.iso&mem=4096&cpus=2&uefi=1&disk=40960`,
+and `/v64.html?disk=64&acpi=1` (the gate also passes `uefi=1`, which that page
+ignores — see below). The dev server serves `/win10.iso`, `/win81.iso`,
+`/tiny10.iso` and `/nano11.iso` from `/home/agent/assets/`
+(`apps/web/vite.config.ts`, `WM_*_ISO` overrides); none is in `public/`.
+
 The gate's canvas evidence is written to
 `test-results/.../windows-setup.png` (Playwright output, gitignored). The
 language screen is also what `/tmp/opencode/win10-u0.png` showed during the
@@ -91,17 +141,29 @@ pnpm setup:v64        # clone/build pinned v64, fetch the Alpine ISO (gitignored
 pnpm setup:v64-demo   # stage libv86.js, v86.wasm, BIOS into apps/web/public/v64
 ```
 
+The staging scripts copy `seabios.bin` and `vgabios.bin` only; they do **not**
+copy `ovmf-code.fd`/`ovmf-vars.fd` from the pinned v64 tree. The OVMF files in
+`apps/web/public/v64/bios/` were placed by hand, and the UEFI test skips when
+they are missing, so `firmware: "uefi"` is not reproducible from a clean
+checkout yet (see "Next experiments"). Everything else here is BIOS-only.
+Note also that `/v64.html` ignores `?uefi=1`: `apps/web/src/v64-demo.ts` never
+sets a `firmware` key, so that page's "OVMF" test boots SeaBIOS. Only
+`/windows.html?uefi=1` actually selects OVMF.
+
 Place the Windows ISO at `/home/agent/assets/win10-22h2.iso` (or point
 `WM_WIN10_ISO` at it). A dev/preview middleware in `apps/web/vite.config.ts`
 serves that file at `/win10.iso` with HTTP Range support; it is deliberately
 not in `public/`, because a production build would copy the 6 GB image into
-`dist`.
+`dist`. `WM_WIN81_ISO`, `WM_TINY10_ISO` and `WM_NANO11_ISO` do the same for
+`/win81.iso`, `/tiny10.iso` and `/nano11.iso`.
 
 Then:
 
 ```sh
 pnpm dev
 # open http://127.0.0.1:5173/windows.html?disk=24576&mem=2048&iso=/win10.iso&diskname=win10-hda
+# q35:   ...&machine=q35        UEFI:  ...&uefi=1      CPUs: ...&cpus=2
+# media: ...&iso=/win81.iso | /tiny10.iso | /nano11.iso
 ```
 
 Wait for the header to report `running`, then several minutes for Setup to
@@ -164,12 +226,15 @@ text are in [`unattended/`](unattended/README.md).
 
 ## Honest limits
 
-- **One CPU, no SMP.** `V64Machine` rejects `cpus !== 1`; the SDK notes that
-  2+ cores stall the ISO boot path. Windows Setup therefore runs on a single
-  emulated core and every step is slow.
-- **No installation proof.** The gate ends at the Setup language screen. We
-  have not partitioned the disk, copied WIM images, rebooted into Windows, or
-  measured an install. Do not read "Setup UI" as "Windows runs".
+- **One CPU in the gates.** `V64Machine` accepts `cpus: 1–8` and forces ACPI
+  above 1, but 2+ cores still stall the Alpine ISOLINUX ISO path, so the Win10
+  gate stays at `cpus: 1`. Windows Setup therefore runs on a single emulated
+  core and every step is slow. No multi-core Windows result is claimed.
+- **No installation proof.** The gate ends at the Setup language screen.
+  Setup never lists the disk; only WinPE's `diskpart` has partitioned,
+  formatted and assigned it. We have not copied WIM images, rebooted into
+  Windows or measured an install. Do not read "Setup UI" as "Windows runs",
+  and do not read "diskpart formatted it" as "Setup would accept it".
 - **Slow.** Reaching the language screen takes minutes; the following screens
   take minutes each. A real install would be hours of emulated CPU time and is
   untested.
@@ -196,18 +261,85 @@ text are in [`unattended/`](unattended/README.md).
 
 ## Asset provenance and git
 
-- Windows ISO: official Windows 10 22H2 x64, English (United States), volume
-  label `CCCOMA_X64FRE_EN-US_DV9`, 6,140,975,104 bytes. Local copy:
-  `/home/agent/assets/win10-22h2.iso`; served at `/win10.iso` by the
-  dev/preview middleware. The image is Microsoft copyright material and is not
-  redistributed here.
+Every image below is Microsoft (or NTDEV-derived) copyright material, is stored
+outside the repository under `/home/agent/assets/`, and is never committed.
+SHA-256 values were computed locally on 2026-11-29.
+
+| File | Media | Bytes | SHA-256 | Served as |
+| --- | --- | ---: | --- | --- |
+| `win10-22h2.iso` | Win10 22H2 x64, en-US, `CCCOMA_X64FRE_EN-US_DV9` | 6,140,975,104 | `a6f470ca6d331eb353b815c043e327a347f594f37ff525f17764738fe812852e` | `/win10.iso` |
+| `win81-eval-ja.iso` | Win8.1 Enterprise eval x64, ja-JP, `IR3_CENA_X64FREE_JA-JP_DV9` | 4,023,949,312 | `28edc5c4ae49b8ede389224826b1b46c63c9fcab0aedf5402ba7d81978add42f` | `/win81.iso` |
+| `tiny10-x64-23h2.iso` | tiny10 23H2 x64 (NTDEV) | 3,839,819,776 | `a11116c0645d892d6a5a7c585ecc1fa13aa66f8c7cc6b03bf1f27bd16860cc35` | `/tiny10.iso` |
+| `nano11-25h2.iso` | nano11 25H2 (stripped Win11) | 2,463,565,824 | `a1e0614372768cbe2d24de74b78a4a97bc1017ea5080dfed1d2125e4a527eb1a` | `/nano11.iso` |
+
+The nano11 hash matches its published checksum; the others are recorded so a
+rerun can detect a different copy. `apps/web/vite.config.ts` resolves each ISO
+through a `WM_*_ISO` override with these paths as defaults.
+
 - v64 and its BIOS/VGA BIOS: pinned build described in
   `experiments/v64/README.md` (commit `bc033e209fe7add85f6f66a0b29d8c23ea896eeb`),
   staged under `apps/web/public/v64/`.
 - Generated v64 artifacts and the Alpine ISO are gitignored
   (`apps/web/public/v64/`, `experiments/v64/.cache/`).
-- `apps/web/public/*.iso` is gitignored as a guard; the image lives outside
-  the repository and is never committed.
+- `apps/web/public/*.iso` is gitignored as a guard; the images live outside the
+  repository and are never committed.
+
+## Work in flight (placeholders — no results yet)
+
+Two parallel workstreams were running when this file was updated on 2026-11-29.
+Nothing below is a result; do not cite it as one.
+
+- **Unattended install** — branch `feat/windows-unattended`, worktree
+  `/home/agent/.t3/worktrees/webmachine/t3-194a7e2d-5ac8b93027ef9502`. It has
+  an untracked `experiments/windows/unattended/` (no commits, no reported
+  outcome at the time of writing). Expected to try `autounattend.xml` with a
+  `DiskConfiguration`/`/unattend` path so Setup partitions without its disk
+  list.
+- **nano11 / TPM boot matrix** — branch `feat/v64-tpm`, worktree
+  `/home/agent/.t3/worktrees/webmachine/t3-37f8ad08-cd62e1a7bcbc86ee`. No
+  commits beyond `main` and no reported outcome. It targets the Windows 11-era
+  boot path (UEFI, 2 CPUs, TPM, Secure Boot bypass) that nano11 currently fails.
+
+Replace these bullets with measured rows (and a committed result file) when
+those workstreams report.
+
+## Next experiments
+
+Ordered by cost and by what each one can actually disprove.
+
+1. **Read Setup's own logs from WinPE** (cheap, no code). At the empty disk
+   screen: Shift+F10, then
+   `findstr /i "ahci storahci disk pci" X:\Windows\Panther\setupact.log | more`
+   and the same over `X:\Windows\Panther\setupapi.dev.log`; also
+   `pnputil /enum-devices /connected`. This separates "device failed to start
+   (problem code)" from "device healthy, UI enumeration broken" — the missing
+   measurement in `docs/research/windows-disk-enumeration.md` §4.
+2. **Unattended Setup with `DiskConfiguration`** (in flight, see above). If
+   Setup installs with the disk list bypassed, the failure is confined to the
+   UI; if it still refuses, it is the storage stack.
+3. **USB mass storage as the target** (SDK work). v64 already has UHCI/EHCI/
+   xHCI plus a BOT/SCSI disk and upstream verifies inbox `usbstor` in an
+   installed Win8.1; `V64BootSpec` has no `usb` option yet. This tests whether
+   the failure is specific to the IDE/AHCI device path. Caveat: a Windows
+   installed on USB needs `storahci` enabled before it can boot from AHCI.
+4. **Preinstalled image** (the only upstream-verified path). Install elsewhere
+   (QEMU/KVM), import as VHD/QCOW2 through v64's disk import, back it with
+   `IdbDisk`. Blocked on a user-supplied licensed image, not on code.
+5. **nano11 UEFI crash triage.** Capture the page error and console before the
+   tab dies, and retest at 2 GiB vs 4 GiB now that `extended_memory_size` is
+   used above 2 GiB (`01fa6e7`). Treat any Windows 11 result as separate from
+   the Win10/8.1 finding.
+6. **Make UEFI reproducible and gated.** Stage OVMF in `scripts/fetch-v64.mjs`
+   and `scripts/prepare-v64-demo.mjs` (they copy `seabios.bin` and
+   `vgabios.bin` only), then fix the gate: `/v64.html` ignores `?uefi=1`
+   because `apps/web/src/v64-demo.ts` never sets `firmware`, and
+   `V64Capabilities` has no firmware field to assert. The currently green
+   "boots Alpine through OVMF UEFI" test therefore proves SeaBIOS + disk + ACPI.
+   Until this lands, no UEFI claim beyond "OVMF ran for nano11" is supported.
+
+Not planned here: claiming an install from Setup's UI, TPM/Secure Boot support
+before the in-flight work reports, or any performance number from a single-core
+emulated Windows.
 
 ## Files
 
@@ -216,4 +348,8 @@ text are in [`unattended/`](unattended/README.md).
 | `apps/web/windows.html` | Lab page: header, VGA canvas, serial log |
 | `apps/web/src/windows-demo.ts` | Boots `V64Machine` from the query string |
 | `packages/v64/src/idb-disk.ts` | Sparse write-back IDE disk over IndexedDB |
+| `packages/v64/src/machine.ts` | `V64BootSpec` normalisation, OVMF, CPUs, memory |
 | `tests/browser/windows-setup.spec.ts` | Opt-in gate (`WM_WIN10=1`) |
+| `tests/browser/v64-demo.spec.ts` | Alpine gates; its OVMF-labelled test does not enable UEFI |
+| `docs/research/windows-disk-enumeration.md` | Failure analysis, workarounds |
+| `docs/decisions/0007-v64-persistent-disk.md` | Disk/firmware decision record |

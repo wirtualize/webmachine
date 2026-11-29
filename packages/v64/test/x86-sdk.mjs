@@ -161,6 +161,10 @@ async function main()
         assert.equal(identity.capabilities.cpus, 1);
         assert.deepEqual(identity.capabilities.display, ["text-vga"]);
         assert.deepEqual(identity.capabilities.persistence, []);
+        assert.equal(identity.capabilities.acpi, false);
+        assert.equal(identity.capabilities.firmware, "bios");
+        assert.equal(identity.capabilities.secureBoot, false);
+        assert.equal(identity.capabilities.tpm, false);
         assert.deepEqual(identity.capabilities.network, []);
         assert.equal(identity.capabilities.snapshots, false);
         assert.equal(identity.capabilities.exec, true);

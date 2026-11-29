@@ -182,15 +182,39 @@ separate proprietary/anti-cheat gate).
   `experiments/d3d9-virgl/README.md`, `docs/d3d9.md`. D3D11/DXVK only after a
   real Vulkan 1.3 capability check; the current guest exposes GL 2.1 / GLES
   3.0 class and a Vulkan 1.2-reporting subset.
-- [ ] v64 full-system Windows x64 + graphics gate. Blocked at the **SDK**
-  layer, not by the emulator or media: the pinned v86 fork already supports
-  ATA/IDE disks (`hda`/`hdb`) and bochs VGA graphics, but the v64 SDK/harness
-  wires only a CD-ROM, serial, PS/2 and reads a text-sized canvas. Needs
-  (1) ~~a writable disk backend exposed as `hda`~~ (in-memory `SyncBuffer`
-  done; FileDisk/IndexedDB pending), (2) a graphics-mode presentation path,
-  (3) ~~ACPI~~ done (ISO boots with `?acpi=1`); more than one CPU still stalls
-  the ISOLINUX boot and needs kernel-direct investigation, then a Windows
-  evaluation ISO (activation not required). tiny10/tiny11 are not a compatibility baseline.
+- [ ] v64 full-system Windows x64 gate. The SDK prerequisites are now in
+  place — a writable `hda` (memory or sparse IndexedDB), q35/AHCI, ACPI, OVMF
+  UEFI, 1–8 CPUs and >2 GiB guest RAM — and Setup's own UI renders on the VGA
+  canvas, so the remaining blocker is Setup's disk enumeration.
+  - [x] Writable disk backend exposed as `hda`: in-memory `SyncBuffer` and a
+    sparse IndexedDB write-back disk (ADR-0007, `b30f7bf`).
+  - [x] q35/AHCI (`8086:2922`) and ACPI; a UEFI option through OVMF with
+    writable NVRAM (`b30f7bf`, `fc32c86`). OVMF is selected by
+    `/windows.html?uefi=1`.
+  - [ ] UEFI end to end: stage OVMF in the setup scripts and make the gate
+    actually select it. `/v64.html` ignores `?uefi=1` (`apps/web/src/v64-demo.ts`
+    sets no `firmware`), so the green "OVMF" Alpine test runs SeaBIOS and
+    `V64Capabilities` cannot report the firmware.
+  - [x] Graphics-mode Setup frames on the live canvas (1024×768, PNG evidence
+    in the opt-in gate); `capabilities.display` still reports `text-vga`.
+  - [ ] In-browser installation from official media. Win10 22H2, Win8.1 eval
+    and tiny10 reach Setup with an **empty disk list** on i440fx IDE, q35 AHCI,
+    memory disk, valid MBR and a formatted NTFS volume, while WinPE `diskpart`
+    cleans, partitions, formats NTFS and assigns the same disk (39 GB Healthy).
+    Next: Setup's `setupact.log`/`setupapi.dev.log`, unattended
+    `DiskConfiguration`, a USB mass-storage target, or a preinstalled image —
+    `docs/research/windows-disk-enumeration.md`.
+  - [ ] Multi-CPU Windows: `cpus` accepts 1–8 with ACPI forced above 1, but 2+
+    cores still stall the Alpine ISOLINUX path and no multi-core Windows run
+    exists.
+  - [ ] Windows 11 / TPM / Secure Boot: nano11 25H2 hangs at the logo under BIOS
+    and crashes the tab with the UEFI firmware option (OVMF engaged); Alpine-on-OVMF
+    is only reported, not gated; TPM/Secure Boot media are in flight
+    (`feat/v64-tpm`).
+  - [ ] Reproducible UEFI assets: OVMF is not staged by `pnpm setup:v64` /
+    `pnpm setup:v64-demo` yet.
+  - Windows evaluation media (activation not required). tiny10/nano11 are not a
+    compatibility baseline.
 - [ ] DXVK/VKD3D-Proton only on a real Vulkan 1.3-class surface; currently
   blocked in browsers.
 - [ ] Compatibility matrix with reproducible test programs and licenses.
