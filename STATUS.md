@@ -1116,8 +1116,10 @@ closed by the browser trust store above.
   the cross-browser fallback gates/table above. Not merged; the lead reviews.
 - `feat/windows-install-final` (worktree, **in flight**): LTSC install retry
   with `navigator.storage.persist()` and `--unlimited-storage`. No result yet.
+- `feat/cross-browser-pages` (worktree, **in flight**): Firefox/WebKit gates
+  for diagnostics, multi-machine and shared folders. No result yet.
 
-The install retry is not evidence until it reports.
+These in-flight branches are not evidence until they report.
 
 
 ## Blockers

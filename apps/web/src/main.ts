@@ -2550,6 +2550,24 @@ function renderDiagnostics(report: WebMachineDiagnostics): void {
 			{ key: "environment.opfs", label: "opfs", value: report.environment.opfs },
 			{ key: "environment.hardwareConcurrency", label: "hardware threads", value: report.environment.hardwareConcurrency },
 			{ key: "environment.webgpu", label: "webgpu", value: report.environment.webgpu },
+			{
+				key: "environment.persistentStorage",
+				label: "persistent storage",
+				value:
+					report.environment.persistentStorage.supported === null
+						? null
+						: report.environment.persistentStorage.persisted
+							? "persistent"
+							: "best-effort",
+			},
+			{
+				key: "environment.storageQuota",
+				label: "storage quota",
+				value:
+					report.environment.persistentStorage.quotaBytes === null
+						? null
+						: `${report.environment.persistentStorage.quotaBytes} bytes · ${report.environment.persistentStorage.usageBytes ?? 0} used`,
+			},
 			{ key: "environment.userAgent", label: "user agent", value: report.environment.userAgent },
 		]),
 		diagnosticsSection("error", "last failure", [
