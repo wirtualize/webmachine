@@ -1021,10 +1021,16 @@ closed by the browser trust store above.
   stats report verified vs recorded.
 - `feat/shared-folder-tree`: merged into `main`; nested shared folders with
   OPFS, IndexedDB fallback and durable trees (ADR-0010).
-- `feat/shared-folder-sync`: Web Locks serialisation for shared-folder
-  mutations, reload-before-write, BroadcastChannel presence (`tabs`,
-  `otherTabs`, `peerBusy`, `remoteWrites`) and the no-lock fallback; two-tab
-  Playwright gate plus Node coordination tests (ADR-0010 §8).
+- `feat/shared-folder-sync`: merged into `main`; Web Locks serialisation for
+  shared-folder mutations, reload-before-write, BroadcastChannel presence
+  (`tabs`, `otherTabs`, `peerBusy`, `remoteWrites`) and the no-lock fallback;
+  two-tab Playwright gate plus Node coordination tests (ADR-0010 §8).
+- `feat/windows-install-final` (worktree, **in flight**): LTSC install retry
+  with `navigator.storage.persist()` and `--unlimited-storage`. No result yet.
+
+The install retry is not evidence until it reports.
+
+
 ## Blockers
 
 - **Browser D3D9 over virgl**: now **passes byte-exact** 3/3 (`fnv1a32=7a1f26c5`,
