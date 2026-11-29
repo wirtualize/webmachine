@@ -1,7 +1,7 @@
 {
   "schema": 1,
   "gate": "passed",
-  "ran_at": "2026-11-29T09:44:19.132Z",
+  "ran_at": "2026-11-29T11:10:51.450Z",
   "page": "/v64.html?uefi=1&disk=64&acpi=1",
   "browser": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/159.0.8154.6 Safari/537.36",
   "capabilities": {
@@ -31,15 +31,75 @@
     "command": "test -d /sys/firmware/efi && echo EFI_OK",
     "stdout": "EFI_OK",
     "exitCode": 0,
-    "durationMs": 500.24000000953674
+    "durationMs": 599.1299999952316
   },
   "partitions": "major minor  #blocks  name\n\n   7        0      22332 loop0\n   8        0      65536 sda\n  11        0      67584 sr0",
   "boot": {
-    "page_start_to_running_ms": 89935,
-    "sdk_boot_ms": 89171.82499998808,
-    "emulator_load_ms": 416.78500002622604,
-    "start_to_login_ms": 88693.71499997377,
-    "login_to_shell_ms": 478.09500002861023
+    "page_start_to_running_ms": 109519,
+    "sdk_boot_ms": 108646.16999995708,
+    "emulator_load_ms": 445.7600000500679,
+    "start_to_login_ms": 108039.34999996424,
+    "login_to_shell_ms": 606.8050000071526
   },
-  "serial_bytes": 4909
+  "serial_bytes": 4909,
+  "integrity": {
+    "verified": [
+      "wasm",
+      "graphicsAdapter",
+      "uefiCode",
+      "uefiVars"
+    ],
+    "recordedOnly": [
+      "iso"
+    ],
+    "unrecorded": [],
+    "assets": [
+      {
+        "name": "wasm",
+        "label": "v86 wasm core",
+        "sha256": "1325eeb2807a710de3397a5963a54482fdaef8446eb61f9e68845ada0bb7284d",
+        "recordedSha256": "1325eeb2807a710de3397a5963a54482fdaef8446eb61f9e68845ada0bb7284d",
+        "verified": true,
+        "bytes": 2941336,
+        "delivery": "blob-url"
+      },
+      {
+        "name": "graphicsAdapter",
+        "label": "graphics adapter plugin",
+        "sha256": "ce8415006ca38dc53bd807323fc01fcfc47e9d3c31b7aad3934636e4408d1984",
+        "recordedSha256": "ce8415006ca38dc53bd807323fc01fcfc47e9d3c31b7aad3934636e4408d1984",
+        "verified": true,
+        "bytes": 44376,
+        "delivery": "blob-url"
+      },
+      {
+        "name": "uefiCode",
+        "label": "OVMF code",
+        "sha256": "33090cc07675baa5190d9f1e84bf5176b33bcbfa9bacac522961150cdb6dbb2a",
+        "recordedSha256": "33090cc07675baa5190d9f1e84bf5176b33bcbfa9bacac522961150cdb6dbb2a",
+        "verified": true,
+        "bytes": 3653632,
+        "delivery": "buffer"
+      },
+      {
+        "name": "uefiVars",
+        "label": "OVMF variables",
+        "sha256": "5d2ac383371b408398accee7ec27c8c09ea5b74a0de0ceea6513388b15be5d1e",
+        "recordedSha256": "5d2ac383371b408398accee7ec27c8c09ea5b74a0de0ceea6513388b15be5d1e",
+        "verified": true,
+        "bytes": 540672,
+        "delivery": "buffer"
+      }
+    ],
+    "iso": {
+      "name": "alpine-virt-3.24.0-x86_64.iso",
+      "size": 69206016,
+      "recordedSha256": "6cd1a38ae05cf96a5d0cbb2ddd6c630834babfeca1ecc5d1f05ec0b06b886102",
+      "sha256": null,
+      "verified": false,
+      "delivery": "streamed",
+      "verificationMs": null
+    },
+    "verificationMs": 171.26499998569489
+  }
 }

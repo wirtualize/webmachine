@@ -120,6 +120,8 @@
 						<p class="option-note">
 							UEFI boots q35 + ACPI and loads the ISO before start, so it takes longer. A disk is an IDE
 							<code>hda</code>; the page boots one CPU because more cores stall this Alpine ISO.
+							<code>?verifyiso=1</code> downloads and hashes the ISO before boot; the default streams it
+							with Range requests and labels the recorded digest as not verified.
 						</p>
 					</section>
 
@@ -140,8 +142,10 @@
 						</ul>
 						<p class="provenance">
 							Pinned v64 <code id="v64-commit">unknown</code> · Alpine ISO SHA-256
-							<code id="v64-iso-hash">unknown</code>.
+							<code id="v64-iso-hash">unknown</code>
+							<span id="v64-iso-status">(recorded, not verified)</span>.
 						</p>
+						<p class="provenance" id="v64-integrity">artifacts: waiting for the boot</p>
 					</section>
 				</aside>
 			</main>

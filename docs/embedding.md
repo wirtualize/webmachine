@@ -136,6 +136,16 @@ build and stage the v64 tree into `apps/web/public/v64/`. Nothing in
 `apps/web/public/distros`, `apps/web/public/kernels` or `apps/web/public/v64` is
 committed.
 
+The v64 SDK verifies the small artifacts at use time: pass the staged manifest's
+`sha256` values as `artifacts.*Sha256` and the SDK fetches and hashes them before
+constructing v64, then hands the checked bytes to v64 as buffers or `blob:` URLs.
+If the page has a CSP, allow `blob:` in `script-src`, `worker-src` and
+`connect-src` for those in-memory URLs. `libv86.js` itself runs before the SDK
+and cannot be runtime-verified. The ISO is Range-streamed and labelled
+recorded-not-verified by default; `iso.verify: true` downloads it whole, checks
+size + SHA-256, and holds it in memory (refused above `iso.verifyMaxMiB`, 128
+MiB by default).
+
 When a bundler processes `@wirtualize/webmachine`, `unkernel` resolves its wasm
 with `new URL("./unkernel.wasm", import.meta.url)`. Keep `unkernel` out of the
 dependency optimizer (the demo uses `optimizeDeps.exclude: ["unkernel"]`) and
@@ -163,8 +173,10 @@ serve `.erofs` or `.iso` as `text/plain`.
 
 - **Distro `.erofs` and v64 `.iso` need HTTP Range support**:
   `Accept-Ranges: bytes`, `206 Partial Content` and a correct `Content-Range`.
-  The v64 gate asserts the ISO is streamed with `206` responses, not fetched
-  whole. Unkernel's distro disk also reads the image with ranges/prefetch.
+  The v64 gate asserts the default ISO is streamed with `206` responses, not
+  fetched whole. Unkernel's distro disk also reads the image with ranges/
+  prefetch. `iso.verify: true` is the deliberate exception: it requests the
+  whole ISO once to hash it and then boots the in-memory bytes.
 - The v64 UEFI path deliberately loads the ISO synchronously (no Range) because
   OVMF's ATAPI driver deadlocks on the lazily loaded CD; keep both `200` and
   `206` paths working.

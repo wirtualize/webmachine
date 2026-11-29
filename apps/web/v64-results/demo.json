@@ -2,24 +2,25 @@
   "schema": 1,
   "gate": "passed",
   "failure": null,
-  "started_at": "2026-11-29T10:08:01.900Z",
-  "finished_at": "2026-11-29T10:09:24.561Z",
+  "started_at": "2026-11-29T11:05:01.976Z",
+  "finished_at": "2026-11-29T11:06:44.737Z",
   "page": "/v64.html",
   "viewport": "1440x900",
   "browser": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/159.0.8154.6 Safari/537.36",
   "measurements": {
-    "page_start_to_running_ms": 73316,
-    "sdk_boot_ms": 72810.12000000477,
-    "emulator_load_ms": 164.16500002145767,
-    "start_to_login_ms": 72335.91999995708,
-    "login_to_shell_ms": 474.1950000524521,
-    "uname_duration_ms": 404.16999995708466,
-    "uname_wall_ms": 418,
-    "arithmetic_duration_ms": 155.0349999666214,
-    "arithmetic_wall_ms": 184,
-    "ui_command_wall_ms": 129,
+    "page_start_to_running_ms": 93126,
+    "sdk_boot_ms": 92753.86500000954,
+    "emulator_load_ms": 111.625,
+    "start_to_login_ms": 92229.3600000143,
+    "login_to_shell_ms": 524.4950000047684,
+    "uname_duration_ms": 675.7099999785423,
+    "uname_wall_ms": 693,
+    "arithmetic_duration_ms": 124.83499997854233,
+    "arithmetic_wall_ms": 143,
+    "ui_command_wall_ms": 136,
     "serial_bytes": 4451,
-    "exec_calls": 4
+    "exec_calls": 4,
+    "integrity_verification_ms": 89.18000000715256
   },
   "proof": {
     "uname_m": "x86_64",
@@ -28,14 +29,75 @@
     "canvas": {
       "width": 1024,
       "height": 768,
-      "lit": 29183,
+      "lit": 29199,
       "colours": 4
     },
     "iso": {
       "url": "/v64/alpine.iso",
       "size": 69206016,
       "sha256": "6cd1a38ae05cf96a5d0cbb2ddd6c630834babfeca1ecc5d1f05ec0b06b886102",
+      "sha256Verified": false,
       "name": "alpine-virt-3.24.0-x86_64.iso"
+    },
+    "integrity": {
+      "verified": [
+        "wasm",
+        "graphicsAdapter",
+        "bios",
+        "vgaBios"
+      ],
+      "recordedOnly": [
+        "iso"
+      ],
+      "unrecorded": [],
+      "assets": [
+        {
+          "name": "wasm",
+          "label": "v86 wasm core",
+          "sha256": "1325eeb2807a710de3397a5963a54482fdaef8446eb61f9e68845ada0bb7284d",
+          "recordedSha256": "1325eeb2807a710de3397a5963a54482fdaef8446eb61f9e68845ada0bb7284d",
+          "verified": true,
+          "bytes": 2941336,
+          "delivery": "blob-url"
+        },
+        {
+          "name": "graphicsAdapter",
+          "label": "graphics adapter plugin",
+          "sha256": "ce8415006ca38dc53bd807323fc01fcfc47e9d3c31b7aad3934636e4408d1984",
+          "recordedSha256": "ce8415006ca38dc53bd807323fc01fcfc47e9d3c31b7aad3934636e4408d1984",
+          "verified": true,
+          "bytes": 44376,
+          "delivery": "blob-url"
+        },
+        {
+          "name": "bios",
+          "label": "SeaBIOS",
+          "sha256": "73e3f359102e3a9982c35fce98eb7cd08f18303ac7f1ba6ebfbe6cdc1c244d98",
+          "recordedSha256": "73e3f359102e3a9982c35fce98eb7cd08f18303ac7f1ba6ebfbe6cdc1c244d98",
+          "verified": true,
+          "bytes": 131072,
+          "delivery": "buffer"
+        },
+        {
+          "name": "vgaBios",
+          "label": "VGA BIOS",
+          "sha256": "a4bc0d80cc3ca028c73dafa8fee396b8d054ce87ebd8abfbd31b06b437607880",
+          "recordedSha256": "a4bc0d80cc3ca028c73dafa8fee396b8d054ce87ebd8abfbd31b06b437607880",
+          "verified": true,
+          "bytes": 36352,
+          "delivery": "buffer"
+        }
+      ],
+      "iso": {
+        "name": "alpine-virt-3.24.0-x86_64.iso",
+        "size": 69206016,
+        "recordedSha256": "6cd1a38ae05cf96a5d0cbb2ddd6c630834babfeca1ecc5d1f05ec0b06b886102",
+        "sha256": null,
+        "verified": false,
+        "delivery": "streamed",
+        "verificationMs": null
+      },
+      "verificationMs": 89.18000000715256
     }
   },
   "capabilities": {
@@ -128,7 +190,7 @@
     ],
     "event_count": 12,
     "exit_code": 0,
-    "input_wait_ms": 153,
+    "input_wait_ms": 124,
     "input_listing": "event0  event1  event2  mice    mouse0  mouse1"
   },
   "page_errors": []
