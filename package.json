@@ -42,6 +42,7 @@
     "test:v64-tpm": "pnpm --filter @wirtualize/webmachine-v64 build && node packages/v64/test/tpm-sdk.mjs",
     "test:v64-tpm-uefi": "pnpm --filter @wirtualize/webmachine-v64 build && V64_TPM_FIRMWARE=uefi node packages/v64/test/tpm-sdk.mjs",
     "test:v64-demo": "playwright test tests/browser/v64-demo.spec.ts",
+    "test:multi": "playwright test tests/browser/multi-machine.spec.ts",
     "test:wine": "node experiments/wine/run.mjs",
     "test:fex": "node experiments/fex/run.mjs",
     "test:wine32": "node experiments/wine32/run.mjs",
