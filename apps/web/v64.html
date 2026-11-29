@@ -102,6 +102,12 @@
 								<option value="bios">SeaBIOS</option>
 								<option value="uefi">OVMF (UEFI)</option>
 							</select>
+							<label for="v64-opt-machine">machine</label>
+							<select id="v64-opt-machine" name="machine">
+								<option value="">auto (q35 with UEFI)</option>
+								<option value="q35">q35 (AHCI)</option>
+								<option value="i440fx">i440fx (IDE)</option>
+							</select>
 							<label for="v64-opt-disk">disk (MiB)</label>
 							<input id="v64-opt-disk" name="disk" type="number" min="0" max="4096" step="64" value="0" />
 							<label for="v64-opt-backend">disk storage</label>

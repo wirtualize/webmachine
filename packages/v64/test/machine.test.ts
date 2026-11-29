@@ -73,6 +73,22 @@ test("Secure Boot needs UEFI on q35", () => {
 	assert.equal(machine.capabilities.tpm, false);
 });
 
+test("i440fx UEFI enables v64's required qemu_compatible layout", () => {
+	// v64 refuses UEFI on i440fx without the flag, so the SDK must not expose
+	// that broken combination as the default.
+	assert.doesNotThrow(() =>
+		new V64Machine({ firmware: "uefi", machineType: "i440fx", acpi: true }),
+	);
+	assert.throws(
+		() => new V64Machine({ firmware: "uefi", machineType: "i440fx", acpi: true, qemuCompatible: false }),
+		/requires qemuCompatible/,
+	);
+	assert.throws(
+		() => new V64Machine({ machineType: "q35", acpi: true, qemuCompatible: true }),
+		/qemuCompatible only applies/,
+	);
+});
+
 test("exec rejects before a machine is booted", async () => {
 	const machine = new V64Machine();
 	await assert.rejects(() => machine.exec("uname", ["-m"]), /running machine with a ready serial shell/);

@@ -208,6 +208,8 @@ verification.
 
 ## Author trust (keyring)
 
+Design and alternatives: [ADR-0008](decisions/0008-wmi-author-trust.md).
+
 `wm key trust <name> <public-key-file-or-pem>` stores a named Ed25519 public
 key. `wm key list` prints each name and fingerprint; `wm key untrust <name>`
 removes one. The keyring is a directory of one JSON file per name:

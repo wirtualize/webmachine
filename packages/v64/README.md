@@ -335,6 +335,24 @@ ACPI; with 2 cores the Alpine ISOLINUX path stalls after Enter, so the lab
 boots Alpine with one CPU. Windows 11 expects at least 2 cores; the Windows
 lab passes `?cpus=2`.
 
+## Machine type and i440fx UEFI
+
+`machineType: "i440fx"` (default) or `"q35"` selects the PC layout. UEFI
+defaults to q35. On i440fx, OVMF needs QEMU's PIIX layout and v64 refuses to
+start without `qemu_compatible`; `V64Machine` therefore enables it
+automatically for i440fx + UEFI, rejects an explicit `false`, and rejects the
+flag on q35 where it has no meaning.
+
+That path is real: `/v64.html?uefi=1&machine=i440fx&disk=64&acpi=1` boots
+Alpine through OVMF in **130.9 s**, and the guest reports `/sys/firmware/efi`
+and `/dev/sda`. It is the configuration `docs/research/nano11-boot.md` used to
+get past the q35/OVMF BDS stall. The default gate stays on q35; the i440fx gate
+is opt-in:
+
+```sh
+WM_V64_I440FX=1 pnpm exec playwright test tests/browser/v64-demo.spec.ts -g i440fx
+```
+
 ## In-memory disk
 
 `V64BootSpec.disk: { sizeMiB }` attaches an ATA/IDE `hda` backed by a
