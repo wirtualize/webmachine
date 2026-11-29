@@ -1,0 +1,279 @@
+{
+  "schema": 1,
+  "proof": "v64-debian-installer-screen",
+  "started_at": "2026-11-29T14:50:49.766Z",
+  "finished_at": "2026-11-29T14:52:07.127Z",
+  "gate": "passed",
+  "skipped": false,
+  "failure": null,
+  "claim": "Debian 13 installer language screen reached under the v64 x86-64 backend; not an installation",
+  "configuration": {
+    "distro": "Debian 13 (trixie) x86_64 netinst",
+    "firmware": "bios (SeaBIOS)",
+    "machineType": "i440fx",
+    "cpus": 1,
+    "memoryMiB": 1024,
+    "serial": "ttyS0,115200n8 (kernel argument added at the ISOLINUX editor)",
+    "boot_entry": "default ISOLINUX entry, edited with Tab, then Enter",
+    "budget_ms": 240000
+  },
+  "iso": {
+    "name": "debian-13.8.0-amd64-netinst.iso",
+    "size": 794820608,
+    "sha256": "3770c7a54890f7574a68a8b402e553806a81d6bccfb379554caad3a9a857931e",
+    "release": "13.8.0",
+    "url": "/image/debian.iso"
+  },
+  "measurements": {
+    "page_boot_wall_ms": 119,
+    "emulator_running_to_first_serial_ms": 17705,
+    "boot_to_installer_screen_ms": 76886,
+    "canvas": {
+      "width": 1024,
+      "height": 768,
+      "lit": 16,
+      "colours": 1
+    }
+  },
+  "proof_values": {
+    "boot_menu_capture": "captured at the first key edit; see screenshots.boot_menu",
+    "serial": {
+      "chars": 1613,
+      "kernel_booted": true,
+      "language_screen": true,
+      "language_prompt": true,
+      "debconf_ui_hint": true,
+      "graphical_frontend_disabled": true
+    },
+    "installer_screen_text": "ng system log daemon: syslogd, klogd.\n  Framebuffer not available; disabling graphical frontend\n  lqqqqqqqqqqqqqqqqqqqqqqqu [!!] Select a language tqqqqqqqqqqqqqqqqqqqqqqqqkxxx Choose the language to be used for the installation process. Thexx selected language will also be the default language for the installed  xx system.xxxx Language:xxxxCxxEnglishxxxx<Go Back>xxxmqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqj<Tab> moves; <Space> selects; <Enter> activates buttons",
+    "canvas": {
+      "width": 1024,
+      "height": 768,
+      "lit": 16,
+      "colours": 1
+    },
+    "iso_range": {
+      "range_requests": 1460,
+      "range_status_206": 1460,
+      "full_iso_requests": 0,
+      "iso_bytes_sent": 90144768
+    },
+    "page_errors": [],
+    "console_errors": []
+  },
+  "attempts": [
+    {
+      "at_ms": 8028,
+      "keys": "Tab, \" console=ttyS0,115200n8\", Enter"
+    },
+    {
+      "at_ms": 14173,
+      "keys": "Tab, \" console=ttyS0,115200n8\", Enter"
+    }
+  ],
+  "machine": {
+    "state": "running",
+    "capabilities": {
+      "backend": "v64",
+      "guestArch": "x86_64",
+      "execution": "full-system-emulation",
+      "smp": false,
+      "cpus": 1,
+      "display": [
+        "text-vga"
+      ],
+      "persistence": [],
+      "acpi": false,
+      "firmware": "bios",
+      "secureBoot": false,
+      "tpm": false,
+      "network": [],
+      "audio": false,
+      "snapshots": false,
+      "pty": false,
+      "exec": true,
+      "runtimeResize": false
+    },
+    "stats": {
+      "backend": "v64",
+      "state": "running",
+      "guestArch": "x86_64",
+      "memoryMiB": 1024,
+      "cpus": 1,
+      "smp": false,
+      "uptimeMs": 77041.93500000238,
+      "boot": {
+        "loadMs": 77.85999995470047,
+        "startToLoginMs": null,
+        "loginToShellMs": null,
+        "bootMs": 0.19999998807907104
+      },
+      "serial": {
+        "bytes": 1613,
+        "bufferedChars": 1613
+      },
+      "exec": {
+        "calls": 0,
+        "failures": 0,
+        "lastDurationMs": null
+      },
+      "iso": {
+        "url": "/image/debian.iso",
+        "size": 794820608,
+        "sha256": "3770c7a54890f7574a68a8b402e553806a81d6bccfb379554caad3a9a857931e",
+        "sha256Verified": false,
+        "name": "debian-13.8.0-amd64-netinst.iso"
+      },
+      "integrity": {
+        "verified": [],
+        "recordedOnly": [
+          "iso"
+        ],
+        "unrecorded": [
+          "wasm",
+          "graphicsAdapter",
+          "bios",
+          "vgaBios"
+        ],
+        "assets": [
+          {
+            "name": "wasm",
+            "label": "v86 wasm core",
+            "sha256": "1325eeb2807a710de3397a5963a54482fdaef8446eb61f9e68845ada0bb7284d",
+            "recordedSha256": null,
+            "verified": false,
+            "bytes": 2941336,
+            "delivery": "blob-url"
+          },
+          {
+            "name": "graphicsAdapter",
+            "label": "graphics adapter plugin",
+            "sha256": "ce8415006ca38dc53bd807323fc01fcfc47e9d3c31b7aad3934636e4408d1984",
+            "recordedSha256": null,
+            "verified": false,
+            "bytes": 44376,
+            "delivery": "blob-url"
+          },
+          {
+            "name": "bios",
+            "label": "SeaBIOS",
+            "sha256": "73e3f359102e3a9982c35fce98eb7cd08f18303ac7f1ba6ebfbe6cdc1c244d98",
+            "recordedSha256": null,
+            "verified": false,
+            "bytes": 131072,
+            "delivery": "buffer"
+          },
+          {
+            "name": "vgaBios",
+            "label": "VGA BIOS",
+            "sha256": "a4bc0d80cc3ca028c73dafa8fee396b8d054ce87ebd8abfbd31b06b437607880",
+            "recordedSha256": null,
+            "verified": false,
+            "bytes": 36352,
+            "delivery": "buffer"
+          }
+        ],
+        "iso": {
+          "name": "debian-13.8.0-amd64-netinst.iso",
+          "size": 794820608,
+          "recordedSha256": "3770c7a54890f7574a68a8b402e553806a81d6bccfb379554caad3a9a857931e",
+          "sha256": null,
+          "verified": false,
+          "delivery": "streamed",
+          "verificationMs": null
+        },
+        "verificationMs": 39.18000000715256
+      },
+      "display": {
+        "mode": "text-vga",
+        "canvasWidth": 1024,
+        "canvasHeight": 768
+      }
+    }
+  },
+  "artifacts": {
+    "v64": {
+      "repo": "https://github.com/speedyHKjournalist/v64.git",
+      "commit": "bc033e209fe7add85f6f66a0b29d8c23ea896eeb",
+      "license": "BSD-2-Clause",
+      "source": "experiments/v64/.cache/v64"
+    },
+    "build": {
+      "build/v86.wasm": {
+        "size": 2941336,
+        "sha256": "1325eeb2807a710de3397a5963a54482fdaef8446eb61f9e68845ada0bb7284d"
+      },
+      "build/v86-bochs-vga.js": {
+        "size": 44376,
+        "sha256": "ce8415006ca38dc53bd807323fc01fcfc47e9d3c31b7aad3934636e4408d1984"
+      },
+      "build/libv86.js": {
+        "size": 957632,
+        "sha256": "e92ecd48c2fd7e4dcfb179864a285dca057193c8e24d46b4ea39cad8066ab2b0"
+      },
+      "build/v86-tpm.js": {
+        "size": 10071,
+        "sha256": "1362cd21d22cc2097b34140ca45d0499cc5264e96b5285ad1ec54298fd61d1f1"
+      },
+      "build/libtpms.wasm": {
+        "size": 2127439,
+        "sha256": "90be68ea3cb48371fa70bcbe52f06e482f9939165e20ac5dd5feacd8c2bc2f5f"
+      }
+    },
+    "bios": {
+      "bios/seabios.bin": {
+        "size": 131072,
+        "sha256": "73e3f359102e3a9982c35fce98eb7cd08f18303ac7f1ba6ebfbe6cdc1c244d98"
+      },
+      "bios/vgabios.bin": {
+        "size": 36352,
+        "sha256": "a4bc0d80cc3ca028c73dafa8fee396b8d054ce87ebd8abfbd31b06b437607880"
+      },
+      "bios/ovmf-code.fd": {
+        "size": 3653632,
+        "sha256": "33090cc07675baa5190d9f1e84bf5176b33bcbfa9bacac522961150cdb6dbb2a"
+      },
+      "bios/ovmf-vars.fd": {
+        "size": 540672,
+        "sha256": "5d2ac383371b408398accee7ec27c8c09ea5b74a0de0ceea6513388b15be5d1e"
+      },
+      "bios/ovmf-secure-code.fd": {
+        "size": 3653632,
+        "sha256": "32807682a9e5c0e2d192ecb6077941d4be8bcfa6b9cd6e60830c3a9f48c0555a"
+      },
+      "bios/ovmf-vars-ms.fd": {
+        "size": 540672,
+        "sha256": "939b65c9cde1c802fa5fee66c76e83b9da3ad0bc27c17d03a9a6da9f710e6253"
+      }
+    },
+    "iso": {
+      "name": "debian-13.8.0-amd64-netinst.iso",
+      "size": 794820608,
+      "sha256": "3770c7a54890f7574a68a8b402e553806a81d6bccfb379554caad3a9a857931e",
+      "release": "13.8.0",
+      "url": "/image/debian.iso"
+    }
+  },
+  "browser": {
+    "version": "159.0.8154.6",
+    "user_agent": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/159.0.8154.6 Safari/537.36"
+  },
+  "screenshots": {
+    "canvas": "packages/v64/results/debian-canvas.png",
+    "boot_menu": "packages/v64/results/debian-boot-menu.png",
+    "page": "packages/v64/results/debian-screenshot.png",
+    "serial_log": "packages/v64/results/debian-serial.txt"
+  },
+  "limitations": [
+    "Installer screen only: no partitioning, package download, install, reboot or first boot.",
+    "The kernel console is ttyS0; without the serial argument Debian's default entry draws only on VGA.",
+    "Graphical frontend disabled itself ('Framebuffer not available'); the UI is debconf text mode.",
+    "No network: the netinst installer could not fetch packages even if the install were continued.",
+    "One guest CPU, 1024 MiB, SeaBIOS/i440fx, read-only CD; no disk is attached."
+  ],
+  "serial_bytes": 1613,
+  "serial_tail": "[    0.208175] ACPI BIOS Error (bug): A valid RSDP was not found (20240827/tbxfroot-222)\r\n[    0.288690] MPTABLE: no processors registered!\r\n[    0.288729] BIOS bug, MP table errors detected!...\r\nStarting system log daemon: syslogd, klogd.\r\n\u001b[1;24r\u001b[4l\u001b(B\u001b)0\u001b[m\u000f\u001b[1;24r\u001b[H\u001b[J\u001b[24;1H\u001b[m\u000f\r                                                                               \r\u001b[1;24r\u001b[4l\u001b(B\u001b)0\u001b[m\u000f\u001b[1;24r\u001b[H\u001b[J\u001b[24;1H\u001b[m\u000f\r                                                                               \r\u001b[1;24r\u001b[4l\u001b(B\u001b)0\u001b[m\u000f\u001b[1;24r\u001b[H\u001b[J\u001b[24;1H\u001b[m\u000f\r                                                                               \r\u001b[1;24r\u001b[4l\u001b(B\u001b)0\u001b[m\u000f\u001b[1;24r\u001b[H\u001b[J\u001b[24;1H\u001b[m\u000f\r                                                                               \rFramebuffer not available; disabling graphical frontend\r\n\u001b[1;24r\u001b[4l\u001b(B\u001b)0\u001b[m\u000f\u001b[1;24r\u001b[H\u001b[J\u001b[24;1H\u001b[m\u000f\r                                                                               \r\u001b[1;24r\u001b[4l\u001b(B\u001b)0\u001b[m\u000f\u001b[1;24r\u001b[H\u001b[J\u001b[1;1H\u001b[6;3H\u000elqqqqqqqqqqqqqqqqqqqqqqqu\u001b[m\u000f\u000f [!!] Select a language \u000etqqqqqqqqqqqqqqqqqqqqqqqqk\u001b[7;3Hx\u001b[73Cx\u001b[8;3Hx\u001b[m\u000f\u000f Choose the language to be used for the installation process. The\u001b[8C\u000ex\u001b[9;3Hx\u001b[m\u000f\u000f selected language will also be the default language for the installed   \u000ex\u001b[10;3Hx\u001b[m\u000f\u000f system.\u001b[65C\u000ex\u001b[11;3Hx\u001b[73Cx\u001b[12;3Hx\u001b[m\u000f\u000f Language:\u001b[63C\u000ex\u001b[13;3Hx\u001b[73Cx\u001b[14;3Hx\u001b[31C\u001b[m\u000f\u000fC\u001b[41C\u000ex\u001b[15;3Hx\u001b[31C\u001b[m\u000f\u000f\u001b[1m\u001b[7mEnglish\u001b[35C\u001b[m\u000f\u000ex\u001b[16;3Hx\u001b[73Cx\u001b[17;3Hx\u001b[5C\u001b[m\u000f\u000f<Go Back>\u001b[59C\u000ex\u001b[18;3Hx\u001b[73Cx\u001b[19;3Hmqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqj\u001b[24;1H\u001b[m\u000f\u000f<Tab> moves; <Space> selects; <Enter> activates buttons\u001b[15;35H",
+  "serial_readable_tail": "[  0.208175] ACPI BIOS Error (bug): A valid RSDP was not found (20240827/tbxfroot-222)\n[  0.288690] MPTABLE: no processors registered!\n[  0.288729] BIOS bug, MP table errors detected!...\nStarting system log daemon: syslogd, klogd.\n  Framebuffer not available; disabling graphical frontend\n  lqqqqqqqqqqqqqqqqqqqqqqqu [!!] Select a language tqqqqqqqqqqqqqqqqqqqqqqqqkxxx Choose the language to be used for the installation process. Thexx selected language will also be the default language for the installed  xx system.xxxx Language:xxxxCxxEnglishxxxx<Go Back>xxxmqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqj<Tab> moves; <Space> selects; <Enter> activates buttons",
+  "page_errors": [],
+  "console_errors": []
+}
