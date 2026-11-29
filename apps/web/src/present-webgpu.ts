@@ -2,9 +2,11 @@
  * WebGPU presentation of the guest framebuffer.
  *
  * The guest writes XRGB8888 pixels into kernel memory. `FrameView` lends us a
- * view of those bytes; we upload it once as `bgra8unorm` (no CPU swizzle),
- * then draw a full-screen triangle that samples the texture and forces alpha
- * to 1 (the guest's X byte is not alpha). That is the whole per-frame cost.
+ * view of those bytes; we upload it as `bgra8unorm` (no CPU swizzle), then
+ * draw a full-screen triangle that samples the texture and forces alpha to 1
+ * (the guest's X byte is not alpha). That is the whole per-frame cost. A
+ * frame whose bytes match the previous upload reuses the texture and only
+ * draws.
  *
  * Verification never uses `page.screenshot()`: headless Chromium with
  * SwiftShader can composite a WebGPU canvas as blank (or destroy the device at
@@ -57,6 +59,10 @@ export interface WebGpuAdapterReport {
 export interface WebGpuPresenterStats {
 	/** Successful `present()` calls. */
 	frames: number;
+	/** Frames whose pixels reached `queue.writeTexture`. */
+	uploads: number;
+	/** Frames drawn from the previous upload because every byte was unchanged. */
+	skippedUploads: number;
 	/** CPU time in `queue.writeTexture`, last frame and since creation. */
 	lastUploadMs: number;
 	uploadMs: number;
@@ -80,6 +86,67 @@ interface AdapterInfoLike {
 	architecture?: string;
 	device?: string;
 	description?: string;
+}
+
+/**
+ * Remembers the last frame uploaded to the GPU so an unchanged guest frame
+ * does not repeat a full `writeTexture`.
+ *
+ * `FrameView.data` aliases guest memory and is overwritten in place, so the
+ * previous frame must be copied. Comparison covers the whole view (padding
+ * included): a byte that differs anywhere is damage.
+ */
+export class FrameDamageTracker {
+	private width = 0;
+	private height = 0;
+	private stride = 0;
+	private pixels: Uint8Array | undefined;
+
+	/** True when `view` has not been uploaded yet or its bytes changed. */
+	differs(view: FrameView): boolean {
+		if (view.width !== this.width || view.height !== this.height || view.stride !== this.stride) return true;
+		const previous = this.pixels;
+		if (!previous || previous.byteLength !== view.data.byteLength) return true;
+		return !sameBytes(previous, view.data);
+	}
+
+	/** Snapshot `view` as the new baseline after a successful upload. */
+	commit(view: FrameView): void {
+		let copy = this.pixels;
+		if (!copy || copy.byteLength !== view.data.byteLength) copy = new Uint8Array(view.data.byteLength);
+		copy.set(view.data);
+		this.pixels = copy;
+		this.width = view.width;
+		this.height = view.height;
+		this.stride = view.stride;
+	}
+
+	/** Drop the baseline; the next frame always uploads. */
+	reset(): void {
+		this.pixels = undefined;
+		this.width = 0;
+		this.height = 0;
+		this.stride = 0;
+	}
+}
+
+function sameBytes(a: Uint8Array, b: Uint8Array): boolean {
+	const length = a.byteLength;
+	if (length !== b.byteLength) return false;
+	// Frames are XRGB words and normally word-aligned; compare four bytes at a
+	// time and fall back to bytes when a view is not.
+	if ((a.byteOffset & 3) === 0 && (b.byteOffset & 3) === 0 && (length & 3) === 0) {
+		const left = new Uint32Array(a.buffer, a.byteOffset, length >>> 2);
+		const right = new Uint32Array(b.buffer, b.byteOffset, length >>> 2);
+		for (let index = 0; index < left.length; index++) {
+			if (left[index] !== right[index]) return false;
+		}
+		return true;
+	}
+	for (let index = 0; index < length; index++) {
+		if (a[index] !== b[index]) return false;
+	}
+	return true;
 }
 
 /**
@@ -126,6 +193,8 @@ export class WebGpuPresenter {
 	readonly adapter: WebGpuAdapterReport;
 	readonly stats: WebGpuPresenterStats = {
 		frames: 0,
+		uploads: 0,
+		skippedUploads: 0,
 		lastUploadMs: 0,
 		uploadMs: 0,
 		lastDrawMs: 0,
@@ -145,6 +214,7 @@ export class WebGpuPresenter {
 	private source: GPUTexture | undefined;
 	private sourceWidth = 0;
 	private sourceHeight = 0;
+	private readonly damage = new FrameDamageTracker();
 	private offscreenTarget: GPUTexture | undefined;
 	private destroyed = false;
 	private lostReason: string | undefined;
@@ -245,6 +315,9 @@ export class WebGpuPresenter {
 		if (width === this.sourceWidth && height === this.sourceHeight) return;
 		const max = this.device.limits.maxTextureDimension2D;
 		if (width > max || height > max) throw new RangeError(`display ${width}x${height} exceeds WebGPU limit ${max}`);
+		// A new texture starts undefined; the next frame must upload even if its
+		// bytes happen to match the previous mode.
+		this.damage.reset();
 		this.source?.destroy();
 		this.offscreenTarget?.destroy();
 		this.offscreenTarget = undefined;
@@ -303,7 +376,14 @@ export class WebGpuPresenter {
 		this.resize(view.width, view.height);
 
 		const uploadStart = performance.now();
-		this.upload(view);
+		if (this.damage.differs(view)) {
+			this.upload(view);
+			this.damage.commit(view);
+			this.stats.uploads++;
+		} else {
+			// The source texture already holds these exact bytes; only draw.
+			this.stats.skippedUploads++;
+		}
 		const drawStart = performance.now();
 		let texture: GPUTexture;
 		try {
@@ -409,6 +489,7 @@ export class WebGpuPresenter {
 	destroy(): void {
 		if (this.destroyed) return;
 		this.destroyed = true;
+		this.damage.reset();
 		this.source?.destroy();
 		this.source = undefined;
 		this.offscreenTarget?.destroy();

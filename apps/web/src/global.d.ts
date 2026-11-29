@@ -15,6 +15,10 @@ declare global {
 				verify(): Promise<unknown>;
 				verify2d(): Record<string, unknown>;
 				bench(frames: number, variant?: "alloc" | "reuse" | "offscreen"): Promise<unknown>;
+				presentSameFrame(): {
+					before: import("./present-webgpu").WebGpuPresenterStats;
+					after: import("./present-webgpu").WebGpuPresenterStats;
+				} | undefined;
 				loseDevice(): boolean;
 			};
 		};

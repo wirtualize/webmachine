@@ -3,7 +3,7 @@ import { Terminal } from "@xterm/xterm";
 import "@xterm/xterm/css/xterm.css";
 import { VERSION, WebMachine, boot as bootMachine, type BootProgress, type MachineDisplayMode, type MachineState } from "@wirtualize/webmachine";
 import { BTN_LEFT, BTN_MIDDLE, BTN_RIGHT, MemoryFs, createAudioOut, domCodeToLinux, type CowDisk } from "unkernel";
-import { WebGpuPresenter } from "./present-webgpu";
+import { WebGpuPresenter, type WebGpuPresenterStats } from "./present-webgpu";
 import { openWmiContainer } from "./wmi-container";
 import type { DistroSource } from "unkernel";
 import "./style.css";
@@ -729,6 +729,21 @@ function enableWebGpu(): void {
 	toast("starting WebGPU presentation; 2D remains the fallback");
 }
 
+/**
+ * Present one guest frame, then the very same bytes again in the same task.
+ * The second call must skip the upload: the guest cannot run in between.
+ */
+function presentSameFrame(): { before: WebGpuPresenterStats; after: WebGpuPresenterStats } | undefined {
+	const current = machine;
+	if (!presenter || !current) return undefined;
+	const view = current.frameView();
+	if (!view) return undefined;
+	presenter.present(view);
+	const before = { ...presenter.stats };
+	presenter.present(view);
+	return { before, after: { ...presenter.stats } };
+}
+
 /** Force the device-loss path so the fallback can be tested for real. */
 function loseWebGpuDevice(): boolean {
 	if (!presenter) return false;
@@ -1082,6 +1097,7 @@ function attachMachine(created: WebMachine): void {
 			verify: verifyWebGpu,
 			verify2d,
 			bench: benchDisplay,
+			presentSameFrame,
 			loseDevice: loseWebGpuDevice,
 		},
 	};
