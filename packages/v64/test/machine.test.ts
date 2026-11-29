@@ -101,6 +101,28 @@ test("cpuFeatures accepts only the v64 presets", () => {
 	);
 });
 
+test("bootOrder selects the firmware boot device, and hd needs a disk", () => {
+	// The default stays CD-first (v64's 0x123) so every installer run is
+	// unchanged. "hd" is for booting an installed system with driver media
+	// still attached, so it must have a disk.
+	assert.doesNotThrow(() => new V64Machine({ disk: { sizeMiB: 64 } }));
+	assert.doesNotThrow(() => new V64Machine({ bootOrder: "cd", disk: { sizeMiB: 64 } }));
+	assert.doesNotThrow(() => new V64Machine({ bootOrder: "hd", disk: { sizeMiB: 64 } }));
+	assert.throws(() => new V64Machine({ bootOrder: "hd" }), /requires a disk/);
+	assert.throws(
+		() => new V64Machine({ bootOrder: "fd" as never, disk: { sizeMiB: 64 } }),
+		/bootOrder must be/,
+	);
+});
+
+test("iso: none attaches no CD and reports no ISO", () => {
+	const machine = new V64Machine({ iso: "none", disk: { sizeMiB: 64 }, bootOrder: "hd" });
+	assert.equal(machine.state, "created");
+	assert.equal(machine.iso, null);
+	assert.equal(machine.stats().iso, null);
+	assert.deepEqual(machine.capabilities.persistence, ["memory-disk"]);
+});
+
 test("network defaults to none and wisp requires a wisp relay URL", () => {
 	// The default must stay an unplugged NIC: Windows OOBE, not the SDK,
 	// decides when a guest wants the network.

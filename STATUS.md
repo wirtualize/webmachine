@@ -54,6 +54,7 @@ the tests cover.
 | v64 SDK attaches an in-memory IDE disk | `V64BootSpec.disk` / `?disk=<MiB>`; Alpine sees `/dev/sda` (64 MiB, 131072 sectors) and random-sector writes read back identical within the session; Playwright test in `tests/browser/v64-demo.spec.ts` |
 | v64 guest networking over Wisp (real e1000) | `pnpm test:v64-network`: Alpine 3.24 boots with `network: "wisp"`, binds Intel `8086:100e` to `e1000`, DHCPs v64's `192.168.86.100/24` from `192.168.86.1`, reads a default route from `/proc/net/route`, gets `nameserver 192.168.86.1`, and `wget http://example.com` returns `Example Domain` (exit 0, 278–371 ms); `packages/v64/results/network.json` |
 | v64 network is off unless requested | Default `network: "none"` passes `net_device: {type:"none"}`; unit test asserts `capabilities.network == []`, and the existing `/v64.html` gate still boots with no NIC |
+| v64 SDK boot order: CD-first or disk-first | `V64BootSpec.bootOrder: "cd"` (default, v64 `0x123`) or `"hd"` (`0x312`, requires a disk) so an installed system can boot while driver/tool media stays attached; `iso: "none"` attaches no CD and skips the ISO probe. Unit tests cover validation and the null ISO; `/windows.html?boot=hd&iso=none` is gated in `windows-lab.spec.ts` |
 | v64 lab pages expose Wisp networking | `/v64.html?net=wisp&wisp=<relay>` and `/windows.html?net=wisp&wisp=<relay>` add the e1000; both pages keep `none` as the default and show the relay/address in the status bar; Playwright “reaches the network with an e1000 NIC through a Wisp relay” |
 | v64 proof runs in scheduled/manual CI | GitHub Actions `x86` workflow: SDK proof + `/v64.html` lab, 3m32s with cached build/ISO |
 | D3D9-virgl gate runs in scheduled/manual CI | GitHub Actions `d3d9-virgl` workflow (weekly); dispatch-validated 2026-11-28, clean-runner pass in 8m48s |
@@ -68,7 +69,7 @@ the tests cover.
 | v64 SDK has a real TPM 2.0 guest device | `V64BootSpec.tpm` + `pnpm test:v64-tpm` (BIOS+ACPI, 992-byte log) and `pnpm test:v64-tpm-uefi` (OVMF+q35, 2837-byte log): Alpine 3.24 standard/LTS, `/dev/tpm0`, `tpm_crb`, version 2, `MSFT0101`, `tpm-rng-0`, GetRandom, SHA-256 PCR 0; `packages/v64/results/tpm.json` |
 | v64 SDK Secure Boot option is wired, not gated | `V64BootSpec.secureBoot` selects OVMF Secure Boot+SMM and Microsoft keys on UEFI/q35; no signed-media boot is committed or measured, so this is not a compatibility claim |
 | v64 boots Debian 13's installer to its language screen (second non-Alpine x86 image) | `pnpm test:v64-debian`: Debian 13.8.0 netinst, SeaBIOS/i440fx/1 CPU/1024 MiB, ISOLINUX edited with Tab to add `console=ttyS0`, debconf "Select a language" screen over serial in **76.6–78.9 s**; installer screen only, no install; `packages/v64/results/debian.json` |
-| Windows guest: installed and first-booted, no desktop yet | With the EnterpriseS KMS key the rebuilt ISO9660+Joliet tiny10 media installs: Setup partitions/formats the 40 GiB `IdbDisk`, completes **Copying Windows files** and **Getting files ready for installation 100%** in **2 h 6 min** (0→39→62→86→97→100%), installs features and updates, reboots and boots the installed **Windows 10 Enterprise LTSC 2021** `10.0.19044.3324` from the emulated disk: **Getting devices ready 14% → Getting ready → OOBE “Just a moment…” → “Why did my PC restart?”**. The 5.1 GB IndexedDB store survived the whole 4 h 44 min run because `persisted()` was held true (`storage: persistent`); the page's own `persist()` was denied, so a CDP `durableStorage` grant was held by `unattended/storage-keeper.mjs` (58/58 verifies). OOBE cannot pass without a NIC (`ipconfig`: no adapters); Ctrl+Shift+F3 audit mode reached the logon screen (`Administrator — Welcome`) but no desktop. No desktop, user session or activation is claimed. `experiments/windows/media/results/2026-11-29T18-52-00Z-win-final-firstboot.json`. Follow-up 2026-11-29: booted the same disk with `network: "wisp"`; Windows enumerated `8086:100e` as Ethernet Controller but had no e1000 driver package, so `ipconfig` still had no adapter and OOBE's update step stalled at "Just a moment..." (`2026-11-29T20-05-00Z-win-net-oobe.json`) |
+| Windows guest: installed, first-booted, NIC bound, no desktop yet | With the EnterpriseS KMS key the rebuilt ISO9660+Joliet tiny10 media installs: Setup partitions/formats the 40 GiB `IdbDisk`, completes **Copying Windows files** and **Getting files ready for installation 100%** in **2 h 6 min**, reboots and boots the installed **Windows 10 Enterprise LTSC 2021** `10.0.19044.3324`: **Getting devices ready 14% → Getting ready → OOBE “Just a moment…” → “Why did my PC restart?”**. The 5.1 GB IndexedDB store survived because `persisted()` was held true; a CDP `durableStorage` grant was held by `unattended/storage-keeper.mjs`. Follow-up 2026-11-29: `bootOrder: "hd"` + an e1000 driver CD binds the NIC. `pnputil /add-driver D:\e1g6032e.inf /install` (Microsoft Update Catalog `058ba7a4-…`, Intel PRO/1000 8.3.15.0, CAB sha256 `8b3756d5…`) publishes `oem2.inf`, `ipconfig` shows **Intel(R) PRO/1000 MT Desktop Adapter**, `192.168.86.100/24`, gateway/DNS `192.168.86.1`, and `curl http://example.com` returns the real page through the Wisp relay. OOBE then enters its update/account phase and returns to the region page; `C:\Windows\Panther\UnattendGC\setuperr.log` records `[msoobe.exe] COMMIT: failed for plugin LocalUser Plugin with hr=0x800700490` and `StartService for appsvc failed [0x8007042C]`. No desktop, user session or activation is claimed. Evidence: `experiments/windows/media/results/2026-11-29T18-52-00Z-win-final-firstboot.json`, `experiments/windows/driver/results/2026-11-29T20-26-00Z-win-e1000-oobe.json` |
 | Native aarch64 Wine 10.0 in the Debian guest | `pnpm test:wine`; `experiments/wine/results/2026-11-28T14-09-17Z-wine-smoke.json`: `ARM-42` 5/5, median 506 ms |
 | x86-64 Wine 10.0 under Box64 in the same guest | same report: `X64-42` 5/5, median 42.3 s (first 6.7 s), 83.7× native |
 | Wine packages and the x64 prefix survive a guest reboot | same report: data-disk overlay, `dpkg-query` after reboot, `X64-42` in 39.0 s |
@@ -408,16 +409,22 @@ logging. There is no inbound/UDP/IPv6 path, the relay is a runtime dependency,
 the guest address is fixed by v64, and DNS resolution uses the page's DoH
 clients rather than the relay.
 
-Windows OOBE probe (negative, 2026-11-29): the installed Windows 10 LTSC 2021
+Windows OOBE probes (2026-11-29): the installed Windows 10 LTSC 2021
 `IdbDisk` booted with the same e1000 + Wisp path and reached the OOBE
 "Why did my PC restart?" network page. PnP enumerated
 `PCI\VEN_8086&DEV_100E&SUBSYS_001E8086&REV_02` as "Ethernet Controller", but
 the image's driver store had no e1000 package and `ipconfig /all` still showed
-no adapter; Next advanced to "Just a moment..." and the update step stalled.
-So the NIC is now present in Windows, but this image also needs e1000 driver
-media (or an image that carries the driver) before OOBE can use the network.
-Evidence: `experiments/windows/media/results/2026-11-29T20-05-00Z-win-net-oobe.json`. The Windows OOBE network-page claim is therefore
-**not** made; the Alpine gate is the proof that v64+Wisp works.
+no adapter. Follow-up with `bootOrder: "hd"` and a driver CD
+(`experiments/windows/driver/`) installed Intel PRO/1000 8.3.15.0 from the
+Microsoft Update Catalog as `oem2.inf`: `ipconfig` shows
+`192.168.86.100/24`, gateway/DNS `192.168.86.1`, and `curl http://example.com`
+returns the real page through the relay. OOBE advanced past the update page and
+then loops back to the region page with `LocalUser Plugin` failures; that is the
+open blocker, not the network. Evidence:
+`experiments/windows/media/results/2026-11-29T20-05-00Z-win-net-oobe.json` and
+`experiments/windows/driver/results/2026-11-29T20-26-00Z-win-e1000-oobe.json`.
+The Windows **desktop** claim is still **not** made; the Alpine gate remains the
+proof that v64+Wisp works end to end.
 
 ### v64 second x86 guest: Debian 13 installer screen (verified 2026-11-29)
 
@@ -540,14 +547,15 @@ USB, TPM, snapshot, PTY, GUI or Windows/DOS claim. The keyboard map is physical
 PS/2 set-1 for the emulated US layout; the gate proves delivery to the guest
 kernel, not VGA text readback without OCR.
 
-### Windows ISO lab `/windows.html` (media lab; no install claim)
+### Windows ISO lab `/windows.html` (installed image + NIC measured; no desktop)
 
 `apps/web/windows.html` is now a real lab page alongside `/v64.html`, not a
 bare debug view. It boots installer media staged by the user through
 `V64Machine`, with the same topbar, state pill, boot strip, VGA canvas, serial
 console, status bar and error panel as the x86-64 lab. Boot options (ISO URL,
 SeaBIOS/OVMF, 1–2 CPUs, memory, disk size, memory/IndexedDB storage, disk name,
-i440fx/q35) are read from the query string; `apply and restart` rewrites it with
+i440fx/q35, network, Wisp relay, CD/disk boot order) are read from the query
+string; `apply and restart` rewrites it with
 `history.replaceState` and reboots. UEFI defaults to q35 + ACPI; i440fx is
 supported because the SDK enables v64's required `qemu_compatible`. The page passes all
 artifact URLs, including the OVMF Secure Boot and TPM 2.0 files, but does not
@@ -563,17 +571,20 @@ The PS/2 key map and make/break helpers moved to
 `apps/web/src/ps2-keyboard.ts`, shared by both lab pages, with a Node unit test
 (`apps/web/test/ps2-keyboard.test.ts`) for Shift+F10 (`2A,44,AA,C4`), arrows,
 F-keys, auto-repeat and release. Browser gate:
-`pnpm exec playwright test tests/browser/windows-lab.spec.ts` (2 tests, a few
+`pnpm exec playwright test tests/browser/windows-lab.spec.ts` (3 tests, a few
 seconds, no Windows boot) asserts the missing-media notice, retry, option
-rewriting/restart and no page errors. A manual control booted the staged Alpine
-ISO through `/windows.html?iso=/v64/alpine.iso&disk=0&mem=512` in under a
-second to `running`, with a focused canvas and forwarded keys.
+rewriting/restart including `boot=hd`, the no-CD `iso=none` path (no ISO
+request, no false "no media") and no page errors. A manual control booted the
+staged Alpine ISO through `/windows.html?iso=/v64/alpine.iso&disk=0&mem=512` in
+under a second to `running`, with a focused canvas and forwarded keys.
 
-Honest limits: the lab now **installs and first-boots** tiny10 LTSC 2021 from
-the rebuilt readable media (see `experiments/windows/media/`), but **no desktop
-or user session is claimed**: OOBE stops on its update-required page because the
-lab has no NIC, and audit mode stops at the logon screen. The original UDF-only
-ISOs still expose a stub ISO9660 tree, so WinPE cannot read `sources\install.esd`
+Honest limits: the lab **installs and first-boots** tiny10 LTSC 2021 from the
+rebuilt readable media and, with `boot=hd`, a driver CD and `net=wisp`, gives the
+installed system a working Intel PRO/1000 NIC (`192.168.86.100`, real HTTP via
+the relay; see `experiments/windows/driver/`). It still does **not** reach a
+desktop: OOBE advances past the update page and then loops back to the region
+page with `LocalUser Plugin`/`appxsvc` errors. The original UDF-only ISOs still
+expose a stub ISO9660 tree, so WinPE cannot read `sources\install.esd`
 from them (see `experiments/windows/unattended/`). The lab needs a staged ISO
 and the pinned `/v64/` assets; the committed test never boots Windows.
 
@@ -931,9 +942,11 @@ closed by the browser trust store above.
   BIOS or OVMF UEFI on q35 or i440fx (with v64's required `qemu_compatible`),
   a TPM 2.0 device, a memory or sparse IndexedDB disk, and a wired-but-ungated
   Secure Boot option; the Linux/ISO gates stay at one CPU because 2+ cores
-  stall the Alpine ISOLINUX path. It has no guest network, audio, USB,
-  snapshots or graphical desktop, and `capabilities.display` says `text-vga`
-  even when a guest draws graphics. No Windows/DOS support is claimed. The
+  stall the Alpine ISOLINUX path. Guest networking is opt-in (`network: "wisp"`),
+  and the backend has no audio, USB, snapshots or graphical desktop;
+  `capabilities.display` says `text-vga`
+  even when a guest draws graphics. No Windows/DOS support is claimed beyond
+  the measured lab run. The
   `/v64.html` and `/windows.html` lab pages need locally staged assets
   (`pnpm setup:v64`, `pnpm setup:v64-demo`, and `-- --tpm` for the LTS ISO);
   OVMF, Secure Boot and TPM files are staged and hash-checked there.
@@ -946,9 +959,10 @@ closed by the browser trust store above.
   `?verifyiso=1`; verification holds the image in memory and is refused above
   `iso.verifyMaxMiB` (128 MiB default). `libv86.js` runs before the SDK and is
   not runtime-verified. `/windows.html` is a second front end for Windows
-  installer media, but the media/install blocker is unchanged. Only two x86
-  guests are gated: Alpine (serial shell) and Debian 13's netinst **installer
-  language screen** (`pnpm test:v64-debian`, no installation).
+  installer and installed-system media; the measured LTSC run installs,
+  first-boots and has a working e1000 NIC, but OOBE does not complete. Only two
+  x86 guests are gated: Alpine (serial shell) and Debian 13's netinst
+  **installer language screen** (`pnpm test:v64-debian`, no installation).
 - Networking requires an external Wisp relay and has Wisp's limits: no
   half-close, placeholder DNS addresses, no IPv6/UDP/inbound connections. The
   bundled test relay is development-only and must not be exposed publicly.
@@ -1110,14 +1124,16 @@ closed by the browser trust store above.
   adapter `intel/gen-9`, `pnpm test:webgpu` 6/6, 2d-reuse 3.505 ms vs WebGPU
   2.105 ms, byte-exact. Both hosts' numbers are kept in `bench/results/`.
 - Next implementation (in priority order):
-  0. Windows: **Setup now applies the image; the blocker is host-side disk
-     persistence.** Reading the ESD's WIM XML gave index 1, `EnterpriseS`,
-     "Windows 10 Enterprise LTSC 2021"; the EnterpriseS KMS key `M7XTQ-…`
-     removed the "No images" stop. Setup partitioned/formatted C:, completed
-     Copying Windows files and reached 97% of Getting files ready in ~2 h;
-     the 40 GiB IDB store grew to 4.2 GB and was then unlinked on the host
-     (13:28), stalling the guest. Rerun with `--unlimited-storage`/OPFS and
-     free host space to reach first boot.
+  0. Windows: **installed, first-boots, and has a working NIC; OOBE does not
+     complete.** The EnterpriseS KMS key fixed image selection, persistent
+     storage fixed host-side loss, and `bootOrder: "hd"` + the pinned Intel
+     PRO/1000 driver CD fixed the network (`oem2.inf`, `192.168.86.100`, real
+     HTTP through Wisp). OOBE advances past "Why did my PC restart?" and its
+     update/account phase returns to the region page with
+     `[msoobe.exe] COMMIT: failed for plugin LocalUser Plugin with
+     hr=0x800700490` / `StartService for appsvc failed [0x8007042C]`. Next:
+     bypass or fix that OOBE path (a local-account answer file, a non-sysprepped
+     image, or the `appxsvc` dependency) and reach a desktop.
   1. `.wmi` trust follow-ups: the CLI keyring (`wm key trust`, `verify
      --trusted`, `--require-trusted`) and the browser's per-origin trust store
      (`?requireTrusted=1`, signer badge/panel) are in place. Revocation, expiry
@@ -1227,12 +1243,12 @@ closed by the browser trust store above.
   installs Windows 10 LTSC and reaches first boot/OOBE (no NIC, so no desktop).
 - `feat/v64-network`: merged into `main`; opt-in e1000 + Wisp relay gives v64
   guests public TCP (`192.168.86.100`, DHCP/DNS/HTTP measured); Windows OOBE
-  enumerates the NIC but the image lacks an e1000 driver.
-- `feat/windows-nic-driver` (worktree, **in flight**): `bootOrder: "hd"`, an
-  e1000 driver medium for the installed LTSC image, and an OOBE completion
-  attempt. No result yet.
-
-The driver/OOBE branch is not evidence until it reports.
+  enumerated the NIC but the image lacked an e1000 driver.
+- `feat/windows-nic-driver`: merged into `main`; `V64BootSpec.bootOrder`
+  (`cd`/`hd`) and `iso: "none"`, `/windows.html?boot=hd`, the pinned Intel
+  PRO/1000 driver fetch/CD builder, and a measured Windows guest with a bound
+  e1000, DHCP and real HTTP (`experiments/windows/driver/`). OOBE still loops
+  on its LocalUser/appxsvc path, not the NIC.
 
 
 ## Blockers
@@ -1270,14 +1286,22 @@ The driver/OOBE branch is not evidence until it reports.
   devices ready → Getting ready → OOBE). The 5.1 GB store survived the 4 h 44
   min run only because a CDP `durableStorage` grant held
   `navigator.storage.persisted()` true; the page's own `persist()` is denied on
-  a bare `127.0.0.1` origin, so the lab otherwise reports best-effort. **OOBE
-  cannot pass without a NIC** (`ipconfig` lists no adapter); Ctrl+Shift+F3
-  audit mode reaches the logon screen but no desktop appears. No desktop, user
-  session or activation is claimed. The earlier "Setup lists no disks" reading
+  a bare `127.0.0.1` origin, so the lab otherwise reports best-effort. The NIC
+  blocker is solved: `boot=hd` + an Intel PRO/1000 driver CD (`experiments/
+  windows/driver/`) binds `oem2.inf` to `8086:100E`, DHCPs
+  `192.168.86.100/24` from `192.168.86.1` and fetches `http://example.com`
+  through the Wisp relay. **The open blocker is OOBE itself**: after the
+  "Why did my PC restart?" page its update/account phase returns to the region
+  page, with `[msoobe.exe] COMMIT: failed for plugin LocalUser Plugin with
+  hr=0x800700490` and `StartService for appsvc failed [0x8007042C]` in
+  `C:\Windows\Panther\UnattendGC\setuperr.log`. Ctrl+Shift+F3 audit mode
+  reaches the logon screen but no desktop appears. No desktop, user session or
+  activation is claimed. The earlier "Setup lists no disks" reading
   used unreadable media and is not established: WinPE `diskpart` and Setup's
   engine both see Disk 0 (AHCI `Started` on `mshdc.inf`, `v86 ATA HD` on
   `disk.inf`, `storahci` not bound). Method, screenshots and timings:
-  `experiments/windows/media/` and `experiments/windows/unattended/`. nano11
+  `experiments/windows/media/`, `experiments/windows/driver/` and
+  `experiments/windows/unattended/`. nano11
   25H2 and the q35+OVMF stall are documented in
   `docs/research/nano11-boot.md`.
 - **neurovoid GPU evidence**: host access is now verified from a local test
@@ -1322,6 +1346,7 @@ pnpm test:wine32 --fresh --disk 8       # 32-bit Hangover/WoW64 gate
 pnpm test:d3d9 --reuse --disk 8         # wined3d D3D9 frame (llvmpipe)
 pnpm test:d3d9-virgl                    # D3D9 over browser virgl (persistent profile, ~40 s warm)
 pnpm test:wine                          # ~10 min first run; needs network
+node experiments/windows/driver/fetch-driver.mjs   # pinned Intel e1000 driver CAB
 pnpm bench
 pnpm demo:record                        # docs/demo/ WebM + poster (ffmpeg)
 ```

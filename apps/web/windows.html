@@ -191,6 +191,13 @@
 									<option value="wisp">wisp (e1000 relay)</option>
 								</select>
 							</label>
+							<label class="field" for="win-opt-boot">
+								<span>boot order</span>
+								<select id="win-opt-boot" name="boot">
+									<option value="cd">CD first (installer media)</option>
+									<option value="hd">disk first (installed system)</option>
+								</select>
+							</label>
 							<label class="field field-wide" for="win-opt-wisp">
 								<span>wisp relay</span>
 								<input
@@ -213,7 +220,9 @@
 							<code>192.168.86.100</code>, and egress is public only. The guest image must also carry an
 							e1000 driver; the measured LTSC image enumerated the card but had no driver, so
 							<code>ipconfig</code> still showed nothing. An installed Windows image also needs
-							<code>diskname</code> pointed at its existing IndexedDB disk.
+							<code>diskname</code> pointed at its existing IndexedDB disk. Add <code>boot=hd</code> to boot
+							the installed disk while a CD (for example driver media) stays attached; <code>iso=none</code>
+							attaches no CD at all and skips the ISO probe.
 						</p>
 					</section>
 
@@ -226,19 +235,22 @@
 						</p>
 						<ul>
 							<li>
-								<b>Windows Setup is not claimed.</b> Win10/tiny10 Setup has rendered its language page on this
-								canvas, but no installation completes: the staged local ISOs expose only a stub ISO9660 tree,
-								so WinPE cannot read <code>sources\install.esd</code>. The evidence and device measurements
-								are in <code>experiments/windows/unattended/</code>.
+								<b>Windows installs, no desktop claimed.</b> tiny10 LTSC 2021 installs to the 40 GiB
+								<code>IdbDisk</code> and first-boots to OOBE; the rebuilt readable media is required because the
+								original images expose only a stub ISO9660 tree, so WinPE cannot read
+								<code>sources\install.esd</code>. The installed system needs an e1000 driver package before OOBE
+								can use the network; evidence and device measurements are in
+								<code>experiments/windows/media/</code> and <code>experiments/windows/driver/</code>.
 							</li>
 							<li>
 								<b>SeaBIOS or OVMF UEFI.</b> UEFI defaults to q35 + ACPI (i440fx is also supported) and loads the ISO before boot, so it is
 								slower. Secure Boot and TPM 2.0 artifacts are wired into the SDK but not offered here.
 							</li>
 							<li>
-								<b>One disk, no network.</b> The disk is IDE <code>hda</code> on i440fx or AHCI on q35; storage
-								is sparse IndexedDB (up to 64 GiB) or an in-memory buffer (≤4 GiB, lost on stop). No NIC,
-								audio, GPU or snapshots.
+								<b>One disk; opt-in network.</b> The disk is IDE <code>hda</code> on i440fx or AHCI on q35;
+								storage is sparse IndexedDB (up to 64 GiB) or an in-memory buffer (≤4 GiB, lost on stop). The
+								e1000 NIC is attached only with <code>net=wisp</code> and a reachable relay; there is no audio,
+								GPU or snapshot support.
 							</li>
 							<li>
 								<b>Keyboard is real PS/2.</b> Click the canvas to capture input; Shift, arrows, F-keys and
@@ -267,6 +279,7 @@
 				<span class="status-item"><b>storage</b><span id="win-status-storage">not requested</span></span>
 				<span class="status-item"><b>net</b><span id="win-status-net">none</span></span>
 				<span class="status-item"><b>iso</b><span id="win-status-iso">checking…</span></span>
+				<span class="status-item"><b>boot</b><span id="win-status-boot">CD first</span></span>
 				<span class="status-spacer"></span>
 				<span class="status-item"><b>uptime</b><span id="win-status-uptime">0.0 s</span></span>
 			</footer>

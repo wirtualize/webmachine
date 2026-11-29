@@ -32,6 +32,7 @@ type Firmware = "bios" | "uefi";
 type MachineType = "i440fx" | "q35";
 type DiskBackend = "memory" | "idb";
 type NetworkMode = "none" | "wisp";
+type BootOrder = "cd" | "hd";
 
 export interface WindowsLabOptions {
 	iso: string;
@@ -44,6 +45,8 @@ export interface WindowsLabOptions {
 	machine: MachineType;
 	network: NetworkMode;
 	wispUrl: string;
+	/** Firmware boot order; "hd" boots the installed disk with the ISO attached. */
+	bootOrder: BootOrder;
 }
 
 export interface WindowsLabDiagnostics {
@@ -104,6 +107,7 @@ const diskNameInput = $<HTMLInputElement>("#win-opt-diskname");
 const machineSelect = $<HTMLSelectElement>("#win-opt-machine");
 const networkSelect = $<HTMLSelectElement>("#win-opt-network");
 const wispInput = $<HTMLInputElement>("#win-opt-wisp");
+const bootSelect = $<HTMLSelectElement>("#win-opt-boot");
 const applyButton = $<HTMLButtonElement>("#win-opt-apply");
 const statusCpus = $<HTMLSpanElement>("#win-status-cpus");
 const statusMem = $<HTMLSpanElement>("#win-status-mem");
@@ -113,6 +117,7 @@ const statusDisk = $<HTMLSpanElement>("#win-status-disk");
 const statusStorage = $<HTMLSpanElement>("#win-status-storage");
 const statusIso = $<HTMLSpanElement>("#win-status-iso");
 const statusNet = $<HTMLSpanElement>("#win-status-net");
+const statusBoot = $<HTMLSpanElement>("#win-status-boot");
 const uptimeEl = $<HTMLSpanElement>("#win-status-uptime");
 
 const STATE_LABELS: Record<PageState, string> = {
@@ -166,6 +171,7 @@ const diagnostics: WindowsLabDiagnostics = {
 		machine: "i440fx",
 		network: "none",
 		wispUrl: "",
+		bootOrder: "cd",
 	},
 	lastForward: null,
 	error: null,
@@ -221,6 +227,7 @@ function readOptions(): WindowsLabOptions {
 		machine,
 		network: params.get("net") === "wisp" ? "wisp" : "none",
 		wispUrl: (params.get("wisp") ?? "").trim(),
+		bootOrder: params.get("boot") === "hd" ? "hd" : "cd",
 	};
 }
 
@@ -247,6 +254,7 @@ function readForm(): WindowsLabOptions {
 		machine: machineSelect.value === "q35" ? "q35" : "i440fx",
 		network: networkSelect.value === "wisp" ? "wisp" : "none",
 		wispUrl: wispInput.value.trim(),
+		bootOrder: bootSelect.value === "hd" ? "hd" : "cd",
 	};
 }
 
@@ -263,6 +271,7 @@ function syncFormFromOptions(options: WindowsLabOptions): void {
 	machineSelect.value = options.machine;
 	networkSelect.value = options.network;
 	wispInput.value = options.wispUrl;
+	bootSelect.value = options.bootOrder;
 	machineSelect.disabled = false;
 }
 
@@ -275,6 +284,8 @@ function writeOptionsToUrl(options: WindowsLabOptions): void {
 	params.set("backend", options.backend);
 	params.set("diskname", options.diskName);
 	params.set("machine", options.machine);
+	if (options.bootOrder === "hd") params.set("boot", "hd");
+	else params.delete("boot");
 	if (options.network === "wisp" && options.wispUrl) {
 		params.set("net", "wisp");
 		params.set("wisp", options.wispUrl);
@@ -465,9 +476,13 @@ function updateStatus(options: WindowsLabOptions, probe?: IsoProbe): void {
 	statusMachine.textContent = effectiveMachine;
 	statusDisk.textContent =
 		options.diskMiB > 0 ? `${options.diskMiB} MiB · ${options.backend}` : "none";
-	statusIso.textContent = probe?.ok
-		? `${isoFileName(options.iso)} · ${formatBytes(probe.size ?? 0)}`
-		: isoFileName(options.iso);
+	statusIso.textContent =
+		options.iso === "none"
+			? "none · disk-only boot"
+			: probe?.ok
+				? `${isoFileName(options.iso)} · ${formatBytes(probe.size ?? 0)}`
+				: isoFileName(options.iso);
+	statusBoot.textContent = options.bootOrder === "hd" ? "disk first" : "CD first";
 	statusNet.textContent =
 		options.network === "wisp"
 			? `e1000 · wisp${options.wispUrl ? ` · ${options.wispUrl}` : " · no relay"}`
@@ -574,6 +589,10 @@ function startBoot(): void {
 		);
 		return;
 	}
+	if (early.bootOrder === "hd" && early.diskMiB <= 0) {
+		showError(new Error("boot=hd needs an installed disk; set disk to at least 1 MiB (disk=0 attaches none)."));
+		return;
+	}
 	booting = true;
 	pageState = "checking";
 	const run = ++generation;
@@ -601,7 +620,8 @@ function startBoot(): void {
 	bootStrip.dataset.indeterminate = "true";
 	bootStrip.dataset.tone = "boot";
 	bootBar.style.width = "0%";
-	bootMessage.textContent = `checking ${options.iso}`;
+	bootMessage.textContent =
+		options.iso === "none" ? "no CD attached; checking the disk boot" : `checking ${options.iso}`;
 
 	const previous = machine;
 	machine = undefined;
@@ -612,14 +632,14 @@ function startBoot(): void {
 			if (previous) await previous.stop().catch(() => undefined);
 			if (run !== generation) return;
 
-			const probe = await probeIso(options.iso);
+			const probe = options.iso === "none" ? null : await probeIso(options.iso);
 			if (run !== generation) return;
-			if (!probe.ok) {
+			if (probe && !probe.ok) {
 				setState("no-media");
 				showNotice(options, probe);
 				return;
 			}
-			updateStatus(options, probe);
+			updateStatus(options, probe ?? undefined);
 
 			const support = V64Machine.checkSupport();
 			if (!support.supported) {
@@ -650,16 +670,21 @@ function startBoot(): void {
 			const acpi = options.firmware === "uefi" || machineType === "q35";
 			setState("booting");
 			stageLabel.textContent = "starting the emulator";
-			bootMessage.textContent = `starting ${options.firmware === "uefi" ? "OVMF" : "SeaBIOS"} with ${isoFileName(options.iso)}`;
+			bootMessage.textContent = options.iso === "none"
+				? `starting ${options.firmware === "uefi" ? "OVMF" : "SeaBIOS"} from the installed disk`
+				: `starting ${options.firmware === "uefi" ? "OVMF" : "SeaBIOS"} with ${isoFileName(options.iso)}`;
 
 			const created = new V64Machine({
-				iso: {
-					url: probe.url,
-					// The probe already resolved the size; the SDK otherwise
-					// repeats the HEAD/Range request during start().
-					size: probe.size,
-					name: isoFileName(options.iso),
-				},
+				iso: options.iso === "none"
+					? "none"
+					: {
+							url: probe!.url,
+							// The probe already resolved the size; the SDK otherwise
+							// repeats the HEAD/Range request during start().
+							size: probe!.size,
+							name: isoFileName(options.iso),
+						},
+				bootOrder: options.bootOrder,
 				memoryMiB: options.memMiB,
 				cpus: options.cpus,
 				acpi,

@@ -23,8 +23,11 @@ export type V64State =
 	| "stopped"
 	| "failed";
 
-/** Where the Alpine image comes from. */
-export type V64IsoSpec = "cached" | string | V64IsoSource;
+/**
+ * Where the CD image comes from. `"cached"` is the Alpine ISO recorded by
+ * `pnpm setup:v64`; `"none"` attaches no CD at all, for a disk-only boot.
+ */
+export type V64IsoSpec = "cached" | "none" | string | V64IsoSource;
 
 export interface V64IsoSource {
 	/** URL served with HTTP Range support (v64 reads the ISO lazily). */
@@ -201,6 +204,13 @@ export interface V64BootSpec {
 	 * `pnpm setup:v64` and uses `/image/alpine.iso` from the experiment server.
 	 */
 	iso?: V64IsoSpec;
+	/**
+	 * Boot order when a disk is attached. `"cd"` (the default) keeps v64's
+	 * CD-first order (`0x123`), which is what the installer runs use.
+	 * `"hd"` boots the installed hard disk first (`0x312`) while the ISO (for
+	 * example driver media) stays attached; it requires `disk`.
+	 */
+	bootOrder?: "cd" | "hd";
 	display?: V64DisplaySpec;
 	/**
 	 * Refuse the boot unless every small artifact used by the selected

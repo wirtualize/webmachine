@@ -31,3 +31,7 @@ apps/web/public/*.iso
 experiments/windows/media/*.iso
 experiments/windows/media/*.esd
 experiments/windows/media/*.wim
+
+# Intel e1000 driver package and the CD built from it (Intel/Microsoft binaries)
+experiments/windows/driver/*.iso
+experiments/windows/driver/*.cab
