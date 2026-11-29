@@ -1165,6 +1165,8 @@ closed by the browser trust store above.
   diagnostics, multi-machine and shared-folder gates; persistence has a
   2 s bound, clipboard has a visible fallback, and WebKit's OPFS failure
   falls back to IndexedDB (table above).
+- `feat/v64-debian`: merged into `main`; the Debian 13 netinst reaches its
+  installer language screen over serial (second non-Alpine x86 image).
 - `feat/windows-install-final` (worktree, **in flight**): LTSC install retry
   with `navigator.storage.persist()` and `--unlimited-storage`. No result yet.
 
