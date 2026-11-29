@@ -68,6 +68,7 @@ export default defineConfig({
 	plugins: [
 		windowsIso("/win10.iso", "WM_WIN10_ISO", "/home/agent/assets/win10-22h2.iso"),
 		windowsIso("/win81.iso", "WM_WIN81_ISO", "/home/agent/assets/win81-eval-ja.iso"),
+		windowsIso("/tiny10.iso", "WM_TINY10_ISO", "/home/agent/assets/tiny10-x64-23h2.iso"),
 	],
 	server: {
 		headers: isolationHeaders,
