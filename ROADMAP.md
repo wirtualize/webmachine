@@ -51,7 +51,7 @@ interactive, persistent and programmable.
 - [ ] Publish an architecture diagram and a 2-minute demo recording.
 
 Next immediate work: Windows install media, streaming snapshots, damage
-tracking, a `.wmi` author trust store, and the architecture/demo recording.
+tracking, browser-side trust, and the architecture/demo recording.
 
 ## Phase 2 — Runtime infrastructure
 
@@ -70,8 +70,10 @@ tracking, a `.wmi` author trust store, and the architecture/demo recording.
   layer checks, in-memory read-only distro device).
 - [x] Ed25519 image signatures: CLI sign/verify plus browser-loader
   verification of the embedded signature.
-- [ ] A self-contained kernel layer in the browser and a user trust store for
-  signing keys.
+- [x] A user trust store for signing keys: `wm key trust|untrust|list`,
+  `image verify --trusted`, and `--require-trusted` on `unpack`/`boot`.
+- [ ] A self-contained kernel layer in the browser and browser-side trust
+  (the loader still checks only the embedded key).
 - Snapshots, restore and migration between tabs/devices.
 - Observability: structured logs, counters, profile export, error taxonomy.
 - SDK stability: semver, API docs, typed events, cancellation everywhere.

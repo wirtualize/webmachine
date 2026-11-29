@@ -29,7 +29,7 @@ the tests cover.
 | Real HTTP from the guest through a Wisp relay | Playwright “reaches the network through an opt-in Wisp proxy” (`example.com`, DHCP `10.0.2.15`) |
 | Network is off unless requested | same test asserts no `eth0` without the option |
 | One tab owns the persistent disk | Playwright “keeps the persistent disk to one tab” |
-| Portable `.wmi` machine definitions and containers | CLI tests: create/pack/inspect/unpack, tamper and path rejection, sidecar copy, boot from both forms. Ed25519 signatures: a changed manifest byte fails `verify` and `inspect`; unsigned images still inspect. Playwright loads a signed container and rejects a post-signing change in the browser loader |
+| Portable `.wmi` machine definitions and containers | CLI tests: create/pack/inspect/unpack, tamper and path rejection, sidecar copy, boot from both forms. Ed25519 signatures: a changed manifest byte fails `verify` and `inspect`; unsigned images still inspect. Playwright loads a signed container and rejects a post-signing change in the browser loader. A named keyring (`wm key trust/list/untrust`) makes `verify --trusted` accept only a pinned signer and report its name, while an untrusted-but-valid signature is reported distinctly from an invalid one; `unpack`/`boot --require-trusted` refuse unsigned or untrusted images |
 | Browser loads a single-file `.wmi` and boots its embedded distro | Playwright “boots a single-file .wmi container loaded in the browser” (WebCrypto SHA-256, in-memory block device) |
 | Invalid `.wmi` upload is rejected without disturbing the machine | Playwright “rejects an invalid .wmi upload…” |
 | UI suspend/resume (in-memory snapshot) | Playwright “suspends and resumes a machine in memory” (guest file survives) |
@@ -469,8 +469,11 @@ kernel, not VGA text readback without OCR.
   fails `inspect`, `unpack`, `boot --image`, and the browser loader.
   `wm image verify --key` pins a public key; without that key, verification
   only checks the key embedded in the manifest, which does not prove
-  authorship. Inspect/unpack/boot decompress the archive into memory (capped
-  at 2 GiB total, 1 GiB per layer) rather than streaming.
+  authorship. A local named keyring (`--keyring`, `$WM_KEYRING`, else
+  `$XDG_CONFIG_HOME/webmachine/trust`) pins author keys; trusting a key is
+  trust-on-first-use and revocation/rotation is manual (no CRL, expiry or
+  remote lookup). Inspect/unpack/boot decompress the archive into memory
+  (capped at 2 GiB total, 1 GiB per layer) rather than streaming.
 - The `wm` CLI is intentionally minimal.
 
 ## Active work
@@ -512,9 +515,10 @@ kernel, not VGA text readback without OCR.
      a test ISO with ISO9660+Joliet (or add the UDF recognizer to WinPE), then
      retest `/unattend`: it now validates, skips the language UI, and the
      engine logs Disk 0 supported, so the disk path is ready to be proven.
-  1. A trust store for `.wmi` authors. Ed25519 signing, `verify --key`, and
-     rejection of a bad signature are in `55eccd9`. The embedded key alone is
-     not authorship.
+  1. `.wmi` trust follow-ups: the CLI keyring (`wm key trust`, `verify
+     --trusted`, `--require-trusted`) is in `main`, but the browser loader
+     still checks only the embedded key. Revocation, expiry and rotation
+     metadata are not implemented.
   2. Hangover/ARM64EC/FEX is adopted (ADR-0005); x86-64 and i386 console PEs
      both run. A byte-checked **wined3d D3D9** device/frame now passes on Mesa
      **llvmpipe** (3/3) and now over browser **virgl** (3/3, byte-identical

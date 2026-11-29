@@ -11,14 +11,20 @@
  *   wm image keygen --out ./keys
  *   wm image sign machine.wmi[.gz] --key ./keys/private.pkcs8 | generate
  *   wm image verify machine.wmi[.gz] --key ./keys/public.spki
- *   wm image unpack machine.wmi.gz --out ./dir [--force]
+ *   wm image verify machine.wmi[.gz] --trusted [--keyring ./trust]
+ *   wm image unpack machine.wmi.gz --out ./dir [--force] [--require-trusted]
+ *   wm key trust <name> <public.spki|public.pem> [--force] [--keyring ./trust]
+ *   wm key untrust <name>
+ *   wm key list
  *
  * `wm image pack` writes a single-file gzip+ustar container; `inspect`,
  * `unpack` and `boot --image` accept both containers and plain JSON manifests.
  * A manifest may carry an Ed25519 signature; a present signature is verified
  * by inspect, unpack, boot and the browser loader. Unsigned images keep
- * working. Without a command `wm boot` gives an interactive console on
- * stdin/stdout.
+ * working. A signature embedded in the manifest does not identify the author,
+ * so `wm key trust` pins named public keys and `verify --trusted` (or
+ * `--require-trusted` on unpack/boot) matches the signer against that keyring.
+ * Without a command `wm boot` gives an interactive console on stdin/stdout.
  */
 import { createHash } from "node:crypto";
 import { constants } from "node:fs";
@@ -37,6 +43,7 @@ import {
 	serializeWmiManifest,
 	signWmiManifest,
 	verifyWmiManifestSignature,
+	decodeBase64,
 	encodeBase64,
 	type WmiLayer,
 	type WmiManifest,
@@ -50,6 +57,15 @@ import {
 	type OpenedContainer,
 } from "./container.js";
 import { loadPublicKey, loadSigningKey, writeKeyPair, type KeyFiles, type SigningKey } from "./keys.js";
+import {
+	findTrustedKey,
+	keyringDirectory,
+	listTrustedKeys,
+	publicKeyFingerprint,
+	readPublicKeyArgument,
+	trustKey,
+	untrustKey,
+} from "./trust.js";
 
 const require = createRequire(import.meta.url);
 const unkernelVersion = (require("unkernel/package.json") as { version: string }).version;
@@ -68,9 +84,13 @@ Usage:
   wm image sign <file.wmi> --key <private.pkcs8|generate>
                                 Sign a manifest or packed container
   wm image verify <file.wmi> --key <public.spki>
-                                Check a signature against a trusted public key
-  wm image unpack <file.wmi> --out <dir> [--force]
+  wm image verify <file.wmi> --trusted [--keyring <dir>]
+                                Check a signature against a key or the keyring
+  wm image unpack <file.wmi> --out <dir> [--force] [--require-trusted]
                                 Extract a packed container safely
+  wm key trust <name> <key>     Trust a named Ed25519 public key (SPKI or PEM)
+  wm key untrust <name>         Remove a trusted key
+  wm key list                   List trusted keys and fingerprints
   wm --version                  Print the version
 
 Boot options:
@@ -78,6 +98,8 @@ Boot options:
   --jit <0|1>                   aarch64 JIT tier (default 1)
   --distro <path>               Alpine/Debian erofs image (default base shell)
   --image <file.wmi>            Boot from a manifest or packed container
+  --require-trusted             Refuse an unsigned or untrusted image
+  --keyring <dir>               Trust store used by --require-trusted
   --quiet                       Do not echo the guest console
 
 Image create options:
@@ -100,11 +122,23 @@ Image sign options:
   --force                       Overwrite existing generated key files
 
 Image verify options:
-  --key <path>                  Trusted SPKI public key (required)
+  --key <path>                  Trusted SPKI/PEM public key to pin
+  --trusted                     Require a signer in the trust store
+  --keyring <dir>               Trust store directory (default: $WM_KEYRING,
+                                else $XDG_CONFIG_HOME/webmachine/trust,
+                                else ~/.config/webmachine/trust)
 
 Image unpack options:
   --out <dir>                   Output directory (required)
   --force                       Overwrite existing regular files
+  --require-trusted             Refuse an unsigned or untrusted image
+  --keyring <dir>               Trust store directory (as above)
+
+Key commands:
+  wm key trust <name> <key>     Add an Ed25519 SPKI/PEM public key; --force
+                                replaces an existing name
+  wm key untrust <name>         Remove it
+  wm key list                   Print names, fingerprints and keyring path
 
 Examples:
   wm boot -- uname -a
@@ -114,6 +148,8 @@ Examples:
   wm image keygen --out ./keys
   wm image sign alpine-dev.wmi --key ./keys/private.pkcs8
   wm image verify alpine-dev.wmi --key ./keys/public.spki
+  wm key trust alpine-maintainers ./keys/public.spki
+  wm image verify alpine-dev.wmi --trusted
   wm image inspect alpine-dev.wmi
   wm image unpack alpine-dev.wmi --out ./alpine-dev
   wm boot --image alpine-dev.wmi -- uname -m
@@ -368,6 +404,103 @@ async function signatureReport(manifest: WmiManifest): Promise<SignatureReport> 
 	}
 }
 
+type TrustKind = "unsigned" | "invalid" | "untrusted" | "trusted";
+
+interface TrustReport {
+	kind: TrustKind;
+	signed: boolean;
+	signatureValid: boolean;
+	trusted: boolean;
+	alg?: "Ed25519";
+	publicKey?: string;
+	fingerprint?: string;
+	name?: string;
+	error?: string;
+}
+
+/**
+ * Verify the embedded signature, then match the signing key against the
+ * keyring. Unlike `signatureReport`, this distinguishes a signature that is
+ * mathematically valid but from an unknown author ("untrusted") from one that
+ * does not verify at all ("invalid").
+ */
+async function trustReport(manifest: WmiManifest, directory: string): Promise<TrustReport> {
+	const signature = manifest.provenance?.signature;
+	if (!signature) {
+		return { kind: "unsigned", signed: false, signatureValid: false, trusted: false, error: "image is not signed" };
+	}
+	try {
+		await verifyWmiManifestSignature(manifest);
+	} catch (error) {
+		return {
+			kind: "invalid",
+			signed: true,
+			signatureValid: false,
+			trusted: false,
+			alg: signature.alg,
+			publicKey: signature.publicKey,
+			error: error instanceof Error ? error.message : String(error),
+		};
+	}
+	const embedded = decodeBase64(signature.publicKey, 1024);
+	const fingerprint = publicKeyFingerprint(embedded);
+	const match = await findTrustedKey(directory, embedded);
+	if (!match) {
+		return {
+			kind: "untrusted",
+			signed: true,
+			signatureValid: true,
+			trusted: false,
+			alg: signature.alg,
+			publicKey: signature.publicKey,
+			fingerprint,
+			error: `signature is valid but the signer is not trusted (fingerprint ${fingerprint}); add it with: wm key trust <name> <public-key>`,
+		};
+	}
+	// The bytes matched a trusted entry; verify against the keyring copy too so
+	// the trust decision never depends on comparing attacker-controlled data.
+	try {
+		await verifyWmiManifestSignature(manifest, match.publicKeySpki);
+	} catch (error) {
+		return {
+			kind: "invalid",
+			signed: true,
+			signatureValid: false,
+			trusted: false,
+			alg: signature.alg,
+			publicKey: signature.publicKey,
+			fingerprint,
+			error: error instanceof Error ? error.message : String(error),
+		};
+	}
+	return {
+		kind: "trusted",
+		signed: true,
+		signatureValid: true,
+		trusted: true,
+		alg: signature.alg,
+		publicKey: signature.publicKey,
+		fingerprint,
+		name: match.name,
+	};
+}
+
+/** A caller-facing failure line that names the kind of trust failure. */
+function trustFailure(report: TrustReport): string {
+	if (report.kind === "unsigned") return "wm: image is not signed (--require-trusted needs a signature from a trusted key)";
+	if (report.kind === "invalid") return `wm: image signature: ${report.error}`;
+	return `wm: image trust: ${report.error}`;
+}
+
+function trustRequested(parsed: Parsed): boolean {
+	return parsed.flags.get("require-trusted") === "true";
+}
+
+async function requireTrustedReport(manifest: WmiManifest, parsed: Parsed): Promise<TrustReport | undefined> {
+	if (!trustRequested(parsed)) return undefined;
+	return trustReport(manifest, resolve(keyringDirectory(parsed.flags.get("keyring"))));
+}
+
 interface ExtractEntry {
 	/** Archive-relative path using forward slashes. */
 	path: string;
@@ -508,6 +641,11 @@ async function bootImage(imagePath: string, parsed: Parsed): Promise<number> {
 			console.error(`wm: image signature: ${signature.error}`);
 			return 2;
 		}
+		const trust = await requireTrustedReport(archive.manifest, parsed);
+		if (trust && !trust.trusted) {
+			console.error(trustFailure(trust));
+			return 2;
+		}
 		return bootContainer(parsed, archive);
 	}
 
@@ -515,6 +653,11 @@ async function bootImage(imagePath: string, parsed: Parsed): Promise<number> {
 	const signature = await signatureReport(manifest);
 	if (!signature.ok) {
 		console.error(`wm: image signature: ${signature.error}`);
+		return 2;
+	}
+	const trust = await requireTrustedReport(manifest, parsed);
+	if (trust && !trust.trusted) {
+		console.error(trustFailure(trust));
 		return 2;
 	}
 	const checks = await verifyLayers(manifest, file);
@@ -746,16 +889,23 @@ async function imageSign(parsed: Parsed): Promise<number> {
 async function imageVerify(parsed: Parsed): Promise<number> {
 	const file = parsed.command[0];
 	const keyPath = parsed.flags.get("key");
-	if (!file || !keyPath) {
-		console.error("wm: image verify needs <file.wmi> --key <public.spki>");
+	const trusted = parsed.flags.get("trusted") === "true";
+	if (!file || (!keyPath && !trusted)) {
+		console.error("wm: image verify needs <file.wmi> --key <public.spki> | --trusted [--keyring <dir>]");
 		return 2;
 	}
-	let publicKey: Uint8Array;
-	try {
-		publicKey = await loadPublicKey(keyPath);
-	} catch (error) {
-		console.error(`wm: cannot load public key ${keyPath}: ${error instanceof Error ? error.message : String(error)}`);
+	if (keyPath && trusted) {
+		console.error("wm: image verify accepts --key or --trusted, not both");
 		return 2;
+	}
+	let publicKey: Uint8Array | undefined;
+	if (keyPath) {
+		try {
+			publicKey = await loadPublicKey(keyPath);
+		} catch (error) {
+			console.error(`wm: cannot load public key ${keyPath}: ${error instanceof Error ? error.message : String(error)}`);
+			return 2;
+		}
 	}
 
 	let manifest: WmiManifest;
@@ -777,9 +927,61 @@ async function imageVerify(parsed: Parsed): Promise<number> {
 
 	const signature = manifest.provenance?.signature;
 	if (!signature) {
-		console.log(JSON.stringify({ file, container, signed: false, ok: false, error: "image is not signed" }, null, 2));
+		console.log(
+			JSON.stringify(
+				{ file, container, signed: false, trusted: false, ok: false, error: "image is not signed" },
+				null,
+				2,
+			),
+		);
 		console.error("wm: image is not signed");
 		return 1;
+	}
+
+	if (trusted) {
+		const directory = resolve(keyringDirectory(parsed.flags.get("keyring")));
+		const report = await trustReport(manifest, directory);
+		if (!report.trusted) {
+			console.log(
+				JSON.stringify(
+					{
+						file,
+						container,
+						signed: true,
+						signatureValid: report.signatureValid,
+						trusted: false,
+						alg: signature.alg,
+						publicKey: signature.publicKey,
+						...(report.fingerprint ? { fingerprint: report.fingerprint } : {}),
+						keyring: directory,
+						ok: false,
+						error: report.error,
+					},
+					null,
+					2,
+				),
+			);
+			console.error(trustFailure(report));
+			return 1;
+		}
+		console.log(
+			JSON.stringify(
+				{
+					file,
+					container,
+					signed: true,
+					signatureValid: true,
+					trusted: { name: report.name, fingerprint: report.fingerprint },
+					alg: signature.alg,
+					publicKey: signature.publicKey,
+					keyring: directory,
+					ok: true,
+				},
+				null,
+				2,
+			),
+		);
+		return 0;
 	}
 
 	try {
@@ -804,6 +1006,93 @@ async function imageVerify(parsed: Parsed): Promise<number> {
 		),
 	);
 	return 0;
+}
+
+async function keyTrust(parsed: Parsed): Promise<number> {
+	const [name, source] = parsed.command;
+	if (!name || !source) {
+		console.error("wm: key trust needs <name> <public-key-file-or-pem>");
+		return 2;
+	}
+	const directory = resolve(keyringDirectory(parsed.flags.get("keyring")));
+	try {
+		const publicKeySpki = await readPublicKeyArgument(source);
+		const entry = await trustKey(directory, name, publicKeySpki, parsed.flags.get("force") === "true");
+		console.log(
+			JSON.stringify(
+				{ keyring: directory, trusted: { name: entry.name, fingerprint: entry.fingerprint, publicKey: entry.publicKey, addedAt: entry.addedAt } },
+				null,
+				2,
+			),
+		);
+		return 0;
+	} catch (error) {
+		console.error(`wm: ${error instanceof Error ? error.message : String(error)}`);
+		return 2;
+	}
+}
+
+async function keyUntrust(parsed: Parsed): Promise<number> {
+	const name = parsed.command[0];
+	if (!name) {
+		console.error("wm: key untrust needs <name>");
+		return 2;
+	}
+	const directory = resolve(keyringDirectory(parsed.flags.get("keyring")));
+	try {
+		const removed = await untrustKey(directory, name);
+		console.log(JSON.stringify({ keyring: directory, removed: name, file: removed }, null, 2));
+		return 0;
+	} catch (error) {
+		console.error(`wm: ${error instanceof Error ? error.message : String(error)}`);
+		return 1;
+	}
+}
+
+async function keyList(parsed: Parsed): Promise<number> {
+	const directory = resolve(keyringDirectory(parsed.flags.get("keyring")));
+	try {
+		const keys = await listTrustedKeys(directory);
+		console.log(
+			JSON.stringify(
+				{
+					keyring: directory,
+					keys: keys.map((entry) => ({
+						name: entry.name,
+						alg: "Ed25519" as const,
+						fingerprint: entry.fingerprint,
+						publicKey: entry.publicKey,
+						addedAt: entry.addedAt,
+					})),
+				},
+				null,
+				2,
+			),
+		);
+		return 0;
+	} catch (error) {
+		console.error(`wm: ${error instanceof Error ? error.message : String(error)}`);
+		return 1;
+	}
+}
+
+async function key(args: string[]): Promise<number> {
+	const [subcommand, ...rest] = args;
+	switch (subcommand) {
+		case "trust":
+			return keyTrust(parse(rest));
+		case "untrust":
+			return keyUntrust(parse(rest));
+		case "list":
+			return keyList(parse(rest));
+		case undefined:
+		case "help":
+			console.log(HELP);
+			return subcommand === undefined ? 1 : 0;
+		default:
+			console.error(`wm: unknown key command: ${subcommand}`);
+			return 2;
+	}
 }
 
 async function imageInspect(parsed: Parsed): Promise<number> {
@@ -958,6 +1247,11 @@ async function imageUnpack(parsed: Parsed): Promise<number> {
 		console.error(`wm: image signature: ${signature.error}`);
 		return 1;
 	}
+	const trust = await requireTrustedReport(archive.manifest, parsed);
+	if (trust && !trust.trusted) {
+		console.error(trustFailure(trust));
+		return 1;
+	}
 	try {
 		await extractEntries(out, containerEntries(archive), parsed.flags.get("force") === "true");
 	} catch (error) {
@@ -1018,6 +1312,8 @@ async function main(): Promise<number> {
 			return boot(parse(rest));
 		case "image":
 			return image(rest);
+		case "key":
+			return key(rest);
 		case "--version":
 		case "-v":
 		case "version":
