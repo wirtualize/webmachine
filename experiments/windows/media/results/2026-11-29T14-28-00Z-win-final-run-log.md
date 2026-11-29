@@ -17,7 +17,14 @@ appended as checkpoints complete; the result JSON is written at the end.
 | 14:48 | apply 9% | 8.4 GB | 493 MiB | `win-final-checkpoint-02.png`; ~55 MiB of store per percentage point |
 | 14:49 | freed stale Chromium 1.64 builds | 9.0 GB | 493 MiB | `chromium-1254`, `chromium_headless_shell-1254` (696 MB); repo pins Playwright 1.65.1 |
 | 14:59 | apply 18% | 9.6 GB | 1.0 GiB | `win-final-checkpoint-03.png`; 18 points in 31 min (~0.58/min) |
-| 15:00 | freed npm cache + gradle zip | 11 GB | — | `npm cache clean --force` (850 MB), `gradle-dist/*.zip` (129 MB); host headroom for ~5.7 GB final store |
+| 15:00 | freed npm cache + gradle zip | 11 GB | — | `npm cache clean --force` (850 MB), `gradle-dist/*.zip` (129 MB); host headroom for the final store |
+| 15:18 | apply 39% | 9.6 GB | 2.0 GB | `win-final-checkpoint-04.png`; 18→39 in 19 min |
+| 15:37 | apply 62% | 8.7 GB | 2.8 GB | `win-final-checkpoint-05.png` |
+| 15:56 | apply 73% | 8.3 GB | 3.3 GB | `win-final-checkpoint-06.png` |
+| 16:15 | apply 86% | 7.7 GB | 3.9 GB | `win-final-checkpoint-07.png` |
+| 16:30 | apply **97%** — the point the previous run stalled | 6.7 GB | 4.9 GB | origin directory present, `persisted: true`, quota 15.9 GB |
+| 16:34 | apply **100%** | 6.6 GB | 5.1 GB | `win-final-apply-97-a.png`; "Getting files ready" complete |
+| 16:38 | "Installing features" done, **Installing updates** | 6.5 GB | 5.1 GB | `win-final-apply-97-b.png`; the previous run never reached this phase |
 
 Host monitor samples every 60 s in `/tmp/win-final-monitor.tsv` (not committed).
 Keeper log: `/tmp/win-final-keeper.log`. Preview server log:
