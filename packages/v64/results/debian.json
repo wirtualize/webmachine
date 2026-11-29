@@ -1,8 +1,8 @@
 {
   "schema": 1,
   "proof": "v64-debian-installer-screen",
-  "started_at": "2026-11-29T14:50:49.766Z",
-  "finished_at": "2026-11-29T14:52:07.127Z",
+  "started_at": "2026-11-29T14:55:42.143Z",
+  "finished_at": "2026-11-29T14:56:59.164Z",
   "gate": "passed",
   "skipped": false,
   "failure": null,
@@ -25,9 +25,9 @@
     "url": "/image/debian.iso"
   },
   "measurements": {
-    "page_boot_wall_ms": 119,
-    "emulator_running_to_first_serial_ms": 17705,
-    "boot_to_installer_screen_ms": 76886,
+    "page_boot_wall_ms": 137,
+    "emulator_running_to_first_serial_ms": 18184,
+    "boot_to_installer_screen_ms": 76473,
     "canvas": {
       "width": 1024,
       "height": 768,
@@ -67,7 +67,7 @@
       "keys": "Tab, \" console=ttyS0,115200n8\", Enter"
     },
     {
-      "at_ms": 14173,
+      "at_ms": 14154,
       "keys": "Tab, \" console=ttyS0,115200n8\", Enter"
     }
   ],
@@ -101,12 +101,12 @@
       "memoryMiB": 1024,
       "cpus": 1,
       "smp": false,
-      "uptimeMs": 77041.93500000238,
+      "uptimeMs": 76625.11500000954,
       "boot": {
-        "loadMs": 77.85999995470047,
+        "loadMs": 90.89500004053116,
         "startToLoginMs": null,
         "loginToShellMs": null,
-        "bootMs": 0.19999998807907104
+        "bootMs": 0.21500003337860107
       },
       "serial": {
         "bytes": 1613,
@@ -182,7 +182,7 @@
           "delivery": "streamed",
           "verificationMs": null
         },
-        "verificationMs": 39.18000000715256
+        "verificationMs": 44.00499999523163
       },
       "display": {
         "mode": "text-vga",
@@ -272,8 +272,8 @@
     "One guest CPU, 1024 MiB, SeaBIOS/i440fx, read-only CD; no disk is attached."
   ],
   "serial_bytes": 1613,
-  "serial_tail": "[    0.208175] ACPI BIOS Error (bug): A valid RSDP was not found (20240827/tbxfroot-222)\r\n[    0.288690] MPTABLE: no processors registered!\r\n[    0.288729] BIOS bug, MP table errors detected!...\r\nStarting system log daemon: syslogd, klogd.\r\n\u001b[1;24r\u001b[4l\u001b(B\u001b)0\u001b[m\u000f\u001b[1;24r\u001b[H\u001b[J\u001b[24;1H\u001b[m\u000f\r                                                                               \r\u001b[1;24r\u001b[4l\u001b(B\u001b)0\u001b[m\u000f\u001b[1;24r\u001b[H\u001b[J\u001b[24;1H\u001b[m\u000f\r                                                                               \r\u001b[1;24r\u001b[4l\u001b(B\u001b)0\u001b[m\u000f\u001b[1;24r\u001b[H\u001b[J\u001b[24;1H\u001b[m\u000f\r                                                                               \r\u001b[1;24r\u001b[4l\u001b(B\u001b)0\u001b[m\u000f\u001b[1;24r\u001b[H\u001b[J\u001b[24;1H\u001b[m\u000f\r                                                                               \rFramebuffer not available; disabling graphical frontend\r\n\u001b[1;24r\u001b[4l\u001b(B\u001b)0\u001b[m\u000f\u001b[1;24r\u001b[H\u001b[J\u001b[24;1H\u001b[m\u000f\r                                                                               \r\u001b[1;24r\u001b[4l\u001b(B\u001b)0\u001b[m\u000f\u001b[1;24r\u001b[H\u001b[J\u001b[1;1H\u001b[6;3H\u000elqqqqqqqqqqqqqqqqqqqqqqqu\u001b[m\u000f\u000f [!!] Select a language \u000etqqqqqqqqqqqqqqqqqqqqqqqqk\u001b[7;3Hx\u001b[73Cx\u001b[8;3Hx\u001b[m\u000f\u000f Choose the language to be used for the installation process. The\u001b[8C\u000ex\u001b[9;3Hx\u001b[m\u000f\u000f selected language will also be the default language for the installed   \u000ex\u001b[10;3Hx\u001b[m\u000f\u000f system.\u001b[65C\u000ex\u001b[11;3Hx\u001b[73Cx\u001b[12;3Hx\u001b[m\u000f\u000f Language:\u001b[63C\u000ex\u001b[13;3Hx\u001b[73Cx\u001b[14;3Hx\u001b[31C\u001b[m\u000f\u000fC\u001b[41C\u000ex\u001b[15;3Hx\u001b[31C\u001b[m\u000f\u000f\u001b[1m\u001b[7mEnglish\u001b[35C\u001b[m\u000f\u000ex\u001b[16;3Hx\u001b[73Cx\u001b[17;3Hx\u001b[5C\u001b[m\u000f\u000f<Go Back>\u001b[59C\u000ex\u001b[18;3Hx\u001b[73Cx\u001b[19;3Hmqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqj\u001b[24;1H\u001b[m\u000f\u000f<Tab> moves; <Space> selects; <Enter> activates buttons\u001b[15;35H",
-  "serial_readable_tail": "[  0.208175] ACPI BIOS Error (bug): A valid RSDP was not found (20240827/tbxfroot-222)\n[  0.288690] MPTABLE: no processors registered!\n[  0.288729] BIOS bug, MP table errors detected!...\nStarting system log daemon: syslogd, klogd.\n  Framebuffer not available; disabling graphical frontend\n  lqqqqqqqqqqqqqqqqqqqqqqqu [!!] Select a language tqqqqqqqqqqqqqqqqqqqqqqqqkxxx Choose the language to be used for the installation process. Thexx selected language will also be the default language for the installed  xx system.xxxx Language:xxxxCxxEnglishxxxx<Go Back>xxxmqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqj<Tab> moves; <Space> selects; <Enter> activates buttons",
+  "serial_tail": "[    0.215495] ACPI BIOS Error (bug): A valid RSDP was not found (20240827/tbxfroot-222)\r\n[    0.294495] MPTABLE: no processors registered!\r\n[    0.294545] BIOS bug, MP table errors detected!...\r\nStarting system log daemon: syslogd, klogd.\r\n\u001b[1;24r\u001b[4l\u001b(B\u001b)0\u001b[m\u000f\u001b[1;24r\u001b[H\u001b[J\u001b[24;1H\u001b[m\u000f\r                                                                               \r\u001b[1;24r\u001b[4l\u001b(B\u001b)0\u001b[m\u000f\u001b[1;24r\u001b[H\u001b[J\u001b[24;1H\u001b[m\u000f\r                                                                               \r\u001b[1;24r\u001b[4l\u001b(B\u001b)0\u001b[m\u000f\u001b[1;24r\u001b[H\u001b[J\u001b[24;1H\u001b[m\u000f\r                                                                               \r\u001b[1;24r\u001b[4l\u001b(B\u001b)0\u001b[m\u000f\u001b[1;24r\u001b[H\u001b[J\u001b[24;1H\u001b[m\u000f\r                                                                               \rFramebuffer not available; disabling graphical frontend\r\n\u001b[1;24r\u001b[4l\u001b(B\u001b)0\u001b[m\u000f\u001b[1;24r\u001b[H\u001b[J\u001b[24;1H\u001b[m\u000f\r                                                                               \r\u001b[1;24r\u001b[4l\u001b(B\u001b)0\u001b[m\u000f\u001b[1;24r\u001b[H\u001b[J\u001b[1;1H\u001b[6;3H\u000elqqqqqqqqqqqqqqqqqqqqqqqu\u001b[m\u000f\u000f [!!] Select a language \u000etqqqqqqqqqqqqqqqqqqqqqqqqk\u001b[7;3Hx\u001b[73Cx\u001b[8;3Hx\u001b[m\u000f\u000f Choose the language to be used for the installation process. The\u001b[8C\u000ex\u001b[9;3Hx\u001b[m\u000f\u000f selected language will also be the default language for the installed   \u000ex\u001b[10;3Hx\u001b[m\u000f\u000f system.\u001b[65C\u000ex\u001b[11;3Hx\u001b[73Cx\u001b[12;3Hx\u001b[m\u000f\u000f Language:\u001b[63C\u000ex\u001b[13;3Hx\u001b[73Cx\u001b[14;3Hx\u001b[31C\u001b[m\u000f\u000fC\u001b[41C\u000ex\u001b[15;3Hx\u001b[31C\u001b[m\u000f\u000f\u001b[1m\u001b[7mEnglish\u001b[35C\u001b[m\u000f\u000ex\u001b[16;3Hx\u001b[73Cx\u001b[17;3Hx\u001b[5C\u001b[m\u000f\u000f<Go Back>\u001b[59C\u000ex\u001b[18;3Hx\u001b[73Cx\u001b[19;3Hmqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqj\u001b[24;1H\u001b[m\u000f\u000f<Tab> moves; <Space> selects; <Enter> activates buttons\u001b[15;35H",
+  "serial_readable_tail": "[  0.215495] ACPI BIOS Error (bug): A valid RSDP was not found (20240827/tbxfroot-222)\n[  0.294495] MPTABLE: no processors registered!\n[  0.294545] BIOS bug, MP table errors detected!...\nStarting system log daemon: syslogd, klogd.\n  Framebuffer not available; disabling graphical frontend\n  lqqqqqqqqqqqqqqqqqqqqqqqu [!!] Select a language tqqqqqqqqqqqqqqqqqqqqqqqqkxxx Choose the language to be used for the installation process. Thexx selected language will also be the default language for the installed  xx system.xxxx Language:xxxxCxxEnglishxxxx<Go Back>xxxmqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqj<Tab> moves; <Space> selects; <Enter> activates buttons",
   "page_errors": [],
   "console_errors": []
 }

@@ -1,6 +1,6 @@
-[    0.208175] ACPI BIOS Error (bug): A valid RSDP was not found (20240827/tbxfroot-222)
-[    0.288690] MPTABLE: no processors registered!
-[    0.288729] BIOS bug, MP table errors detected!...
+[    0.215495] ACPI BIOS Error (bug): A valid RSDP was not found (20240827/tbxfroot-222)
+[    0.294495] MPTABLE: no processors registered!
+[    0.294545] BIOS bug, MP table errors detected!...
 Starting system log daemon: syslogd, klogd.
 [1;24r[4l(B)0[m[1;24r[H[J[24;1H[m                                                                               [1;24r[4l(B)0[m[1;24r[H[J[24;1H[m                                                                               [1;24r[4l(B)0[m[1;24r[H[J[24;1H[m                                                                               [1;24r[4l(B)0[m[1;24r[H[J[24;1H[m                                                                               Framebuffer not available; disabling graphical frontend
 [1;24r[4l(B)0[m[1;24r[H[J[24;1H[m                                                                               [1;24r[4l(B)0[m[1;24r[H[J[1;1H[6;3Hlqqqqqqqqqqqqqqqqqqqqqqqu[m [!!] Select a language tqqqqqqqqqqqqqqqqqqqqqqqqk[7;3Hx[73Cx[8;3Hx[m Choose the language to be used for the installation process. The[8Cx[9;3Hx[m selected language will also be the default language for the installed   x[10;3Hx[m system.[65Cx[11;3Hx[73Cx[12;3Hx[m Language:[63Cx[13;3Hx[73Cx[14;3Hx[31C[mC[41Cx[15;3Hx[31C[m[1m[7mEnglish[35C[mx[16;3Hx[73Cx[17;3Hx[5C[m<Go Back>[59Cx[18;3Hx[73Cx[19;3Hmqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqj[24;1H[m<Tab> moves; <Space> selects; <Enter> activates buttons[15;35H
