@@ -40,6 +40,7 @@ the tests cover.
 | Host↔guest shared folder over 9p | Playwright “shares files between host and guest over 9p” (both directions) |
 | Shared-folder directories and durable trees | Playwright “uploads a directory tree over 9p, downloads it, and persists it across a reload”: nested directory upload, `find /mnt/work`, breadcrumb/create-folder, byte-checked download, reload, and API rejection of `..`/absolute/backslash/empty segments; `apps/web/test/shared-folder.test.ts` covers normalisation and both backends |
 | OPFS/IndexedDB backend choice and old-store migration | Playwright “uses IndexedDB for the shared folder when OPFS is not chosen” and “migrates root-only IndexedDB shared files without losing them” (`window.__webmachine.sharedFolder.backend`, bare key removed only after the OPFS copy) |
+| Two tabs sharing one durable folder (Web Locks + presence) | Playwright `shared-folder-sync.spec.ts`: two pages in one context upload `a.txt`/`b.txt` concurrently, both files are in storage, both 9p trees and both panels, and B reports `tabs > 1`/`otherTabs` plus the “another tab …” notice; a write queues behind another tab's held lock and completes; `?shared-sync=none` reports `coordination: none` and warns once. Node tests `shared-folder-sync.test.ts` cover FIFO order, cross-page mutual exclusion, the 15 s timeout/abort message, the no-Web-Locks fallback and presence/TTL; `shared-folder.test.ts` covers reload-before-write, remote pruning and an unseen file surviving a second tab's write (ADR-0010 §8) |
 | Two independent worker machines at once | Playwright “runs two independent worker machines at the same time” (A-42/B-42, both stopped cleanly) |
 | Multi-machine lab: 2–4 separate machines, budget and isolation | Playwright `multi-machine.spec.ts` “runs two isolated machines…” and “refuses a machine that would exceed the guest-memory budget”: two cards reach `running` with their own `uname -m` = `aarch64`, API `exec` returns `A-42`/`B-42`, typing in A’s terminal appears only in A, “run in all” passes 2/2, stopping and restarting A leaves B running and executable; `?machines=3&mem=256&budget=512` refuses C with an explicit “exceeds the 512 MiB guest-memory budget” message, never boots it, and lets it start after A stops. Optional Alpine case skips without the image |
 | Snapshot and restore (same session, no persistent disk) | Node test “snapshots and restores a machine” (134 MB in 13 ms; restore 52 ms) |
@@ -610,8 +611,13 @@ here.
   the existing `webmachine-workspace` IndexedDB store, otherwise in memory
   with an explicit "memory (not durable)" badge. Paths are validated in the
   host-side folder API (no `..`, absolute paths, backslashes or empty
-  segments). Old root-only IndexedDB files are migrated without loss
-  (ADR-0010).
+  segments). Old root-only IndexedDB files are migrated without loss.
+  Two tabs of the same origin share the folder: mutations run under
+  `navigator.locks.request("webmachine-shared-folder")`, a host mutation
+  reloads the stored tree after taking the lock, and a BroadcastChannel reports
+  `tabs`/`otherTabs`/`peerBusy` with an “another tab …” notice. Without Web
+  Locks it still works and reports `coordination: none` with a one-time warning
+  (ADR-0010 §8).
 - Concurrent machines: two independent worker-backed machines boot and execute
   programs in parallel in one page; the demo still presents one at a time. The
   experimental `/multi.html` lab goes further at the API/page level: 2–4
@@ -783,8 +789,14 @@ closed by the browser trust store above.
   (ADR-0010). OPFS is still origin storage and may be evicted under quota
   pressure; the demo does not request persistent storage. A browser with
   neither keeps the folder in memory and says so. Symlinks created in the
-  guest are readable over 9p but not persisted; there is no cross-tab lock for
-  the shared folder (two tabs writing one path race). Worker/SMP mounts are
+  guest are readable over 9p but not persisted. Two tabs of one origin
+  serialise mutations with Web Locks (15 s wait, then a documented failure with
+  nothing written) and host writes reload storage first, so a tab does not
+  shadow a file it has not seen. Files are whole-file writes: serialised
+  last-writer-wins for the same path, no merge; a guest directory rename
+  rewrites that subtree. BroadcastChannel presence/change notices are
+  best-effort, there is no stored revision counter, and OPFS/IndexedDB
+  eviction is still possible (ADR-0010 §8). Worker/SMP mounts are
   not supported: Unkernel mounts an `Fs` where the 9p server runs and the SDK
   has no transfer/proxy for a page-thread `Fs` into a worker, so the demo
   hides the panel there.
@@ -1009,6 +1021,10 @@ closed by the browser trust store above.
   stats report verified vs recorded.
 - `feat/shared-folder-tree`: merged into `main`; nested shared folders with
   OPFS, IndexedDB fallback and durable trees (ADR-0010).
+- `feat/shared-folder-sync`: Web Locks serialisation for shared-folder
+  mutations, reload-before-write, BroadcastChannel presence (`tabs`,
+  `otherTabs`, `peerBusy`, `remoteWrites`) and the no-lock fallback; two-tab
+  Playwright gate plus Node coordination tests (ADR-0010 §8).
 ## Blockers
 
 - **Browser D3D9 over virgl**: now **passes byte-exact** 3/3 (`fnv1a32=7a1f26c5`,
