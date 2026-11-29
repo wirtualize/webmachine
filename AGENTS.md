@@ -105,7 +105,8 @@ extend the contract when a second backend needs it.
   worker SMP and some transports. The dev server sets the headers.
 - No native code generation, signals, arbitrary TCP or host filesystem.
 - WASM linear memory is bounded; memory is fixed at boot.
-- Persistence uses IndexedDB when available; OPFS is a future path.
+- Persistence uses IndexedDB and OPFS when available; feature-detect both and
+  report the backend (the shared folder prefers OPFS, ADR-0010).
 - Never assume a browser feature; feature-detect and degrade explicitly.
 
 ## Commits and pushes
