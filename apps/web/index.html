@@ -282,6 +282,16 @@
 					download
 				</button>
 			</div>
+			<div class="diagnostics-fallback" id="diagnostics-copy-fallback" hidden>
+				<label for="diagnostics-copy-text">clipboard unavailable — select the JSON below or download it</label>
+				<textarea
+					id="diagnostics-copy-text"
+					data-testid="diagnostics-copy-fallback"
+					readonly
+					rows="4"
+					spellcheck="false"
+				></textarea>
+			</div>
 			<div class="diagnostics-body" id="diagnostics-body" data-testid="diagnostics-body"></div>
 			<p class="diagnostics-note">
 				Collected locally only when you open or refresh this drawer. The export can contain your
