@@ -80,6 +80,8 @@ const machine = await V64Machine.boot({
   display: { width: 1024, height: 768 },
   network: "none",         // "none" (default) or "wisp"
   // wispUrl: "wisp://127.0.0.1:6001/", // required with network: "wisp"
+  // iso: "none",          // attach no CD at all (disk-only boot)
+  // bootOrder: "hd",      // with disk: boot it first (0x312); default "cd" (0x123)
 });
 
 machine.onOutput((chunk) => process.stdout.write(chunk));

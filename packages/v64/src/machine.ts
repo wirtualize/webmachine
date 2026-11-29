@@ -51,6 +51,10 @@ const DEFAULT_SHELL_PROMPT = "localhost:~#";
 // the browser's DoH clients for UDP:53 (the adapter's defaults).
 const WISP_GUEST_ADDRESS = "192.168.86.100";
 const WISP_ROUTER = "192.168.86.1";
+// v64's own boot-order constants (src/rtc.js): the digits are devices in
+// boot order, 3 = CD, 1 = floppy, 2 = hard disk.
+const BOOT_ORDER_CD_FIRST = 0x123;
+const BOOT_ORDER_HD_FIRST = 0x312;
 const REPLAY_CHARS = 256 * 1024;
 const MAX_EXEC_BUFFER = 4 * 1024 * 1024;
 const VRAM_BYTES = 8 * 1024 * 1024;
@@ -190,6 +194,7 @@ interface NormalizedSpec {
 	qemuCompatible: boolean;
 	cpuFeatures?: "x86-64-v1" | "x86-64-v2" | "x86-64-v3";
 	iso: V64IsoSpec;
+	bootOrder: "cd" | "hd";
 	isoVerify: boolean;
 	isoVerifyMaxMiB: number;
 	display: { width: number; height: number };
@@ -379,7 +384,10 @@ function normalizeSpec(spec: V64BootSpec): NormalizedSpec {
 	let isoVerify = false;
 	let isoVerifyMaxMiB = DEFAULT_ISO_VERIFY_BUDGET_MIB;
 	let iso: V64IsoSpec = isoInput;
-	if (typeof isoInput === "object" && isoInput !== null) {
+	if (isoInput === "none") {
+		// Explicit no-CD boot; it cannot also ask for ISO verification.
+		iso = "none";
+	} else if (typeof isoInput === "object" && isoInput !== null) {
 		const sha256 = normalizeSha256(isoInput.sha256, "ISO");
 		isoVerify = Boolean(isoInput.verify);
 		if (isoVerify && !sha256) {
@@ -391,6 +399,14 @@ function normalizeSpec(spec: V64BootSpec): NormalizedSpec {
 		iso = { ...isoInput, sha256 };
 	}
 
+	const bootOrder = spec.bootOrder ?? "cd";
+	if (bootOrder !== "cd" && bootOrder !== "hd") {
+		throw new RangeError('bootOrder must be "cd" or "hd"');
+	}
+	if (bootOrder === "hd" && !spec.disk) {
+		throw new RangeError('bootOrder: "hd" requires a disk to boot from');
+	}
+
 	return {
 		memoryMiB,
 		cpus,
@@ -399,6 +415,7 @@ function normalizeSpec(spec: V64BootSpec): NormalizedSpec {
 		qemuCompatible,
 		cpuFeatures,
 		iso,
+		bootOrder,
 		isoVerify,
 		isoVerifyMaxMiB,
 		display: { width, height },
@@ -569,13 +586,18 @@ export class V64Machine {
 		this.progress("validate", "support checks passed");
 
 		try {
-			this.progress("resolve-iso", "resolving the Alpine ISO");
-			this.isoInfo = await this.resolveIso(this.spec.iso);
-			this.progress(
-				"resolve-iso",
-				`${this.isoInfo.name ?? "ISO"} (${this.isoInfo.size} bytes, sha256 ` +
-					`${this.isoInfo.sha256 ? `${shortDigest(this.isoInfo.sha256)} recorded` : "not recorded"})`,
-			);
+			if (this.spec.iso === "none") {
+				this.isoInfo = null;
+				this.progress("resolve-iso", "no CD attached (iso: \"none\"); booting the disk");
+			} else {
+				this.progress("resolve-iso", "resolving the CD ISO");
+				this.isoInfo = await this.resolveIso(this.spec.iso);
+				this.progress(
+					"resolve-iso",
+					`${this.isoInfo.name ?? "ISO"} (${this.isoInfo.size} bytes, sha256 ` +
+						`${this.isoInfo.sha256 ? `${shortDigest(this.isoInfo.sha256)} recorded` : "not recorded"})`,
+				);
+			}
 
 			this.progress("verify", "fetching and hashing the artifacts v64 will load");
 			const prepared = await this.verifySmallArtifacts();
@@ -649,11 +671,13 @@ export class V64Machine {
 				// loading the image before boot.
 				cdrom: isoBytes
 					? { buffer: isoBytes }
-					: {
-							url: this.isoInfo.url,
-							async: this.spec.firmware !== "uefi",
-							size: this.isoInfo.size,
-						},
+					: this.isoInfo
+						? {
+								url: this.isoInfo.url,
+								async: this.spec.firmware !== "uefi",
+								size: this.isoInfo.size,
+							}
+						: undefined,
 				// Optional in-memory IDE disk. v64 accepts an ArrayBuffer as a
 				// writable SyncBuffer (`{ buffer }`); it is not persisted across stops yet.
 				...(this.spec.disk
@@ -662,7 +686,7 @@ export class V64Machine {
 								this.spec.disk.backend === "idb"
 									? new IdbDisk(this.spec.disk.sizeMiB * 1024 * 1024, this.spec.disk.name)
 									: { buffer: new ArrayBuffer(this.spec.disk.sizeMiB * 1024 * 1024) },
-							boot_order: 0x123,
+							boot_order: this.spec.bootOrder === "hd" ? BOOT_ORDER_HD_FIRST : BOOT_ORDER_CD_FIRST,
 						}
 					: {}),
 				// v64 keeps wasm32 memory at <= 2048 MiB and reports more

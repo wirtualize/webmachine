@@ -77,6 +77,42 @@ test("a missing ISO shows the staging notice and never claims running", async ({
 	await page.screenshot({ path: testInfo.outputPath("windows-lab-no-media.png") });
 });
 
+test("boot=hd&iso=none boots the disk without probing an ISO", async ({ page }) => {
+	const pageErrors: string[] = [];
+	const isoRequests: string[] = [];
+	page.on("pageerror", (error) => pageErrors.push(error.message));
+	page.on("request", (request) => {
+		if (/\.iso(?:$|\?)/.test(request.url())) isoRequests.push(request.url());
+	});
+
+	// A tiny memory disk: the point is the no-CD boot path, not Windows. The
+	// pinned v64 bundle may or may not be staged, so accept any state except
+	// the media-missing one; the page must never claim "no media" when the
+	// user asked for no CD.
+	await page.goto("/windows.html?boot=hd&iso=none&disk=64&backend=memory&diskname=nic-test&mem=512", {
+		waitUntil: "domcontentloaded",
+	});
+
+	const state = page.getByTestId("win-state");
+	await expect.poll(() => page.evaluate(
+		() => (window as unknown as { windowsLab?: { boots?: number } }).windowsLab?.boots ?? 0,
+	)).toBe(1);
+	const options = await page.evaluate(
+		() => (window as unknown as {
+			windowsLab?: { options?: { iso: string; bootOrder: string; diskName: string } };
+		}).windowsLab?.options,
+	);
+	expect(options).toMatchObject({ iso: "none", bootOrder: "hd", diskName: "nic-test" });
+	await expect(state).not.toHaveAttribute("data-state", "no-media");
+	await expect(page.locator("#win-notice")).toBeHidden();
+	await expect(page.locator("#win-status-iso")).toContainText("disk-only");
+	await expect(page.locator("#win-status-boot")).toHaveText("disk first");
+	await expect(page.locator("#win-opt-iso")).toHaveValue("none");
+	await expect(page.locator("#win-opt-boot")).toHaveValue("hd");
+	expect(isoRequests).toEqual([]);
+	expect(pageErrors).toEqual([]);
+});
+
 test("boot options rewrite the query string and restart the media check", async ({ page }, testInfo) => {
 	const pageErrors: string[] = [];
 	page.on("pageerror", (error) => pageErrors.push(error.message));
@@ -99,6 +135,7 @@ test("boot options rewrite the query string and restart the media check", async 
 	// a real path because the SDK enables v64's required qemu_compatible.
 	await expect(page.locator("#win-opt-machine")).toBeEnabled();
 	await page.locator("#win-opt-machine").selectOption("i440fx");
+	await page.locator("#win-opt-boot").selectOption("hd");
 	await page.locator("#win-opt-cpus").selectOption("2");
 	await page.locator("#win-opt-mem").fill("1024");
 	await page.locator("#win-opt-disk").fill("4096");
@@ -117,6 +154,7 @@ test("boot options rewrite the query string and restart the media check", async 
 	expect(url.searchParams.get("backend")).toBe("memory");
 	expect(url.searchParams.get("diskname")).toBe("win-lab-test");
 	expect(url.searchParams.get("machine")).toBe("i440fx");
+	expect(url.searchParams.get("boot")).toBe("hd");
 
 	// The restart really re-ran the check: boot count grew, the notice names
 	// the new ISO, and the machine description followed the form.
@@ -142,6 +180,7 @@ test("boot options rewrite the query string and restart the media check", async 
 		backend: string;
 		diskName: string;
 		machine: string;
+		bootOrder: string;
 	}
 	const options = await page.evaluate(
 		() =>
@@ -156,6 +195,7 @@ test("boot options rewrite the query string and restart the media check", async 
 		backend: "memory",
 		diskName: "win-lab-test",
 		machine: "i440fx",
+		bootOrder: "hd",
 	});
 	await expect(page.locator("#win-status-cpus")).toHaveText("2");
 	await expect(page.locator("#win-status-mem")).toHaveText("1024 MiB");
@@ -168,9 +208,11 @@ test("boot options rewrite the query string and restart the media check", async 
 	await page.locator("#win-opt-firmware").selectOption("bios");
 	await expect(page.locator("#win-opt-machine")).toBeEnabled();
 	await page.locator("#win-opt-machine").selectOption("i440fx");
+	await page.locator("#win-opt-boot").selectOption("cd");
 	await page.locator("#win-opt-apply").click();
 	await expect.poll(() => new URL(page.url()).searchParams.get("uefi")).toBeNull();
 	expect(new URL(page.url()).searchParams.get("machine")).toBe("i440fx");
+	expect(new URL(page.url()).searchParams.get("boot")).toBeNull();
 	await expect(state).toHaveAttribute("data-state", "no-media");
 	await expect(page.locator("#win-status-firmware")).toHaveText("SeaBIOS");
 	await expect(page.locator("#win-status-machine")).toHaveText("i440fx");
