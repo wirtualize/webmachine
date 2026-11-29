@@ -1,13 +1,13 @@
 {
   "schema": 1,
   "proof": "v64-tpm2-alpine-x86_64",
-  "started_at": "2026-11-29T08:20:23.027Z",
-  "finished_at": "2026-11-29T08:22:21.967Z",
+  "started_at": "2026-11-29T09:30:22.790Z",
+  "finished_at": "2026-11-29T09:32:07.502Z",
   "gate": "passed",
   "skipped": false,
   "failure": null,
   "configuration": {
-    "firmware": "bios",
+    "firmware": "uefi",
     "acpi": true,
     "tpm": "2.0 (CRB)",
     "memoryMiB": 512,
@@ -21,11 +21,11 @@
       "HID": "MSFT0101",
       "HWRNG": "tpm-rng-0 none"
     },
-    "get_random": "80010000001c00000000001042b1a57f9ab7d7fe24ac13a220e3479a",
-    "event_log_bytes": 992,
-    "pcr0_sha256": "e21b703ee69c77476bccb43ec0336a9a1b2914b378944f7b00a10214ca8fea93",
+    "get_random": "80010000001c000000000010d6dbbbe4ccf0a6c64322fcf76dfca102",
+    "event_log_bytes": 2837,
+    "pcr0_sha256": "1dc5c72501e65fd8166213e3d9be55b0ed30680f0d95ae2dd2b04038ac5afa5e",
     "serial": {
-      "chars": 2012,
+      "chars": 5841,
       "login_prompt": true,
       "tpm_line": true
     },
@@ -33,9 +33,9 @@
     "console_errors": []
   },
   "measurements": {
-    "boot_ms": 117448.42999994755,
-    "load_ms": 160.30000001192093,
-    "start_to_login_ms": 116858.42999994755
+    "boot_ms": 102633.69499999285,
+    "load_ms": 988.6700000166893,
+    "start_to_login_ms": 102141.75499999523
   },
   "machine": {
     "state": "running",
@@ -50,7 +50,7 @@
       ],
       "persistence": [],
       "acpi": true,
-      "firmware": "bios",
+      "firmware": "uefi",
       "secureBoot": false,
       "tpm": true,
       "network": [],
@@ -64,19 +64,19 @@
       "backend": "v64",
       "state": "running",
       "guestArch": "x86_64",
-      "memoryMiB": 512,
+      "memoryMiB": 768,
       "cpus": 1,
       "smp": false,
-      "uptimeMs": 117628.37999999523,
+      "uptimeMs": 102736.31499999762,
       "boot": {
-        "loadMs": 160.30000001192093,
-        "startToLoginMs": 116858.42999994755,
-        "loginToShellMs": 589.9950000047684,
-        "bootMs": 117448.42999994755
+        "loadMs": 988.6700000166893,
+        "startToLoginMs": 102141.75499999523,
+        "loginToShellMs": 491.93000000715256,
+        "bootMs": 102633.69499999285
       },
       "serial": {
-        "bytes": 417,
-        "bufferedChars": 417
+        "bytes": 4245,
+        "bufferedChars": 4245
       },
       "exec": {
         "calls": 0,
@@ -98,7 +98,7 @@
     "progress": {
       "stage": "running",
       "message": "serial shell ready",
-      "elapsedMs": 117609.00500005484
+      "elapsedMs": 103625.41500002146
     }
   },
   "artifacts": {
@@ -180,8 +180,8 @@
     "version": "159.0.8154.6",
     "user_agent": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/159.0.8154.6 Safari/537.36"
   },
-  "serial_tail": "\r\r\nWelcome to Alpine Linux 3.24\r\n\rKernel 6.18.35-0-lts on x86_64 (/dev/ttyS0)\r\n\r\r\n\rlocalhost login: root\r\nWelcome to Alpine!\r\n\r\nThe Alpine Wiki contains a large amount of how-to guides and general\r\ninformation about administrating Alpine systems.\r\nSee <https://wiki.alpinelinux.org/>.\r\n\r\nYou can setup the system with the command: setup-alpine\r\n\r\nYou may change this message by editing /etc/motd.\r\n\r\nlocalhost:~# \u001b[6nprintf '\\n__WM_BEGIN_WM938781246516e8ec__\\n'; ( sh -c 'for i in $(s\r\r\neq 60); do [ -e /dev/tpm0 ] && break; modprobe tpm_crb 2>/dev/null; sleep 1; don\r\r\ne; echo VERSION=$(cat /sys/class/tpm/tpm0/tpm_version_major); echo DRIVER=$(base\r\r\nname $(readlink /sys/class/tpm/tpm0/device/driver)); echo HID=$(cat /sys/class/t\r\r\npm/tpm0/device/hid 2>/dev/null); echo HWRNG=$(cat /sys/class/misc/hw_random/rng_\r\r\navailable 2>/dev/null)' ) 2>&1; __wm_status=$?; printf '\\n__WM_END_WM93878124651\r\r\n6e8ec__:%s\\n' \"$__wm_status\"\r\n\r\n__WM_BEGIN_WM938781246516e8ec__\r\nVERSION=2\r\nDRIVER=tpm_crb\r\nHID=MSFT0101\r\nHWRNG=tpm-rng-0 none\r\n\r\n__WM_END_WM938781246516e8ec__:0\r\nlocalhost:~# \u001b[6nprintf '\\n__WM_BEGIN_WMf41b832b5a501f66__\\n'; ( sh -c 'exec 3<>/dev\r\r\n/tpm0; printf '\\''\\200\\001\\000\\000\\000\\014\\000\\000\\001\\173\\000\\020'\\'' >&3; dd b\r\r\ns=4096 count=1 <&3 2>/dev/null | od -An -v -tx1 | tr -d '\\'' \\n'\\''; exec 3>&-' \r\r\n) 2>&1; __wm_status=$?; printf '\\n__WM_END_WMf41b832b5a501f66__:%s\\n' \"$__wm_sta\r\r\ntus\"\r\n\r\n__WM_BEGIN_WMf41b832b5a501f66__\r\n80010000001c00000000001042b1a57f9ab7d7fe24ac13a220e3479a\r\n__WM_END_WMf41b832b5a501f66__:0\r\nlocalhost:~# \u001b[6nprintf '\\n__WM_BEGIN_WM5a0140e13b0ba57a__\\n'; ( sh -c 'echo LOG=$(w\r\r\nc -c < /sys/kernel/security/tpm0/binary_bios_measurements 2>/dev/null || echo 0)\r\r\n; echo PCR0=$(cat /sys/class/tpm/tpm0/pcr-sha256/0)' ) 2>&1; __wm_status=$?; pri\r\r\nntf '\\n__WM_END_WM5a0140e13b0ba57a__:%s\\n' \"$__wm_status\"\r\n\r\n__WM_BEGIN_WM5a0140e13b0ba57a__\r\nLOG=992\r\nPCR0=E21B703EE69C77476BCCB43EC0336A9A1B2914B378944F7B00A10214CA8FEA93\r\n\r\n__WM_END_WM5a0140e13b0ba57a__:0\r\nlocalhost:~# \u001b[6n",
-  "serial_bytes": 2012,
+  "serial_tail": "                                           \u001b[08;03H                                                                                                \u001b[09;03H                                                                                                \u001b[10;03H                                                                                                \u001b[11;03H                                                                                                \u001b[12;03H                                                                                                \u001b[13;03H                                                                                                \u001b[14;03H                                                                                                \u001b[15;03H                                                                                                \u001b[16;03H                                                                                                \u001b[17;03H                                                                                                \u001b[18;03H                                                                                                \u001b[19;03H                                                                                                \u001b[20;03H                                                                                                \u001b[21;03H                                                                                                \u001b[22;03H                                                                                                \u001b[23;03H                                                                                                 \u001b[29;01H   The highlighted entry will be executed automatically in 1s.                                     \u001b[29;01H   The highlighted entry will be executed automatically in 0s.                                     \u001b[0m\u001b[30m\u001b[40m\u001b[2J\u001b[01;01H\u001b[0m\u001b[37m\u001b[40m  Booting `Linux lts'\n\r\n\r\r\r\nWelcome to Alpine Linux 3.24\r\n\rKernel 6.18.35-0-lts on x86_64 (/dev/ttyS0)\r\n\r\r\n\rlocalhost login: root\r\nWelcome to Alpine!\r\n\r\nThe Alpine Wiki contains a large amount of how-to guides and general\r\ninformation about administrating Alpine systems.\r\nSee <https://wiki.alpinelinux.org/>.\r\n\r\nYou can setup the system with the command: setup-alpine\r\n\r\nYou may change this message by editing /etc/motd.\r\n\r\nlocalhost:~# \u001b[6nprintf '\\n__WM_BEGIN_WM9901f21308b59843__\\n'; ( sh -c 'for i in $(s\r\r\neq 60); do [ -e /dev/tpm0 ] && break; modprobe tpm_crb 2>/dev/null; sleep 1; don\r\r\ne; echo VERSION=$(cat /sys/class/tpm/tpm0/tpm_version_major); echo DRIVER=$(base\r\r\nname $(readlink /sys/class/tpm/tpm0/device/driver)); echo HID=$(cat /sys/class/t\r\r\npm/tpm0/device/hid 2>/dev/null); echo HWRNG=$(cat /sys/class/misc/hw_random/rng_\r\r\navailable 2>/dev/null)' ) 2>&1; __wm_status=$?; printf '\\n__WM_END_WM9901f21308b\r\r\n59843__:%s\\n' \"$__wm_status\"\r\n\r\n__WM_BEGIN_WM9901f21308b59843__\r\nVERSION=2\r\nDRIVER=tpm_crb\r\nHID=MSFT0101\r\nHWRNG=tpm-rng-0 none\r\n\r\n__WM_END_WM9901f21308b59843__:0\r\nlocalhost:~# \u001b[6nprintf '\\n__WM_BEGIN_WMd15f86374a949929__\\n'; ( sh -c 'exec 3<>/dev\r\r\n/tpm0; printf '\\''\\200\\001\\000\\000\\000\\014\\000\\000\\001\\173\\000\\020'\\'' >&3; dd b\r\r\ns=4096 count=1 <&3 2>/dev/null | od -An -v -tx1 | tr -d '\\'' \\n'\\''; exec 3>&-' \r\r\n) 2>&1; __wm_status=$?; printf '\\n__WM_END_WMd15f86374a949929__:%s\\n' \"$__wm_sta\r\r\ntus\"\r\n\r\n__WM_BEGIN_WMd15f86374a949929__\r\n80010000001c000000000010d6dbbbe4ccf0a6c64322fcf76dfca102\r\n__WM_END_WMd15f86374a949929__:0\r\nlocalhost:~# \u001b[6nprintf '\\n__WM_BEGIN_WMa841f7761ecac037__\\n'; ( sh -c 'echo LOG=$(w\r\r\nc -c < /sys/kernel/security/tpm0/binary_bios_measurements 2>/dev/null || echo 0)\r\r\n; echo PCR0=$(cat /sys/class/tpm/tpm0/pcr-sha256/0)' ) 2>&1; __wm_status=$?; pri\r\r\nntf '\\n__WM_END_WMa841f7761ecac037__:%s\\n' \"$__wm_status\"\r\n\r\n__WM_BEGIN_WMa841f7761ecac037__\r\nLOG=2837\r\nPCR0=1DC5C72501E65FD8166213E3D9BE55B0ED30680F0D95AE2DD2B04038AC5AFA5E\r\n\r\n__WM_END_WMa841f7761ecac037__:0\r\nlocalhost:~# \u001b[6n",
+  "serial_bytes": 5841,
   "page_errors": [],
   "console_errors": []
 }

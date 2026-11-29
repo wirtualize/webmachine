@@ -5,12 +5,12 @@
 //
 //   pnpm setup:v64 -- --tpm      # fetch the LTS ISO and build the plugin
 //   pnpm setup:v64-demo          # stage the build, ISO and manifest
-//   pnpm test:v64-tpm            # this proof
+//   pnpm test:v64-tpm            # this proof (SeaBIOS + ACPI)
+//   pnpm test:v64-tpm-uefi       # the same proof on OVMF (q35 + ACPI)
 //
-// V64_TPM_FIRMWARE=uefi selects OVMF instead of SeaBIOS. It is not the
-// default gate: the OVMF + ISO path is much slower on a shared host and has
-// not reached the serial login in the measured environment. The default
-// (BIOS + ACPI) is the configuration v64's own tests/tpm/linux_tpm.mjs uses.
+// V64_TPM_FIRMWARE=uefi selects OVMF instead of SeaBIOS. Both configurations
+// pass; the default (BIOS + ACPI) is the one v64's own tests/tpm/linux_tpm.mjs
+// uses, and OVMF takes about 10 s longer because it boots the synchronous ISO.
 //
 // The proof fails unless /sys/class/tpm/tpm0 exists, the driver is tpm_crb,
 // tpm_version_major is 2, the device HID is MSFT0101, the hwrng lists the

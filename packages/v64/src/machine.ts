@@ -323,8 +323,8 @@ export class V64Machine {
 		return this.spec.memoryMiB;
 	}
 
-	get cpus(): 1 {
-		return 1;
+	get cpus(): number {
+		return this.spec.cpus;
 	}
 
 	get iso(): V64IsoInfo | null {
@@ -419,8 +419,16 @@ export class V64Machine {
 							},
 						}
 					: {}),
-				// Streamed with HTTP Range, never downloaded whole.
-				cdrom: { url: this.isoInfo.url, async: true, size: this.isoInfo.size },
+				// Streamed with HTTP Range, never downloaded whole. OVMF's
+				// ATAPI driver deadlocks on v64's lazily loaded Range-backed
+				// CD (the first 2048-byte read never completes and Bds waits
+				// at the TianoCore logo), so UEFI loads the image into memory
+				// before boot. SeaBIOS keeps the streaming path.
+				cdrom: {
+					url: this.isoInfo.url,
+					async: this.spec.firmware !== "uefi",
+					size: this.isoInfo.size,
+				},
 				// Optional in-memory IDE disk. v64 accepts an ArrayBuffer as a
 				// writable SyncBuffer (`{ buffer }`); it is not persisted across stops yet.
 				...(this.spec.disk

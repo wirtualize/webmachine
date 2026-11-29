@@ -113,7 +113,8 @@ async function main() {
 	const files = [];
 	const add = (sourceRelative, targetRelative, record, label) => {
 		if (!record || !Number.isSafeInteger(record.size) || typeof record.sha256 !== "string") {
-			fail(`artifacts.json has no size/sha256 for ${sourceRelative}`);
+			fail(`artifacts.json has no size/sha256 for ${sourceRelative}\n` +
+				"The cache predates this artifact. Rerun `pnpm setup:v64` to verify the pinned files, then rerun `pnpm setup:v64-demo`.");
 		}
 		files.push({ source: path.join(V64_DIR, sourceRelative), target: path.join(PUBLIC, targetRelative), record, label });
 	};
@@ -124,6 +125,9 @@ async function main() {
 	add("build/libtpms.wasm", "build/libtpms.wasm", artifacts.artifacts?.["build/libtpms.wasm"], "libtpms.wasm");
 	add("bios/seabios.bin", "bios/seabios.bin", artifacts.bios?.["bios/seabios.bin"], "seabios.bin");
 	add("bios/vgabios.bin", "bios/vgabios.bin", artifacts.bios?.["bios/vgabios.bin"], "vgabios.bin");
+	// OVMF for `?uefi=1` and Secure Boot (`?secureboot=1`). The size/SHA-256
+	// in artifacts.json come from the pinned v64 commit and are checked again
+	// by stage().
 	add("bios/ovmf-code.fd", "bios/ovmf-code.fd", artifacts.bios?.["bios/ovmf-code.fd"], "ovmf-code.fd");
 	add("bios/ovmf-vars.fd", "bios/ovmf-vars.fd", artifacts.bios?.["bios/ovmf-vars.fd"], "ovmf-vars.fd");
 	add("bios/ovmf-secure-code.fd", "bios/ovmf-secure-code.fd", artifacts.bios?.["bios/ovmf-secure-code.fd"], "ovmf-secure-code.fd");

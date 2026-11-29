@@ -168,7 +168,7 @@ export interface V64Capabilities {
 	persistence: readonly string[];
 	/** ACPI tables are enabled (`acpi: true`), required by Windows. */
 	acpi: boolean;
-	/** Firmware in use: SeaBIOS or OVMF. */
+	/** Firmware in use: SeaBIOS (`"bios"`) or OVMF (`"uefi"`). */
 	firmware: "bios" | "uefi";
 	/** OVMF's Secure Boot + SMM build is active (`secureBoot: true`). */
 	secureBoot: boolean;

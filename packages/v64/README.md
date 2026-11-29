@@ -4,9 +4,9 @@ Experimental full-system x86-64 backend for Wirtualize WebMachine. It boots a
 real Alpine Linux x86_64 live ISO in the browser through the pinned
 [v64](https://github.com/speedyHKjournalist/v64) emulator and exposes the
 package's own lifecycle, serial console, serial-shell `exec`, VGA text canvas
-and stats. Nothing here is a mock: the proof boots SeaBIOS and the guest kernel,
-runs commands inside Alpine, reads the guest's own exit statuses and captures
-the live VGA canvas.
+and stats. Nothing here is a mock: the proof boots SeaBIOS or OVMF and the
+guest kernel, runs commands inside Alpine, reads the guest's own exit statuses
+and captures the live VGA canvas.
 
 Status: Stage 1 SDK MVP, 2026-11-29. It is not integrated into
 `@wirtualize/webmachine` or the shared `Machine` contract. A separate browser
@@ -21,8 +21,8 @@ const machine = await V64Machine.boot({
   // Omit `iso` to use the experiment's cached /meta.json + /image/alpine.iso.
   iso: { url: "/image/alpine.iso", size: 69_206_016 },
   memoryMiB: 512,          // default 512
-  cpus: 1,                 // 1-8 (q35/ACPI for >1)
-  firmware: "uefi",        // "bios" (SeaBIOS, default) or "uefi" (OVMF)
+  cpus: 1,                 // 1-8; more than one forces ACPI (the lab boots 1)
+  firmware: "bios",        // "uefi" swaps SeaBIOS for OVMF (q35 + ACPI)
   tpm: true,               // TPM 2.0; needs acpi: true
   secureBoot: true,        // OVMF Secure Boot + Microsoft keys; UEFI/q35 only
   display: { width: 1024, height: 768 },
@@ -233,11 +233,31 @@ before the cache is used.
 
 ## UEFI (OVMF) firmware
 
-`V64BootSpec.firmware: "uefi"` (or `?uefi=1`) replaces SeaBIOS with OVMF
-(`bios/ovmf-code.fd`, `bios/ovmf-vars.fd` staged from the pinned v64 tree).
-UEFI forces q35 + ACPI. The SDK wires the firmware and a writable NVRAM
-buffer; the OVMF + CD (ISO) path itself is not a measured gate here. Windows
-11 media needs this boot path in practice.
+`V64BootSpec.firmware: "uefi"` (or `?uefi=1` on the lab page) replaces
+SeaBIOS with OVMF and forces q35 + ACPI; `capabilities.firmware` reports
+which firmware is in use. `pnpm setup:v64` verifies the pflash images in
+the pinned v64 checkout against their upstream SHA-256, and
+`pnpm setup:v64-demo` copies them to `apps/web/public/v64/bios/` (gitignored
+like the rest of the demo assets). Missing or modified firmware fails both
+steps instead of falling back to SeaBIOS.
+
+Alpine 3.24 boots through OVMF with an IDE disk and reports
+`/sys/firmware/efi`; the Playwright gate asserts
+`capabilities.firmware === "uefi"`, `EFI_OK` from the guest, and `/dev/sda`.
+Windows 11 media needs this boot path in practice.
+
+UEFI loads the ISO before boot instead of streaming it with HTTP Range.
+OVMF's ATAPI driver deadlocks on v64's lazily loaded Range-backed CD (the
+first 2048-byte read never completes and Bds stays at the TianoCore logo);
+the SDK therefore passes `async: false` for the CD only when
+`firmware === "uefi"`. SeaBIOS keeps the streaming path. The gate takes
+about 1.5–2.5 min depending on host load (OVMF's Bds plus the ISO's GRUB
+loader dominate).
+
+`secureBoot: true` requires `firmware: "uefi"` and q35 and selects
+`bios/ovmf-secure-code.fd` + `bios/ovmf-vars-ms.fd` (Microsoft keys). It is
+wired but not gated: no signed ESP is committed, so firmware enforcement is
+not measured here.
 
 ## TPM 2.0
 
@@ -256,7 +276,8 @@ the probe is optional (352 MiB):
 ```sh
 pnpm setup:v64 -- --tpm     # also fetch alpine-standard-3.24.0-x86_64.iso
 pnpm setup:v64-demo
-pnpm test:v64-tpm           # real boot + TPM probe
+pnpm test:v64-tpm           # real boot + TPM probe (SeaBIOS)
+pnpm test:v64-tpm-uefi      # the same probe on OVMF (q35)
 ```
 
 The proof boots Alpine 3.24's **standard/LTS** image because the virt kernel
@@ -277,12 +298,12 @@ Measured on 2026-11-29 (BIOS/SeaBIOS, i440FX, 1 CPU, 512 MiB, shared host):
 | firmware event log | 992 bytes |
 | PCR 0 | 64 hex chars, SHA-256 |
 
-`V64_TPM_FIRMWARE=uefi pnpm test:v64-tpm` selects OVMF. It is not the default
-gate: in the measured OVMF + ISO boots the page's main thread stopped
-responding about 20 s after start and no serial login arrived within 420 s, so
-**UEFI + TPM is wired but not verified here**.
-The verified TPM configuration is the same BIOS + ACPI one v64's
-`tests/tpm/linux_tpm.mjs` uses.
+`pnpm test:v64-tpm-uefi` (`V64_TPM_FIRMWARE=uefi`) runs the same probe on
+OVMF/q35. It passes: shell in **102.6 s**, same device and GetRandom results,
+and a **2837-byte** firmware event log (OVMF measures more). The earlier
+OVMF attempt stalled because the firmware's ATAPI driver deadlocked on the
+asynchronous Range-backed CD; the UEFI path now loads the ISO synchronously,
+which fixed both this boot and the repository's Alpine UEFI gate.
 
 This is a software TPM for guests that require one, not a hardware root of
 trust. The page, host and anyone with the memory image can read or change its
@@ -324,8 +345,10 @@ page exposes it as `?disk=<MiB>` (1–4096). Capabilities report
 
 ## Limits (honest)
 
-- **One guest CPU.** v64 supports more, but SMP, workers and SharedArrayBuffer
-  are not wired into this MVP.
+- **The Alpine lab boots one guest CPU.** `cpus` accepts 1–8 and is passed to
+  v64 as `cpu_cores` (more than one forces ACPI and `capabilities.smp`), but
+  the 2-CPU Alpine ISO path is not gated here: it stalls after ISOLINUX.
+  Windows 11 media expects at least 2.
 - **Text-mode VGA only.** The `bochs_vga` adapter draws the Alpine console. No
   X server, Wayland, framebuffer app, GPU, WebGPU or audio. `runtimeResize` is
   false; the canvas can be scaled with CSS but the guest video mode is fixed.
@@ -359,7 +382,11 @@ page exposes it as `?disk=<MiB>` (1–4096). Capabilities report
 ```sh
 pnpm --filter @wirtualize/webmachine-v64 test   # 20 pure unit tests, no VM
 pnpm test:v64-sdk                              # real Alpine proof, ~70-90 s
-pnpm test:v64-tpm                              # real TPM 2.0 proof, ~4 min (needs --tpm assets)
+pnpm test:v64-tpm                              # real TPM 2.0 proof, ~2-4 min (needs --tpm assets)
+pnpm test:v64-tpm-uefi                         # the same proof on OVMF/q35, ~2 min
+pnpm test:v64-demo                             # four /v64.html gates, ~6-8 min
+pnpm exec playwright test tests/browser/v64-demo.spec.ts -g "OVMF UEFI" --project=chromium
+                                               # OVMF + EFI_OK + /dev/sda, ~1.5-2.5 min
 ```
 
 `pnpm test:v64-tpm` skips with a clear message when the TPM plugin, module or
@@ -377,7 +404,8 @@ browser or a VM. The browser proof is the only compatibility claim.
   committed.
 - SeaBIOS / SeaVGABIOS: LGPLv3, from the v64 `bios/` tree; not committed.
 - OVMF / edk2: BSD-2-Clause-Patent, from the v64 `bios/` tree. The Microsoft
-  Secure Boot objects in `ovmf-vars-ms.fd` are BSD-2-Clause-Patent.
+  Secure Boot objects in `ovmf-vars-ms.fd` are BSD-2-Clause-Patent. Not
+  committed here.
 - libtpms 0.10.2 and OpenSSL 3.5.9: compiled into `bios/libtpms.wasm` by
   v64's `tools/libtpms/build.sh`; their licence texts are in v64's
   `bios/LIBTPMS-LICENSES.txt`. Not committed here.

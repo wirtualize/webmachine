@@ -14,10 +14,15 @@ There are two on-disk forms with the same `wmi/1` manifest:
 `wm image inspect` and `wm boot --image` detect the form by the gzip magic
 (`1f 8b`). A plain JSON file keeps working exactly as before.
 
-**Containers are unsigned.** SHA-256 verification detects corruption and
-tampering relative to the manifest, but it does not prove who created the
-image. A manifest and its hashes can be replaced together. Signatures are not
-implemented.
+**Signatures are optional.** A manifest may carry an Ed25519 signature in
+`provenance.signature`. Without one, an image behaves exactly as before and
+SHA-256 only detects corruption relative to the manifest. With one, the
+signature proves that the manifest — including every layer hash and the machine
+configuration — was signed by the holder of the private key. A present
+signature that does not verify is rejected by `wm image inspect`, `unpack`,
+`boot --image` and the browser loader. `wm image verify --key <public.spki>`
+adds the check that the signature was made by a key you trust; the embedded key
+alone only proves the manifest is internally consistent.
 
 ## Manifest example
 
@@ -52,6 +57,9 @@ implemented.
 }
 ```
 
+That example is unsigned. A signed manifest adds `provenance.signature`; see
+[Signatures](#signatures).
+
 ## Commands
 
 ```bash
@@ -73,6 +81,19 @@ pnpm exec wm image unpack ./alpine-dev.wmi.gz --out ./alpine-dev --force
 
 # Boot directly from a container (unpacked to a private temp dir, then removed).
 pnpm exec wm boot --image ./alpine-dev.wmi.gz -- uname -m
+
+# Generate an Ed25519 keypair: keys/public.spki and keys/private.pkcs8.
+pnpm exec wm image keygen --out ./keys
+
+# Sign a sidecar manifest or a packed container in place.
+pnpm exec wm image sign ./alpine-dev.wmi.gz --key ./keys/private.pkcs8
+
+# Generate a new keypair and sign in one step. Without --key-out the pair is
+# written to ./alpine-dev.wmi.gz.keys/.
+pnpm exec wm image sign ./alpine-dev.wmi --key generate --key-out ./generated-keys
+
+# Verify against the public key you trust; exits 0 only on a match.
+pnpm exec wm image verify ./alpine-dev.wmi.gz --key ./keys/public.spki
 ```
 
 `wm image create` computes each local layer's size and SHA-256 and writes
@@ -95,6 +116,71 @@ are still relative to the original sidecar location; use the container with
 success, failure and normal signal-driven shutdown. An image with no layers
 boots the bundled base shell. A `kernel` layer may reference the SMP bundle,
 and `cpus > 1` enables it.
+
+## Signatures
+
+A signature is the optional object:
+
+```json
+{ "alg": "Ed25519", "publicKey": "<base64 SPKI>", "signature": "<base64>" }
+```
+
+`publicKey` is the DER SubjectPublicKeyInfo (SPKI) encoded as standard base64;
+`signature` is the 64-byte Ed25519 signature encoded as standard base64.
+Keys use DER: PKCS#8 for the private key and SPKI for the public key.
+`wm image sign` also accepts a PEM PKCS#8 private key and `verify` accepts a PEM
+SPKI public key. Signing and verification use WebCrypto Ed25519, available in
+browsers and Node >= 24; there is no third-party cryptography dependency.
+
+### Canonical bytes
+
+The signature covers exactly these bytes:
+
+1. Parse the manifest with the normal `wmi/1` schema validation. Canonical bytes
+   are derived from the parsed manifest, so the original file's whitespace and
+   key order do not matter.
+2. Remove `provenance.signature`. If `provenance` then has no members, remove
+   the `provenance` key entirely.
+3. Serialize to UTF-8 JSON with no insignificant whitespace: object keys sorted
+   by UTF-16 code unit (JavaScript's default `Array.prototype.sort`), array
+   order preserved, and strings escaped exactly as `JSON.stringify` does.
+   Numbers must be finite.
+
+`canonicalWmiManifestText()` and `canonicalWmiManifestBytes()` in
+`packages/core/src/signature.ts` are the reference implementation; the CLI and
+the browser loader both call them. Changing a manifest byte that affects a
+value — a name, a memory size, a `sha256` — changes the canonical bytes and
+invalidates the signature; changing the signature field directly invalidates
+it too. Reformatting the JSON (for example `wm image sign` rewriting the
+sidecar with tabs) does not, and neither do fields the schema ignores (they
+are ignored by every reader as well).
+
+The signature covers the machine configuration and every layer's `path`, `size`
+and `sha256`, not the layer bytes. Layer bytes are checked separately against
+the signed hashes, so replacing either the manifest or a layer fails
+verification.
+
+### Behaviour
+
+- Unsigned images continue to load, inspect, unpack and boot exactly as before.
+- A present signature is verified by `inspect`, `unpack`, `boot --image` and the
+  browser loader. If it does not verify, they fail with an explicit
+  `image signature:` error and do not write or boot anything.
+- `wm image verify` requires `--key <public.spki>` and exits 0 only when the
+  signature matches that key. An unsigned image fails verification.
+- `wm image sign` rewrites the manifest and preserves all other provenance
+  fields. For a container it re-packs the already verified archive with the
+  signed manifest; layer bytes and paths are unchanged, so their hashes still
+  match. `--key generate` writes `public.spki` and `private.pkcs8` to
+  `--key-out` (default `<file>.keys`) and refuses to overwrite them without
+  `--force`.
+- `wm image pack` stores the manifest bytes unchanged and does not itself verify
+  a signature; the resulting container is checked by `inspect`, `boot --image`
+  and the browser loader.
+- Verification with the embedded key proves the manifest is self-consistent; it
+  does not prove who signed it, because an attacker can replace the key and the
+  signature together. Use `wm image verify --key` (or pin the key out of band)
+  when authenticity matters. There is no key revocation or trust store.
 
 ## Container layout
 
@@ -149,8 +235,9 @@ but exceed free memory fail rather than being partially extracted.
 The demo's **open image** action reads a single-file `.wmi` container,
 decompresses it with `DecompressionStream`, validates the tar (bounds, paths,
 checksums, duplicate/unreferenced entries), checks the embedded layer sizes and
-SHA-256 with WebCrypto, and boots the distro layer through an in-memory
-read-only `BlockDevice`. No HTTP Range server is needed.
+SHA-256 with WebCrypto, verifies an embedded Ed25519 signature when present, and
+boots the distro layer through an in-memory read-only `BlockDevice`. No HTTP
+Range server is needed.
 
 The browser loader currently supports the `unkernel` backend and an embedded
 `distro` layer. Kernel layers, remote layers and sidecar-only JSON manifests
@@ -169,6 +256,9 @@ files leave the running machine untouched.
   `wm image pack` refuses them because a container must embed its layers.
 - The manifest does not embed credentials, game images or copyrighted OS
   images; layer provenance and distribution are the caller's responsibility.
-- Not yet implemented: signatures/authentication, streaming or random-access
+- An optional Ed25519 signature binds the manifest and its layer hashes. It is
+  checked when present but does not establish a trust anchor by itself; pin the
+  public key with `wm image verify --key`.
+- Not yet implemented: a trust store/key revocation, streaming or random-access
   container reads, multi-layer disambiguation, migration/reboot policy, and
   browser-side image loading. Those are tracked in `ROADMAP.md`.
