@@ -20,9 +20,12 @@ SHA-256 only detects corruption relative to the manifest. With one, the
 signature proves that the manifest — including every layer hash and the machine
 configuration — was signed by the holder of the private key. A present
 signature that does not verify is rejected by `wm image inspect`, `unpack`,
-`boot --image` and the browser loader. `wm image verify --key <public.spki>`
-adds the check that the signature was made by a key you trust; the embedded key
-alone only proves the manifest is internally consistent.
+`boot --image` and the browser loader. The embedded key alone only proves the
+manifest and signature were made together; it does not identify the author.
+Authorship requires pinning a key out of band: either
+`wm image verify --key <public.spki>`, or a named key in the trust store
+(`wm key trust`) with `wm image verify --trusted` and
+`--require-trusted` on `unpack`/`boot --image`.
 
 ## Manifest example
 
@@ -79,8 +82,12 @@ pnpm exec wm image inspect ./alpine-dev.wmi.gz
 # Safe extraction; refuses existing files unless --force.
 pnpm exec wm image unpack ./alpine-dev.wmi.gz --out ./alpine-dev --force
 
+# Refuse unsigned or untrusted images in a deployment.
+pnpm exec wm image unpack ./alpine-dev.wmi.gz --out ./alpine-dev --require-trusted
+
 # Boot directly from a container (unpacked to a private temp dir, then removed).
 pnpm exec wm boot --image ./alpine-dev.wmi.gz -- uname -m
+pnpm exec wm boot --image ./alpine-dev.wmi.gz --require-trusted -- uname -m
 
 # Generate an Ed25519 keypair: keys/public.spki and keys/private.pkcs8.
 pnpm exec wm image keygen --out ./keys
@@ -94,6 +101,14 @@ pnpm exec wm image sign ./alpine-dev.wmi --key generate --key-out ./generated-ke
 
 # Verify against the public key you trust; exits 0 only on a match.
 pnpm exec wm image verify ./alpine-dev.wmi.gz --key ./keys/public.spki
+
+# Pin that key under a name in the user keyring, then verify by name.
+pnpm exec wm key trust alpine-maintainers ./keys/public.spki
+pnpm exec wm key list
+pnpm exec wm image verify ./alpine-dev.wmi.gz --trusted
+
+# Remove it again.
+pnpm exec wm key untrust alpine-maintainers
 ```
 
 `wm image create` computes each local layer's size and SHA-256 and writes
@@ -166,8 +181,13 @@ verification.
 - A present signature is verified by `inspect`, `unpack`, `boot --image` and the
   browser loader. If it does not verify, they fail with an explicit
   `image signature:` error and do not write or boot anything.
-- `wm image verify` requires `--key <public.spki>` and exits 0 only when the
-  signature matches that key. An unsigned image fails verification.
+- `wm image verify` needs exactly one of `--key <public.spki>` or `--trusted`,
+  and exits 0 only when the signature matches that key or a key in the trust
+  store. An unsigned image fails either form. A signature that verifies but
+  comes from an unknown key fails with
+  `image trust: signature is valid but the signer is not trusted`; a signature
+  that does not verify fails with `image signature: …`. The two cases are never
+  conflated.
 - `wm image sign` rewrites the manifest and preserves all other provenance
   fields. For a container it re-packs the already verified archive with the
   signed manifest; layer bytes and paths are unchanged, so their hashes still
@@ -177,10 +197,70 @@ verification.
 - `wm image pack` stores the manifest bytes unchanged and does not itself verify
   a signature; the resulting container is checked by `inspect`, `boot --image`
   and the browser loader.
+- `--require-trusted` on `wm image unpack` and `wm boot --image` turns an
+  untrusted or unsigned image into a hard failure. Without the flag, unsigned
+  images keep loading exactly as before and a present signature is only checked
+  for validity against its embedded key.
 - Verification with the embedded key proves the manifest is self-consistent; it
   does not prove who signed it, because an attacker can replace the key and the
-  signature together. Use `wm image verify --key` (or pin the key out of band)
-  when authenticity matters. There is no key revocation or trust store.
+  signature together. Use `--trusted`/`--key` (a key obtained out of band) when
+  authenticity matters. See [Author trust](#author-trust-keyring).
+
+## Author trust (keyring)
+
+`wm key trust <name> <public-key-file-or-pem>` stores a named Ed25519 public
+key. `wm key list` prints each name and fingerprint; `wm key untrust <name>`
+removes one. The keyring is a directory of one JSON file per name:
+
+```json
+{
+  "name": "alpine-maintainers",
+  "alg": "Ed25519",
+  "publicKey": "<base64 SPKI>",
+  "addedAt": "2026-11-29T00:00:00.000Z"
+}
+```
+
+The default location is `$WM_KEYRING` when set, otherwise
+`$XDG_CONFIG_HOME/webmachine/trust`, otherwise `~/.config/webmachine/trust`.
+Every command that reads or writes it accepts `--keyring <dir>` for tests,
+CI and per-project trust. The fingerprint is the SHA-256 of the SPKI DER,
+printed as lowercase hex; it is recomputed from the key on every read, never
+taken from the file. `wm key trust` accepts DER SPKI and PEM, rejects
+non-Ed25519 keys with a message, restricts names to
+`[A-Za-z0-9][A-Za-z0-9._-]{0,63}` so a name can never escape the directory,
+and refuses to replace an existing name without `--force`. A key is public
+data; the keyring contains no secrets and is not trusted to be tamper-proof
+against a local attacker who can already rewrite your config.
+
+### Threat model
+
+- **What a signature proves.** A valid signature proves that the holder of the
+  private key signed this exact canonical manifest: machine configuration,
+  layer paths, sizes and SHA-256 hashes. It does not prove the image is safe,
+  free of malware, or that the layers came from upstream.
+- **Why the embedded key is not authorship.** The public key travels inside the
+  manifest. Anyone can generate a keypair, sign a malicious manifest with it
+  and embed that public key. Checking the signature against the embedded key
+  only rules out accidental corruption and edits that do not update the
+  signature.
+- **What the trust store adds.** It pins the mapping `name → public key` in a
+  location the image cannot rewrite. `--trusted` succeeds only when the
+  manifest signature is valid **and** its signing key equals a stored key, and
+  it reports the matched name.
+- **Trust on first use.** `wm key trust` trusts whatever key you give it. That
+  is only meaningful if the key reached you through a channel you trust — the
+  project's published key, a signed release note, a colleague, or a previous
+  verified download. Trusting the key embedded in a downloaded image is
+  circular and gives no authorship guarantee.
+- **Revocation and rotation are manual.** `wm key untrust` removes local
+  trust; there is no expiry, revocation list, transparency log or key-server
+  lookup. Replacing a name with `--force` is a key rotation: re-verify images
+  you care about afterwards. A compromised key remains trusted until you
+  remove it.
+- **Layer bytes are checked separately.** The signature covers hashes, not
+  layer contents. The reader still checks each layer's size and SHA-256, so
+  substituting a layer fails even when the manifest signature is trusted.
 
 ## Container layout
 
@@ -258,7 +338,11 @@ files leave the running machine untouched.
   images; layer provenance and distribution are the caller's responsibility.
 - An optional Ed25519 signature binds the manifest and its layer hashes. It is
   checked when present but does not establish a trust anchor by itself; pin the
-  public key with `wm image verify --key`.
-- Not yet implemented: a trust store/key revocation, streaming or random-access
-  container reads, multi-layer disambiguation, migration/reboot policy, and
-  browser-side image loading. Those are tracked in `ROADMAP.md`.
+  public key with `wm image verify --key` or the local keyring with
+  `wm image verify --trusted`.
+- The keyring pins named keys locally. It has no revocation, expiry or remote
+  lookup, and trusting a key is trust-on-first-use unless that key came from a
+  channel you trust.
+- Not yet implemented: streaming or random-access container reads, multi-layer
+  disambiguation, migration/reboot policy, and browser-side image loading
+  against the CLI keyring. Those are tracked in `ROADMAP.md`.
