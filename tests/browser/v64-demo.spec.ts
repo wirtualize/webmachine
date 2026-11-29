@@ -350,3 +350,20 @@ test("attaches an in-memory IDE disk and boots ACPI", async ({ page }) => {
 	expect(hashes).toHaveLength(2);
 	expect(hashes[0]).toBe(hashes[1]);
 });
+
+test("boots Alpine through OVMF UEFI with an IDE disk", async ({ page }) => {
+	test.skip(!existsSync(MANIFEST), "v64 demo assets absent; run `pnpm setup:v64` then `pnpm setup:v64-demo`");
+	test.skip(!existsSync("apps/web/public/v64/bios/ovmf-code.fd"), "OVMF firmware absent");
+	test.setTimeout(420_000);
+
+	await page.goto("/v64.html?uefi=1&disk=64&acpi=1", { waitUntil: "domcontentloaded" });
+	await waitForRunning(page);
+
+	const capabilities = await page.evaluate(() => window.machine!.capabilities);
+	expect(capabilities.acpi).toBe(true);
+	expect(capabilities.persistence).toEqual(["memory-disk"]);
+
+	const partitions = await page.evaluate(() => window.machine!.exec("sh", ["-c", "cat /proc/partitions"]));
+	expect(partitions.exitCode).toBe(0);
+	expect(partitions.stdout).toMatch(/\bsda\b/);
+});

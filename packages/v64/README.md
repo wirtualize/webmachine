@@ -217,15 +217,22 @@ The ISO digest is recorded in `/meta.json` and `stats().iso`; the SDK does not
 re-hash the streamed 66 MiB image at every boot. The setup script verifies it
 before the cache is used.
 
+## UEFI (OVMF) firmware
+
+`V64BootSpec.firmware: "uefi"` (or `?uefi=1`) replaces SeaBIOS with OVMF
+(`bios/ovmf-code.fd`, `bios/ovmf-vars.fd` staged from the pinned v64 tree).
+UEFI forces q35 + ACPI. Alpine 3.24 boots through it with an IDE disk
+(Playwright test, ~1.2 min); Windows 11 media needs this boot path in practice.
+
 ## ACPI and CPU count
 
-`V64BootSpec.acpi: true` (or `?acpi=1`) enables v64's ACPI tables; the disk+ISO
-boot path works with it (Alpine reaches the login prompt in ~60 s). One Enter is
-sent automatically when the ISO stops at ISOLINUX `boot:` or Windows setup's
-"Press any key to boot from CD". `cpus > 1` is rejected: with `cpu_cores: 2`
-the same ISO stalls at ISOLINUX after Enter in this build; kernel-direct boot
-may work and is the next thing to test. Windows 10 allows one CPU, so ACPI
-alone is enough for a first install.
+`V64BootSpec.acpi: true` (or `?acpi=1`) enables v64's ACPI tables; the
+disk+ISO boot path works with it (Alpine reaches the login prompt in ~60 s).
+One Enter is sent automatically when the ISO stops at ISOLINUX `boot:` or
+Windows setup's "Press any key to boot from CD". `cpus` accepts 1–8 and forces
+ACPI; with 2 cores the Alpine ISOLINUX path stalls after Enter, so the lab
+boots Alpine with one CPU. Windows 11 expects at least 2 cores; the Windows
+lab passes `?cpus=2`.
 
 ## In-memory disk
 

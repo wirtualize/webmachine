@@ -68,9 +68,12 @@ WinPE; Setup's disk-selection UI/enumeration is what fails under v64.
 A valid MBR alone does not change it, and neither does a formatted NTFS
 volume. The tiny10 23H2 x64 build (NTDEV, 3.58 GB, `TINY10_23H2_X64`) reaches
 the same empty "Select the driver to install" screen. nano11 25H2
-(2.29 GB, `ntfs`-stripped Win11) does not get past the Windows logo within
-15 minutes with this SDK's one-CPU/BIOS/ACPI setup (it likely needs the
-UEFI/TPM path v64 has but this SDK does not expose).
+(2.29 GB, stripped Win11) does not get past the Windows logo in 15 minutes
+with BIOS, 2 or 4 GiB RAM, or 1–2 CPUs, and the page crashes under the OVMF
+UEFI path (which itself boots Alpine correctly). So nano11 never reaches
+Setup, and an unattended TPM/Secure Boot bypass cannot be applied to it today.
+tiny10's root `autounattend.xml` only sets OOBE/product-key/compact behaviour;
+it has no `DiskConfiguration`, which is why Setup still asks for a disk.
 
 The gate's canvas evidence is written to
 `test-results/.../windows-setup.png` (Playwright output, gitignored). The

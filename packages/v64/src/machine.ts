@@ -48,6 +48,8 @@ const DEFAULT_ARTIFACTS: Required<V64ArtifactUrls> = {
 	graphicsAdapterUrl: "/v64/build/v86-bochs-vga.js",
 	biosUrl: "/v64/bios/seabios.bin",
 	vgaBiosUrl: "/v64/bios/vgabios.bin",
+	uefiCodeUrl: "/v64/bios/ovmf-code.fd",
+	uefiVarsUrl: "/v64/bios/ovmf-vars.fd",
 };
 
 interface V86Instance {
@@ -71,6 +73,7 @@ interface NormalizedSpec {
 	display: { width: number; height: number };
 	screenContainer: HTMLElement | null;
 	artifacts: Required<V64ArtifactUrls>;
+	firmware: "bios" | "uefi";
 	cmdline: string;
 	autoLogin: boolean;
 	waitForLogin: boolean;
@@ -139,16 +142,20 @@ function normalizeSpec(spec: V64BootSpec): NormalizedSpec {
 	}
 
 	const cpus = spec.cpus ?? 1;
-	if (cpus !== 1) {
-		throw new V64UnsupportedError("the v64 SDK MVP supports exactly one guest CPU (cpus: 1); 2+ cores stall the ISO boot path");
+	if (!Number.isSafeInteger(cpus) || cpus < 1 || cpus > 8) {
+		throw new RangeError("cpus must be an integer between 1 and 8");
 	}
-	const acpi = Boolean(spec.acpi);
-	const machineType = spec.machineType ?? "i440fx";
+	const acpi = Boolean(spec.acpi) || cpus > 1;
+	const firmware = spec.firmware ?? "bios";
+	if (firmware !== "bios" && firmware !== "uefi") {
+		throw new RangeError('firmware must be "bios" or "uefi"');
+	}
+	const machineType = spec.machineType ?? (firmware === "uefi" ? "q35" : "i440fx");
 	if (machineType !== "i440fx" && machineType !== "q35") {
 		throw new RangeError('machineType must be "i440fx" or "q35"');
 	}
-	if (machineType === "q35" && !acpi) {
-		throw new RangeError("machineType q35 requires ACPI (acpi: true)");
+	if ((machineType === "q35" || firmware === "uefi") && !acpi) {
+		throw new RangeError("q35 and UEFI require ACPI (acpi: true)");
 	}
 
 	const display = spec.display ?? DEFAULT_DISPLAY;
@@ -157,7 +164,7 @@ function normalizeSpec(spec: V64BootSpec): NormalizedSpec {
 
 	return {
 		memoryMiB,
-		cpus: 1,
+		cpus,
 		acpi,
 		machineType,
 		iso: spec.iso ?? "cached",
@@ -168,7 +175,10 @@ function normalizeSpec(spec: V64BootSpec): NormalizedSpec {
 			graphicsAdapterUrl: spec.artifacts?.graphicsAdapterUrl ?? DEFAULT_ARTIFACTS.graphicsAdapterUrl,
 			biosUrl: spec.artifacts?.biosUrl ?? DEFAULT_ARTIFACTS.biosUrl,
 			vgaBiosUrl: spec.artifacts?.vgaBiosUrl ?? DEFAULT_ARTIFACTS.vgaBiosUrl,
+			uefiCodeUrl: spec.artifacts?.uefiCodeUrl ?? "/v64/bios/ovmf-code.fd",
+			uefiVarsUrl: spec.artifacts?.uefiVarsUrl ?? "/v64/bios/ovmf-vars.fd",
 		},
+		firmware,
 		cmdline: spec.cmdline ?? DEFAULT_CMDLINE,
 		autoLogin: spec.autoLogin ?? true,
 		waitForLogin: spec.waitForLogin ?? true,
@@ -202,8 +212,8 @@ export class V64Machine {
 			backend: "v64",
 			guestArch: "x86_64",
 			execution: "full-system-emulation",
-			smp: false,
-			cpus: 1,
+			smp: (this.spec?.cpus ?? 1) > 1,
+			cpus: this.spec?.cpus ?? 1,
 			display: Object.freeze(["text-vga"] as const),
 			persistence: Object.freeze(
 				this.spec?.disk ? ([this.spec.disk.backend === "idb" ? "idb-disk" : "memory-disk"] as const) : ([] as const),
@@ -342,8 +352,18 @@ export class V64Machine {
 				wasm_path: this.spec.artifacts.wasmUrl,
 				graphics_adapter: "bochs_vga",
 				graphics_adapter_path: this.spec.artifacts.graphicsAdapterUrl,
-				bios: { url: this.spec.artifacts.biosUrl },
-				vga_bios: { url: this.spec.artifacts.vgaBiosUrl },
+				...(this.spec.firmware === "uefi"
+					? {
+							firmware: {
+								type: "uefi",
+								code: { url: this.spec.artifacts.uefiCodeUrl },
+								vars: { url: this.spec.artifacts.uefiVarsUrl },
+							},
+						}
+					: {
+							bios: { url: this.spec.artifacts.biosUrl },
+							vga_bios: { url: this.spec.artifacts.vgaBiosUrl },
+						}),
 				// Streamed with HTTP Range, never downloaded whole.
 				cdrom: { url: this.isoInfo.url, async: true, size: this.isoInfo.size },
 				// Optional in-memory IDE disk. v64 accepts an ArrayBuffer as a
@@ -361,7 +381,7 @@ export class V64Machine {
 				vram_size: VRAM_BYTES,
 				cpu_type: "x86_64",
 				machine_type: this.spec.machineType,
-				cpu_cores: 1,
+				cpu_cores: this.spec.cpus,
 				...(this.spec.acpi ? { acpi: true } : {}),
 				// The release bundle lazily fetches device plugins. This MVP
 				// attaches no NIC or sound card, so leave them out.
@@ -493,8 +513,8 @@ export class V64Machine {
 			state: this.stateValue,
 			guestArch: "x86_64",
 			memoryMiB: this.spec.memoryMiB,
-			cpus: 1,
-			smp: false,
+			cpus: this.spec.cpus,
+			smp: this.spec.cpus > 1,
 			uptimeMs: this.startedAt === null ? null : Math.max(0, end - this.startedAt),
 			boot: this.bootTimings(),
 			serial: {

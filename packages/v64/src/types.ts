@@ -34,6 +34,8 @@ export interface V64IsoSource {
 /** Overrides for the pinned v64 build served beside the page. */
 export interface V64ArtifactUrls {
 	wasmUrl?: string;
+	uefiCodeUrl?: string;
+	uefiVarsUrl?: string;
 	graphicsAdapterUrl?: string;
 	biosUrl?: string;
 	vgaBiosUrl?: string;
@@ -69,7 +71,7 @@ export interface V64BootProgress {
 export interface V64BootSpec {
 	/** Guest RAM in MiB. Default 512. */
 	memoryMiB?: number;
-	/** Guest CPUs. This MVP supports exactly 1; other values are rejected. */
+	/** Guest CPUs (1-8 with ACPI). One core is the default Linux lab; Windows 11 needs at least 2. */
 	cpus?: number;
 	/** Enable ACPI (required by Windows and by more than one CPU). Default false. */
 	acpi?: boolean;
@@ -78,6 +80,11 @@ export interface V64BootSpec {
 	 * Windows 8.1+ installs on q35/AHCI; ACPI is required with q35.
 	 */
 	machineType?: "i440fx" | "q35";
+	/**
+	 * Firmware: "bios" (SeaBIOS, default) or "uefi" (OVMF). UEFI needs
+	 * q35 + ACPI and is required by Windows 11's boot path in practice.
+	 */
+	firmware?: "bios" | "uefi";
 	/**
 	 * ISO source. Default `"cached"`, which reads `/meta.json` written by
 	 * `pnpm setup:v64` and uses `/image/alpine.iso` from the experiment server.
@@ -130,9 +137,9 @@ export interface V64Capabilities {
 	guestArch: "x86_64";
 	/** Full-system PC emulation: SeaBIOS, VGA, PS/2, a real Linux kernel. */
 	execution: "full-system-emulation";
-	/** One core in this MVP; v64-level SMP is not wired into the SDK yet. */
-	smp: false;
-	cpus: 1;
+	/** True when more than one guest CPU is configured. */
+	smp: boolean;
+	cpus: number;
 	/** Text-mode VGA through v64's `bochs_vga` adapter. */
 	display: readonly ["text-vga"];
 	/** `memory-disk` or `idb-disk` when an `hda` is attached. */
@@ -209,8 +216,8 @@ export interface V64Stats {
 	state: V64State;
 	guestArch: "x86_64";
 	memoryMiB: number;
-	cpus: 1;
-	smp: false;
+	cpus: number;
+	smp: boolean;
 	/** Emulator start to now (or to stop), including boot time; null before start. */
 	uptimeMs: number | null;
 	boot: V64BootTimings;
