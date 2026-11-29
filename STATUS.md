@@ -670,14 +670,24 @@ never boots Windows.
   OVMF and the Playwright gate checks `EFI_OK` inside the guest.
 - `feat/wmi-truststore`: merged into `main`; the CLI has a named author
   keyring and `--require-trusted` on `unpack`/`boot`.
+- `feat/windows-lab`: merged into `main`; `/windows.html` is a real lab page
+  with media probing, boot options and shared PS/2 keyboard handling.
+- `feat/snapshot-compression`: merged into `main`; gzip snapshot containers
+  (`KWZIP01`) with a chunked expansion cap, used by durable suspend.
+- `feat/package-release`: merged into `main`; publishable tarballs, licences,
+  clean-room offline install (`pnpm check:install`) and `docs/embedding.md`.
+- `feat/damage-rect` (worktree, **in flight**): rectangle damage uploads for
+  the WebGPU presenter. No result yet.
+- `feat/architecture-visual` (worktree, **in flight**): architecture page and
+  demo recording. No result yet.
+- `research/security-audit` (worktree, **in flight**): read-only audit of
+  untrusted `.wmi`/guest input paths. No result yet.
 - `feat/windows-readable-media` (worktree, **in flight**): rebuild a test ISO
   with a real ISO9660/Joliet tree from the UDF-only tiny10 image, then rerun
   unattended Setup. No result yet.
-- `feat/windows-lab` (worktree, **in flight**): polished `/windows.html` lab
-  page. No result yet.
 
-The two in-flight branches are not evidence; do not cite them until they
-report a measured outcome.
+The in-flight branches are not evidence; do not cite them until they report a
+measured outcome.
 
 ## Blockers
 
