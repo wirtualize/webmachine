@@ -2,25 +2,25 @@
   "schema": 1,
   "gate": "passed",
   "failure": null,
-  "started_at": "2026-11-29T10:56:41.366Z",
-  "finished_at": "2026-11-29T10:58:21.549Z",
+  "started_at": "2026-11-29T11:05:01.976Z",
+  "finished_at": "2026-11-29T11:06:44.737Z",
   "page": "/v64.html",
   "viewport": "1440x900",
   "browser": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/159.0.8154.6 Safari/537.36",
   "measurements": {
-    "page_start_to_running_ms": 90786,
-    "sdk_boot_ms": 90203.12999999523,
-    "emulator_load_ms": 122.24500000476837,
-    "start_to_login_ms": 89779.11500000954,
-    "login_to_shell_ms": 424.00999999046326,
-    "uname_duration_ms": 421.2549999952316,
-    "uname_wall_ms": 435,
-    "arithmetic_duration_ms": 127,
-    "arithmetic_wall_ms": 137,
-    "ui_command_wall_ms": 134,
+    "page_start_to_running_ms": 93126,
+    "sdk_boot_ms": 92753.86500000954,
+    "emulator_load_ms": 111.625,
+    "start_to_login_ms": 92229.3600000143,
+    "login_to_shell_ms": 524.4950000047684,
+    "uname_duration_ms": 675.7099999785423,
+    "uname_wall_ms": 693,
+    "arithmetic_duration_ms": 124.83499997854233,
+    "arithmetic_wall_ms": 143,
+    "ui_command_wall_ms": 136,
     "serial_bytes": 4451,
     "exec_calls": 4,
-    "integrity_verification_ms": 94.87000000476837
+    "integrity_verification_ms": 89.18000000715256
   },
   "proof": {
     "uname_m": "x86_64",
@@ -97,7 +97,7 @@
         "delivery": "streamed",
         "verificationMs": null
       },
-      "verificationMs": 94.87000000476837
+      "verificationMs": 89.18000000715256
     }
   },
   "capabilities": {
@@ -122,10 +122,10 @@
     "runtimeResize": false
   },
   "range": {
-    "iso_requests": 669,
-    "status_206": 669,
+    "iso_requests": 656,
+    "status_206": 656,
     "status_200": 0,
-    "bytes_206": 52144128,
+    "bytes_206": 51628032,
     "content_ranges": [
       "bytes 34816-36863/69206016",
       "bytes 110592-112639/69206016",
@@ -190,7 +190,7 @@
     ],
     "event_count": 12,
     "exit_code": 0,
-    "input_wait_ms": 146,
+    "input_wait_ms": 124,
     "input_listing": "event0  event1  event2  mice    mouse0  mouse1"
   },
   "page_errors": []

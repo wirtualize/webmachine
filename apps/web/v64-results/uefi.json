@@ -1,7 +1,7 @@
 {
   "schema": 1,
   "gate": "passed",
-  "ran_at": "2026-11-29T11:01:43.430Z",
+  "ran_at": "2026-11-29T11:10:51.450Z",
   "page": "/v64.html?uefi=1&disk=64&acpi=1",
   "browser": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/159.0.8154.6 Safari/537.36",
   "capabilities": {
@@ -31,15 +31,15 @@
     "command": "test -d /sys/firmware/efi && echo EFI_OK",
     "stdout": "EFI_OK",
     "exitCode": 0,
-    "durationMs": 560.6999999880791
+    "durationMs": 599.1299999952316
   },
   "partitions": "major minor  #blocks  name\n\n   7        0      22332 loop0\n   8        0      65536 sda\n  11        0      67584 sr0",
   "boot": {
-    "page_start_to_running_ms": 97603,
-    "sdk_boot_ms": 96711.07999998331,
-    "emulator_load_ms": 478.2950000166893,
-    "start_to_login_ms": 96191.09999996424,
-    "login_to_shell_ms": 519.9750000238419
+    "page_start_to_running_ms": 109519,
+    "sdk_boot_ms": 108646.16999995708,
+    "emulator_load_ms": 445.7600000500679,
+    "start_to_login_ms": 108039.34999996424,
+    "login_to_shell_ms": 606.8050000071526
   },
   "serial_bytes": 4909,
   "integrity": {
@@ -100,6 +100,6 @@
       "delivery": "streamed",
       "verificationMs": null
     },
-    "verificationMs": 133.94499999284744
+    "verificationMs": 171.26499998569489
   }
 }
