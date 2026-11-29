@@ -249,7 +249,7 @@ headless Chromium 159.0.8154.6, `wisp-js-server` 0.5.3 on loopback):
 | `ip -4 addr show eth0` | `inet 192.168.86.100/24 scope global eth0` |
 | `/proc/net/route` default | `eth0 00000000 0156A8C0 …`; `ip route` `default via 192.168.86.1` |
 | `/etc/resolv.conf` | `nameserver 192.168.86.1` |
-| `wget -T 30 -O - http://example.com` | exit 0, 327–371 ms, `Example Domain` (577-byte body, 740 bytes with wget's progress) |
+| `wget -T 30 -O - http://example.com` | exit 0, 278–371 ms, `Example Domain` (577-byte body, 740 bytes with wget's progress) |
 
 Evidence: `packages/v64/results/network.json`, `network-serial.txt`,
 `network-canvas.png`, `network-page.png`; the lab page writes
