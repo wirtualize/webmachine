@@ -25,8 +25,26 @@ export interface V64IsoSource {
 	url: string;
 	/** ISO size in bytes. Probed with HEAD/Range when omitted. */
 	size?: number;
-	/** Recorded provenance only; the SDK does not re-hash a streamed ISO. */
+	/**
+	 * Recorded SHA-256. With `verify: false` (the default) this is provenance
+	 * only: `stats().iso.sha256Verified` stays false and the page must label it
+	 * "recorded, not verified".
+	 */
 	sha256?: string;
+	/**
+	 * Opt in to downloading the whole ISO and checking its size and SHA-256
+	 * before boot. The verified bytes are handed to v64 as a buffer, so there
+	 * is no verify-then-refetch window. Requires `sha256`. Off by default
+	 * because the SeaBIOS path streams the image with HTTP Range instead of
+	 * holding 69 MiB in memory.
+	 */
+	verify?: boolean;
+	/**
+	 * Memory budget for `verify: true`, in MiB. Default 128 (the Alpine virt
+	 * ISO is 66 MiB). A larger ISO is refused unless the caller raises this
+	 * explicitly; the whole ISO is held in memory for the machine's lifetime.
+	 */
+	verifyMaxMiB?: number;
 	/** Display name, e.g. `alpine-virt-3.24.0-x86_64.iso`. */
 	name?: string;
 }
@@ -50,6 +68,28 @@ export interface V64ArtifactUrls {
 }
 
 /**
+ * Optional SHA-256 pins for the small artifacts. The SDK always fetches and
+ * hashes the artifacts the selected firmware/TPM path uses; a pin makes the
+ * boot fail before v64 starts when the bytes differ. Omitting a pin means the
+ * artifact is loaded and its actual digest reported, but it is not "verified".
+ */
+export interface V64ArtifactHashes {
+	wasmSha256?: string;
+	graphicsAdapterSha256?: string;
+	biosSha256?: string;
+	vgaBiosSha256?: string;
+	uefiCodeSha256?: string;
+	uefiVarsSha256?: string;
+	uefiSecureCodeSha256?: string;
+	uefiSecureVarsSha256?: string;
+	tpmPluginSha256?: string;
+	tpmWasmSha256?: string;
+}
+
+/** Artifact URLs plus their optional SHA-256 pins. */
+export type V64Artifacts = V64ArtifactUrls & V64ArtifactHashes;
+
+/**
  * Host canvas box in CSS pixels. The guest still boots in VGA text mode; the
  * `bochs_vga` adapter chooses the actual canvas resolution.
  */
@@ -61,6 +101,7 @@ export interface V64DisplaySpec {
 export type V64BootStage =
 	| "validate"
 	| "resolve-iso"
+	| "verify"
 	| "load"
 	| "start"
 	| "login"
@@ -129,6 +170,13 @@ export interface V64BootSpec {
 	 */
 	iso?: V64IsoSpec;
 	display?: V64DisplaySpec;
+	/**
+	 * Refuse the boot unless every small artifact used by the selected
+	 * firmware/TPM path has a recorded SHA-256 that matches. Default false:
+	 * an absent pin is reported as unverified, not silently accepted as
+	 * verified. The ISO is governed by `iso.verify`.
+	 */
+	requireIntegrity?: boolean;
 	/** Element that receives v64's canvas. One is created when omitted. */
 	screenContainer?: HTMLElement | null;
 	/**
@@ -142,7 +190,7 @@ export interface V64BootSpec {
 		/** IndexedDB disk name; defaults to "v64-hda". */
 		name?: string;
 	};
-	artifacts?: V64ArtifactUrls;
+	artifacts?: V64Artifacts;
 	/** Guest kernel command line. Defaults to the spike's serial console line. */
 	cmdline?: string;
 	/** Log in as `loginUser` over the serial console. Default true. */
@@ -235,8 +283,65 @@ export interface V64BootTimings {
 export interface V64IsoInfo {
 	url: string;
 	size: number;
+	/** Recorded digest, or null when none was supplied. */
 	sha256: string | null;
+	/**
+	 * True only when this boot downloaded the whole ISO, checked its size and
+	 * matched its SHA-256 (`iso.verify: true`). A recorded hash alone is not
+	 * verification.
+	 */
+	sha256Verified: boolean;
 	name: string | null;
+}
+
+/** One small artifact whose bytes the SDK fetched and hashed before use. */
+export interface V64ArtifactIntegrity {
+	/** Stable name: `wasm`, `graphicsAdapter`, `bios`, `vgaBios`, `uefiCode`, ... */
+	name: string;
+	/** Human label used in errors and progress, e.g. "SeaBIOS". */
+	label: string;
+	/** Digest of the bytes actually passed to v64. */
+	sha256: string;
+	/** Digest recorded in the spec, or null. */
+	recordedSha256: string | null;
+	/** True only when `recordedSha256` is present and equal to `sha256`. */
+	verified: boolean;
+	bytes: number;
+	/**
+	 * How v64 received the verified bytes: a buffer for BIOS/firmware, or a
+	 * `blob:` URL for options v64 only accepts as URLs (wasm, JS plugins,
+	 * libtpms.wasm). Both avoid a verify-then-refetch window.
+	 */
+	delivery: "buffer" | "blob-url";
+}
+
+export interface V64IsoIntegrity {
+	name: string | null;
+	size: number;
+	/** Digest recorded in the spec or `/meta.json`; not proof by itself. */
+	recordedSha256: string | null;
+	/** Digest computed from the bytes used, or null when the ISO was streamed. */
+	sha256: string | null;
+	/** True only when the whole ISO was downloaded and matched its size/hash. */
+	verified: boolean;
+	delivery: "streamed" | "buffer";
+	/** Fetch + hash time in ms when verified, else null. */
+	verificationMs: number | null;
+}
+
+/**
+ * Honest per-boot integrity state. `recordedOnly` is for artifacts whose hash
+ * is known but was not checked (today: the default streamed ISO);
+ * `unrecorded` means bytes were hashed but no pin was supplied.
+ */
+export interface V64IntegrityReport {
+	verified: string[];
+	recordedOnly: string[];
+	unrecorded: string[];
+	assets: V64ArtifactIntegrity[];
+	iso: V64IsoIntegrity | null;
+	/** Fetch + hash time for the small artifacts, in ms. */
+	verificationMs: number | null;
 }
 
 export interface V64CanvasStats {
@@ -275,6 +380,8 @@ export interface V64Stats {
 		lastDurationMs: number | null;
 	};
 	iso: V64IsoInfo | null;
+	/** Which artifacts were verified against a recorded hash, and which were not. */
+	integrity: V64IntegrityReport;
 	display: {
 		mode: "text-vga";
 		canvasWidth: number;

@@ -21,11 +21,24 @@ export {
 } from "./exec.js";
 export {
 	V64Error,
+	V64IntegrityError,
 	V64StateError,
 	V64TimeoutError,
 	V64UnsupportedError,
 } from "./errors.js";
+export {
+	DEFAULT_ISO_VERIFY_BUDGET_MIB,
+	fetchArtifactBytes,
+	normalizeSha256,
+	sha256Hex,
+	shortDigest,
+	verifyArtifactBytes,
+	type ArtifactVerification,
+} from "./integrity.js";
 export type {
+	V64ArtifactHashes,
+	V64ArtifactIntegrity,
+	V64Artifacts,
 	V64ArtifactUrls,
 	V64BackendId,
 	V64BootProgress,
@@ -38,7 +51,9 @@ export type {
 	V64ExecOptions,
 	V64ExecResult,
 	V64Frame,
+	V64IntegrityReport,
 	V64IsoInfo,
+	V64IsoIntegrity,
 	V64IsoSource,
 	V64IsoSpec,
 	V64State,

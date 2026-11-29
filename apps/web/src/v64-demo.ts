@@ -1,4 +1,4 @@
-import { V64Machine, type V64BootProgress, type V64State } from "@wirtualize/webmachine-v64";
+import { V64Machine, type V64BootProgress, type V64State, type V64Stats } from "@wirtualize/webmachine-v64";
 import { attachPs2Keyboard, Ps2Keyboard } from "./ps2-keyboard.js";
 import { loadV64DemoManifest, type V64DemoManifest } from "./v64-manifest.js";
 import "./v64-demo.css";
@@ -33,6 +33,8 @@ const errorEl = $<HTMLDivElement>("#v64-error");
 const errorMessage = $<HTMLPreElement>("#v64-error-message");
 const commitEl = $<HTMLElement>("#v64-commit");
 const isoHashEl = $<HTMLElement>("#v64-iso-hash");
+const isoStatusEl = $<HTMLElement>("#v64-iso-status");
+const integrityEl = $<HTMLElement>("#v64-integrity");
 const uptimeEl = $<HTMLSpanElement>("#v64-status-uptime");
 const statusMemEl = $<HTMLSpanElement>("#v64-status-mem");
 const statusDisplayEl = $<HTMLSpanElement>("#v64-status-display");
@@ -48,6 +50,7 @@ const applyOptionsButton = $<HTMLButtonElement>("#v64-opt-apply");
 const STAGE_LABELS: Record<string, string> = {
 	validate: "checking browser support",
 	"resolve-iso": "resolving the Alpine ISO",
+	verify: "verifying the firmware, wasm and media",
 	load: "loading v64 and compiling wasm",
 	start: "starting the firmware and the Alpine kernel",
 	login: "waiting for the serial login",
@@ -160,8 +163,40 @@ function updateProvenance(current: V64DemoManifest): void {
 	commitEl.title = current.v64.commit;
 	isoHashEl.textContent = current.iso.sha256.slice(0, 16) + "…";
 	isoHashEl.title = current.iso.sha256;
+	// The manifest digest is provenance until the SDK has hashed the bytes.
+	// Do not present it as a check that ran.
+	isoHashEl.dataset.verified = "false";
+	isoStatusEl.textContent = "(recorded, not verified)";
+	integrityEl.textContent = "artifacts: waiting for the boot";
+	integrityEl.title = "";
 	statusMemEl.textContent = "512 MiB";
 	statusDisplayEl.textContent = "1024×768 text";
+}
+
+function updateIntegrity(stats: V64Stats): void {
+	const integrity = stats.integrity;
+	const iso = integrity.iso;
+	if (iso?.verified) {
+		isoHashEl.dataset.verified = "true";
+		isoStatusEl.textContent =
+			iso.verificationMs === null ? "(verified)" : `(verified in ${(iso.verificationMs / 1000).toFixed(2)} s)`;
+	} else {
+		isoHashEl.dataset.verified = "false";
+		isoStatusEl.textContent = iso?.recordedSha256 ? "(recorded, not verified)" : "(no digest recorded)";
+	}
+
+	const verified = integrity.verified.filter((name) => name !== "iso");
+	const unrecorded = integrity.unrecorded.filter((name) => name !== "iso");
+	const elapsed = integrity.verificationMs === null ? "" : ` in ${(integrity.verificationMs / 1000).toFixed(2)} s`;
+	const unrecordedText = unrecorded.length ? `, ${unrecorded.length} unrecorded` : "";
+	integrityEl.textContent = `artifacts: ${verified.length} verified${unrecordedText}${elapsed}`;
+	integrityEl.title = integrity.assets
+		.map(
+			(asset) =>
+				`${asset.label}: ${asset.verified ? "verified" : asset.recordedSha256 ? "recorded only" : "unrecorded"} ` +
+				`(${asset.sha256.slice(0, 16)}…)`,
+		)
+		.join("\n");
 }
 
 function fitScreen(): void {
@@ -216,6 +251,11 @@ function startBoot(): void {
 			}
 
 			const params = new URLSearchParams(location.search);
+			// Opt-in: download and hash the 66 MiB ISO before boot. The default
+			// path keeps SeaBIOS streaming it with Range requests and labels the
+			// recorded digest as not verified.
+			const verifyIso = params.get("verifyiso") === "1";
+			const fileSha256 = (file: string): string | undefined => current.files?.[file]?.sha256;
 			const diskMiB = Number(params.get("disk") ?? 0);
 			const diskBackend = params.get("backend") === "idb" ? "idb" : "memory";
 			const diskName = params.get("diskname") ?? "v64-hda";
@@ -241,6 +281,7 @@ function startBoot(): void {
 					size: current.iso.size,
 					sha256: current.iso.sha256,
 					name: current.iso.name,
+					...(verifyIso ? { verify: true } : {}),
 				},
 				memoryMiB: 512,
 				...(acpi || machineType === "q35" ? { acpi: true } : {}),
@@ -251,13 +292,25 @@ function startBoot(): void {
 					: {}),
 				display: { width: SCREEN_WIDTH, height: SCREEN_HEIGHT },
 				screenContainer,
+				// Hashes come from the staging manifest, so the SDK verifies the
+				// exact bytes the setup script pinned before v64 starts.
 				artifacts: {
 					wasmUrl: "/v64/build/v86.wasm",
+					wasmSha256: fileSha256("build/v86.wasm"),
 					graphicsAdapterUrl: "/v64/build/v86-bochs-vga.js",
+					graphicsAdapterSha256: fileSha256("build/v86-bochs-vga.js"),
 					biosUrl: "/v64/bios/seabios.bin",
+					biosSha256: fileSha256("bios/seabios.bin"),
 					vgaBiosUrl: "/v64/bios/vgabios.bin",
+					vgaBiosSha256: fileSha256("bios/vgabios.bin"),
 					uefiCodeUrl: "/v64/bios/ovmf-code.fd",
+					uefiCodeSha256: fileSha256("bios/ovmf-code.fd"),
 					uefiVarsUrl: "/v64/bios/ovmf-vars.fd",
+					uefiVarsSha256: fileSha256("bios/ovmf-vars.fd"),
+					uefiSecureCodeUrl: "/v64/bios/ovmf-secure-code.fd",
+					uefiSecureCodeSha256: fileSha256("bios/ovmf-secure-code.fd"),
+					uefiSecureVarsUrl: "/v64/bios/ovmf-vars-ms.fd",
+					uefiSecureVarsSha256: fileSha256("bios/ovmf-vars-ms.fd"),
 				},
 				onProgress: (progress) => {
 					if (run === generation) setProgress(progress);
@@ -283,6 +336,7 @@ function startBoot(): void {
 			statusDiskEl.textContent = created.capabilities.persistence.length
 				? created.capabilities.persistence.join(", ")
 				: "none";
+			updateIntegrity(created.stats());
 			setState("running");
 			bootCompleted();
 			fitScreen();

@@ -1,4 +1,4 @@
-import { existsSync, mkdirSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { expect, test } from "@playwright/test";
 
@@ -27,7 +27,31 @@ interface DemoMachine {
 		boot: { loadMs: number | null; startToLoginMs: number | null; loginToShellMs: number | null; bootMs: number | null };
 		serial: { bytes: number };
 		exec: { calls: number; failures: number; lastDurationMs: number | null };
-		iso: { name: string; size: number; sha256: string | null } | null;
+		iso: { name: string; size: number; sha256: string | null; sha256Verified: boolean } | null;
+		integrity: {
+			verified: string[];
+			recordedOnly: string[];
+			unrecorded: string[];
+			verificationMs: number | null;
+			assets: Array<{
+				name: string;
+				label: string;
+				sha256: string;
+				recordedSha256: string | null;
+				verified: boolean;
+				bytes: number;
+				delivery: "buffer" | "blob-url";
+			}>;
+			iso: {
+				name: string | null;
+				size: number;
+				recordedSha256: string | null;
+				sha256: string | null;
+				verified: boolean;
+				delivery: "streamed" | "buffer";
+				verificationMs: number | null;
+			} | null;
+		};
 	};
 	canvasStats(): { width: number; height: number; lit: number; colours: number };
 	screenshot(): string;
@@ -72,6 +96,28 @@ test("reports a clear setup error when the v64 manifest is missing", async ({ pa
 	await expect(page.locator("#v64-error-message")).toContainText("pnpm setup:v64");
 	await expect(page.locator("#v64-error-message")).toContainText("pnpm setup:v64-demo");
 	expect(await page.evaluate(() => window.machine)).toBeUndefined();
+});
+
+test("refuses a corrupted SeaBIOS before the guest starts", async ({ page }) => {
+	test.skip(!existsSync(MANIFEST), "v64 demo assets absent; run `pnpm setup:v64` then `pnpm setup:v64-demo`");
+	test.setTimeout(60_000);
+
+	// The manifest pins seabios.bin. Serve different bytes of the same-ish
+	// shape: verification must fail before v64 is constructed, naming the file.
+	await page.route("**/v64/bios/seabios.bin", (route) =>
+		route.fulfill({
+			status: 200,
+			contentType: "application/octet-stream",
+			body: Buffer.alloc(131_072, 0xaa),
+		}),
+	);
+	await page.goto("/v64.html", { waitUntil: "domcontentloaded" });
+	await expect(page.locator("#v64-error")).toBeVisible({ timeout: 30_000 });
+	const message = await page.locator("#v64-error-message").textContent();
+	expect(message).toContain("SeaBIOS");
+	expect(message).toMatch(/SHA-256 mismatch/);
+	expect(await page.evaluate(() => window.machine)).toBeUndefined();
+	await expect(page.getByTestId("v64-state")).toHaveAttribute("data-state", "failed");
 });
 
 test("boots x86-64, execs and accepts UI input", async ({ page }) => {
@@ -147,6 +193,23 @@ test("boots x86-64, execs and accepts UI input", async ({ page }) => {
 			network: [],
 			persistence: [],
 		});
+
+		// The manifest hashes are pins, not decoration: the happy path must
+		// report the small artifacts as verified and the streamed ISO as only
+		// recorded. The page must show that distinction.
+		expect(stats.integrity.verified).toEqual(
+			expect.arrayContaining(["wasm", "graphicsAdapter", "bios", "vgaBios"]),
+		);
+		expect(stats.integrity.unrecorded).not.toContain("bios");
+		expect(stats.integrity.unrecorded).not.toContain("vgaBios");
+		expect(stats.integrity.verificationMs).toBeGreaterThan(0);
+		expect(stats.integrity.iso?.verified).toBe(false);
+		expect(stats.integrity.iso?.recordedSha256).toBe(stats.iso?.sha256);
+		expect(stats.iso?.sha256Verified).toBe(false);
+		expect(stats.integrity.recordedOnly).toContain("iso");
+		await expect(page.locator("#v64-iso-hash")).toHaveAttribute("data-verified", "false");
+		await expect(page.locator("#v64-iso-status")).toContainText("recorded, not verified");
+		await expect(page.locator("#v64-integrity")).toContainText("verified");
 
 		const unameStarted = Date.now();
 		const uname = await page.evaluate(() => window.machine!.exec("uname", ["-m"]));
@@ -293,6 +356,7 @@ test("boots x86-64, execs and accepts UI input", async ({ page }) => {
 			ui_command_wall_ms: uiWallMs,
 			serial_bytes: finalStats.serial.bytes,
 			exec_calls: finalStats.exec.calls,
+			integrity_verification_ms: finalStats.integrity.verificationMs,
 		};
 		result.proof = {
 			uname_m: uname.stdout.trim(),
@@ -300,6 +364,7 @@ test("boots x86-64, execs and accepts UI input", async ({ page }) => {
 			ui_serial: "UI-42",
 			canvas,
 			iso: stats.iso,
+			integrity: finalStats.integrity,
 		};
 		result.gate = "passed";
 
@@ -401,6 +466,14 @@ test("boots Alpine through OVMF UEFI with an IDE disk", async ({ page }) => {
 	expect(partitions.stdout).toMatch(/65536\s+sda/);
 
 	const stats = await page.evaluate(() => window.machine!.stats());
+	// The OVMF files are pinned by setup:v64 and listed in the manifest; when
+	// that manifest carries their digests, this boot must report them verified.
+	const stagedManifest = JSON.parse(readFileSync(MANIFEST, "utf8")) as {
+		files?: Record<string, { sha256?: string }>;
+	};
+	if (stagedManifest.files?.["bios/ovmf-code.fd"]?.sha256) {
+		expect(stats.integrity.verified).toEqual(expect.arrayContaining(["uefiCode", "uefiVars"]));
+	}
 	mkdirSync(RESULT_DIR, { recursive: true });
 	writeFileSync(
 		RESULT_UEFI,
@@ -427,6 +500,7 @@ test("boots Alpine through OVMF UEFI with an IDE disk", async ({ page }) => {
 					login_to_shell_ms: stats.boot.loginToShellMs,
 				},
 				serial_bytes: stats.serial.bytes,
+				integrity: stats.integrity,
 			},
 			null,
 			2,
@@ -464,4 +538,49 @@ test("boots Alpine through OVMF on i440fx with qemu_compatible", async ({ page }
 	const partitions = await page.evaluate(() => window.machine!.exec("sh", ["-c", "cat /proc/partitions"]));
 	expect(partitions.stdout).toMatch(/\bsda\b/);
 	console.info("[v64-demo] i440fx UEFI page_to_running_ms", pageToRunningMs);
+});
+
+// Opt-in: downloads the whole 66 MiB ISO before boot, so it is not in the
+// default suite (the default path must keep exercising Range streaming).
+test("verifies the ISO when ?verifyiso=1 is requested", async ({ page }) => {
+	test.skip(process.env.WM_V64_VERIFY_ISO !== "1", "set WM_V64_VERIFY_ISO=1 to run the ISO verification gate");
+	test.skip(!existsSync(MANIFEST), "v64 demo assets absent; run `pnpm setup:v64` then `pnpm setup:v64-demo`");
+	test.setTimeout(420_000);
+
+	const startedAt = Date.now();
+	await page.goto("/v64.html?verifyiso=1", { waitUntil: "domcontentloaded" });
+	await waitForRunning(page);
+	const pageToRunningMs = Date.now() - startedAt;
+	const stats = await page.evaluate(() => window.machine!.stats());
+	expect(stats.iso?.sha256Verified).toBe(true);
+	expect(stats.integrity.iso?.verified).toBe(true);
+	expect(stats.integrity.iso?.delivery).toBe("buffer");
+	expect(stats.integrity.iso?.sha256).toBe(stats.iso?.sha256);
+	expect(stats.integrity.iso?.verificationMs).toBeGreaterThan(0);
+	await expect(page.locator("#v64-iso-hash")).toHaveAttribute("data-verified", "true");
+	await expect(page.locator("#v64-iso-status")).toContainText("verified");
+
+	mkdirSync(RESULT_DIR, { recursive: true });
+	writeFileSync(
+		path.join(RESULT_DIR, "iso-verify.json"),
+		JSON.stringify(
+			{
+				schema: 1,
+				gate: "passed",
+				ran_at: new Date().toISOString(),
+				page: "/v64.html?verifyiso=1",
+				browser: await page.evaluate(() => navigator.userAgent),
+				boot: {
+					page_start_to_running_ms: pageToRunningMs,
+					sdk_boot_ms: stats.boot.bootMs,
+					iso_verification_ms: stats.integrity.iso?.verificationMs ?? null,
+					small_artifacts_verification_ms: stats.integrity.verificationMs,
+				},
+				iso: stats.integrity.iso,
+				integrity: stats.integrity,
+			},
+			null,
+			2,
+		) + "\n",
+	);
 });

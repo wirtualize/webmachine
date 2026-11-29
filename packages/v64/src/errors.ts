@@ -30,3 +30,11 @@ export class V64TimeoutError extends V64Error {
 		this.timeoutMs = timeoutMs;
 	}
 }
+
+/** An artifact's bytes did not match their recorded digest, or could not be checked. */
+export class V64IntegrityError extends V64Error {
+	constructor(message: string) {
+		super(message);
+		this.name = "V64IntegrityError";
+	}
+}

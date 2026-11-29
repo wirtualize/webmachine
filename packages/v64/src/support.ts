@@ -4,7 +4,7 @@ interface SupportScope {
 	WebAssembly?: unknown;
 	document?: unknown;
 	V86?: unknown;
-	crypto?: { getRandomValues?: unknown };
+	crypto?: { getRandomValues?: unknown; subtle?: { digest?: unknown } };
 }
 
 /**
@@ -26,6 +26,9 @@ export function checkV64Support(scope: SupportScope = globalThis as SupportScope
 	}
 	if (!scope.crypto || typeof scope.crypto.getRandomValues !== "function") {
 		reasons.push("crypto.getRandomValues is unavailable");
+	}
+	if (!scope.crypto?.subtle || typeof scope.crypto.subtle.digest !== "function") {
+		reasons.push("crypto.subtle is unavailable (artifact SHA-256 checks need a secure context)");
 	}
 	return { supported: reasons.length === 0, reasons };
 }

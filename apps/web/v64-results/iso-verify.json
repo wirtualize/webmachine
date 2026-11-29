@@ -1,0 +1,81 @@
+{
+  "schema": 1,
+  "gate": "passed",
+  "ran_at": "2026-11-29T10:56:33.145Z",
+  "page": "/v64.html?verifyiso=1",
+  "browser": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/159.0.8154.6 Safari/537.36",
+  "boot": {
+    "page_start_to_running_ms": 95095,
+    "sdk_boot_ms": 93757.23000001907,
+    "iso_verification_ms": 621.3500000238419,
+    "small_artifacts_verification_ms": 133.58500003814697
+  },
+  "iso": {
+    "name": "alpine-virt-3.24.0-x86_64.iso",
+    "size": 69206016,
+    "recordedSha256": "6cd1a38ae05cf96a5d0cbb2ddd6c630834babfeca1ecc5d1f05ec0b06b886102",
+    "sha256": "6cd1a38ae05cf96a5d0cbb2ddd6c630834babfeca1ecc5d1f05ec0b06b886102",
+    "verified": true,
+    "delivery": "buffer",
+    "verificationMs": 621.3500000238419
+  },
+  "integrity": {
+    "verified": [
+      "wasm",
+      "graphicsAdapter",
+      "bios",
+      "vgaBios",
+      "iso"
+    ],
+    "recordedOnly": [],
+    "unrecorded": [],
+    "assets": [
+      {
+        "name": "wasm",
+        "label": "v86 wasm core",
+        "sha256": "1325eeb2807a710de3397a5963a54482fdaef8446eb61f9e68845ada0bb7284d",
+        "recordedSha256": "1325eeb2807a710de3397a5963a54482fdaef8446eb61f9e68845ada0bb7284d",
+        "verified": true,
+        "bytes": 2941336,
+        "delivery": "blob-url"
+      },
+      {
+        "name": "graphicsAdapter",
+        "label": "graphics adapter plugin",
+        "sha256": "ce8415006ca38dc53bd807323fc01fcfc47e9d3c31b7aad3934636e4408d1984",
+        "recordedSha256": "ce8415006ca38dc53bd807323fc01fcfc47e9d3c31b7aad3934636e4408d1984",
+        "verified": true,
+        "bytes": 44376,
+        "delivery": "blob-url"
+      },
+      {
+        "name": "bios",
+        "label": "SeaBIOS",
+        "sha256": "73e3f359102e3a9982c35fce98eb7cd08f18303ac7f1ba6ebfbe6cdc1c244d98",
+        "recordedSha256": "73e3f359102e3a9982c35fce98eb7cd08f18303ac7f1ba6ebfbe6cdc1c244d98",
+        "verified": true,
+        "bytes": 131072,
+        "delivery": "buffer"
+      },
+      {
+        "name": "vgaBios",
+        "label": "VGA BIOS",
+        "sha256": "a4bc0d80cc3ca028c73dafa8fee396b8d054ce87ebd8abfbd31b06b437607880",
+        "recordedSha256": "a4bc0d80cc3ca028c73dafa8fee396b8d054ce87ebd8abfbd31b06b437607880",
+        "verified": true,
+        "bytes": 36352,
+        "delivery": "buffer"
+      }
+    ],
+    "iso": {
+      "name": "alpine-virt-3.24.0-x86_64.iso",
+      "size": 69206016,
+      "recordedSha256": "6cd1a38ae05cf96a5d0cbb2ddd6c630834babfeca1ecc5d1f05ec0b06b886102",
+      "sha256": "6cd1a38ae05cf96a5d0cbb2ddd6c630834babfeca1ecc5d1f05ec0b06b886102",
+      "verified": true,
+      "delivery": "buffer",
+      "verificationMs": 621.3500000238419
+    },
+    "verificationMs": 133.58500003814697
+  }
+}
