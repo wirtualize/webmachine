@@ -847,7 +847,7 @@ closed by the browser trust store above.
   exec and evdev keyboard delivery; assets are staged locally and gitignored.
 - Persistent-disk snapshots merged: SDK-held CowDisk, in-session and reload
   resume, real generation mismatch rejection.
-- Chunked durable snapshots on `feat/snapshot-chunks`: the unchanged `KWZIP01`
+- Chunked durable snapshots (merged): the unchanged `KWZIP01`
   container is split into a manifest plus 4 MiB records with whole-container
   and per-chunk SHA-256; the demo writes them under `latest` and
   `latest:chunk:<index>`, joins on resume, refuses a missing chunk by index,
@@ -962,11 +962,13 @@ closed by the browser trust store above.
 - `research/security-audit`: merged; `docs/research/security-audit.md` is the
   read-only audit (F1–F17).
 - `fix/security-findings`: merged into `main`; F1/F2/F3/F5/F7–F11 closed,
-  F4/F12–F17 remain open.
-- `feat/browser-trust` (worktree, **awaiting integration**): browser-side F6
-  fix — per-origin IndexedDB trust store, signer badge/panel,
-  `?requireTrusted=1` and image-UI checkbox, loader signer info. Tests:
-  `apps/web/test/trust-store.test.ts` and the two Playwright tests above.
+  F12–F17 remain open apart from F14 and F16 notes below.
+- `feat/browser-trust`: merged into `main`; per-origin IndexedDB keyring,
+  signer badge/panel, `?requireTrusted=1` and an image-UI checkbox (F6).
+- `feat/multi-machine`: merged into `main`; 2–4 isolated machines with a
+  guest-memory budget (`/multi.html`, `pnpm test:multi`).
+- `feat/snapshot-chunks`: merged into `main`; durable snapshots are stored as
+  a verified chunk manifest plus per-chunk records (ADR-0009).
 - `feat/windows-readable-media`: merged into `main`; readable-media rebuild,
   structural verification and the WinPE/Setup run in
   `experiments/windows/media/`. It also caught the broken `scripts/fetch-v64.mjs`
@@ -978,14 +980,6 @@ closed by the browser trust store above.
   stats report verified vs recorded.
 - `feat/shared-folder-tree`: merged into `main`; nested shared folders with
   OPFS, IndexedDB fallback and durable trees (ADR-0010).
-- `feat/browser-trust` (worktree, **in flight**): a browser keyring and an
-  explicit trusted-image policy. No result yet.
-- `feat/multi-machine` (worktree, **in flight**): a multi-machine lab page with
-  a memory budget. No result yet.
-
-The two in-flight branches are not evidence; do not cite them until they report
-a measured outcome.
-
 ## Blockers
 
 - **Browser D3D9 over virgl**: now **passes byte-exact** 3/3 (`fnv1a32=7a1f26c5`,
