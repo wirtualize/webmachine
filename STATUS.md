@@ -127,6 +127,25 @@ the research's 0.63 ms but the median is 0.81 ms. See
 `docs/webgpu-display.md` and
 `bench/results/2026-11-28T12-32-20Z-display-webgpu.json`.
 
+Rectangle damage tracking (2026-11-29, same host and flags, three 600-frame runs,
+all frames byte-checked with `maxChannelDiff 0` and the accumulated source
+texture byte-identical to the last frame):
+
+| Scenario | Median | Pixels uploaded | Uploads |
+| --- | ---: | ---: | ---: |
+| `glimmer`, damage tracking | 1.100–1.730 ms | **1.6%** | 237–244 partial, 356–363 skipped |
+| `glimmer`, forced full upload | 1.860–2.000 ms | 100% | 0 partial, 0 skipped |
+| 64×64 block moving 3 px, partial | 1.720–2.075 ms | **1.6%** (19.5 KiB/frame) | 599 partial / 600 |
+| 64×64 block moving 3 px, forced full | 1.735–1.880 ms | 100% (1200 KiB/frame) | 0 partial |
+
+The tracker compares two full framebuffers in JavaScript each present (the
+guest exposes no dirty region): 0.49–0.51 ms at 640×480 here. A scene that
+changes 1.6% of its pixels is therefore break-even to ~15% slower — the
+whole-frame `writeTexture` copy is already cheap in software — while a mostly
+static guest skips ~60% of uploads and is 1.1–1.8× faster. Runs:
+`bench/results/2026-11-29T10-3*-display-webgpu.json`,
+`...10-42-22Z-display-webgpu.json`; see `docs/webgpu-display.md`.
+
 Persistent-disk snapshots, 128 MiB Alpine guest with the data disk attached
 (Playwright, Chromium 159, this host): the SDK encoded 19.5–19.8 MB in
 22–83 ms across runs; the demo's UI suspend encoded 19.8–20.1 MB in 27–184 ms
@@ -405,6 +424,9 @@ never boots Windows.
 - Optional WebGPU framebuffer presenter (`?webgpu=1`): `frameView()` uploads
   the guest's native XRGB8888 bytes with `writeTexture` and one full-screen
   draw; 2D canvas fallback on no adapter, unsupported canvas or device loss.
+  Rectangle damage tracking skips an unchanged frame, uploads one sub-rectangle
+  for a small change, and reports `skippedUploads`/`partialUploads`/
+  `uploadedPixels`/`presentedPixels` so the effect is measurable.
 - Web Audio sink (`createAudioOut`), autoplay gesture handling, live audio
   state in the status bar; `glimmer` plays through it.
 - Opt-in guest networking through a Wisp WebSocket relay, with Linux DHCP and
@@ -470,10 +492,15 @@ never boots Windows.
   bundled test relay is development-only and must not be exposed publicly.
 - Audio playback is implemented but only verified for one guest program;
   capture/microphone and multi-stream mixing are not supported. The display
-  path is a 2D framebuffer with an optional WebGPU presenter. An unchanged
-  frame skips `queue.writeTexture` and is drawn from the existing texture
-  (`skippedUploads`); a different byte or a resize uploads again. Partial
-  rectangles are not tracked. Guest OpenGL is
+  path is a 2D framebuffer with an optional WebGPU presenter. Uploads are
+  damage-driven: an unchanged frame draws from the existing texture
+  (`skippedUploads`), a small change uploads one bounding rectangle
+  (`partialUploads`, `uploadedPixels`), and a first frame, resize, unusual
+  layout or a change covering ≥50% of the frame uploads the whole frame. The
+  tracker compares two full framebuffers in JavaScript on every present (the
+  guest exposes no dirty region): at 640×480 that is 0.3–0.5 ms, so a
+  small-change scene is break-even against a full upload under SwiftShader
+  while a mostly static guest (`glimmer`) is 1.1–1.8× faster. Guest OpenGL is
   opt-in and readback-only via virgl on software WebGL2 here; it is not
   presented in the page, `gpu`/virtio scanout is unverified, and Vulkan is not
   wired. Worker/SMP mode still uses 2D.
@@ -569,7 +596,12 @@ never boots Windows.
   3. First-run cost: a prebuilt Hangover/Wine image or persistent 8 GiB disk
      so prefix/install time is not paid each session.
   4. Partial (rectangle) damage and 720p+ presentation on the measured hardware path.
-     Full-frame skip of an unchanged upload is in `cb81ace`.
+     Full-frame skip of an unchanged upload is in `cb81ace`. Rectangle damage
+     tracking is implemented on `feat/damage-rect` (2026-11-29): a moving-block
+     scene uploads 1.6% of the pixels but is break-even in time under
+     SwiftShader because the byte scan costs as much as the copy it saves;
+     `glimmer` frames are 1.2–1.8× faster. 720p+/hardware presentation is
+     still unmeasured.
   5. Streaming/compressed snapshots; worker/SMP and custom-kernel disks.
   6. Guest-GL page presentation, context-loss recovery and `gpu`/virtio scanout.
   7. Safari on a Mac host (WebKit/WPE is already green) and a second
@@ -612,6 +644,9 @@ never boots Windows.
   OVMF and the Playwright gate checks `EFI_OK` inside the guest.
 - `feat/wmi-truststore`: merged into `main`; the CLI has a named author
   keyring and `--require-trusted` on `unpack`/`boot`.
+- `feat/damage-rect` (worktree, **in flight**): rectangle damage tracking for
+  the WebGPU presenter, with node tests, a byte-exact Playwright gate and a
+  moving-block benchmark. No merge yet.
 - `feat/windows-readable-media` (worktree, **in flight**): rebuild a test ISO
   with a real ISO9660/Joliet tree from the UDF-only tiny10 image, then rerun
   unattended Setup. No result yet.

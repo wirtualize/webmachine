@@ -1,6 +1,6 @@
 # WebGPU display presentation
 
-Status: 2026-11-28. Implemented for the Unkernel `/dev/fb0` framebuffer with a
+Status: 2026-11-29. Implemented for the Unkernel `/dev/fb0` framebuffer with a
 2D canvas fallback. This is **framebuffer presentation only**: it does not
 accelerate guest OpenGL, Vulkan or the emulated CPU, and the app does not claim
 guest 3D or Windows acceleration.
@@ -25,7 +25,10 @@ Design background, capability matrix and the original measurements are in
    does exactly:
 
    ```
-   queue.writeTexture(bgra8unorm source, view.data, bytesPerRow: view.stride)
+   FrameDamageTracker.inspect(view)
+     none    -> queue.submit(one full-screen draw)              # no upload
+     partial -> queue.writeTexture(source, sub-rect, origin)     # damage only
+     full    -> queue.writeTexture(source, whole frame)          # first/resize/large
    render full-screen triangle -> textureSampleLevel(nearest) -> vec4f(rgb, 1.0)
    queue.submit
    ```
@@ -34,22 +37,88 @@ Design background, capability matrix and the original measurements are in
    texture allocation, no `mapAsync` or `onSubmittedWorkDone` in the loop. The
    alpha channel is forced to 1 because the guest's X byte is not alpha.
 
-3. **App wiring** (`apps/web/src/main.ts`): `?webgpu=1` (or `?webgpu=auto`)
+3. **Rectangle damage tracking.** `FrameDamageTracker` keeps a copy of the
+   frame last written to the texture and compares the new view with it. It
+   reports one of three outcomes:
+
+   - **none** — every visible byte is equal; the texture is reused and only the
+     draw is submitted (`skippedUploads`).
+   - **partial** — the bounding box of all changed pixels. One
+     `queue.writeTexture` with `origin: { x, y }`, the frame's own
+     `bytesPerRow` (stride) and `size: { width, height }` writes just that
+     rectangle. Rows of the upload are rows `y … y+h-1` of the view and the API
+     reads the first `width * 4` bytes of each, so the layout is the frame's.
+   - **full** — a first frame (no baseline), a resize/stride change, a view
+     shorter than `stride * (height - 1) + width * 4`, a stride that is not a
+     whole number of pixels (a sub-rectangle cannot be texel-aligned), or a
+     bounding box covering at least `FULL_UPLOAD_RATIO` (50%) of the frame. The
+     last case is a heuristic: a full write is correct for any frame, and a
+     nearly frame-sized box would copy the same bytes with extra row
+     arithmetic. The scan stops as soon as the box reaches that ratio.
+
+   Only visible pixels are compared. A row's padding past `width * 4` is never
+   read by `writeTexture`, and the last row may be truncated to `width * 4`;
+   the scan clamps each row to the view so it never reads outside it. The box
+   is a single bounding rectangle, not a minimal set: a sprite that moves
+   produces one box that covers its old and new position (both really changed
+   in the guest framebuffer).
+
+   `present()` is the only caller that counts upload statistics. `verify()`
+   and `renderOffscreen()` always upload the whole frame (their semantics are
+   unchanged) and they re-commit the damage baseline, because they overwrite
+   the same source texture that `present()` diffs against.
+
+4. **Statistics** (`display.info().stats`, all cumulative since creation):
+
+   | Field | Meaning |
+   | --- | --- |
+   | `frames` | successful `present()` calls |
+   | `uploads` | frames that reached `queue.writeTexture` (full or partial) |
+   | `partialUploads` | of those, sub-rectangle writes; `uploads - partialUploads` are whole-frame writes |
+   | `skippedUploads` | frames drawn from the previous upload because no visible byte changed |
+   | `uploadedPixels` | pixels written by `writeTexture` (a full frame counts `width*height`) |
+   | `presentedPixels` | pixels drawn (`width*height` per `present()`) |
+   | `lastUploadPixels`, `lastUploadRect` | the most recent upload's area/rectangle; 0/`undefined` on a skip |
+   | `uploadMs`, `lastUploadMs` | CPU time in the damage scan **plus** `writeTexture` |
+   | `damageMs`, `lastDamageMs` | the scan alone (a subset of `uploadMs`) |
+   | `drawMs`, `lastDrawMs` | encode + `queue.submit` |
+
+   `uploadedPixels / presentedPixels` is the honest measure of how much the
+   damage path saves; the benchmark and the browser gate read that ratio.
+
+5. **App wiring** (`apps/web/src/main.ts`): `?webgpu=1` (or `?webgpu=auto`)
    tries the presenter; the default stays 2D. The WebGPU canvas is a separate
    element, so a failed `getContext("webgpu")`, configure, first present or
    device loss can switch back to the already-working 2D canvas without
    recreating contexts. Capability is reported as `webgpu` only after the first
    successful `present()`; the reason for any fallback is exposed by
-   `window.__webmachine.display.info()`.
+   `window.__webmachine.display.info()`. `display.benchDamage(frames, variant)`
+   and `display.damageProbe()` drive synthetic frames through the real
+   presenter for the benchmark and the Playwright gate.
 
 ## Verified output
 
 `tests/browser/display-webgpu.spec.ts` boots Alpine, runs `glimmer`, and
 compares the WebGPU offscreen readback against `machine.frame()` (the 2D
 reference) **byte for byte**: `maxChannelDiff = 0`,
-`channelsDifferent = 0`, alpha never 0, sampled colours > 20. It also tests
-fallback when `navigator.gpu` is absent, when `requestAdapter()` returns null,
-and after a real device loss (`GPUDevice.destroy()`).
+`channelsDifferent = 0`, alpha never 0, sampled colours > 20. It also presents
+the same guest bytes twice and requires the second to be a *skip*.
+
+A second test drives three presents of a deterministic 640×480 synthetic frame
+through the real presenter and asserts the reported damage accounting: the
+first present is a whole-frame write (307 200 px), a 2×2 change at (320, 240)
+is one 2×2 sub-rectangle writing exactly 4 px at that origin, and the identical
+frame again is a skip. The synthetic frame's stride is `width * 4 + 64`, so the
+sub-rectangle's rows are proven to advance by the frame stride and not by
+`width * 4`. Byte-exactness is checked twice: the **accumulated source
+texture** (read back with `copyTextureToBuffer`, after the partial writes, not
+after a fresh full upload) must equal the frame byte for byte, and the offscreen
+`rgba8unorm` readback must equal the expected RGBA with alpha 255. It skips
+(like the other tests) when no WebGPU adapter exists.
+
+The suite also tests fallback when `navigator.gpu` is absent, when
+`requestAdapter()` returns null, and after a real device loss
+(`GPUDevice.destroy()`).
 
 The verifier intentionally uses an offscreen `rgba8unorm` texture plus
 `copyTextureToBuffer`. In headless Chromium on this host a WebGPU **page
@@ -109,6 +178,68 @@ Honest reading:
 - The earlier research figure (0.63 ms vs 1.24 ms) is reproducible but was the
   fastest of six runs, not the median. Treat 0.6–0.9 ms as the software range.
 
+### Rectangle damage (measured 2026-11-29)
+
+Same host and flags, `node tests/bench/display.mjs --frames=600` (run from a
+worktree dev server, all checks green). Three runs, medians of 600 rAF turns;
+the host is shared, so treat single-run differences under ~0.2 ms as noise.
+Every run byte-checks its own frames twice: the offscreen readback of the last
+frame equals the expected RGBA with `maxChannelDiff = 0`, and the **source
+texture itself** — read back with `copyTextureToBuffer` after all the partial
+writes — equals the last frame byte for byte (`sourceMaxByteDiff = 0`), so a
+wrong origin/stride/size cannot hide behind a final full upload.
+
+Real guest content (`glimmer`, 640×480, 91–95 distinct frames per run) with
+damage tracking versus the same frames with a forced whole-frame upload:
+
+| Run | Path | Median | Upload avg | Pixels uploaded | Partial / skipped |
+| --- | --- | ---: | ---: | ---: | ---: |
+| 10:36 | `webgpu` (tracking) | 1.100 ms | 0.595 ms | **1.6%** (2976308 / 184320000) | 244 / 356 |
+| 10:36 | `webgpu-full` (forced, no scan) | 2.000 ms | 0.933 ms | 100% | 0 / 0 |
+| 10:38 | `webgpu` (tracking) | 1.490 ms | 0.695 ms | **1.6%** (2976308 / 184320000) | 244 / 356 |
+| 10:38 | `webgpu-full` (forced, no scan) | 1.860 ms | 0.822 ms | 100% | 0 / 0 |
+| 10:42 | `webgpu` (tracking) | 1.730 ms | 0.615 ms | **1.6%** | 237 / 363 |
+| 10:42 | `webgpu-full` (forced, no scan) | 1.915 ms | 0.819 ms | 100% | 0 / 0 |
+
+`glimmer` only repaints a small region on most frames, so the tracker skips
+roughly 60% of the uploads and writes 1.6% of the pixels on the rest. On this
+software adapter that is 1.1–1.8× faster than uploading every frame.
+
+Synthetic worst case: one 64×64 block moving 3 px per frame on 640×480 (the
+block and the area it leaves behind change, so the box is 67×67 = 4489 px):
+
+| Run | Variant | Median | Pixels uploaded | Median upload | Scan |
+| --- | --- | ---: | ---: | ---: | ---: |
+| 10:34 | partial | 1.885 ms | **1.6%** (19.5 KiB/frame) | 4489/frame | 0.505 ms |
+| 10:34 | forced full | 1.805 ms | 100% (1200 KiB/frame) | 307200/frame | 0 |
+| 10:36 | partial | 2.075 ms | **1.6%** (19.5 KiB/frame) | 4489/frame | 0.505 ms |
+| 10:36 | forced full | 1.800 ms | 100% (1200 KiB/frame) | 307200/frame | 0 |
+| 10:38 | partial | 1.880 ms | **1.6%** (19.5 KiB/frame) | 4489/frame | 0.495 ms |
+| 10:38 | forced full | 1.880 ms | 100% (1200 KiB/frame) | 307200/frame | 0 |
+| 10:42 | partial | 1.720 ms | **1.6%** (19.5 KiB/frame) | 4489/frame | 0.490 ms |
+| 10:42 | forced full | 1.735 ms | 100% (1200 KiB/frame) | 307200/frame | 0 |
+
+Honest reading:
+
+- The partial path uploads 68× fewer pixels, but on SwiftShader at 640×480 the
+  **whole-frame `writeTexture` is already cheap** (a 1.2 MB memcpy), while the
+  damage scan is a 1.2 MB compare in JavaScript that costs ~0.5 ms — as much as
+  or more than the copy it saves. Net: between break-even (0.99×) and ~15%
+  slower for a scene that changes 1.6% of its pixels every frame.
+- Where the guest is mostly static (`glimmer`), skipping uploads entirely wins:
+  the scan is paid once per frame but ~60% of frames avoid `writeTexture`
+  altogether (1.1–1.8× faster than a forced full upload).
+- The scan cost scales with frame bytes; so does `writeTexture`. At 640×480 in
+  software neither dominates. On a hardware adapter `writeTexture` becomes a
+  PCIe-side copy and the balance can differ; that has not been measured here.
+- Full-frame scenes are cheap again: the scan bails out as soon as the bounding
+  box reaches 50% of the frame, so a frame that changes everywhere pays about
+  half a scan before the whole-frame upload.
+
+Committed runs: `bench/results/2026-11-29T10-34-48Z-display-webgpu.json`,
+`...10-36-32Z-display-webgpu.json`, `...10-38-03Z-display-webgpu.json`,
+`...10-42-22Z-display-webgpu.json`.
+
 ## Limitations
 
 - **Software only here.** No hardware WebGPU adapter on this host. Firefox and
@@ -122,7 +253,11 @@ Honest reading:
 - **Headless page-canvas capture is unreliable.** Tests verify the offscreen
   readback, not the compositor. A headed GPU job is still required to prove
   compositor pixels.
-- **No damage tracking.** Static guest screens still upload every frame; the
-  presenter has no way to know whether the guest changed a pixel.
+- **Damage tracking is a full-frame scan.** Every presented frame compares two
+  full framebuffers in JavaScript (0.3–0.5 ms at 640×480 on this host) because
+  the guest exposes no dirty information. Unchanged frames pay that scan to skip
+  the upload; the worst case for a scene with small changes is measured above.
+  The rectangle is a single bounding box: two distant changes merge into a large
+  box (and at 50% of the frame the presenter uploads the whole frame instead).
 - **`frameView()` aliases guest memory.** Upload in the same synchronous turn;
   retaining it across an `await` can mix two guest frames.

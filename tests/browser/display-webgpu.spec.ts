@@ -25,8 +25,14 @@ type DisplayHooks = {	info(): {
 		stats?: {
 			frames: number;
 			uploads: number;
+			partialUploads: number;
 			skippedUploads: number;
+			uploadedPixels: number;
+			presentedPixels: number;
+			lastUploadPixels: number;
+			lastUploadRect?: { x: number; y: number; width: number; height: number };
 			lastUploadMs: number;
+			lastDamageMs: number;
 			lastDrawMs: number;
 			dropped: number;
 		};
@@ -50,6 +56,61 @@ type DisplayHooks = {	info(): {
 		adapter?: { vendor?: string; device?: string; architecture?: string; fallback: boolean };
 	}>;
 	bench(frames: number): Promise<unknown>;
+	benchDamage(
+		frames: number,
+		variant?: "partial" | "full",
+	): Promise<{
+		frames: number;
+		variant: string;
+		distinctHashes: number;
+		stats: {
+			uploads: number;
+			partialUploads: number;
+			skippedUploads: number;
+			uploadedPixels: number;
+			presentedPixels: number;
+			medianUploadPixels: number;
+			medianUploadMs: number;
+			medianDamageMs: number;
+		};
+		verification: {
+			ok: boolean;
+			reason?: string;
+			maxChannelDiff?: number;
+			channelsDifferent?: number;
+			transparentPixels?: number;
+			sourceMaxByteDiff?: number;
+			sourcePixelsDifferent?: number;
+		};
+	}>;
+	damageProbe(): Promise<{
+		ok: boolean;
+		reason?: string;
+		width: number;
+		height: number;
+		patch: { x: number; y: number; width: number; height: number };
+		first: {
+			uploads: number;
+			partialUploads: number;
+			skippedUploads: number;
+			uploadedPixels: number;
+			rect?: { x: number; y: number; width: number; height: number };
+		};
+		smallChange: {
+			uploads: number;
+			partialUploads: number;
+			skippedUploads: number;
+			uploadedPixels: number;
+			rect?: { x: number; y: number; width: number; height: number };
+		};
+		identical: { uploads: number; partialUploads: number; skippedUploads: number; uploadedPixels: number };
+		/** Bytes of the accumulated source texture that differ from the last frame. */
+		sourceMaxByteDiff?: number;
+		sourcePixelsDifferent?: number;
+		maxChannelDiff?: number;
+		channelsDifferent?: number;
+		transparentPixels?: number;
+	}>;
 	presentSameFrame():
 		| {
 				before: { frames: number; uploads: number; skippedUploads: number };
@@ -153,6 +214,62 @@ test.describe("WebGPU display", () => {
 			`[webgpu] adapter=${info.adapter?.vendor ?? "?"}/${info.adapter?.device ?? info.adapter?.architecture ?? "?"}` +
 				` fallback=${info.adapter?.fallback} format=${info.format}` +
 				` frames=${info.stats?.frames} upload=${info.stats?.lastUploadMs.toFixed(3)}ms draw=${info.stats?.lastDrawMs.toFixed(3)}ms`,
+		);
+	});
+
+	test("uploads only the damage rectangle for a small change, byte-exact", async ({ page }) => {
+		const pageErrors: string[] = [];
+		page.on("pageerror", (error) => pageErrors.push(error.message));
+
+		await page.goto("/?persist=0&webgpu=1");
+		await waitForRunning(page);
+		const adapterAvailable = await page.evaluate(async () => {
+			const gpu = (navigator as any).gpu;
+			if (!gpu) return false;
+			return Boolean(await gpu.requestAdapter());
+		});
+		test.skip(!adapterAvailable, "browser has no WebGPU adapter even with the SwiftShader flags");
+
+		await runGlimmer(page);
+		await expect
+			.poll(() => page.evaluate(() => (window as any).__webmachine!.display.info().backend), { timeout: 30_000 })
+			.toBe("webgpu");
+
+		const probe = await page.evaluate(() => window.__webmachine!.display.damageProbe());
+		// A first frame has no baseline and must be a whole-frame upload.
+		expect(probe.first.uploads).toBe(1);
+		expect(probe.first.partialUploads).toBe(0);
+		expect(probe.first.uploadedPixels).toBe(probe.width * probe.height);
+		expect(probe.first.rect).toEqual({ x: 0, y: 0, width: probe.width, height: probe.height });
+
+		// A 2x2 change is exactly one 2x2 sub-rectangle at the patched pixel.
+		expect(probe.smallChange.uploads).toBe(1);
+		expect(probe.smallChange.partialUploads).toBe(1);
+		expect(probe.smallChange.uploadedPixels).toBe(4);
+		expect(probe.smallChange.rect).toEqual(probe.patch);
+
+		// The same bytes again: no writeTexture at all.
+		expect(probe.identical.uploads).toBe(0);
+		expect(probe.identical.skippedUploads).toBe(1);
+		expect(probe.identical.uploadedPixels).toBe(0);
+
+		// The texture itself (not a re-upload) must equal the frame after the
+		// partial 2x2 write, byte for byte: this is what proves origin, stride
+		// and size are right.
+		expect(probe.sourceMaxByteDiff).toBe(0);
+		expect(probe.sourcePixelsDifferent).toBe(0);
+		// The offscreen readback of the same synthetic frame is byte-exact.
+		expect(probe.ok, probe.reason).toBe(true);
+		expect(probe.maxChannelDiff).toBe(0);
+		expect(probe.channelsDifferent).toBe(0);
+		// The guest's X byte is forced to opaque alpha, so no pixel is transparent.
+		expect(probe.transparentPixels).toBe(0);
+		expect(pageErrors).toEqual([]);
+
+		console.log(
+			`[webgpu damage] ${probe.width}x${probe.height} first=${probe.first.uploadedPixels}px` +
+				` small=${probe.smallChange.uploadedPixels}px at ${probe.smallChange.rect?.x},${probe.smallChange.rect?.y}` +
+				` identical=skipped sourceByteDiff=${probe.sourceMaxByteDiff} maxChannelDiff=${probe.maxChannelDiff}`,
 		);
 	});
 

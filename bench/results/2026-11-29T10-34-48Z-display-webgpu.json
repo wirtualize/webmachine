@@ -1,0 +1,248 @@
+{
+  "schema": "wm-display-bench/1",
+  "generatedAt": "2026-11-29T10:34:48.426Z",
+  "git": {
+    "branch": "feat/damage-rect",
+    "commit": "d98bd5f59c1701057b1d96159ac5a604e719c9bc",
+    "dirty": true
+  },
+  "host": {
+    "cpu": "11th Gen Intel(R) Core(TM) i5-11400F @ 2.60GHz",
+    "threads": 6,
+    "memoryMiB": 15408,
+    "platform": "linux",
+    "node": "v24.22.2"
+  },
+  "browser": "159.0.8154.6",
+  "flags": [
+    "--enable-unsafe-webgpu",
+    "--use-angle=swiftshader",
+    "--enable-unsafe-swiftshader",
+    "--use-vulkan=swiftshader",
+    "--enable-features=Vulkan"
+  ],
+  "adapter": {
+    "vendor": "google",
+    "architecture": "swiftshader",
+    "fallback": false
+  },
+  "adapterNote": "SwiftShader via launch flags: software rasterisation, not GPU performance",
+  "config": {
+    "width": 640,
+    "height": 480,
+    "frames": 600,
+    "mode": "both"
+  },
+  "results": {
+    "2d-reuse": {
+      "path": "2d",
+      "variant": "reuse",
+      "frames": 600,
+      "medianMs": 0.8600000143051147,
+      "p95Ms": 1.2399999499320984,
+      "maxMs": 10.495000004768372,
+      "fps": 60.00242413800357,
+      "distinctHashes": 90,
+      "startedBackend": "2d"
+    },
+    "2d-alloc": {
+      "path": "2d",
+      "variant": "alloc",
+      "frames": 600,
+      "medianMs": 1.284999966621399,
+      "p95Ms": 3.349999964237213,
+      "maxMs": 19.535000026226044,
+      "fps": 60.00242413800357,
+      "distinctHashes": 95,
+      "startedBackend": "2d"
+    },
+    "webgpu": {
+      "path": "webgpu",
+      "frames": 600,
+      "medianMs": 1.6200000047683716,
+      "p95Ms": 4.439999997615814,
+      "maxMs": 22.235000014305115,
+      "fps": 60.00239408550692,
+      "distinctHashes": 94,
+      "startedBackend": "webgpu",
+      "uploadMsAvg": 0.7211666665474574,
+      "drawMsAvg": 1.2267583330472311
+    },
+    "webgpu-offscreen": {
+      "path": "webgpu",
+      "variant": "offscreen",
+      "frames": 600,
+      "medianMs": 1.625,
+      "p95Ms": 4.474999964237213,
+      "maxMs": 27.680000007152557,
+      "fps": 59.902396095843834,
+      "distinctHashes": 94,
+      "startedBackend": "webgpu",
+      "uploadMsAvg": 0.8367416682839394,
+      "drawMsAvg": 1.1097749997178714
+    },
+    "webgpu-damage": {
+      "path": "webgpu",
+      "variant": "partial",
+      "frames": 600,
+      "medianMs": 1.8849999904632568,
+      "p95Ms": 3.7799999713897705,
+      "maxMs": 13.675000011920929,
+      "fps": 60.00239408550693,
+      "distinctHashes": 255,
+      "block": {
+        "width": 64,
+        "height": 64,
+        "step": 3
+      },
+      "stats": {
+        "uploads": 600,
+        "partialUploads": 599,
+        "skippedUploads": 0,
+        "uploadedPixels": 2996111,
+        "presentedPixels": 184320000,
+        "medianUploadPixels": 4489,
+        "medianUploadMs": 0.7099999785423279,
+        "medianDamageMs": 0.5049999952316284
+      },
+      "verification": {
+        "ok": true,
+        "maxChannelDiff": 0,
+        "channelsDifferent": 0,
+        "transparentPixels": 0
+      }
+    },
+    "webgpu-damage-full": {
+      "path": "webgpu",
+      "variant": "full",
+      "frames": 600,
+      "medianMs": 1.8049999475479126,
+      "p95Ms": 3.5450000166893005,
+      "maxMs": 10.719999969005585,
+      "fps": 60.002394085506886,
+      "distinctHashes": 255,
+      "block": {
+        "width": 64,
+        "height": 64,
+        "step": 3
+      },
+      "stats": {
+        "uploads": 600,
+        "partialUploads": 0,
+        "skippedUploads": 0,
+        "uploadedPixels": 184320000,
+        "presentedPixels": 184320000,
+        "medianUploadPixels": 307200,
+        "medianUploadMs": 0.6550000309944153,
+        "medianDamageMs": 0
+      },
+      "verification": {
+        "ok": true,
+        "maxChannelDiff": 0,
+        "channelsDifferent": 0,
+        "transparentPixels": 0
+      }
+    }
+  },
+  "verification": {
+    "2d": {
+      "ok": true,
+      "width": 640,
+      "height": 480,
+      "maxChannelDiff": 0,
+      "channelsDifferent": 0,
+      "sampledColors": 104,
+      "frameView": true
+    },
+    "webgpu": {
+      "ok": true,
+      "width": 640,
+      "height": 480,
+      "stride": 2560,
+      "maxChannelDiff": 0,
+      "channelsDifferent": 0,
+      "pixelsDifferent": 0,
+      "sampledColors": 104,
+      "transparentPixels": 0,
+      "backend": "webgpu",
+      "adapter": {
+        "vendor": "google",
+        "architecture": "swiftshader",
+        "fallback": false
+      },
+      "modeSeq": 1
+    }
+  },
+  "damage": {
+    "width": 640,
+    "height": 480,
+    "block": 64,
+    "step": 3,
+    "variants": {
+      "partial": {
+        "path": "webgpu",
+        "variant": "partial",
+        "frames": 600,
+        "medianMs": 1.8849999904632568,
+        "p95Ms": 3.7799999713897705,
+        "maxMs": 13.675000011920929,
+        "fps": 60.00239408550693,
+        "distinctHashes": 255,
+        "block": {
+          "width": 64,
+          "height": 64,
+          "step": 3
+        },
+        "stats": {
+          "uploads": 600,
+          "partialUploads": 599,
+          "skippedUploads": 0,
+          "uploadedPixels": 2996111,
+          "presentedPixels": 184320000,
+          "medianUploadPixels": 4489,
+          "medianUploadMs": 0.7099999785423279,
+          "medianDamageMs": 0.5049999952316284
+        },
+        "verification": {
+          "ok": true,
+          "maxChannelDiff": 0,
+          "channelsDifferent": 0,
+          "transparentPixels": 0
+        }
+      },
+      "full": {
+        "path": "webgpu",
+        "variant": "full",
+        "frames": 600,
+        "medianMs": 1.8049999475479126,
+        "p95Ms": 3.5450000166893005,
+        "maxMs": 10.719999969005585,
+        "fps": 60.002394085506886,
+        "distinctHashes": 255,
+        "block": {
+          "width": 64,
+          "height": 64,
+          "step": 3
+        },
+        "stats": {
+          "uploads": 600,
+          "partialUploads": 0,
+          "skippedUploads": 0,
+          "uploadedPixels": 184320000,
+          "presentedPixels": 184320000,
+          "medianUploadPixels": 307200,
+          "medianUploadMs": 0.6550000309944153,
+          "medianDamageMs": 0
+        },
+        "verification": {
+          "ok": true,
+          "maxChannelDiff": 0,
+          "channelsDifferent": 0,
+          "transparentPixels": 0
+        }
+      }
+    }
+  },
+  "notes": [],
+  "pass": true
+}
