@@ -89,6 +89,27 @@ the whole raw encoding for a smaller buffer on the calling thread;
 decompression needs the complete container, allocates the full raw snapshot,
 and a restore still requires the same kernel build and devices.
 
+For storage that should not hold one large value, split the finished container
+into bounded chunks with a manifest (storage chunking, not a streaming encoder):
+
+```ts
+import { joinSnapshotChunks, splitSnapshotChunks } from "@wirtualize/webmachine";
+
+const { manifest, chunks } = await splitSnapshotChunks(stored, { chunkBytes: 4 * 1024 * 1024 });
+// Store `manifest` (JSON) and chunks[index] under your own keys.
+const bytes = await joinSnapshotChunks(manifest, chunks);
+const resumed = await WebMachine.restoreBytes(bytes, { persistence: true });
+```
+
+Chunk `i` is a contiguous slice of the same `KWZIP01` container, so a join
+reproduces it byte for byte. The manifest records the container size, chunk
+size/count, a SHA-256 of the whole container and one per chunk; a missing,
+reordered, duplicated or damaged chunk is rejected with its index. The default
+chunk size is 4 MiB (4 KiB–64 MiB allowed). Chunking does not reduce the
+encoder's peak memory: Unkernel still encodes the whole machine and gzip still
+compresses the whole container before the split, and a join needs the complete
+container. A missing chunk invalidates the snapshot.
+
 With `persistence: true` and no `dataDisk`, Unkernel's own check rejects a
 disk that changed after the snapshot; the SDK surfaces that error rather than
 retrying with another disk. An in-session resume needs the object; a reload
