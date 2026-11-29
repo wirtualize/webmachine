@@ -56,6 +56,12 @@ media-driver dialog. v64's own preset explains it: Windows 8.1 is verified
 WebMachine disk-backend gap. A Windows guest needs a preinstalled disk image
 (or an install produced by another hypervisor) before v64 can boot it.
 
+A valid MBR does not change it: writing a DOS partition table with a 23.9 GiB
+Linux partition to the same 24 GiB IDB disk through an Alpine guest
+(`fdisk`, `0x55AA` signature verified) still leaves Win10 Setup's disk list
+empty. The tiny10/tiny11/nano11 builds are being tested as a lighter media
+variant, but they use the same Windows Setup storage stack.
+
 The gate's canvas evidence is written to
 `test-results/.../windows-setup.png` (Playwright output, gitignored). The
 language screen is also what `/tmp/opencode/win10-u0.png` showed during the
