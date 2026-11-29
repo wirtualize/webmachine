@@ -125,10 +125,19 @@ export function validateWmiManifest(value: unknown): WmiManifest {
 	const arch = string(machine.arch, "$.machine.arch", 32);
 	const memoryMiB = integer(machine.memoryMiB, "$.machine.memoryMiB", 64, 8192);
 	const cpus = machine.cpus === undefined ? undefined : integer(machine.cpus, "$.machine.cpus", 1, 16);
-	if (machine.display !== undefined && machine.display !== false) {
-		const display = record(machine.display, "$.machine.display");
-		integer(display.width, "$.machine.display.width", 1, 8192);
-		integer(display.height, "$.machine.display.height", 1, 8192);
+	// Rebuild `display` instead of keeping the parsed object by reference:
+	// fields the schema does not define must be dropped everywhere, or they
+	// stay inside the signed canonical form while every other unknown field
+	// is ignored. It also bounds the depth `stableStringify` can recurse into.
+	let display: false | { width: number; height: number } | undefined;
+	if (machine.display === false) {
+		display = false;
+	} else if (machine.display !== undefined) {
+		const source = record(machine.display, "$.machine.display");
+		display = {
+			width: integer(source.width, "$.machine.display.width", 1, 8192),
+			height: integer(source.height, "$.machine.display.height", 1, 8192),
+		};
 	}
 	if (machine.network !== undefined && !["none", "wisp", "direct"].includes(String(machine.network))) {
 		fail("$.machine.network", 'expected "none", "wisp" or "direct"');
@@ -165,7 +174,7 @@ export function validateWmiManifest(value: unknown): WmiManifest {
 			arch,
 			memoryMiB,
 			...(cpus !== undefined ? { cpus } : {}),
-			...(machine.display !== undefined ? { display: machine.display as false | { width: number; height: number } } : {}),
+			...(display !== undefined ? { display } : {}),
 			...(machine.network !== undefined ? { network: machine.network as "none" | "wisp" | "direct" } : {}),
 			...(machine.persistence !== undefined ? { persistence: machine.persistence as boolean } : {}),
 		},
