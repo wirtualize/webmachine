@@ -47,6 +47,15 @@ Windows target is 8.1 x64, not 10). The next tests are Windows 8.1 media or
 loading an inbox storage driver through the dialog; installing Win10 is not
 claimed.
 
+The same happens with **Windows 8.1 Enterprise x64 evaluation** (official
+Japanese eval ISO, 4,023,949,312 bytes, `IR3_CENA_X64FREE_JA-JP_DV9`): Setup
+reaches "インストールするドライバーの選択" with an empty list and the same
+media-driver dialog. v64's own preset explains it: Windows 8.1 is verified
+*"from an existing image; installing from the CD in v86 is not verified"*
+(`src/app/guest_presets.js`). So CD installation is an upstream v64 gap, not a
+WebMachine disk-backend gap. A Windows guest needs a preinstalled disk image
+(or an install produced by another hypervisor) before v64 can boot it.
+
 The gate's canvas evidence is written to
 `test-results/.../windows-setup.png` (Playwright output, gitignored). The
 language screen is also what `/tmp/opencode/win10-u0.png` showed during the

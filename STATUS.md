@@ -517,9 +517,11 @@ guest kernel, not VGA text readback without OCR.
   has a >4 GiB persistent disk backend (sparse IndexedDB write-back). Windows
   10 x64 Setup boots to its language/installation UI, but Setup lists **no
   disks** on i440fx IDE, q35 AHCI (`8086:2922`, Linux binds `ahci`) or a plain
-  memory disk, so installation is blocked by Win10's storage enumeration, not
-  the IDB backend. v64 verifies Windows 8.1 x64, not 10; next is 8.1 media or
-  an inbox driver. `cpus > 1` stalls the ISO boot. Official Win10 x64 media is staged at
+  memory disk; **Windows 8.1 x64 eval shows the same empty list**. v64's own
+  preset says 8.1 is verified *"from an existing image; installing from the CD
+  in v86 is not verified"*, so CD installation is an upstream v64 gap, not the
+  IDB backend. A Windows guest needs a preinstalled image (or one produced by
+  another hypervisor). `cpus > 1` stalls the ISO boot. Official Win10 x64 media is staged at
   `/home/agent/assets/win10-22h2.iso` (6.1 GB, verified ISO).
 - **neurovoid GPU evidence**: host access is now verified from a local test
   worktree on `feat/gpu-neurovoid`. RX 9070 XT / RADV GFX1201, Mesa 26.3.1,
