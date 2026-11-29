@@ -28,7 +28,12 @@ function parsePrivate(bytes: Uint8Array): KeyObject {
 
 function parsePublic(bytes: Uint8Array): KeyObject {
 	const text = Buffer.from(bytes).toString("utf8");
-	const key = createPublicKey(PEM.test(text) ? { key: text, format: "pem" } : { key: Buffer.from(bytes), format: "der", type: "spki" });
+	let key: KeyObject;
+	try {
+		key = createPublicKey(PEM.test(text) ? { key: text, format: "pem" } : { key: Buffer.from(bytes), format: "der", type: "spki" });
+	} catch (error) {
+		throw new Error(`not a valid SPKI/PEM public key: ${error instanceof Error ? error.message : String(error)}`);
+	}
 	if (key.asymmetricKeyType !== "ed25519") {
 		throw new Error(`expected an Ed25519 public key, got ${key.asymmetricKeyType ?? "an unknown key type"}`);
 	}
@@ -52,9 +57,17 @@ export async function loadSigningKey(path: string): Promise<SigningKey> {
 	return { privateKey: await importEd25519PrivateKey(pkcs8), publicKeySpki };
 }
 
+/**
+ * Accept SPKI DER or PEM bytes for an Ed25519 public key and return SPKI DER.
+ * Anything else — an RSA/EC key, a private key, garbage — is rejected.
+ */
+export function normalizePublicKeyBytes(bytes: Uint8Array): Uint8Array {
+	return new Uint8Array(parsePublic(bytes).export({ type: "spki", format: "der" }));
+}
+
 /** Load an SPKI (DER or PEM) public key as SPKI DER bytes. */
 export async function loadPublicKey(path: string): Promise<Uint8Array> {
-	return new Uint8Array(parsePublic(await readFile(path)).export({ type: "spki", format: "der" }));
+	return normalizePublicKeyBytes(await readFile(path));
 }
 
 export interface KeyFiles {
