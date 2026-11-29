@@ -30,6 +30,12 @@ import type {
 	SupportReport,
 } from "unkernel";
 import { frameViewOf, type FrameView } from "./frame-view.js";
+import {
+	compressSnapshotBytes,
+	decodeSnapshotBytes,
+	decompressSnapshotBytes,
+	isCompressedSnapshotBytes,
+} from "./snapshot-compression.js";
 import type {
 	BackendId,
 	BootOptions,
@@ -136,6 +142,11 @@ function toProgress(value: unknown): BootProgress {
 		...(typeof p.loaded === "number" ? { loadedBytes: p.loaded } : {}),
 		...(typeof p.total === "number" ? { totalBytes: p.total } : {}),
 	};
+}
+
+/** True when this runtime has the gzip stream classes compressed snapshots use. */
+function supportsSnapshotCompression(): boolean {
+	return typeof CompressionStream === "function" && typeof DecompressionStream === "function";
 }
 
 function persistenceStatusOf(disk: CowDisk): PersistenceStatus {
@@ -261,6 +272,7 @@ export class WebMachine {
 			network: ["wisp", "direct"],
 			audio: true,
 			snapshots: true,
+			snapshotCompression: supportsSnapshotCompression(),
 			pty: true,
 			exec: true,
 		};
@@ -277,18 +289,59 @@ export class WebMachine {
 	 * Encode a snapshot into the compact `encodeSnapshot` form (zero 64 KiB
 	 * pages omitted), suitable for IndexedDB or a file. A 128 MiB machine
 	 * with a small workload encoded to ~16 MB in testing.
+	 *
+	 * Raw bytes start with `KWSNAP1\n`. For storage, prefer
+	 * `snapshotCompressedBytes()`, which wraps this encoding in gzip.
 	 */
 	async snapshotBytes(options?: SnapshotOptions): Promise<Uint8Array> {
 		return encodeSnapshot(await this.snapshot(options));
 	}
 
-	/** Resume a snapshot encoded by `snapshotBytes()`. */
+	/**
+	 * `snapshotBytes()` encoded as a gzip container (`KWZIP01\n` header +
+	 * version, codec and raw length). The compressed form decompresses to
+	 * exactly the raw bytes, so either one resumes the same machine.
+	 *
+	 * Compression is CPU-bound and runs on this thread; the raw encoding and
+	 * the compressed copy are both held in memory while it runs. Restoring
+	 * decompresses the whole container, not a stream. Requires
+	 * `CompressionStream`/`DecompressionStream`
+	 * (`capabilities.snapshotCompression`).
+	 */
+	async snapshotCompressedBytes(options?: SnapshotOptions): Promise<Uint8Array> {
+		return compressSnapshotBytes(await this.snapshotBytes(options));
+	}
+
+	/**
+	 * Resume a snapshot encoded by `snapshotBytes()`. Compressed containers
+	 * from `snapshotCompressedBytes()` are detected by their magic and
+	 * decompressed, so this accepts both formats (including snapshots stored
+	 * by older callers as raw bytes).
+	 */
 	static async restoreBytes(
 		bytes: Uint8Array,
 		spec: MachineSpec = {},
 		options: BootOptions = {},
 	): Promise<WebMachine> {
-		return this.restore(decodeSnapshot(bytes), spec, options);
+		return this.restore(decodeSnapshot(await decodeSnapshotBytes(bytes)), spec, options);
+	}
+
+	/**
+	 * Resume a compressed snapshot from `snapshotCompressedBytes()`. Strict:
+	 * raw snapshot bytes are rejected here, so callers cannot mistake which
+	 * format they stored; use `restoreBytes()` when either format is possible.
+	 */
+	static async restoreCompressedBytes(
+		bytes: Uint8Array,
+		spec: MachineSpec = {},
+		options: BootOptions = {},
+	): Promise<WebMachine> {
+		return this.restore(decodeSnapshot(await decompressSnapshotBytes(bytes)), spec, options);
+	}
+
+	/** True when these bytes are a compressed snapshot container (`KWZIP01\n`). */
+	static isCompressedSnapshotBytes(bytes: Uint8Array): boolean {
+		return isCompressedSnapshotBytes(bytes);
 	}
 
 	/**

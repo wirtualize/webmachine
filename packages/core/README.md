@@ -62,6 +62,25 @@ const resumed = await WebMachine.restoreBytes(bytes, {
 const reopened = await WebMachine.restoreBytes(bytes, { persistence: true });
 ```
 
+To store less, encode the same snapshot as a gzip container:
+
+```ts
+const stored = await machine.snapshotCompressedBytes({ stop: true });
+const resumed = await WebMachine.restoreCompressedBytes(stored, { persistence: true });
+// Or accept either format (raw snapshots from older builds included):
+const either = await WebMachine.restoreBytes(stored, { persistence: true });
+```
+
+A compressed snapshot starts with `KWZIP01\n` (container version 1, gzip
+codec, raw length), never the raw `KWSNAP1\n` magic.
+`WebMachine.restoreCompressedBytes()` is strict and rejects raw bytes;
+`restoreBytes()` detects and decompresses either format.
+`machine.capabilities.snapshotCompression` says whether this runtime has
+`CompressionStream`/`DecompressionStream`. Compression is CPU-bound and swaps
+the whole raw encoding for a smaller buffer on the calling thread;
+decompression needs the complete container, allocates the full raw snapshot,
+and a restore still requires the same kernel build and devices.
+
 With `persistence: true` and no `dataDisk`, Unkernel's own check rejects a
 disk that changed after the snapshot; the SDK surfaces that error rather than
 retrying with another disk. An in-session resume needs the object; a reload
