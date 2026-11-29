@@ -1,7 +1,13 @@
 import type { WebMachine } from "@wirtualize/webmachine";
 import type { V64Machine } from "@wirtualize/webmachine-v64";
 import type { MemoryFs } from "unkernel";
-import type { SharedFolderBackendKind, SharedFolderEntry, SharedFolderWriteResult } from "./shared-folder.js";
+import type {
+	SharedFolderBackendKind,
+	SharedFolderEntry,
+	SharedFolderStatus,
+	SharedFolderWriteResult,
+} from "./shared-folder.js";
+import type { CoordinationMode, PresenceMode } from "./shared-folder-sync.js";
 import type { V64DemoManifest } from "./v64-manifest.js";
 import type { WindowsLabDiagnostics } from "./windows-demo.js";
 import type { MultiLabApi } from "./multi-demo.js";
@@ -17,11 +23,19 @@ declare global {
 			sharedFolder?: {
 				backend: SharedFolderBackendKind;
 				notice?: string;
+				coordination: CoordinationMode;
+				presence: PresenceMode;
+				tabs: number;
+				otherTabs: boolean;
+				peerBusy: boolean;
+				status?: SharedFolderStatus;
 				list(path?: string): Promise<SharedFolderEntry[]>;
 				read(path: string): Promise<Uint8Array>;
 				write(path: string, bytes: Uint8Array): Promise<SharedFolderWriteResult>;
 				mkdir(path: string): Promise<SharedFolderWriteResult>;
 				remove(path: string): Promise<SharedFolderWriteResult>;
+				/** Reload the stored tree into `/mnt/work` now. */
+				refresh(): Promise<boolean>;
 				flush(): Promise<void>;
 			};
 			display: {

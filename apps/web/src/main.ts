@@ -99,6 +99,7 @@ const filesList = $<HTMLUListElement>("#files-list");
 const filesEmpty = $<HTMLDivElement>("#files-empty");
 const filesCrumbs = $<HTMLElement>("#files-crumbs");
 const filesBackend = $<HTMLSpanElement>("#files-backend");
+const filesCoordination = $<HTMLParagraphElement>("#files-coordination");
 const filesStatus = $<HTMLSpanElement>("#files-status");
 const filesUpload = $<HTMLButtonElement>("#files-upload");
 const filesUploadFolder = $<HTMLButtonElement>("#files-upload-folder");
@@ -495,11 +496,22 @@ async function initSharedFolder(): Promise<void> {
 	const requested = params.get("shared");
 	const preference: SharedFolderPreference =
 		requested === "opfs" || requested === "indexeddb" || requested === "memory" ? requested : "auto";
+	const coordination = params.get("shared-sync") === "none" ? "none" : "auto";
 	try {
 		sharedFolder = await openSharedFolder({
 			fs: workFs,
 			preference,
+			coordination,
 			notify: (message) => toast(message),
+			onStatusChange: () => updateFolderBackend(),
+			onRemoteChange: () => {
+				if (filesPanel.hidden) return;
+				// Wait for the queued reload/guest mirrors, then re-render.
+				void (async () => {
+					await sharedFolder?.flush();
+					if (!filesPanel.hidden) await refreshFiles();
+				})();
+			},
 		});
 		sharedFolderStatus = sharedFolder.status;
 	} catch (error) {
@@ -1890,18 +1902,42 @@ function folderLabel(kind: SharedFolderStatus["backend"]): string {
 	return "memory (not durable)";
 }
 
+/** Concise cross-tab message for the panel/status bar, or "" when quiet. */
+function folderCoordinationNotice(status: SharedFolderStatus): string {
+	if (status.peerBusy) return "another tab is writing to this folder — waiting for it to finish";
+	if (status.otherTabs) {
+		return status.coordination === "web-locks"
+			? "another tab is using this folder — writes are serialised across tabs"
+			: "another tab is using this folder — this browser has no cross-tab lock";
+	}
+	if (status.lastRemoteWrite && Date.now() - status.lastRemoteWrite.at < 15_000) {
+		return "another tab changed this folder — reloaded from storage";
+	}
+	return "";
+}
+
 function updateFolderBackend(): void {
 	const status = sharedFolderStatus;
 	filesBackend.dataset.backend = status?.backend ?? "pending";
 	filesBackend.textContent = status ? folderLabel(status.backend) : "opening…";
-	filesBackend.title =
+	const durable =
 		status?.notice ??
 		(status?.backend === "memory"
 			? "shared files are not durable: reloads lose them"
 			: "shared files are durable across reloads");
+	filesBackend.title =
+		status && status.coordination === "none"
+			? `${durable} · no Web Locks: tabs are not serialised`
+			: durable;
+
+	const coordination = status ? folderCoordinationNotice(status) : "";
+	filesCoordination.hidden = coordination === "";
+	filesCoordination.textContent = coordination;
+
 	const statusFiles = $("#status-files");
-	statusFiles.textContent = status ? folderLabel(status.backend) : "—";
-	statusFiles.title = filesBackend.title;
+	const tabs = status && status.tabs > 1 ? ` · ${status.tabs} tabs` : "";
+	statusFiles.textContent = status ? `${folderLabel(status.backend)}${tabs}` : "—";
+	statusFiles.title = coordination ? `${durable} · ${coordination}` : durable;
 }
 
 /** Wait for the folder to open (uploads can precede the first boot's attach). */
@@ -2690,6 +2726,28 @@ function attachMachine(created: WebMachine): void {
 			},
 			get notice() {
 				return sharedFolder?.status.notice;
+			},
+			get coordination() {
+				return sharedFolder?.status.coordination ?? "none";
+			},
+			get presence() {
+				return sharedFolder?.status.presence ?? "none";
+			},
+			get tabs() {
+				return sharedFolder?.status.tabs ?? 1;
+			},
+			get otherTabs() {
+				return sharedFolder?.status.otherTabs ?? false;
+			},
+			get peerBusy() {
+				return sharedFolder?.status.peerBusy ?? false;
+			},
+			get status() {
+				return sharedFolder ? { ...sharedFolder.status } : undefined;
+			},
+			refresh: async () => {
+				const folder = await readyFolder();
+				return folder ? folder.refresh() : false;
 			},
 			list: async (path = "/") => {
 				const folder = await readyFolder();
