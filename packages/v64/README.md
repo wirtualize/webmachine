@@ -47,9 +47,13 @@ the pinned `v86.wasm`, VGA adapter, BIOS/OVMF files and ISO yourself:
       biosSha256: "73e3f359102e3a9982c35fce98eb7cd08f18303ac7f1ba6ebfbe6cdc1c244d98",
       vgaBiosUrl: "/v64/bios/vgabios.bin",
       vgaBiosSha256: "a4bc0d80cc3ca028c73dafa8fee396b8d054ce87ebd8abfbd31b06b437607880",
+      // Only needed for network: "wisp".
+      netAdapterUrl: "/v64/build/v86-e1000.js",
+      netAdapterSha256: "50d50c0bd88581b0f5c7d871e35c1703cfb1b18a47759d915c6740565f5bbdc4",
     },
     requireIntegrity: true, // refuse a boot without these pins
     memoryMiB: 512,
+    network: "none", // "wisp" + wispUrl attaches the e1000
   });
 </script>
 ```
@@ -74,6 +78,8 @@ const machine = await V64Machine.boot({
   tpm: true,               // TPM 2.0; needs acpi: true
   secureBoot: true,        // OVMF Secure Boot + Microsoft keys; UEFI/q35 only
   display: { width: 1024, height: 768 },
+  network: "none",         // "none" (default) or "wisp"
+  // wispUrl: "wisp://127.0.0.1:6001/", // required with network: "wisp"
 });
 
 machine.onOutput((chunk) => process.stdout.write(chunk));
@@ -173,6 +179,97 @@ The default login prompt is `localhost login:` and the default shell prompt is
 }
 ```
 
+`network` is `[]` unless the spec sets `network: "wisp"`, in which case it is
+`["wisp"]` and `stats().network` describes the attached e1000, relay and
+v64's fixed guest address.
+
+## Guest networking (opt-in, Wisp)
+
+`network: "wisp"` + `wispUrl` attach a real Intel 82540EM (e1000) PCI card and
+send the guest's TCP through a Wisp relay. The default stays `network: "none"`:
+no NIC is attached, so a guest that wants the network (Windows OOBE) must ask
+for it.
+
+```ts
+const machine = await V64Machine.boot({
+  iso: { url: "/v64/alpine.iso", size: 69_206_016 },
+  network: "wisp",
+  wispUrl: "wisp://127.0.0.1:6001/", // or wisps:// for TLS; ws/wss are aliases
+  artifacts: {
+    netAdapterUrl: "/v64/build/v86-e1000.js",
+    netAdapterSha256: "50d50c0bd88581b0f5c7d871e35c1703cfb1b18a47759d915c6740565f5bbdc4",
+  },
+});
+```
+
+What the SDK passes to v64:
+
+```js
+net_device: {
+  type: "e1000",
+  relay_url: "wisp://127.0.0.1:6001/", // v64 selects its Wisp adapter on this scheme
+  plugin_path: "blob:…",               // the verified v86-e1000.js bytes
+}
+```
+
+v64's release bundle loads the e1000 from `build/v86-e1000.js`; the SDK fetches
+and hashes that plugin first and hands v64 a blob URL of the verified bytes,
+like the graphics adapter. `network: "wisp"` without `wispUrl`, a non-wisp
+scheme, credentials or a fragment is rejected before boot. `wispUrl` without
+`network: "wisp"` is also rejected rather than silently ignored.
+
+Why e1000 rather than v64's built-in virtio-net: Windows has an in-box e1000
+driver, Linux's virt kernel has both, and virtio-net on Windows would need guest
+driver media this SDK does not ship. NE2000 is not the default because its
+Windows support is not in-box for the images this lab targets.
+
+What the guest gets (v64's Wisp adapter defaults, not SDK inventions):
+
+| Item | Value |
+| --- | --- |
+| PCI device | Intel 82540EM, `8086:100e`; guest driver `/sys/bus/pci/drivers/e1000` |
+| DHCP address | `192.168.86.100/24` (v64's adapter answers DHCP itself) |
+| Router / gateway | `192.168.86.1` |
+| DHCP DNS option | `192.168.86.1`; v64 answers UDP:53 with the **browser's DoH** (`cloudflare-dns.com`, then `dns.google`), not DNS over the relay |
+| Lease | 134 217 728 s (the adapter's fixed offer) |
+
+Measured with Alpine 3.24 virt and `pnpm test:v64-network` (2026-11-29,
+headless Chromium 159.0.8154.6, `wisp-js-server` 0.5.3 on loopback):
+
+| Metric | Result |
+| --- | ---: |
+| Boot → serial shell with the NIC attached | **54.6 s** (SDK), 54.7 s page → running |
+| e1000 bind | `0x8086 0x100e`, driver `e1000` |
+| `udhcpc -i eth0` → lease | `192.168.86.100` from `192.168.86.1`, exit 0 |
+| `ip -4 addr show eth0` | `inet 192.168.86.100/24 scope global eth0` |
+| `/proc/net/route` default | `eth0 00000000 0156A8C0 …`; `ip route` `default via 192.168.86.1` |
+| `/etc/resolv.conf` | `nameserver 192.168.86.1` |
+| `wget -T 30 -O - http://example.com` | exit 0, 371 ms, `Example Domain` (577-byte body, 740 bytes with wget's progress) |
+
+Evidence: `packages/v64/results/network.json`, `network-serial.txt`,
+`network-canvas.png`, `network-page.png`; the lab page writes
+`apps/web/v64-results/network.json`.
+
+Honest limits:
+
+- **Public egress only.** `wisp-js-server` defaults to blocking loopback and
+  private-IP destinations; `-L NONE` in the test command only silences its
+  logs, it is not an egress switch. The relay also enforces its own policy.
+  There is no inbound, UDP or IPv6 path: Wisp carries TCP streams; v64 turns
+  the guest's UDP:53 into DoH in the browser. ICMP is not proxied.
+- **The relay is a dependency.** No relay, no network; the adapter retries its
+  WebSocket every 10 s but the guest keeps its lease and sees failures.
+- **Fixed addresses.** v64's adapter always offers `192.168.86.100/24` with
+  router `192.168.86.1`; this is not configurable through this SDK.
+- **DHCP is manual on the Alpine live ISO.** The image has the e1000 driver but
+  does not run a DHCP client on `eth0` by default; the gate runs
+  `ip link set eth0 up` and `udhcpc`. Windows' own DHCP client runs at boot.
+- **DNS via DoH needs public HTTPS** from the page's origin, independent of the
+  Wisp relay. A guest that uses raw DNS fails there even if TCP works.
+- **A fresh Windows OOBE still needs a working relay.** The e1000 is what
+  Windows is missing; whether OOBE completes also depends on the relay's egress
+  and on the installed image.
+
 ## Run the proof
 
 Prerequisites: Node >= 24, pnpm, Chromium for Playwright, and a built/cached v64
@@ -186,10 +283,15 @@ pnpm install
 pnpm setup:v64 -- --no-iso     # or: pnpm setup:v64
 pnpm build
 pnpm test:v64-sdk
+pnpm test:v64-network
 ```
 
 `pnpm test:v64-sdk` runs `packages/v64/test/x86-sdk.mjs`: a headless Chromium
-Playwright proof against the package's harness and server. It writes:
+Playwright proof against the package's harness and server. `pnpm test:v64-network`
+runs `packages/v64/test/network-sdk.mjs`, which starts its own
+`wisp-js-server` on an isolated loopback port, boots with the e1000 + Wisp and
+proves DHCP/route/DNS/HTTP from inside the guest. Both skip with a printed
+reason when the cache is absent. They write:
 
 | Path | Contents |
 | --- | --- |
@@ -197,12 +299,21 @@ Playwright proof against the package's harness and server. It writes:
 | `packages/v64/results/canvas.png` | raw 1024×768 VGA canvas |
 | `packages/v64/results/screenshot.png` | full page |
 | `packages/v64/results/serial.txt` | complete serial transcript |
+| `packages/v64/results/network.json` | NIC/relay, DHCP, address, `/proc/net/route`, DNS, HTTP, timings |
+| `packages/v64/results/network-serial.txt` | complete networking run transcript |
+| `packages/v64/results/network-canvas.png` / `network-page.png` | VGA canvas and page at the HTTP proof |
 
 The gate fails if `uname -m` is not exactly `x86_64`, if
 `echo X86-$((6*7))` is not exactly `X86-42`, if `exit 7` is not parsed as 7, if
 the console API does not see a live command result, if the canvas is blank, if
 the ISO is not Range-streamed, if the page reports an error, or if the measured
 SDK boot exceeds the declared budget.
+
+The networking gate fails if the guest does not bind `e1000` to `8086:100e`, if
+`udhcpc` does not obtain `192.168.86.100` from `192.168.86.1`, if the kernel
+route table has no default route through that gateway, if
+`/etc/resolv.conf` omits it, if `wget http://example.com` does not return
+`Example Domain`, or if the e1000 plugin was not fetched and hashed first.
 
 ### Boot budget and timeouts
 
@@ -226,6 +337,7 @@ pnpm build
 node packages/v64/harness/server.mjs
 # open the printed http://127.0.0.1:<port>/
 # or /?boot=0 and call window.startV64() from the console
+# network: /?net=wisp&wisp=wisp%3A%2F%2F127.0.0.1%3A6001%2F (`pnpm wisp`)
 ```
 
 The package server reuses `experiments/v64/server.mjs`, which serves the pinned
@@ -248,6 +360,7 @@ Committed evidence: `packages/v64/results/latest.json`.
 | `exec("sh", ["-c", "exit 7"])` | 0.07–0.12 s, exit 7 |
 | VGA canvas | 1024×768, 29 199 lit pixels, 4 colours |
 | ISO streaming | 656 HTTP `206` responses, 51 628 032 bytes, 0 whole-file fetches |
+| Networked boot (e1000 + Wisp, 2026-11-29) | **54.6 s** SDK boot; DHCP, route, DNS and HTTP proven (see above) |
 
 Boot is SeaBIOS + the Alpine kernel + initramfs + userspace. It is not
 comparable to Unkernel's ~0.13 s unikernel boot. Host load changes the number;
@@ -356,6 +469,7 @@ the exact commit and verifies the ISO digest.
 | `build/v86.wasm` | 2 941 336 | `1325eeb2807a710de3397a5963a54482fdaef8446eb61f9e68845ada0bb7284d` |
 | `build/libv86.js` | 957 632 | `e92ecd48c2fd7e4dcfb179864a285dca057193c8e24d46b4ea39cad8066ab2b0` |
 | `build/v86-bochs-vga.js` | 44 376 | `ce8415006ca38dc53bd807323fc01fcfc47e9d3c31b7aad3934636e4408d1984` |
+| `build/v86-e1000.js` | 29 319 | `50d50c0bd88581b0f5c7d871e35c1703cfb1b18a47759d915c6740565f5bbdc4` |
 | `build/v86-tpm.js` | 10 071 | `1362cd21d22cc2097b34140ca45d0499cc5264e96b5285ad1ec54298fd61d1f1` |
 | `build/libtpms.wasm` | 2 127 439 | `90be68ea3cb48371fa70bcbe52f06e482f9939165e20ac5dd5feacd8c2bc2f5f` |
 | `bios/seabios.bin` | 131 072 | `73e3f359102e3a9982c35fce98eb7cd08f18303ac7f1ba6ebfbe6cdc1c244d98` |
@@ -387,6 +501,7 @@ matching pin.
 | `uefiCodeUrl` / `uefiVarsUrl` | `uefiCodeSha256` / `uefiVarsSha256` | `{ buffer }` (vars writable) |
 | `uefiSecureCodeUrl` / `uefiSecureVarsUrl` | `uefiSecureCodeSha256` / `uefiSecureVarsSha256` | `{ buffer }` |
 | `tpmPluginUrl` / `tpmWasmUrl` | `tpmPluginSha256` / `tpmWasmSha256` | `blob:` URL |
+| `netAdapterUrl` (only with `network: "wisp"`) | `netAdapterSha256` | `blob:` URL |
 | ISO (`iso.sha256`) | `iso.verify: true` | `{ buffer }`; size and SHA-256 checked |
 
 Because v64 receives the hashed bytes (directly or through a blob URL), there is
@@ -568,9 +683,12 @@ page exposes it as `?disk=<MiB>` (1–4096). Capabilities report
 - **Text-mode VGA only.** The `bochs_vga` adapter draws the Alpine console. No
   X server, Wayland, framebuffer app, GPU, WebGPU or audio. `runtimeResize` is
   false; the canvas can be scaled with CSS but the guest video mode is fixed.
-- **No network, audio, PTY or snapshot/restore.** The ISO is a read-only live
-  image; a memory or IndexedDB `IdbDisk` survives the session, but there is no
-  v64 snapshot format. The TPM's state is in memory too.
+- **No audio, PTY or snapshot/restore.** The ISO is a read-only live image; a
+  memory or IndexedDB `IdbDisk` survives the session. The TPM's state is in
+  memory too.
+- **Networking is opt-in** (`network: "wisp"` + `wispUrl`): public TCP egress
+  only, no inbound, UDP or IPv6, fixed `192.168.86.100/24`, and a relay
+  dependency. The default is still no NIC.
 - **TPM is gated on BIOS + ACPI and on OVMF/q35 with Alpine's LTS kernel.**
   The default Alpine virt kernel has no TPM driver. Secure Boot is wired but
   no signed-media boot is gated.
@@ -604,8 +722,9 @@ page exposes it as `?disk=<MiB>` (1–4096). Capabilities report
 ## Tests
 
 ```sh
-pnpm --filter @wirtualize/webmachine-v64 test   # 29 pure unit tests, no VM
+pnpm --filter @wirtualize/webmachine-v64 test   # 30 pure unit tests, no VM
 pnpm test:v64-sdk                              # real Alpine proof, ~70-90 s
+pnpm test:v64-network                          # e1000 + Wisp DHCP/DNS/HTTP proof, ~60-90 s
 pnpm setup:v64-debian                          # optional Debian netinst ISO (~795 MB)
 pnpm test:v64-debian                           # Debian installer language screen, ~80 s
 pnpm test:v64-tpm                              # real TPM 2.0 proof, ~2-4 min (needs --tpm assets)
