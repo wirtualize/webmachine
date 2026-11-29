@@ -64,6 +64,7 @@ the tests cover.
 | v64 SDK takes 1–8 CPUs and >2 GiB guest RAM | `V64BootSpec.cpus` forces ACPI above 1 and `memoryMiB > 2048` uses `extended_memory_size`; 1 CPU is gated, 2+ still stall the Alpine ISOLINUX ISO; nano11 crashed at 4 GiB with the cause open; `b30f7bf`, `01fa6e7` |
 | v64 SDK has a real TPM 2.0 guest device | `V64BootSpec.tpm` + `pnpm test:v64-tpm` (BIOS+ACPI, 992-byte log) and `pnpm test:v64-tpm-uefi` (OVMF+q35, 2837-byte log): Alpine 3.24 standard/LTS, `/dev/tpm0`, `tpm_crb`, version 2, `MSFT0101`, `tpm-rng-0`, GetRandom, SHA-256 PCR 0; `packages/v64/results/tpm.json` |
 | v64 SDK Secure Boot option is wired, not gated | `V64BootSpec.secureBoot` selects OVMF Secure Boot+SMM and Microsoft keys on UEFI/q35; no signed-media boot is committed or measured, so this is not a compatibility claim |
+| v64 boots Debian 13's installer to its language screen (second non-Alpine x86 image) | `pnpm test:v64-debian`: Debian 13.8.0 netinst, SeaBIOS/i440fx/1 CPU/1024 MiB, ISOLINUX edited with Tab to add `console=ttyS0`, debconf "Select a language" screen over serial in **76.6–78.9 s**; installer screen only, no install; `packages/v64/results/debian.json` |
 | Windows guest: Setup applies the image to 97%, no first boot yet | WinPE reads the rebuilt ISO9660+Joliet tiny10 media (`dir D:\sources` 173 files, 3,697,408,208 bytes; `install.esd` 3,135,611,742). The ESD is one image, index 1, `EnterpriseS`, "Windows 10 Enterprise LTSC 2021"; with the EnterpriseS KMS key `M7XTQ-…` in the answer file Setup logs `Disk 0 has the necessary driver support` and `User selected clean install option`, partitions/formats C:, completes **Copying Windows files** and reaches **97% of Getting files ready for installation** (0→43→55→66→73→78→91→97%, ~2 h). The 40 GiB IDB store grew to 4.2 GB, then its host origin directory was unlinked (13:28) and progress stopped. No reboot/first boot. `experiments/windows/media/` |
 | Native aarch64 Wine 10.0 in the Debian guest | `pnpm test:wine`; `experiments/wine/results/2026-11-28T14-09-17Z-wine-smoke.json`: `ARM-42` 5/5, median 506 ms |
 | x86-64 Wine 10.0 under Box64 in the same guest | same report: `X64-42` 5/5, median 42.3 s (first 6.7 s), 83.7× native |
@@ -105,6 +106,8 @@ fresh pages (`tests/bench/boot.mjs`, 20 000-iteration shell loop):
 | v64 demo page: small-artifact verification (BIOS path / UEFI path) | 76.6–94.9 ms / 133.9 ms (wasm + plugin + 2 firmware files; includes fetch) | — |
 | v64 demo page: `exec(uname -m)` / arithmetic / UI serial form | 0.54 s / 0.13 s / 0.13 s | — |
 | v64 demo page: ISO Range stream (default) | 656 `206`, 0 `200`, 51.6 MiB | — |
+| v64 Debian 13 netinst: emulator → first serial byte | 17.7–20.2 s | — |
+| v64 Debian 13 netinst: emulator → installer language screen | 76.6–78.9 s (four runs; latest 76.9 s) | — |
 
 Guest OpenGL (Debian 13.7, Mesa 25.0.7, Chromium 159 + SwiftShader WebGL2,
 fresh page, `pnpm test:gl`, 2026-11-28):
@@ -361,6 +364,52 @@ Limits: one guest CPU, text-mode VGA only, read-only live ISO, no persistence,
 network, audio, snapshot, PTY, graphical desktop or Windows/DOS claim. It is not
 yet behind the shared `Machine` contract. See `packages/v64/README.md`,
 `docs/research/v64-spike.md` and `experiments/v64/README.md`.
+
+### v64 second x86 guest: Debian 13 installer screen (verified 2026-11-29)
+
+The x86 path is no longer Alpine-only. `pnpm test:v64-debian` boots the official
+Debian 13 (trixie) **netinst** ISO (`debian-13.8.0-amd64-netinst.iso`,
+794 820 608 bytes, sha256 `3770c7a5…a857931e`) with SeaBIOS, i440fx, one CPU and
+1024 MiB, edits the ISOLINUX entry with **Tab** to append
+`console=ttyS0,115200n8`, and waits for the installer's own debconf language
+screen on serial. It is installer-**screen** compatibility: no disk is attached,
+nothing is partitioned, downloaded or installed, and no desktop is claimed.
+
+`pnpm setup:v64-debian` (`scripts/fetch-v64-debian.mjs`) streams the ISO into
+the gitignored `experiments/v64/.cache/debian/`, checks the pinned digest from
+the mirror's `SHA256SUMS`, deletes partial or mismatched downloads, refuses to
+start below 5 GB free space and reuses a verified cache on rerun. The harness
+server gained an optional `/image/debian.iso` route and the page
+`?iso=debian&login=0`; the Alpine routes are unchanged.
+
+Latest gate (`packages/v64/results/debian.json`, Chromium 159, shared host):
+emulator → first serial byte **17.7–20.2 s**, emulator → installer language
+screen **76.6–78.9 s** across four runs (latest 76.9 s), page → emulator
+0.12–0.13 s, 1 613 serial chars, 1 460 HTTP `206` and 0 whole-file ISO fetches
+(90 144 768 bytes served). The first Tab attempt at 8.0 s was too early; the
+one at 14.2 s booted. Exact serial evidence:
+
+```text
+Starting system log daemon: syslogd, klogd.
+Framebuffer not available; disabling graphical frontend
+[!!] Select a language
+Choose the language to be used for the installation process. The
+selected language will also be the default language for the installed
+system.
+Language:
+English
+<Go Back>
+<Tab> moves; <Space> selects; <Enter> activates buttons
+```
+
+The VGA boot menu (`results/debian-boot-menu.png`, 640×480, "Debian GNU/Linux
+installer menu (BIOS mode)") is captured before the edit; the VGA canvas at the
+marker is blank because debconf renders on ttyS0, and is recorded as such.
+Honest limits: only the default `Graphical install` entry with the serial
+argument was exercised (the shell logs "Framebuffer not available; disabling
+graphical frontend" and d-i uses the text frontend); the `install`/`expert`
+entries, the graphical frontend, network, package fetch, installation and first
+boot are unmeasured. The ISO is gitignored and never committed.
 
 ### v64 TPM 2.0 and Secure Boot (TPM verified on BIOS and UEFI; SB wired)
 
@@ -841,7 +890,9 @@ closed by the browser trust store above.
   `?verifyiso=1`; verification holds the image in memory and is refused above
   `iso.verifyMaxMiB` (128 MiB default). `libv86.js` runs before the SDK and is
   not runtime-verified. `/windows.html` is a second front end for Windows
-  installer media, but the media/install blocker is unchanged.
+  installer media, but the media/install blocker is unchanged. Only two x86
+  guests are gated: Alpine (serial shell) and Debian 13's netinst **installer
+  language screen** (`pnpm test:v64-debian`, no installation).
 - Networking requires an external Wisp relay and has Wisp's limits: no
   half-close, placeholder DNS addresses, no IPv6/UDP/inbound connections. The
   bundled test relay is development-only and must not be exposed publicly.

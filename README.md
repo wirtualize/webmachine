@@ -178,6 +178,21 @@ SDK also takes 1–8 CPUs, OVMF UEFI, a TPM 2.0 device and an optional disk. It
 is **not** Windows or gaming support. See `packages/v64/README.md` and
 ADR-0002.
 
+A second, non-Alpine x86 image is gated at the installer screen: the optional
+`pnpm test:v64-debian` boots the official Debian 13.8.0 (trixie) netinst ISO,
+edits the ISOLINUX entry with `Tab` to add `console=ttyS0,115200n8`, and proves
+the guest's own debconf language screen over serial in **76.6–78.9 s**
+(SeaBIOS, i440fx, 1 CPU, 1024 MiB, 1 460 Range responses, 0 whole-file
+fetches). It is installer-screen compatibility only — nothing is partitioned,
+downloaded or installed. Evidence: `packages/v64/results/debian.json`,
+`debian-serial.txt`, `debian-boot-menu.png`; ISO pinned by SHA-256 in
+`scripts/fetch-v64-debian.mjs`.
+
+```bash
+pnpm setup:v64-debian   # fetch + verify Debian 13.8.0 netinst (~795 MB)
+pnpm test:v64-debian    # installer language screen; skips without the ISO
+```
+
 The browser lab at `/v64.html` (after staging assets) boots the same machine
 with a serial command form and PS/2 keyboard forwarding:
 

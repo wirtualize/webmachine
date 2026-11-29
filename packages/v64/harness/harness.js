@@ -37,16 +37,30 @@ async function main()
         // The LTS image (Alpine's standard ISO) is the TPM-capable one: the
         // virt kernel is built without CONFIG_TCG_TPM.
         const useLts = params.get("iso") === "lts";
-        const image = useLts ? meta.tpm_iso : meta.iso;
-        if(!image) throw new Error("the LTS ISO is not staged; run `pnpm setup:v64 -- --tpm`");
+        const useDebian = params.get("iso") === "debian";
+        const image = useLts ? meta.tpm_iso : useDebian ? meta.debian : meta.iso;
+        if(!image) throw new Error(useDebian
+            ? "the Debian ISO is not staged; run `pnpm setup:v64-debian`"
+            : useLts
+                ? "the LTS ISO is not staged; run `pnpm setup:v64 -- --tpm`"
+                : "the ISO metadata is missing from /meta.json; run `pnpm setup:v64`");
         const memoryMiB = Number(params.get("mem")) || (firmware === "uefi" ? 768 : 512);
         const diskMiB = Number(params.get("disk")) || 0;
+        // An installer has no login prompt. `?login=0` enters `running` as
+        // soon as the emulator starts so the proof can drive the boot loader
+        // and the installer UI itself.
+        const waitForLogin = params.get("login") !== "0";
+        const isoUrl = useLts
+            ? "/image/alpine-standard.iso"
+            : useDebian
+                ? "/image/debian.iso"
+                : "/image/alpine.iso";
         set_status(`booting ${image.name} through v64 (${firmware}${tpm ? " + TPM 2.0" : ""})…`);
         const machine = new V64Machine({
             // Explicit source instead of "cached" so the proof records the size
             // and hash that the setup script verified.
             iso: {
-                url: useLts ? "/image/alpine-standard.iso" : "/image/alpine.iso",
+                url: isoUrl,
                 size: image.size,
                 sha256: image.sha256,
                 name: image.name,
@@ -56,6 +70,7 @@ async function main()
             firmware,
             secureBoot,
             tpm,
+            waitForLogin,
             ...(diskMiB > 0 ? { disk: { sizeMiB: diskMiB } } : {}),
             ...(firmware === "uefi" || tpm ? { acpi: true } : {}),
             display: { width: 1024, height: 768 },

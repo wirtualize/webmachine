@@ -8,6 +8,11 @@ and stats. Nothing here is a mock: the proof boots SeaBIOS or OVMF and the
 guest kernel, runs commands inside Alpine, reads the guest's own exit statuses
 and captures the live VGA canvas.
 
+A second, non-Alpine x86 image is gated at the installer screen:
+`pnpm test:v64-debian` boots the official Debian 13 (trixie) x86_64 netinst ISO
+and reaches the installer's language screen over serial. That is
+installer-screen compatibility, **not** a Debian installation (see below).
+
 Status: Stage 1 SDK MVP, 2026-11-29. It is not integrated into
 `@wirtualize/webmachine` or the shared `Machine` contract. A separate browser
 lab page, `/v64.html`, uses the package directly.
@@ -248,6 +253,99 @@ Boot is SeaBIOS + the Alpine kernel + initramfs + userspace. It is not
 comparable to Unkernel's ~0.13 s unikernel boot. Host load changes the number;
 the proof asserts the declared budget, not a fixed duration.
 
+## Debian 13 installer screen (optional gate, not an installation)
+
+`pnpm test:v64-debian` is the second non-Alpine x86-64 guest on this backend.
+It boots the official Debian 13 (trixie) x86_64 **netinst** ISO with SeaBIOS,
+i440fx, 1 CPU and 1024 MiB, edits the ISOLINUX entry to put the kernel on
+`ttyS0`, and proves the guest reached the Debian installer's own debconf UI.
+
+```sh
+pnpm setup:v64-debian   # download + SHA-256 verify the netinst ISO (795 MB)
+pnpm test:v64-debian    # skips with a clear message when the ISO is absent
+```
+
+`scripts/fetch-v64-debian.mjs` pins the release URL and the published digest
+(taken from the mirror's `SHA256SUMS`), streams the image into the gitignored
+`experiments/v64/.cache/debian/`, deletes a partial or mismatched download and
+refuses to start below 5 GB free space. Rerunning reuses a hash-verified cache;
+`-- --force` re-downloads. The server and harness gained an optional
+`/image/debian.iso` route and `?iso=debian&login=0`; the Alpine paths are
+unchanged.
+
+| Item | Value |
+| --- | --- |
+| ISO | `debian-13.8.0-amd64-netinst.iso` |
+| Size | 794 820 608 bytes (758 MiB) |
+| SHA-256 | `3770c7a54890f7574a68a8b402e553806a81d6bccfb379554caad3a9a857931e` |
+| Source | `https://cdimage.debian.org/debian-cd/current/amd64/iso-cd/` (`SHA256SUMS`, checked 2026-11-29) |
+| Firmware / machine | SeaBIOS, i440fx, no ACPI, no disk, no network |
+| Guest | 1 CPU, 1024 MiB, 1024×768 VGA |
+
+What the proof does (and what worked):
+
+1. `V64Machine` starts the ISO with `waitForLogin: false`; `running` means the
+   emulator started, not that a guest OS is up.
+2. It sends **Tab** (PS/2 set-1 `0x0F`) at the ISOLINUX menu, types
+   `" console=ttyS0,115200n8"` through v64's keyboard, and sends **Enter**
+   (`0x1C`). Debian's default entry draws only on VGA; the added argument is
+   what makes the kernel console and d-i use ttyS0. The first attempt at 8.0 s
+   was too early; the attempt at 14.2 s booted.
+3. It waits for the kernel to boot and for the installer's language screen on
+   serial, and fails with the phase and both screenshots if that does not
+   happen inside the budget (`V64_DEBIAN_BUDGET_MS`, default 240 000 ms).
+
+Measured on 2026-11-29, shared development host, four passing runs:
+
+| Metric | Result |
+| --- | ---: |
+| Emulator running → first serial byte (kernel) | 17.7–20.2 s |
+| Emulator running → installer language screen | **76.6–78.9 s** (latest 76.9 s) |
+| Page load → emulator running | 0.12–0.13 s |
+| Installer serial transcript | 1 613 chars |
+| ISO streaming | 1 460 HTTP `206`, 0 whole-file fetches, 90 144 768 bytes served |
+| VGA at the marker | 1024×768, 16 lit pixels, 1 colour (blank console; UI is on ttyS0) |
+| VGA boot menu (before the edit) | 640×480, `Debian GNU/Linux installer menu (BIOS mode)`, default `Graphical install` |
+
+Exact serial evidence (ANSI box drawing preserved in
+`results/debian-serial.txt`; this is the cleaned text):
+
+```text
+Starting system log daemon: syslogd, klogd.
+Framebuffer not available; disabling graphical frontend
+[!!] Select a language
+Choose the language to be used for the installation process. The
+selected language will also be the default language for the installed
+system.
+Language:
+English
+<Go Back>
+<Tab> moves; <Space> selects; <Enter> activates buttons
+```
+
+That is the installer's *Select a language* step: the text frontend disabled
+itself because no framebuffer was available, and debconf renders on the serial
+console. The gate asserts those exact phrases (plus the kernel/syslog lines)
+and the boot budget. Evidence written by the gate:
+
+| Path | Contents |
+| --- | --- |
+| `results/debian.json` | gate, ISO/config, attempts, timings, capabilities, serial tail, exact screen text |
+| `results/debian-serial.txt` | raw 1 613-char serial transcript |
+| `results/debian-boot-menu.png` | VGA before the edit (the menu the keystrokes went to) |
+| `results/debian-canvas.png` | VGA at the language-screen marker (blank text console) |
+| `results/debian-screenshot.png` | full page at the marker |
+
+Honest limits: **no installation is claimed.** No disk is attached, nothing is
+partitioned or downloaded, there is no reboot/first boot, no desktop and no
+network (the netinst installer would have nothing to fetch from). The serial
+console is only reached because the proof edits the boot entry; booting the
+untouched default entry was not measured as serial-visible. The graphical
+installer and the `install`/`expert` text entries were not separately
+exercised — the default `Graphical install` entry with the serial argument is
+the configuration that reached the language screen. The ISO is cached and
+gitignored, never committed.
+
 ## Pinned artifacts
 
 `experiments/v64/.cache/` is gitignored. `pnpm setup:v64` checks out and builds
@@ -268,6 +366,7 @@ the exact commit and verifies the ISO digest.
 | `bios/ovmf-vars-ms.fd` | 540 672 | `939b65c9cde1c802fa5fee66c76e83b9da3ad0bc27c17d03a9a6da9f710e6253` |
 | `alpine-virt-3.24.0-x86_64.iso` | 69 206 016 | `6cd1a38ae05cf96a5d0cbb2ddd6c630834babfeca1ecc5d1f05ec0b06b886102` |
 | `alpine-standard-3.24.0-x86_64.iso` (TPM) | 369 098 752 | `9f8bf67c1604381bf056f907d77adaf301fad9cc7b9e1fb73660c1b66f3ebd9f` |
+| `debian-13.8.0-amd64-netinst.iso` (Debian gate) | 794 820 608 | `3770c7a54890f7574a68a8b402e553806a81d6bccfb379554caad3a9a857931e` |
 
 v64 commit: `bc033e209fe7add85f6f66a0b29d8c23ea896eeb`.
 
@@ -484,8 +583,10 @@ page exposes it as `?disk=<MiB>` (1–4096). Capabilities report
   v64's PS/2 controller. The SDK gate does not prove guest keyboard input; the
   `/v64.html` demo gate additionally proves delivery to the guest's
   `/dev/input/event0` for six mapped keys.
-- **No Windows, DOS, 32-bit guest or graphical-desktop test.** The only gate is
-  Alpine 3.24 x86_64 long mode, text VGA, serial shell.
+- **No Windows, DOS, 32-bit guest or graphical-desktop test.** The Alpine gate
+  is x86_64 long mode, text VGA and a serial shell; the Debian gate reaches the
+  netinst installer's language screen over serial. Neither is an OS
+  installation, desktop or application claim.
 - **Not integrated** into `packages/core` or the shared `Machine` contract. The
   separate `/v64.html` lab page uses this package directly.
 - **Not a security review.** v64 is a young fork with one visible maintainer;
@@ -505,6 +606,8 @@ page exposes it as `?disk=<MiB>` (1–4096). Capabilities report
 ```sh
 pnpm --filter @wirtualize/webmachine-v64 test   # 29 pure unit tests, no VM
 pnpm test:v64-sdk                              # real Alpine proof, ~70-90 s
+pnpm setup:v64-debian                          # optional Debian netinst ISO (~795 MB)
+pnpm test:v64-debian                           # Debian installer language screen, ~80 s
 pnpm test:v64-tpm                              # real TPM 2.0 proof, ~2-4 min (needs --tpm assets)
 pnpm test:v64-tpm-uefi                         # the same proof on OVMF/q35, ~2 min
 pnpm test:v64-demo                             # /v64.html gates, ~6-8 min
@@ -515,6 +618,8 @@ pnpm exec playwright test tests/browser/v64-demo.spec.ts -g "OVMF UEFI" --projec
 
 `pnpm test:v64-tpm` skips with a clear message when the TPM plugin, module or
 LTS ISO is not staged. It writes `results/tpm.json` and `results/tpm-serial.txt`.
+`pnpm test:v64-debian` skips the same way without the Debian ISO and writes
+`results/debian.json`, screenshots and the serial transcript.
 
 Unit tests cover shell quoting, marker generation, command framing, output and
 exit-status parsing, chunk/boundary handling, CRLF normalisation, the bounded

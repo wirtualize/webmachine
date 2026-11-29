@@ -17,6 +17,7 @@ changed. There is no mock or scripted boot.
 | Guest | Alpine Linux 3.24.0 virt x86_64, `alpine-virt-3.24.0-x86_64.iso`, 66 MiB |
 | ISO SHA-256 | `6cd1a38ae05cf96a5d0cbb2ddd6c630834babfeca1ecc5d1f05ec0b06b886102` (the digest v64's `tests/lib/alpine_image.mjs` pins) |
 | BIOS | `bios/seabios.bin`, `bios/vgabios.bin` from the same v64 commit |
+| Second x86 guest (optional) | Debian 13.8.0 netinst, `debian-13.8.0-amd64-netinst.iso`, 758 MiB, pinned in `scripts/fetch-v64-debian.mjs`; installer language screen only |
 | Browser | Playwright 1.65.1 Chromium, headless |
 
 Build artifacts, the ISO and the v64 checkout live in
@@ -36,6 +37,8 @@ Closure jar itself.
 pnpm install
 pnpm setup:v64       # clone v64 at the pinned commit, build, fetch + verify the ISO
 pnpm test:v64        # boot, prove x86_64, time the 20k loop, write evidence
+pnpm setup:v64-debian  # optional: Debian 13 netinst ISO into .cache/debian/
+pnpm test:v64-debian   # Debian installer language screen (installer screen only)
 ```
 
 `pnpm setup:v64 -- --force` rebuilds/re-downloads. `--no-iso` uses an already
