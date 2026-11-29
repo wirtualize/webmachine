@@ -873,8 +873,20 @@ closed by the browser trust store above.
   structural verification and the WinPE/Setup run in
   `experiments/windows/media/`. It also caught the broken `scripts/fetch-v64.mjs`
   (`pnpm setup:v64` could not parse); the fix and a CI syntax check are in.
-- `feat/architecture-visual` (worktree, **in flight**): architecture page and
-  demo recording. No result yet.
+- `feat/architecture-visual`: merged into `main`; `docs/architecture.html` and
+  the 40 s base-shell recording in `docs/demo/` (`pnpm demo:record`).
+- `feat/asset-integrity`: merged into `main`; v64 verifies wasm/BIOS/OVMF/TPM
+  hashes before boot, the ISO is recorded-only unless `iso.verify` is set, and
+  stats report verified vs recorded.
+- `feat/shared-folder-tree`: merged into `main`; nested shared folders with
+  OPFS, IndexedDB fallback and durable trees (ADR-0010).
+- `feat/browser-trust` (worktree, **in flight**): a browser keyring and an
+  explicit trusted-image policy. No result yet.
+- `feat/multi-machine` (worktree, **in flight**): a multi-machine lab page with
+  a memory budget. No result yet.
+
+The two in-flight branches are not evidence; do not cite them until they report
+a measured outcome.
 
 ## Blockers
 
