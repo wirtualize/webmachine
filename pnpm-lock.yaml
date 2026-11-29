@@ -190,6 +190,9 @@ importers:
       '@wirtualize/webmachine':
         specifier: workspace:*
         version: link:../../packages/core
+      '@wirtualize/webmachine-runtime':
+        specifier: workspace:*
+        version: link:../../packages/runtime
       '@wirtualize/webmachine-v64':
         specifier: workspace:*
         version: link:../../packages/v64

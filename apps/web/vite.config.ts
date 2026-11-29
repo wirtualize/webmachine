@@ -82,19 +82,22 @@ export default defineConfig({
 	resolve: {
 		alias: {
 			"@wirtualize/webmachine": fileURLToPath(new URL("../../packages/core/src/index.ts", import.meta.url)),
+			"@wirtualize/webmachine-runtime": fileURLToPath(new URL("../../packages/runtime/src/index.ts", import.meta.url)),
 			"@wirtualize/webmachine-v64": fileURLToPath(new URL("../../packages/v64/src/index.ts", import.meta.url)),
 		},
 	},
 	build: {
 		target: "es2022",
 		rollupOptions: {
-			// Two pages: the aarch64 Unkernel demo at / and the separate
-			// full-system x86-64 v64 lab at /v64.html. They share the public
-			// directory but not the runtime.
+			// Separate pages: the aarch64 Unkernel demo at /, the full-system
+			// x86-64 v64 lab at /v64.html, the Windows media lab at
+			// /windows.html and the experimental multi-machine lab at
+			// /multi.html. They share the public directory but not the runtime.
 			input: {
 				main: fileURLToPath(new URL("./index.html", import.meta.url)),
 				v64: fileURLToPath(new URL("./v64.html", import.meta.url)),
 				windows: fileURLToPath(new URL("./windows.html", import.meta.url)),
+				multi: fileURLToPath(new URL("./multi.html", import.meta.url)),
 			},
 		},
 	},

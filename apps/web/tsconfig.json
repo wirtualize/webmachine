@@ -5,6 +5,7 @@
     "types": ["vite/client"],
     "paths": {
       "@wirtualize/webmachine": ["../../packages/core/src/index.ts"],
+      "@wirtualize/webmachine-runtime": ["../../packages/runtime/src/index.ts"],
       "@wirtualize/webmachine-v64": ["../../packages/v64/src/index.ts"]
     }
   },
