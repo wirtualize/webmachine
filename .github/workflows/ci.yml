@@ -32,6 +32,9 @@ jobs:
       - name: Typecheck
         run: pnpm typecheck
 
+      - name: Check script syntax
+        run: pnpm check:syntax
+
       - name: Unit and Node integration tests
         run: pnpm test
 

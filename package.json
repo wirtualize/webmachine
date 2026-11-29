@@ -18,6 +18,7 @@
     "test:all": "pnpm typecheck && pnpm test && pnpm test:browser",
     "pack:check": "node scripts/check-packages.mjs && node scripts/check-install.mjs",
     "check:install": "node scripts/check-install.mjs",
+    "check:syntax": "node scripts/check-syntax.mjs",
     "bench": "node tests/bench/boot.mjs",
     "bench:smp": "node tests/bench/smp.mjs",
     "bench:display": "node tests/bench/display.mjs",
