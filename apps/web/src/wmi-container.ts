@@ -2,22 +2,39 @@
  * Browser-side reader for single-file `.wmi` containers.
  *
  * The CLI packs `manifest.json` + `layers/<path>` into gzip(ustar). This module
- * streams the gzip through DecompressionStream, validates the tar strictly,
- * checks every layer size/SHA-256 with WebCrypto, verifies an embedded Ed25519
- * signature when present, and returns a read-only block device for the distro
- * layer. No HTTP Range server is needed: Unkernel reads the in-memory image
- * through the BlockDevice interface.
+ * streams the gzip through DecompressionStream with a hard output cap, validates
+ * the tar strictly, checks every layer size/SHA-256 with WebCrypto, verifies an
+ * embedded Ed25519 signature when present, and returns a read-only block device
+ * for the distro layer. No HTTP Range server is needed: Unkernel reads the
+ * in-memory image through the BlockDevice interface.
  */
 
 import { parseWmiManifest, verifyWmiManifestSignature, type WmiManifest } from "@wirtualize/webmachine";
 import { F_RO, type BlockDevice } from "unkernel";
 
 const BLOCK = 512;
-const MAX_ENTRIES = 512;
-const MAX_PATH = 255;
-const MAX_MANIFEST = 1024 * 1024;
-const MAX_LAYER = 1024 * 1024 * 1024;
-const MAX_TOTAL = 2 * 1024 * 1024 * 1024;
+
+export interface WmiContainerLimits {
+	/** Maximum archive members, including `manifest.json`. */
+	maxEntries: number;
+	/** Maximum UTF-8 bytes in one archive path. */
+	maxPathBytes: number;
+	/** Maximum size of the embedded manifest. */
+	maxManifestBytes: number;
+	/** Maximum declared or actual size of one layer. */
+	maxLayerBytes: number;
+	/** Maximum total decompressed bytes. Production default: 2 GiB. */
+	maxTotalBytes: number;
+}
+
+/** Production limits; tests may lower them through `openWmiContainer`. */
+export const WMI_CONTAINER_LIMITS: Readonly<WmiContainerLimits> = {
+	maxEntries: 512,
+	maxPathBytes: 255,
+	maxManifestBytes: 1024 * 1024,
+	maxLayerBytes: 1024 * 1024 * 1024,
+	maxTotalBytes: 2 * 1024 * 1024 * 1024,
+};
 
 interface TarEntry {
 	path: string;
@@ -59,8 +76,16 @@ function fail(message: string): never {
 	throw new Error(`invalid .wmi image: ${message}`);
 }
 
-function pathOf(value: string): string {
-	if (!value || new TextEncoder().encode(value).byteLength > MAX_PATH) fail("bad entry path length");
+function limitsWith(options: Partial<WmiContainerLimits> | undefined): WmiContainerLimits {
+	const limits = { ...WMI_CONTAINER_LIMITS, ...options };
+	for (const [name, value] of Object.entries(limits)) {
+		if (!Number.isSafeInteger(value) || value <= 0) fail(`invalid ${name} limit: ${String(value)}`);
+	}
+	return limits;
+}
+
+function pathOf(value: string, limits: WmiContainerLimits): string {
+	if (!value || new TextEncoder().encode(value).byteLength > limits.maxPathBytes) fail("bad entry path length");
 	if (value.startsWith("/") || value.includes("\\") || value.includes("\0")) fail(`unsafe entry path: ${value}`);
 	for (const segment of value.split("/")) {
 		if (!segment || segment === "." || segment === "..") fail(`unsafe entry path: ${value}`);
@@ -86,7 +111,7 @@ function octal(header: Uint8Array, offset: number, length: number, name: string)
 	return value;
 }
 
-function readTar(tar: Uint8Array): TarEntry[] {
+function readTar(tar: Uint8Array, limits: WmiContainerLimits): TarEntry[] {
 	const entries: TarEntry[] = [];
 	let offset = 0;
 	let total = 0;
@@ -98,7 +123,7 @@ function readTar(tar: Uint8Array): TarEntry[] {
 			}
 			return entries;
 		}
-		if (entries.length >= MAX_ENTRIES) fail(`more than ${MAX_ENTRIES} entries`);
+		if (entries.length >= limits.maxEntries) fail(`more than ${limits.maxEntries} entries`);
 		let checksum = 0;
 		for (let index = 0; index < BLOCK; index++) checksum += index >= 148 && index < 156 ? 0x20 : header[index]!;
 		if (checksum !== octal(header, 148, 8, "checksum")) fail("bad tar checksum");
@@ -107,12 +132,12 @@ function readTar(tar: Uint8Array): TarEntry[] {
 		if (type !== 0 && type !== 0x30) fail("only regular files are allowed");
 		if (!header.subarray(157, 257).every((byte) => byte === 0)) fail("link target is not allowed");
 		const size = octal(header, 124, 12, "size");
-		if (size > MAX_LAYER) fail(`entry exceeds ${MAX_LAYER} bytes`);
+		if (size > limits.maxLayerBytes) fail(`entry exceeds ${limits.maxLayerBytes} bytes`);
 		total += size;
-		if (total > MAX_TOTAL) fail(`archive exceeds ${MAX_TOTAL} bytes`);
+		if (total > limits.maxTotalBytes) fail(`archive exceeds ${limits.maxTotalBytes} bytes`);
 		const name = field(header, 0, 100);
 		const prefix = field(header, 345, 155);
-		const path = pathOf(prefix ? `${prefix}/${name}` : name);
+		const path = pathOf(prefix ? `${prefix}/${name}` : name, limits);
 		const start = offset + BLOCK;
 		const end = start + size;
 		const padded = start + Math.ceil(size / BLOCK) * BLOCK;
@@ -124,6 +149,43 @@ function readTar(tar: Uint8Array): TarEntry[] {
 	fail("missing tar end marker");
 }
 
+/**
+ * Decompress the gzip stream with a running byte counter. The output is never
+ * allowed to grow past `maxTotalBytes`: a bomb is rejected as soon as the next
+ * chunk would cross the limit, instead of buffering the whole expansion first.
+ */
+async function decompressBounded(bytes: Uint8Array, maxTotalBytes: number): Promise<Uint8Array> {
+	const stream = new Blob([bytes as Uint8Array<ArrayBuffer>]).stream().pipeThrough(new DecompressionStream("gzip"));
+	const reader = stream.getReader();
+	const chunks: Uint8Array[] = [];
+	let total = 0;
+	try {
+		for (;;) {
+			const { done, value } = await reader.read();
+			if (done) break;
+			if (!value || value.byteLength === 0) continue;
+			total += value.byteLength;
+			if (total > maxTotalBytes) {
+				await reader.cancel().catch(() => undefined);
+				fail(`decompressed data exceeds ${maxTotalBytes} bytes`);
+			}
+			chunks.push(value);
+		}
+	} catch (error) {
+		if (error instanceof Error && error.message.startsWith("invalid .wmi image:")) throw error;
+		fail(`cannot decompress: ${error instanceof Error ? error.message : String(error)}`);
+	} finally {
+		reader.releaseLock();
+	}
+	const tar = new Uint8Array(total);
+	let offset = 0;
+	for (const chunk of chunks) {
+		tar.set(chunk, offset);
+		offset += chunk.byteLength;
+	}
+	return tar;
+}
+
 async function sha256(bytes: Uint8Array): Promise<string> {
 	const digest = new Uint8Array(await crypto.subtle.digest("SHA-256", bytes as Uint8Array<ArrayBuffer>));
 	let hex = "";
@@ -131,19 +193,17 @@ async function sha256(bytes: Uint8Array): Promise<string> {
 	return hex;
 }
 
-export async function openWmiContainer(bytes: Uint8Array): Promise<WmiImage> {
+export async function openWmiContainer(
+	bytes: Uint8Array,
+	options?: Partial<WmiContainerLimits>,
+): Promise<WmiImage> {
 	if (bytes[0] !== 0x1f || bytes[1] !== 0x8b) fail("not a gzip-compressed .wmi container");
-	let tar: Uint8Array;
-	try {
-		const stream = new Blob([bytes as Uint8Array<ArrayBuffer>]).stream().pipeThrough(new DecompressionStream("gzip"));
-		tar = new Uint8Array(await new Response(stream).arrayBuffer());
-	} catch (error) {
-		fail(`cannot decompress: ${error instanceof Error ? error.message : String(error)}`);
-	}
-	const entries = readTar(tar);
+	const limits = limitsWith(options);
+	const tar = await decompressBounded(bytes, limits.maxTotalBytes);
+	const entries = readTar(tar, limits);
 	const manifestEntry = entries.find((entry) => entry.path === "manifest.json");
 	if (!manifestEntry) fail("missing manifest.json");
-	if (manifestEntry.data.byteLength > MAX_MANIFEST) fail("manifest.json is too large");
+	if (manifestEntry.data.byteLength > limits.maxManifestBytes) fail("manifest.json is too large");
 	const manifest = parseWmiManifest(new TextDecoder().decode(manifestEntry.data));
 	if (manifest.provenance?.signature) {
 		try {
@@ -158,23 +218,26 @@ export async function openWmiContainer(bytes: Uint8Array): Promise<WmiImage> {
 	}
 	const distro = manifest.layers.find((layer) => layer.role === "distro");
 	if (!distro) fail("the image has no distro layer");
-	if (distro.path.startsWith("http")) fail("a container must embed its distro layer");
-	if (!distro.sha256 || distro.size === undefined) fail("the distro layer has no size/sha256");
 
-	const entry = entries.find((candidate) => candidate.path === `layers/${distro.path}`);
-	if (!entry) fail(`missing distro layer layers/${distro.path}`);
-	if (entry.data.byteLength !== distro.size) fail("distro layer size mismatch");
-	if ((await sha256(entry.data)) !== distro.sha256) fail("distro layer SHA-256 mismatch");
+	// Verify every accepted layer, not just the distro. A container cannot use
+	// remote layers, so each one must have an embedded entry whose size and
+	// SHA-256 match the manifest.
 	for (const layer of manifest.layers) {
+		if (layer.path.startsWith("http")) fail(`a container must embed its ${layer.role} layer`);
+		if (layer.size === undefined || !layer.sha256) fail(`the ${layer.role} layer has no size/sha256`);
 		const archivePath = `layers/${layer.path}`;
-		if (!entries.some((candidate) => candidate.path === archivePath)) fail(`missing layer ${archivePath}`);
+		const entry = entries.find((candidate) => candidate.path === archivePath);
+		if (!entry) fail(`missing ${layer.role} layer ${archivePath}`);
+		if (entry.data.byteLength !== layer.size) fail(`${layer.role} layer size mismatch`);
+		if ((await sha256(entry.data)) !== layer.sha256) fail(`${layer.role} layer SHA-256 mismatch`);
 	}
 	for (const entry of entries) {
 		if (entry.path !== "manifest.json" && !manifest.layers.some((layer) => `layers/${layer.path}` === entry.path)) {
 			fail(`unreferenced archive entry ${entry.path}`);
 		}
 	}
-	const data = entry.data;
+	const distroEntry = entries.find((candidate) => candidate.path === `layers/${distro.path}`)!;
+	const data = distroEntry.data;
 	return {
 		manifest,
 		distro: {
