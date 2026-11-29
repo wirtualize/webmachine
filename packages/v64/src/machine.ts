@@ -74,6 +74,7 @@ interface NormalizedSpec {
 	acpi: boolean;
 	machineType: "i440fx" | "q35";
 	qemuCompatible: boolean;
+	cpuFeatures?: "x86-64-v1" | "x86-64-v2" | "x86-64-v3";
 	iso: V64IsoSpec;
 	display: { width: number; height: number };
 	screenContainer: HTMLElement | null;
@@ -176,6 +177,10 @@ function normalizeSpec(spec: V64BootSpec): NormalizedSpec {
 		// accepting it would suggest it changes something.
 		throw new RangeError('qemuCompatible only applies to machineType: "i440fx"');
 	}
+	const cpuFeatures = spec.cpuFeatures;
+	if (cpuFeatures !== undefined && !["x86-64-v1", "x86-64-v2", "x86-64-v3"].includes(cpuFeatures)) {
+		throw new RangeError('cpuFeatures must be "x86-64-v1", "x86-64-v2" or "x86-64-v3"');
+	}
 	const secureBoot = Boolean(spec.secureBoot);
 	if (secureBoot && firmware !== "uefi") {
 		throw new RangeError('secureBoot requires firmware: "uefi"');
@@ -200,6 +205,7 @@ function normalizeSpec(spec: V64BootSpec): NormalizedSpec {
 		acpi,
 		machineType,
 		qemuCompatible,
+		cpuFeatures,
 		iso: spec.iso ?? "cached",
 		display: { width, height },
 		screenContainer: spec.screenContainer ?? null,
@@ -461,6 +467,7 @@ export class V64Machine {
 					this.spec.memoryMiB > 2048 ? (this.spec.memoryMiB - 2048) * 1024 * 1024 : undefined,
 				vram_size: VRAM_BYTES,
 				cpu_type: "x86_64",
+				...(this.spec.cpuFeatures ? { cpu_features: this.spec.cpuFeatures } : {}),
 				machine_type: this.spec.machineType,
 				...(this.spec.qemuCompatible ? { qemu_compatible: true } : {}),
 				cpu_cores: this.spec.cpus,

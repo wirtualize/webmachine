@@ -368,6 +368,11 @@ ACPI; with 2 cores the Alpine ISOLINUX path stalls after Enter, so the lab
 boots Alpine with one CPU. Windows 11 expects at least 2 cores; the Windows
 lab passes `?cpus=2`.
 
+`cpuFeatures: "x86-64-v1" | "x86-64-v2" | "x86-64-v3"` pins v64's CPU feature
+preset. Omitted means v64's `x86_64` default, which already has every released
+extension (v3-class). Use it to pin the documented Windows 11 baseline
+(`x86-64-v2`) or to compare presets; it is wired, not yet gated.
+
 ## Machine type and i440fx UEFI
 
 `machineType: "i440fx"` (default) or `"q35"` selects the PC layout. UEFI
