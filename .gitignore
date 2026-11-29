@@ -26,3 +26,8 @@ experiments/wine32-virgl/.profile/
 
 # staged Windows ISOs (symlinks to user-provided media)
 apps/web/public/*.iso
+
+# rebuilt Windows media stays outside git; this is a guard for local runs
+experiments/windows/media/*.iso
+experiments/windows/media/*.esd
+experiments/windows/media/*.wim

@@ -53,7 +53,7 @@ the tests cover.
 | v64 SDK takes 1–8 CPUs and >2 GiB guest RAM | `V64BootSpec.cpus` forces ACPI above 1 and `memoryMiB > 2048` uses `extended_memory_size`; 1 CPU is gated, 2+ still stall the Alpine ISOLINUX ISO; nano11 crashed at 4 GiB with the cause open; `b30f7bf`, `01fa6e7` |
 | v64 SDK has a real TPM 2.0 guest device | `V64BootSpec.tpm` + `pnpm test:v64-tpm` (BIOS+ACPI, 992-byte log) and `pnpm test:v64-tpm-uefi` (OVMF+q35, 2837-byte log): Alpine 3.24 standard/LTS, `/dev/tpm0`, `tpm_crb`, version 2, `MSFT0101`, `tpm-rng-0`, GetRandom, SHA-256 PCR 0; `packages/v64/results/tpm.json` |
 | v64 SDK Secure Boot option is wired, not gated | `V64BootSpec.secureBoot` selects OVMF Secure Boot+SMM and Microsoft keys on UEFI/q35; no signed-media boot is committed or measured, so this is not a compatibility claim |
-| Windows guest: the disk works, install does not | WinPE `diskpart`: `v86 ATA HD`, SATA, Online; clean/create/format NTFS/active/assign → 39 GB Healthy; unattended Setup accepts the answer file, logs `Disk 0 has the necessary driver support`, then cannot read `sources\install.esd` because the staged ISOs expose only a stub ISO9660 tree; `8117da8`, `ae983cc`; `experiments/windows/unattended/` |
+| Windows guest: the disk works, Setup's media blocker is fixed, install does not | WinPE now reads the rebuilt ISO9660+Joliet tiny10 media: `dir D:\sources` lists 173 files (3,697,408,208 bytes), `install.esd` 3,135,611,742 bytes, and Setup logs `Source image file 'D:\Sources\install.esd' has 1 sub-image(s)`. Setup then stops at "No images are available" because the answer file's Home key constrains `EditionID=Core` while the ESD's only image is `EnterpriseS`; `ApplyUnattend` 0 times, disk untouched. No install or first boot. `experiments/windows/media/`, `unattended/` |
 | Native aarch64 Wine 10.0 in the Debian guest | `pnpm test:wine`; `experiments/wine/results/2026-11-28T14-09-17Z-wine-smoke.json`: `ARM-42` 5/5, median 506 ms |
 | x86-64 Wine 10.0 under Box64 in the same guest | same report: `X64-42` 5/5, median 42.3 s (first 6.7 s), 83.7× native |
 | Wine packages and the x64 prefix survive a guest reboot | same report: data-disk overlay, `dpkg-query` after reboot, `X64-42` in 39.0 s |
@@ -489,7 +489,10 @@ kernel, not VGA text readback without OCR.
   tiny10 Setup render but list no disks, while WinPE's `diskpart` partitions and
   formats the same disk; nano11 25H2 does not reach Setup (logo hang under BIOS,
   tab crash under OVMF). Analysis: `docs/research/windows-disk-enumeration.md`.
-  In flight: `feat/windows-unattended`, `feat/v64-tpm` (no results yet).
+  `feat/windows-readable-media` rebuilt tiny10 with ISO9660+Joliet
+  (`experiments/windows/media/`): WinPE reads `install.esd` and Setup reads its
+  metadata, then stops on the answer file's Home key vs the ESD's
+  `EnterpriseS` image. `feat/windows-unattended` and `feat/v64-tpm` are merged.
 - Guest OpenGL merged: opt-in `gl`/`gpu`, `machine.gl` status and an optional
   Debian gate. Debian 13.7 Mesa 25 reports `virgl`; host is virglrenderer
   (wasm) on WebGL2; a 64×64 GLES2 draw read back 4096 non-zero pixels
@@ -506,12 +509,13 @@ kernel, not VGA text readback without OCR.
   adapter `intel/gen-9`, `pnpm test:webgpu` 6/6, 2d-reuse 3.505 ms vs WebGPU
   2.105 ms, byte-exact. Both hosts' numbers are kept in `bench/results/`.
 - Next implementation (in priority order):
-  0. Windows: unblock the media before another install attempt. Both staged
-     ISOs carry a stub ISO9660 tree (files only in UDF) and the WinPE images
-     have no UDF service, so Setup cannot read `sources\install.esd`. Rebuild
-     a test ISO with ISO9660+Joliet (or add the UDF recognizer to WinPE), then
-     retest `/unattend`: it now validates, skips the language UI, and the
-     engine logs Disk 0 supported, so the disk path is ready to be proven.
+  0. Windows: **media blocker fixed; next is the answer-file product key.**
+     `experiments/windows/media/build-readable-iso.py` rebuilt tiny10 as
+     ISO9660 level 2 + Joliet (same label, BIOS/UEFI El Torito) and WinPE now
+     reads `D:\sources\install.esd` (173 files, 3,135,611,742 bytes) and Setup
+     logs one sub-image. Setup stops at "No images are available" because the
+     Home key yields `EditionID=Core` while the image is `EnterpriseS`; replace
+     the key (or drop it) and rerun to reach `ApplyUnattend`/copy.
   1. A trust store for `.wmi` authors. Ed25519 signing, `verify --key`, and
      rejection of a bad signature are in `55eccd9`. The embedded key alone is
      not authorship.
@@ -567,6 +571,10 @@ kernel, not VGA text readback without OCR.
   the device probes and the in-memory-state limit.
 - `feat/v64-uefi`: merged into `main`; `/v64.html?uefi=1` now really selects
   OVMF and the Playwright gate checks `EFI_OK` inside the guest.
+- `feat/windows-readable-media`: readable-media rebuild, structural
+  verification and the WinPE/Setup run in `experiments/windows/media/`. Also
+  fixes a syntax error in `scripts/fetch-v64.mjs` (stray `]`) that prevented
+  `pnpm setup:v64` from running on `main`.
 
 ## Blockers
 
@@ -598,24 +606,31 @@ kernel, not VGA text readback without OCR.
   "Select the driver to install"; Win8.1 and tiny10 show the same. WinPE
   `diskpart` sees and can partition/format the disk (`v86 ATA HD`, SATA,
   Online; `format fs=ntfs quick` succeeds).
-  **Unattended `/unattend` was tested 2026-11-29 and does not install either,
-  but it moves the diagnosis.** The answer file now validates (Setup skips the
-  language page and applies the windowsPE settings) and Setup's engine logs
-  `DetermineDeviceSupport:Disk 0 has the necessary driver support` twice and
-  `GatherDiskInfo_ThreadFunc:Successfully reenumerated disks...`, then parses
-  `DiskConfiguration`. It still never applies it (`ApplyUnattend` 0 times) and
-  ends on the driver page with "A media driver your computer needs is missing".
-  The measured blocker is the **media**: both local ISOs are UDF-only repacks
-  with a stub ISO9660 tree (verified from the raw volume descriptors), and both
-  WinPE images lack the UDF service, so `D:\sources\install.esd` is unreadable
-  (`dir D:\sources` → File Not Found). Because every earlier "no disks"
-  observation used the same unreadable media, the earlier claim that Setup's
-  disk enumeration is the defect is **not established**; the engine sees Disk 0
-  in this run. The §4 device measurement is recorded: AHCI function `Started`
-  on `mshdc.inf` (msahci), `v86 ATA HD` `Started` on `disk.inf`, no problem
-  code, `storahci` simply not bound. Method, answer-file gotchas
+  **Unattended `/unattend` was tested 2026-11-29: the media blocker was fixed
+  the same day and the remaining defect moved to the answer-file key.**
+  `experiments/windows/media/` rebuilt tiny10 as ISO9660 level 2 + Joliet (same
+  volume label, BIOS `etfsboot.com` and UEFI `efisys.bin` El Torito entries);
+  WinPE now lists 173 files in `D:\sources` (3,697,408,208 bytes) including
+  `install.esd` at 3,135,611,742 bytes, and Setup logs
+  `CollectInformationForImage: Source image file 'D:\Sources\install.esd' has 1
+  sub-image(s)`. Setup then shows "Select the operating system you want to
+  install — No images are available": the answer file's Home key makes Setup
+  constrain on `EditionID=Core`, while the ESD's only image is `EnterpriseS`
+  (`CDepImageXmlInfo::GetEditionID: EditionID=EnterpriseS`).
+  `Callback_ProductKey_Validate: EditionID for product key is Core` and
+  `SelectOSImages: Using EditionID as constraint and couldn't find any matching
+  image` are the exact lines. `DiskConfiguration` is parsed, `ApplyUnattend`
+  appears 0 times and the 40 GiB IDB store stays ~80 KB: no disk config, no file
+  copy, no first boot. Earlier the answer file was accepted and Setup skipped
+  the language UI and logged `Disk 0 has the necessary driver support`.
+  Because every earlier "no disks" observation used unreadable media, the claim
+  that Setup's disk enumeration is the defect is **not established**. The §4
+  device measurement is recorded: AHCI function `Started` on `mshdc.inf`
+  (msahci), `v86 ATA HD` `Started` on `disk.inf`, no problem code, `storahci`
+  simply not bound. Method, answer-file gotchas
   (`CreatePartition`/`ModifyPartition`, mandatory `ProductKey`), screenshots and
-  timings: `experiments/windows/unattended/`. v64 verifies 8.1 only *from an
+  timings: `experiments/windows/unattended/` and
+  `experiments/windows/media/`. v64 verifies 8.1 only *from an
   existing image*; CD installation is upstream-unverified. nano11 25H2 stalls
   at the Windows logo under BIOS, and q35+OVMF stops yielding at the BDS
   transition while i440fx reaches BDS (`docs/research/nano11-boot.md`).

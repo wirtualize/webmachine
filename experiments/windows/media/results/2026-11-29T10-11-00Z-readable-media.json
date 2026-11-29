@@ -1,0 +1,103 @@
+{
+  "kind": "windows-readable-media",
+  "date": "2026-11-29",
+  "result": "media-fixed-setup-blocked-on-edition",
+  "summary": "Rebuilding tiny10 23H2 with a real ISO9660 level 2 + Joliet level 3 tree (same volume label and El Torito BIOS/UEFI entries) made the installation source readable to WinPE: dir D:\\sources lists 173 files (3,697,408,208 bytes) including install.esd (3,135,611,742 bytes), and Setup logs CollectInformationForImage: Source image file 'D:\\Sources\\install.esd' has 1 sub-image(s). Setup then stops at 'Select the operating system you want to install - No images are available' because the answer file's Home product key yields EditionID Core while the ESD's only image is EnterpriseS. No install, copy phase or first boot was reached.",
+  "media": {
+    "source": {
+      "path": "/home/agent/assets/tiny10-x64-23h2.iso",
+      "bytes": 3839819776,
+      "sha256": "a11116c0645d892d6a5a7c585ecc1fa13aa66f8c7cc6b03bf1f27bd16860cc35",
+      "iso9660Root": [".", ".."],
+      "udfOnly": true
+    },
+    "rebuilt": {
+      "path": "/home/agent/assets/tiny10-readable.iso",
+      "bytes": 3835396096,
+      "sha256": "14efc4e76eca0a29ad21928edd6c927401a07da65e5795cae5328dfb0d830df4",
+      "volumeLabel": "TINY10_23H2_X64",
+      "filesystems": ["iso9660-level-2", "joliet-3"],
+      "udf": false,
+      "files": 905,
+      "payloadBytes": 3833991681,
+      "installEsd": {
+        "bytes": 3135611742,
+        "sha256": "42d234f69a8cacb657ac67b24b72b40a3c3ce8844ec0d947c9e2ca862e819cfb",
+        "identicalToSourceUdfFile": true
+      },
+      "eltorito": [
+        { "kind": "initial", "platform": "bios", "file": "boot/etfsboot.com", "bytes": 4096, "sectors": 8, "loadRba": 975, "sha256": "f425e135aac26b55e2bac655e62e2ce0b16255226c583d9ab43b2e93e8a6d932" },
+        { "kind": "section", "platform": "uefi-0xef", "file": "efi/microsoft/boot/efisys.bin", "bytes": 1474560, "sectors": 2880, "loadRba": 255, "sha256": "1525b5abccdc2c298693de4de64af208edb080e3068fcd6533967d2e2cf6cb4e" }
+      ],
+      "deviations": [
+        "/autounattend.xml dropped: the vendor file's empty ProductKey fails validation and would be auto-consumed now that the root is readable",
+        "experiments/windows/unattended/unattend.xml added as /unattend.xml (4184 bytes, unchanged) so Setup needs no base64 typing in WinPE",
+        "eight UDF names longer than 64 characters get a stable ~sha1-8 suffix in Joliet"
+      ],
+      "iso9660Root": ["AUTORUN.INF;1", "BOOT", "BOOT.CAT;1", "BOOTMGR.EFI;1", "BOOTMGR;1", "EFI", "SETUP.EXE;1", "SOURCES", "SUPPORT", "UNATTEND.XML;1"],
+      "jolietRoot": [".", "..", "autorun.inf", "boot", "boot.cat", "bootmgr", "bootmgr.efi", "efi", "setup.exe", "sources", "support", "unattend.xml"]
+    }
+  },
+  "run": {
+    "date": "2026-11-29",
+    "page": "http://127.0.0.1:4174/windows.html?machine=q35&disk=40960&mem=2048&iso=/tiny10.iso&diskname=tiny10-readable-40g",
+    "server": "WM_TINY10_ISO=/home/agent/assets/tiny10-readable.iso pnpm --filter @wirtualize/webmachine-web preview --port 4174",
+    "reasonForPort4174": "port 4173 was already bound by another session's dev server; IndexedDB is origin-keyed so a fresh profile/disk name was used",
+    "machine": { "backend": "v64 pinned build", "type": "q35 + AHCI 8086:2922", "cpus": 1, "memoryMiB": 2048, "display": "1024x768 bochs VGA" },
+    "disk": { "backend": "idb", "sizeMiB": 40960, "name": "tiny10-readable-40g", "storeBytesAfterRun": 81920, "partitioned": false },
+    "profile": "/home/agent/wm-profiles/win-readable"
+  },
+  "winpeEvidence": {
+    "dirSources": { "files": 173, "bytes": 3697408208, "dirs": 12, "volume": "TINY10_23H2_X64" },
+    "installEsd": { "bytes": 3135611742 },
+    "root": { "volume": "TINY10_23H2_X64", "entries": ["autorun.inf", "boot", "boot.cat", "bootmgr", "bootmgr.efi", "efi", "setup.exe", "sources", "support", "unattend.xml"], "unattendBytes": 4184 }
+  },
+  "setupResult": {
+    "command": "X:\\sources\\setup.exe /unattend:D:\\unattend.xml",
+    "ui": "Select the operating system you want to install - No images are available",
+    "setuperr": [
+      "2026-11-29 10:04:15, Error [0x0603ef] IBS CallBack_SelectImageOrShowUi: There are no matching OS images",
+      "2026-11-29 10:04:29, Error [0x0a0052] UI No images are available[gle=0x00000002]"
+    ],
+    "setupact": [
+      "2026-11-29 10:02:41, Info IBS No <Path> was specified in an <InstallFrom> element for <OSImage>; will assume default one",
+      "2026-11-29 10:02:55, Info SetOSImageInfoOnBB: Windows image file location is [D:\\Sources\\install.esd]",
+      "2026-11-29 10:02:55, Info CollectInformationForImage: Size of 'D:\\Sources\\install.esd' is 3135611742",
+      "2026-11-29 10:02:55, Info CollectInformationForImage: Source image file 'D:\\Sources\\install.esd' has 1 sub-image(s)",
+      "2026-11-29 10:04:15, Info Callback_ProductKey_Validate: EditionID for product key is Core.",
+      "2026-11-29 10:04:15, Info ConstructOSImageConstraints: Setup is not in keyless mode.",
+      "2026-11-29 10:04:15, Info DumpXmlInfoConstraints: Constraint [0]; ElementPath = [EditionID]; ElementValue = [Core]",
+      "2026-11-29 10:04:15, Info CDepImageXmlInfo::GetEditionID: EditionID=EnterpriseS, Flags=EnterpriseS",
+      "2026-11-29 10:04:15, Info SelectOSImages: Using EditionID as constraint and couldn't find any matching image, try to select foundation image",
+      "2026-11-29 10:04:15, Error [0x0603ef] IBS CallBack_SelectImageOrShowUi: There are no matching OS images",
+      "2026-11-29 10:04:23, Info CallBack_DiskConfiguration_ParseUnattend: Parsing unattend.xml's DiskConfiguration setting..."
+    ],
+    "applyUnattendOccurrences": 0,
+    "blocker": "Answer-file edition mismatch: the Windows 10 Home key YTMG3-N6DKC-DKB77-7M9GH-8HVX7 yields EditionID Core; the ESD's single image is EnterpriseS, so /IMAGE/INDEX 1 cannot match. Not a media or storage failure.",
+    "notReached": ["DiskConfiguration applied", "file copy", "reboot", "first boot", "OOBE"]
+  },
+  "timings": {
+    "isoRebuildSec": 71.1,
+    "isoVerifySec": 60,
+    "pageOpenToSetupLanguageSec": 510,
+    "winpeConsoleSec": 20,
+    "dirSourcesSec": 25,
+    "setupStartToNoImagesSec": 570,
+    "sessionTotalSec": 1440
+  },
+  "evidence": {
+    "screenshots": [
+      "results/tiny10-readable-setup-language.png",
+      "results/tiny10-readable-winpe-console.png",
+      "results/tiny10-readable-dir-sources.png",
+      "results/tiny10-readable-install-esd.png",
+      "results/tiny10-readable-dir-root.png",
+      "results/tiny10-readable-no-matching-images.png",
+      "results/tiny10-readable-setuperr-e0052.png",
+      "results/tiny10-readable-setupact-esd-read.png",
+      "results/tiny10-readable-setupact-edition-mismatch.png"
+    ],
+    "builder": "build-readable-iso.py",
+    "answerFile": "../unattended/unattend.xml"
+  }
+}
