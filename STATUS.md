@@ -351,6 +351,40 @@ USB, TPM, snapshot, PTY, GUI or Windows/DOS claim. The keyboard map is physical
 PS/2 set-1 for the emulated US layout; the gate proves delivery to the guest
 kernel, not VGA text readback without OCR.
 
+### Windows ISO lab `/windows.html` (media lab; no install claim)
+
+`apps/web/windows.html` is now a real lab page alongside `/v64.html`, not a
+bare debug view. It boots installer media staged by the user through
+`V64Machine`, with the same topbar, state pill, boot strip, VGA canvas, serial
+console, status bar and error panel as the x86-64 lab. Boot options (ISO URL,
+SeaBIOS/OVMF, 1–2 CPUs, memory, disk size, memory/IndexedDB storage, disk name,
+i440fx/q35) are read from the query string; `apply and restart` rewrites it with
+`history.replaceState` and reboots. UEFI forces q35 + ACPI. The page passes all
+artifact URLs, including the OVMF Secure Boot and TPM 2.0 files, but does not
+offer Secure Boot/TPM controls.
+
+The ISO URL is checked with HEAD (Range fallback) **before** boot. A missing
+file, a non-OK response, a network error or an HTML SPA fallback becomes a
+`no media` setup state with the expected `apps/web/public/<name>` path and
+staging instructions; no canvas is left black and labelled `running`.
+`window.machine` is only set after a real `running` state.
+
+The PS/2 key map and make/break helpers moved to
+`apps/web/src/ps2-keyboard.ts`, shared by both lab pages, with a Node unit test
+(`apps/web/test/ps2-keyboard.test.ts`) for Shift+F10 (`2A,44,AA,C4`), arrows,
+F-keys, auto-repeat and release. Browser gate:
+`pnpm exec playwright test tests/browser/windows-lab.spec.ts` (2 tests, a few
+seconds, no Windows boot) asserts the missing-media notice, retry, option
+rewriting/restart and no page errors. A manual control booted the staged Alpine
+ISO through `/windows.html?iso=/v64/alpine.iso&disk=0&mem=512` in under a
+second to `running`, with a focused canvas and forwarded keys.
+
+Honest limits: **no Windows installation is claimed.** Win10/tiny10 Setup
+renders, but the staged local ISOs expose a stub ISO9660 tree, so WinPE cannot
+read `sources\install.esd` (see `experiments/windows/unattended/`). The lab
+itself needs a staged ISO and the pinned `/v64/` assets; the committed test
+never boots Windows.
+
 ## Implemented
 
 - pnpm monorepo: `@wirtualize/webmachine` SDK, `@wirtualize/webmachine-web`
@@ -420,12 +454,11 @@ kernel, not VGA text readback without OCR.
   gates stay at one CPU because 2+ cores stall the Alpine ISOLINUX path. It
   still has no guest network, audio, USB, TPM, snapshots or graphical desktop,
   and `capabilities.display` says `text-vga` even when a guest draws graphics.
-  No Windows/DOS support is claimed. Its `/v64.html` lab page needs locally
-  built/staged assets (`pnpm setup:v64` then `pnpm setup:v64-demo`), and OVMF is
-  not staged by those scripts yet. The OVMF option also has no working gate:
-  `apps/web/src/v64-demo.ts` ignores `?uefi=1`, so the test named "boots Alpine
-  through OVMF UEFI" actually runs SeaBIOS (it asserts ACPI, persistence and
-  `sda`, none of which distinguish firmware).
+  No Windows installation is claimed. Both lab pages need locally built/staged
+  assets (`pnpm setup:v64` then `pnpm setup:v64-demo`); OVMF is staged and the
+  UEFI gate asserts `capabilities.firmware === "uefi"` plus the guest's
+  `/sys/firmware/efi`. `/windows.html` is a second front end for Windows
+  installer media, but the media/install blocker is unchanged.
 - Networking requires an external Wisp relay and has Wisp's limits: no
   half-close, placeholder DNS addresses, no IPv6/UDP/inbound connections. The
   bundled test relay is development-only and must not be exposed publicly.
