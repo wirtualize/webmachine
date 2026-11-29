@@ -1,8 +1,8 @@
 {
   "kind": "windows-ltsc-unattended-install",
   "date": "2026-11-29",
-  "result": "installed-first-boot-oobe",
-  "summary": "With navigator.storage.persisted() true for the lab origin, the same EnterpriseS answer file applied the image to 100% (past the previous run's 97% stall at the same point), Setup completed 'Installing features' and 'Installing updates', rebooted, and the installed Windows 10 Enterprise LTSC 2021 booted from the 40 GiB IdbDisk: 'Getting devices ready 14%' -> 'Getting ready' -> 'Just a moment...' (OOBE). The 5.1 GB IndexedDB store survived the whole run; host free space stayed at or above 6.5 GB.",
+  "result": "installed-first-boot-oobe-audit-logon-no-desktop",
+  "summary": "With navigator.storage.persisted() true for the lab origin, the same EnterpriseS answer file applied the image to 100% (past the previous run's 97% stall at the same point), completed 'Installing features' and 'Installing updates', rebooted, and the installed Windows 10 Enterprise LTSC 2021 booted from the 40 GiB IdbDisk: 'Getting devices ready 14%' -> 'Getting ready' -> OOBE 'Just a moment...' -> 'Why did my PC restart?' -> audit-mode logon. The 5.1 GB IndexedDB store survived the whole run; host free space never fell below 6.4 GB. No desktop or user session was reached.",
   "persistentStorage": {
     "pageRequest": {
       "supported": true,
@@ -17,12 +17,13 @@
       "method": "Browser.grantPermissions",
       "permissions": ["durableStorage"],
       "result": "persisted() true, but only while the CDP connection that granted it is alive",
-      "profilePreferenceAttempt": "a profile.content_settings.exceptions.durable_storage entry written before launch was ignored (persisted() false after restart)"
+      "profilePreferenceAttempt": "a profile.content_settings.exceptions.durable_storage entry written into Default/Preferences before launch was ignored (persisted() false after restart)"
     },
-    "keeper": "experiments/windows/unattended/storage-keeper.mjs held the CDP connection open, re-granted every 30 s and verified persisted() every 5 min; 291+ grants, every verify reported true",
+    "keeper": "experiments/windows/unattended/storage-keeper.mjs held the CDP connection open, re-granted every 30 s and verified persisted() every 5 min; 58 verifies over the run, all reported true",
     "statusBar": "storage: persistent",
     "persistedAtStart": true,
     "persistedAtCheckpoints": true,
+    "quotaAtStorePeakBytes": 15856062059,
     "note": "the page's own persist() request was denied; persistence was granted through CDP and held for the run, which is what protected the 5.1 GB origin store"
   },
   "media": {
@@ -37,7 +38,7 @@
     "profile": "/home/agent/wm-profiles/win-final",
     "browser": "headless Chromium 159.0.8154.6 via @playwright/test 1.65.1, CDP :9334, --unlimited-storage",
     "machine": { "type": "q35 + AHCI", "cpus": 1, "memoryMiB": 2048, "display": "1024x768 bochs VGA", "firmware": "SeaBIOS" },
-    "disk": { "backend": "idb", "sizeMiB": 40960, "name": "win-final-40g", "hostStorePeakMiB": 5137, "hostStoreAtLastCheckMiB": 5079 }
+    "disk": { "backend": "idb", "sizeMiB": 40960, "name": "win-final-40g", "hostStorePeakMiB": 5181, "hostStoreAtLastCheckMiB": 5171 }
   },
   "phases": [
     { "phase": "page open", "time": "14:08:30" },
@@ -55,26 +56,57 @@
     { "phase": "Getting devices ready 14%", "time": "16:57" },
     { "phase": "Getting ready", "time": "17:05" },
     { "phase": "OOBE 'Just a moment...'", "time": "17:44" },
-    { "phase": "screen black, guest still executing (renderer ~121% CPU, store writes continuing)", "time": "17:49-17:59" }
+    { "phase": "OOBE 'Why did my PC restart?' (update-required page, no NIC)", "time": "18:15" },
+    { "phase": "OOBE cmd on C: (ver 10.0.19044.3324, ipconfig: no adapters); BypassNRO set; reboot", "time": "18:17" },
+    { "phase": "same OOBE page after reboot; Ctrl+Shift+F3 audit mode", "time": "18:30" },
+    { "phase": "logon screen, Administrator 'Welcome' (audit mode), still welcome at last check", "time": "18:41-18:52" }
   ],
+  "timings": {
+    "openToSetupStartMin": 9.3,
+    "applyZeroToHundredMin": 126,
+    "applyHundredToFirstBootScreenMin": 10,
+    "firstBootToOobeJustAMomentMin": 60,
+    "totalSessionMin": 285
+  },
   "firstBoot": {
     "observed": true,
     "from": "the 40 GiB IdbDisk (Setup rebooted off the installed volume)",
+    "installedBuild": "10.0.19044.3324",
     "screens": [
       "results/win-final-updates-b.png",
       "results/win-final-firstboot-3.png",
       "results/win-final-firstboot-7.png",
       "results/win-final-firstboot-11.png",
       "results/win-final-firstboot-15.png",
-      "results/win-final-firstboot-21.png"
+      "results/win-final-firstboot-21.png",
+      "results/win-final-firstboot-28.png",
+      "results/win-final-oobe-installed-ver.png",
+      "results/win-final-audit-logon-3.png",
+      "results/win-final-audit-desktop-4.png"
     ],
-    "oobeReached": "Just a moment...",
+    "oobeReached": "Just a moment... then 'Why did my PC restart?'",
     "desktopReached": false
   },
+  "blockers": [
+    {
+      "phase": "OOBE",
+      "observed": "'Why did my PC restart? There's a problem that's keeping us from getting your PC ready to use, but we think an update will help...' with a Next button",
+      "cause": "the guest has no network adapter (ipconfig: 'Windows IP Configuration' with no adapter), so OOBE's update check cannot succeed; the lab has no NIC",
+      "attempted": "HKLM\\SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\OOBE\\BypassNRO=1 + reboot - the page returned unchanged",
+      "next": "add a NIC to the v64 lab or seed an offline OOBE bypass (e.g. skip the update check) before a desktop can be claimed"
+    },
+    {
+      "phase": "audit mode logon",
+      "observed": "Ctrl+Shift+F3 rebooted into audit mode; logon screen shows Administrator 'Welcome' with a spinning indicator for >10 min, renderer busy (~133% CPU), no desktop",
+      "cause": "not established",
+      "next": "measure with a longer budget or a user account in the answer file (oobeSystem UserAccounts) so OOBE can complete offline"
+    }
+  ],
   "host": {
     "freeBytesAtStartGB": 10.0,
-    "freeBytesMinimumGB": 6.5,
-    "freeBytesAtLastCheckGB": 6.5,
+    "freeBytesMinimumMiB": 6585,
+    "freeBytesMinimumGB": 6.43,
+    "freeBytesAtLastCheckGB": 6.4,
     "reclaimedBeforeRun": [
       "~/.cache/go-build 1.6 GB",
       "~/.cache/pnpm 438 MB",
@@ -95,8 +127,8 @@
     "runLog": "experiments/windows/media/results/2026-11-29T14-28-00Z-win-final-run-log.md"
   },
   "limits": [
-    "OOBE was still running when the run was stopped; no desktop, user session or activation is claimed.",
+    "No desktop, user session, activation or application is claimed: OOBE stopped on the update-required page and audit mode stopped at 'Welcome'.",
     "Persistence required a CDP durableStorage grant held by a keeper process; the page's own persist() request was denied by Chromium's heuristic.",
-    "One emulated CPU: apply took ~2 h 6 min and the first-boot OOBE phase ~1 h 15 min to reach 'Just a moment'."
+    "One emulated CPU: open->Setup 9 min, apply 2 h 6 min, first boot->OOBE 1 h."
   ]
 }

@@ -62,7 +62,7 @@ the tests cover.
 | v64 SDK takes 1–8 CPUs and >2 GiB guest RAM | `V64BootSpec.cpus` forces ACPI above 1 and `memoryMiB > 2048` uses `extended_memory_size`; 1 CPU is gated, 2+ still stall the Alpine ISOLINUX ISO; nano11 crashed at 4 GiB with the cause open; `b30f7bf`, `01fa6e7` |
 | v64 SDK has a real TPM 2.0 guest device | `V64BootSpec.tpm` + `pnpm test:v64-tpm` (BIOS+ACPI, 992-byte log) and `pnpm test:v64-tpm-uefi` (OVMF+q35, 2837-byte log): Alpine 3.24 standard/LTS, `/dev/tpm0`, `tpm_crb`, version 2, `MSFT0101`, `tpm-rng-0`, GetRandom, SHA-256 PCR 0; `packages/v64/results/tpm.json` |
 | v64 SDK Secure Boot option is wired, not gated | `V64BootSpec.secureBoot` selects OVMF Secure Boot+SMM and Microsoft keys on UEFI/q35; no signed-media boot is committed or measured, so this is not a compatibility claim |
-| Windows guest: Setup applies the image to 97%, no first boot yet | WinPE reads the rebuilt ISO9660+Joliet tiny10 media (`dir D:\sources` 173 files, 3,697,408,208 bytes; `install.esd` 3,135,611,742). The ESD is one image, index 1, `EnterpriseS`, "Windows 10 Enterprise LTSC 2021"; with the EnterpriseS KMS key `M7XTQ-…` in the answer file Setup logs `Disk 0 has the necessary driver support` and `User selected clean install option`, partitions/formats C:, completes **Copying Windows files** and reaches **97% of Getting files ready for installation** (0→43→55→66→73→78→91→97%, ~2 h). The 40 GiB IDB store grew to 4.2 GB, then its host origin directory was unlinked (13:28) and progress stopped. No reboot/first boot. `experiments/windows/media/` |
+| Windows guest: installed and first-booted, no desktop yet | With the EnterpriseS KMS key the rebuilt ISO9660+Joliet tiny10 media installs: Setup partitions/formats the 40 GiB `IdbDisk`, completes **Copying Windows files** and **Getting files ready for installation 100%** in **2 h 6 min** (0→39→62→86→97→100%), installs features and updates, reboots and boots the installed **Windows 10 Enterprise LTSC 2021** `10.0.19044.3324` from the emulated disk: **Getting devices ready 14% → Getting ready → OOBE “Just a moment…” → “Why did my PC restart?”**. The 5.1 GB IndexedDB store survived the whole 4 h 44 min run because `persisted()` was held true (`storage: persistent`); the page's own `persist()` was denied, so a CDP `durableStorage` grant was held by `unattended/storage-keeper.mjs` (58/58 verifies). OOBE cannot pass without a NIC (`ipconfig`: no adapters); Ctrl+Shift+F3 audit mode reached the logon screen (`Administrator — Welcome`) but no desktop. No desktop, user session or activation is claimed. `experiments/windows/media/results/2026-11-29T18-52-00Z-win-final-firstboot.json` |
 | Native aarch64 Wine 10.0 in the Debian guest | `pnpm test:wine`; `experiments/wine/results/2026-11-28T14-09-17Z-wine-smoke.json`: `ARM-42` 5/5, median 506 ms |
 | x86-64 Wine 10.0 under Box64 in the same guest | same report: `X64-42` 5/5, median 42.3 s (first 6.7 s), 83.7× native |
 | Wine packages and the x64 prefix survive a guest reboot | same report: data-disk overlay, `dpkg-query` after reboot, `X64-42` in 39.0 s |
@@ -464,11 +464,13 @@ rewriting/restart and no page errors. A manual control booted the staged Alpine
 ISO through `/windows.html?iso=/v64/alpine.iso&disk=0&mem=512` in under a
 second to `running`, with a focused canvas and forwarded keys.
 
-Honest limits: **no Windows installation is claimed.** Win10/tiny10 Setup
-renders, but the staged local ISOs expose a stub ISO9660 tree, so WinPE cannot
-read `sources\install.esd` (see `experiments/windows/unattended/`). The lab
-itself needs a staged ISO and the pinned `/v64/` assets; the committed test
-never boots Windows.
+Honest limits: the lab now **installs and first-boots** tiny10 LTSC 2021 from
+the rebuilt readable media (see `experiments/windows/media/`), but **no desktop
+or user session is claimed**: OOBE stops on its update-required page because the
+lab has no NIC, and audit mode stops at the logon screen. The original UDF-only
+ISOs still expose a stub ISO9660 tree, so WinPE cannot read `sources\install.esd`
+from them (see `experiments/windows/unattended/`). The lab needs a staged ISO
+and the pinned `/v64/` assets; the committed test never boots Windows.
 
 ### Multi-machine lab `/multi.html` (verified)
 

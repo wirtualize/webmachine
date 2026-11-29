@@ -25,6 +25,19 @@ appended as checkpoints complete; the result JSON is written at the end.
 | 16:30 | apply **97%** — the point the previous run stalled | 6.7 GB | 4.9 GB | origin directory present, `persisted: true`, quota 15.9 GB |
 | 16:34 | apply **100%** | 6.6 GB | 5.1 GB | `win-final-apply-97-a.png`; "Getting files ready" complete |
 | 16:38 | "Installing features" done, **Installing updates** | 6.5 GB | 5.1 GB | `win-final-apply-97-b.png`; the previous run never reached this phase |
+| 16:44 | Setup UI gone; installed OS booting (Windows logo) | 6.5 GB | 5.1 GB | `win-final-updates-b.png` |
+| 16:57 | first boot: "Getting devices ready 14%" | 6.5 GB | 5.1 GB | `win-final-firstboot-7.png`; `ver` later reads 10.0.19044.3324 |
+| 17:05 | "Getting ready" | 6.5 GB | 5.1 GB | `win-final-firstboot-11.png` |
+| 17:44 | OOBE "Just a moment..." | 6.5 GB | 5.1 GB | `win-final-firstboot-21.png` |
+| 18:15 | OOBE "Why did my PC restart?" (update-required page) | 6.5 GB | 5.2 GB | `win-final-firstboot-28.png`; installed-system cmd + `ipconfig` show no adapter (`win-final-oobe-installed-ver.png`) |
+| 18:17 | BypassNRO set in the installed registry, reboot | 6.5 GB | 5.2 GB | `win-final-oobe-bypassnro.png`; the same OOBE page returned |
+| 18:30 | Ctrl+Shift+F3 audit mode | 6.5 GB | 5.2 GB | `win-final-audit-attempt-1.png` |
+| 18:41 | logon screen "Administrator — Welcome" | 6.5 GB | 5.2 GB | `win-final-audit-logon-3.png`; still "Welcome" at 18:52, no desktop |
+
+Run stopped at 18:52Z after 4 h 44 min. Peak IndexedDB store **5.1 GiB**
+(5,181 MiB at 16:34); minimum host free **6.43 GiB**; the origin directory was
+present at every checkpoint. No desktop or user session is claimed; the blockers
+are OOBE's update page (no NIC) and the audit-mode logon stall.
 
 Host monitor samples every 60 s in `/tmp/win-final-monitor.tsv` (not committed).
 Keeper log: `/tmp/win-final-keeper.log`. Preview server log:
