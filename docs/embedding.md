@@ -227,6 +227,15 @@ Content-Security-Policy:
 - v64 Secure Boot is wired but not gated (no signed media is committed), and
   TPM state is in memory. Do not present either as a root of trust.
 - The SDK runs locally. There is no remote execution or cloud fallback.
+- **IndexedDB is evictable by default.** A persistent v64 disk or a durable
+  snapshot can be discarded by the browser under storage pressure. Call
+  `navigator.storage.persist()` before creating a disk-backed machine and
+  report whether it was granted; `WebMachine`/`V64Machine` cannot make storage
+  durable on their own. A long Windows install lost a 4.2 GB disk at 97% of the
+  apply phase to exactly this. In a controlled lab, launching Chromium with
+  `--unlimited-storage` avoids the quota policy; it is not a user-facing
+  setting and it does not protect against a full host disk. See
+  `apps/web/src/storage.ts` and the Windows evidence in `experiments/windows/`.
 
 ## Package contents and sizes
 
