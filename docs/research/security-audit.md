@@ -112,6 +112,18 @@ Two of those promises are not true for sidecars; see **F1** and **F2**.
 
 Counts: **0 critical, 2 high, 2 medium, 9 low, 4 info**.
 
+### Remediation status (2026-11-29)
+
+This section is maintained after the audit; the findings above are the state at
+the audited commit.
+
+| Finding | Status |
+| --- | --- |
+| F1, F2, F3, F5, F7, F8, F9, F10, F11 | **Fixed** on `main` (`fix/security-findings`): mandatory layer `size`/`sha256`, remote layers fetched and hash-verified before boot, bounded browser decompression, all-layer browser checks, hardlink/symlink-safe writes, signal cleanup, input/output refusal, control-character escaping. Regression tests in `packages/{core,cli}/test` and `apps/web/test`. |
+| F14 | **Fixed**: `validateWmiManifest` rebuilds `machine.display` as `{width,height}`, so unknown nested fields are dropped like every other unknown field; test in `packages/core/test/signature.test.ts`. |
+| F4 | **In progress** on `feat/asset-integrity`: verify small v64 assets at use and label the ISO hash as verified vs recorded. |
+| F6, F12, F13, F15, F16, F17 | **Open**, recorded in `STATUS.md`. |
+
 ---
 
 ### F1 — High: sidecar layers can omit `size`/`sha256`, so a signed/trusted image does not bind layer bytes

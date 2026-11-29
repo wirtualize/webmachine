@@ -469,12 +469,12 @@ page exposes it as `?disk=<MiB>` (1–4096). Capabilities report
 - **Text-mode VGA only.** The `bochs_vga` adapter draws the Alpine console. No
   X server, Wayland, framebuffer app, GPU, WebGPU or audio. `runtimeResize` is
   false; the canvas can be scaled with CSS but the guest video mode is fixed.
-- **No persistence, network, snapshot/restore or PTY.** The ISO is a read-only
-  live image and every boot starts fresh. The TPM's state is in memory too.
-- **TPM is verified only on BIOS + ACPI + Alpine's LTS kernel.** The default
-  Alpine virt kernel has no TPM driver. UEFI + TPM is wired but did not reach
-  a serial login in the measured window; Secure Boot is wired but no
-  signed-media boot is gated.
+- **No network, audio, PTY or snapshot/restore.** The ISO is a read-only live
+  image; a memory or IndexedDB `IdbDisk` survives the session, but there is no
+  v64 snapshot format. The TPM's state is in memory too.
+- **TPM is gated on BIOS + ACPI and on OVMF/q35 with Alpine's LTS kernel.**
+  The default Alpine virt kernel has no TPM driver. Secure Boot is wired but
+  no signed-media boot is gated.
 - **No TPM 1.2, PPI, state image or attestation.** The CRB is v64's software
   TPM, not a root of trust.
 - **`exec` is the serial shell**, with the limits above. It is not a guest

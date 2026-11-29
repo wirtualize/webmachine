@@ -46,6 +46,33 @@ test("canonical manifest bytes ignore key order and the signature", async () => 
 	assert.equal(canonicalWmiManifestText(signed).includes("signature"), false);
 });
 
+test("unknown fields are dropped consistently, including inside machine.display", async () => {
+	const manifest = createWmiManifest({
+		name: "display-dev",
+		createdAt: "2026-11-29T00:00:00.000Z",
+		machine: {
+			backend: "unkernel",
+			arch: "aarch64",
+			memoryMiB: 256,
+			display: { width: 640, height: 480 },
+		},
+		layers: [{ role: "distro", path: "alpine.erofs", size: 4, sha256: "0".repeat(64) }],
+		kernel: { package: "unkernel", version: "0.2.0" },
+	});
+	const pair = await generateEd25519KeyPair();
+	const signed = await signWmiManifest(manifest, await importEd25519PrivateKey(pair.privateKeyPkcs8), pair.publicKeySpki);
+
+	// The reader drops fields it does not define, so a manifest that gained
+	// unknown fields after signing still verifies for what the reader uses.
+	const withUnknown = JSON.parse(JSON.stringify(signed)) as WmiManifest & Record<string, unknown>;
+	withUnknown.unexpected = "ignored";
+	(withUnknown.machine.display as unknown as Record<string, unknown>).extra = { deep: [1, 2, 3] };
+	const validated = validateWmiManifest(withUnknown);
+	assert.deepEqual(validated.machine.display, { width: 640, height: 480 });
+	assert.equal("unexpected" in validated, false);
+	await verifyWmiManifestSignature(validated);
+});
+
 test("a good signature verifies and an unsigned manifest stays acceptable", async () => {
 	const manifest = sampleManifest();
 	const pair = await generateEd25519KeyPair();
