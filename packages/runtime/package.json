@@ -12,7 +12,7 @@
     },
     "./package.json": "./package.json"
   },
-  "files": ["dist", "README.md"],
+  "files": ["dist", "README.md", "LICENSE"],
   "scripts": {
     "build": "tsc -p tsconfig.build.json",
     "typecheck": "tsc -p tsconfig.json --noEmit",
@@ -26,9 +26,20 @@
     "@types/node": "^24.10.1",
     "typescript": "^5.9.3"
   },
+  "keywords": ["webmachine", "virtualization", "wasm", "browser", "unkernel", "v64"],
   "repository": {
     "type": "git",
     "url": "git+https://github.com/wirtualize/webmachine.git",
     "directory": "packages/runtime"
+  },
+  "homepage": "https://github.com/wirtualize/webmachine#readme",
+  "bugs": {
+    "url": "https://github.com/wirtualize/webmachine/issues"
+  },
+  "engines": {
+    "node": ">=24"
+  },
+  "publishConfig": {
+    "access": "public"
   }
 }

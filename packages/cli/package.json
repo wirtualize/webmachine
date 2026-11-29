@@ -7,7 +7,7 @@
   "bin": {
     "wm": "./dist/cli.js"
   },
-  "files": ["dist"],
+  "files": ["dist", "README.md", "LICENSE"],
   "scripts": {
     "build": "tsc -p tsconfig.build.json",
     "typecheck": "tsc -p tsconfig.json --noEmit",
@@ -21,9 +21,20 @@
     "@types/node": "^24.10.1",
     "typescript": "^5.9.3"
   },
+  "keywords": ["webmachine", "virtualization", "linux", "wasm", "cli", "unkernel"],
   "repository": {
     "type": "git",
     "url": "git+https://github.com/wirtualize/webmachine.git",
     "directory": "packages/cli"
+  },
+  "homepage": "https://github.com/wirtualize/webmachine#readme",
+  "bugs": {
+    "url": "https://github.com/wirtualize/webmachine/issues"
+  },
+  "engines": {
+    "node": ">=24"
+  },
+  "publishConfig": {
+    "access": "public"
   }
 }
