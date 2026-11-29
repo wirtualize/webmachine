@@ -102,6 +102,7 @@ const results = {};
 const verification = {};
 const pageInfo = {};
 const notes = [];
+let damage;
 
 try {
 	await waitForServer(baseURL);
@@ -139,9 +140,16 @@ try {
 
 		const info = await page.evaluate(() => window.__webmachine.display.info());
 		pageInfo[mode] = info;
-		const variants = mode === "webgpu" ? [undefined, "offscreen"] : ["reuse", "alloc"];
+		const variants = mode === "webgpu" ? [undefined, "full", "offscreen"] : ["reuse", "alloc"];
 		for (const variant of variants) {
-			const label = mode === "webgpu" ? (variant === "offscreen" ? "webgpu-offscreen" : "webgpu") : `2d-${variant}`;
+			const label =
+				mode === "webgpu"
+					? variant === "offscreen"
+						? "webgpu-offscreen"
+						: variant === "full"
+							? "webgpu-full"
+							: "webgpu"
+					: `2d-${variant}`;
 			const result = await page.evaluate(
 				([count, kind]) => window.__webmachine.display.bench(count, kind),
 				[frames, variant],
@@ -153,9 +161,14 @@ try {
 				result.uploadMsAvg !== undefined
 					? `  (upload ${result.uploadMsAvg.toFixed(3)} + draw ${result.drawMsAvg.toFixed(3)} ms)`
 					: "";
+			const uploads =
+				result.partialUploads !== undefined
+					? `  partial ${result.partialUploads} skip ${result.skippedUploads}` +
+						`  ${(result.uploadedPixels / Math.max(1, result.presentedPixels) * 100).toFixed(1)}% px`
+					: "";
 			console.log(
 				`${label.padEnd(15)} median ${result.medianMs.toFixed(3)} ms  p95 ${result.p95Ms.toFixed(3)} ms  ` +
-					`max ${result.maxMs.toFixed(3)} ms  ${result.fps.toFixed(1)} fps  distinct ${result.distinctHashes}${components}`,
+					`max ${result.maxMs.toFixed(3)} ms  ${result.fps.toFixed(1)} fps  distinct ${result.distinctHashes}${components}${uploads}`,
 			);
 		}
 
@@ -168,6 +181,57 @@ try {
 			);
 			if (!verify.ok || verify.maxChannelDiff !== 0 || (verify.sampledColors ?? 0) <= 20) {
 				notes.push(`webgpu verification failed: ${JSON.stringify(verify)}`);
+			}
+
+			// Rectangle damage: a synthetic 640x480 scene with one 64x64 block
+			// moving 3 px per frame, presented through the page's real
+			// WebGPU presenter. `partial` lets damage tracking pick the
+			// upload; `full` forces a whole-frame writeTexture and skips the
+			// damage scan (the no-tracking baseline). Both are byte-checked.
+			damage = { width: 640, height: 480, block: 64, step: 3, variants: {} };
+			for (const variant of ["partial", "full"]) {
+				const label = variant === "partial" ? "webgpu-damage" : "webgpu-damage-full";
+				const result = await page.evaluate(
+					([count, kind]) => window.__webmachine.display.benchDamage(count, kind),
+					[frames, variant],
+				);
+				results[label] = result;
+				damage.variants[variant] = result;
+				const stats = result.stats;
+				const bytesPerFrame = stats.uploadedPixels / Math.max(1, result.frames);
+				console.log(
+					`${label.padEnd(18)} median ${result.medianMs.toFixed(3)} ms  p95 ${result.p95Ms.toFixed(3)} ms  ` +
+						`${result.fps.toFixed(1)} fps  uploaded ${bytesPerFrame.toFixed(0)} px/frame` +
+						` (${(bytesPerFrame * 4 / 1024).toFixed(1)} KiB)  partial ${stats.partialUploads}/${result.frames}` +
+						`  scan ${stats.medianDamageMs.toFixed(3)} ms  verify ${result.verification.maxChannelDiff}` +
+						`  sourceDiff ${result.verification.sourceMaxByteDiff}`,
+				);
+				if (result.frames !== frames) notes.push(`${label}: completed ${result.frames}/${frames} frames`);
+				if (result.distinctHashes < 2) notes.push(`${label}: frame content did not change`);
+				if (!result.verification.ok || result.verification.maxChannelDiff !== 0) {
+					notes.push(`${label}: byte check failed: ${JSON.stringify(result.verification)}`);
+				}
+				if (result.verification.sourceMaxByteDiff !== 0) {
+					notes.push(
+						`${label}: accumulated source texture differs from the last frame ` +
+							`(${result.verification.sourcePixelsDifferent} pixels)`,
+					);
+				}
+				if (variant === "partial") {
+					// The first frame has no baseline; every later frame is a
+					// small moving block, so all of them must be sub-rectangles.
+					if (stats.partialUploads !== frames - 1) {
+						notes.push(`${label}: ${stats.partialUploads} partial uploads, expected ${frames - 1}`);
+					}
+					if (stats.uploadedPixels > stats.presentedPixels * 0.1) {
+						notes.push(`${label}: uploaded ${stats.uploadedPixels} px, expected < 10% of ${stats.presentedPixels}`);
+					}
+					if (stats.medianUploadPixels > (640 * 480) / 4) {
+						notes.push(`${label}: median upload ${stats.medianUploadPixels} px is not a small rectangle`);
+					}
+				} else if (stats.partialUploads !== 0 || stats.uploadedPixels !== stats.presentedPixels) {
+					notes.push(`${label}: forced full uploads must write every pixel (${JSON.stringify(stats)})`);
+				}
 			}
 		} else {
 			const verify = await page.evaluate(() => window.__webmachine.display.verify2d());
@@ -192,7 +256,10 @@ try {
 		notes.length === 0 &&
 		Object.values(results).every((result) => result && result.frames === frames && result.distinctHashes >= 2) &&
 		(verification.webgpu ? verification.webgpu.ok && verification.webgpu.maxChannelDiff === 0 : true) &&
-		(verification["2d"] ? verification["2d"].maxChannelDiff === 0 : true);
+		(verification["2d"] ? verification["2d"].maxChannelDiff === 0 : true) &&
+		(damage
+			? Boolean(damage.variants.partial?.verification.ok && damage.variants.full?.verification.ok)
+			: true);
 
 	const report = {
 		schema: "wm-display-bench/1",
@@ -214,6 +281,7 @@ try {
 		config: { width: 640, height: 480, frames, mode: requestedMode },
 		results,
 		verification,
+		...(damage ? { damage } : {}),
 		notes,
 		pass,
 	};
@@ -242,8 +310,35 @@ try {
 	if (results["2d-alloc"]) console.log(row("2d-alloc", results["2d-alloc"], verification["2d"].maxChannelDiff));
 	if (twoD) console.log(row("2d-reuse", twoD, verification["2d"].maxChannelDiff));
 	if (gpu) console.log(row("webgpu", gpu, verification.webgpu.maxChannelDiff));
+	if (results["webgpu-full"]) console.log(row("webgpu-full", results["webgpu-full"], verification.webgpu.maxChannelDiff));
 	if (offscreen) console.log(row("wgpu-offscr", offscreen, verification.webgpu.maxChannelDiff));
 	if (twoD && gpu) console.log(`webgpu/2d-reuse work-time ratio: ${(gpu.medianMs / twoD.medianMs).toFixed(2)}x`);
+	if (gpu && results["webgpu-full"]) {
+		console.log(`damage-tracking overhead on glimmer frames: ${(gpu.medianMs / results["webgpu-full"].medianMs).toFixed(2)}x`);
+	}
+	if (damage) {
+		const partial = damage.variants.partial;
+		const full = damage.variants.full;
+		console.log("");
+		console.log(
+			`damage      ${damage.width}x${damage.height}, ${damage.block}x${damage.block} block moving ${damage.step} px/frame`,
+		);
+		if (partial && full) {
+			const perFrame = (result) => result.stats.uploadedPixels / Math.max(1, result.frames);
+			console.log(
+				`  partial   median ${partial.medianMs.toFixed(3)} ms  ${perFrame(partial).toFixed(0)} px/frame uploaded` +
+					`  (${partial.stats.partialUploads}/${partial.frames} sub-rects)  maxChannelDiff ${partial.verification.maxChannelDiff}`,
+			);
+			console.log(
+				`  full      median ${full.medianMs.toFixed(3)} ms  ${perFrame(full).toFixed(0)} px/frame uploaded` +
+					`  (0 sub-rects)  maxChannelDiff ${full.verification.maxChannelDiff}`,
+			);
+			console.log(
+				`  upload ratio ${(perFrame(partial) / Math.max(1, perFrame(full))).toFixed(4)} px` +
+					`  time ratio ${(partial.medianMs / full.medianMs).toFixed(2)}x  scan ${partial.stats.medianDamageMs.toFixed(3)} ms/frame`,
+			);
+		}
+	}
 	console.log("");
 	console.log(`wrote ${file}`);
 	console.log(pass ? "result:   verified" : `result:   FAILED — ${notes.join("; ")}`);

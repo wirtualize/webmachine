@@ -16,6 +16,10 @@ declare global {
 				verify(): Promise<unknown>;
 				verify2d(): Record<string, unknown>;
 				bench(frames: number, variant?: "alloc" | "reuse" | "offscreen"): Promise<unknown>;
+				/** Synthetic moving-block scenario for rectangle damage. */
+				benchDamage(frames: number, variant?: "partial" | "full"): Promise<unknown>;
+				/** First-frame / 2x2-change / identical-frame damage probe. */
+				damageProbe(): Promise<Record<string, unknown>>;
 				presentSameFrame(): {
 					before: import("./present-webgpu").WebGpuPresenterStats;
 					after: import("./present-webgpu").WebGpuPresenterStats;
