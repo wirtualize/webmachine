@@ -1,0 +1,23 @@
+{
+  "guest": "alpine-erofs",
+  "memoryMiB": 128,
+  "fillMiB": 6,
+  "defaultChunkBytes": 4194304,
+  "requestedChunkBytes": 1048576,
+  "runs": [
+    {
+      "rawBytes": 25495836,
+      "compressedBytes": 10200526,
+      "ratio": 0.4001,
+      "rawEncodeMs": 30.9,
+      "compressMs": 441.7,
+      "chunksAt4MiB": 3,
+      "splitAt4MiBMs": 21.4,
+      "joinAt4MiBMs": 21,
+      "chunksAtRequestedSize": 10,
+      "splitAtRequestedMs": 25,
+      "joinAtRequestedMs": 24.9,
+      "roundTripExact": true
+    }
+  ]
+}

@@ -1,0 +1,51 @@
+{
+  "guest": "alpine-erofs",
+  "memoryMiB": 128,
+  "fillMiB": 0,
+  "defaultChunkBytes": 4194304,
+  "requestedChunkBytes": 1048576,
+  "runs": [
+    {
+      "rawBytes": 18941836,
+      "compressedBytes": 3952948,
+      "ratio": 0.2087,
+      "rawEncodeMs": 27.6,
+      "compressMs": 314.8,
+      "chunksAt4MiB": 1,
+      "splitAt4MiBMs": 14.4,
+      "joinAt4MiBMs": 8,
+      "chunksAtRequestedSize": 4,
+      "splitAtRequestedMs": 14.6,
+      "joinAtRequestedMs": 7,
+      "roundTripExact": true
+    },
+    {
+      "rawBytes": 19072916,
+      "compressedBytes": 3959434,
+      "ratio": 0.2076,
+      "rawEncodeMs": 21,
+      "compressMs": 279.1,
+      "chunksAt4MiB": 1,
+      "splitAt4MiBMs": 13.3,
+      "joinAt4MiBMs": 6.9,
+      "chunksAtRequestedSize": 4,
+      "splitAtRequestedMs": 5.9,
+      "joinAtRequestedMs": 20.3,
+      "roundTripExact": true
+    },
+    {
+      "rawBytes": 18941837,
+      "compressedBytes": 3971279,
+      "ratio": 0.2097,
+      "rawEncodeMs": 22.9,
+      "compressMs": 261.5,
+      "chunksAt4MiB": 1,
+      "splitAt4MiBMs": 16.9,
+      "joinAt4MiBMs": 8,
+      "chunksAtRequestedSize": 4,
+      "splitAtRequestedMs": 6.4,
+      "joinAtRequestedMs": 17.4,
+      "roundTripExact": true
+    }
+  ]
+}
