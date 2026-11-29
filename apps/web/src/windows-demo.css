@@ -1,0 +1,334 @@
+/*
+ * Windows ISO lab. Reuses the v64 lab's tokens, panels, pills, buttons and
+ * status bar; only the page grid, boot-option fields, media notice and
+ * keyboard-capture affordances are specific to this page.
+ */
+@import "./v64-demo.css";
+
+.win-app {
+	display: grid;
+	grid-template-rows: auto 1fr auto;
+	height: 100dvh;
+}
+
+.win-main {
+	display: grid;
+	grid-template-columns: minmax(0, 1fr) minmax(340px, 400px);
+	gap: 14px;
+	padding: 14px 20px;
+	min-height: 0;
+	overflow: auto;
+}
+
+.win-main .side-panel {
+	display: flex;
+	flex-direction: column;
+	gap: 14px;
+	min-height: 0;
+	overflow-y: auto;
+	padding-right: 2px;
+}
+
+.win-main .serial-panel {
+	flex: 1;
+	min-height: 190px;
+}
+
+/* ---------- screen states ---------- */
+
+.state-pill[data-state="checking"],
+.state-pill[data-state="no-media"] {
+	color: var(--warn);
+	border-color: rgba(243, 196, 106, 0.4);
+}
+
+.state-pill[data-state="checking"] .state-dot {
+	background: var(--warn);
+	animation: pulse 1.1s ease-in-out infinite;
+}
+
+.state-pill[data-state="no-media"] .state-dot {
+	background: var(--warn);
+	box-shadow: 0 0 0 3px rgba(243, 196, 106, 0.12);
+}
+
+.boot-strip[data-tone="warn"] {
+	border-color: rgba(243, 196, 106, 0.35);
+	color: var(--warn);
+}
+
+.boot-strip[data-tone="warn"] .boot-track {
+	display: none;
+}
+
+.boot-strip[data-tone="ready"] {
+	border-color: rgba(184, 243, 106, 0.3);
+	color: var(--accent);
+}
+
+.screen-shell[data-media="missing"] {
+	background:
+		linear-gradient(rgba(7, 9, 8, 0.82), rgba(7, 9, 8, 0.94)),
+		repeating-linear-gradient(0deg, transparent 0 23px, rgba(184, 243, 106, 0.05) 23px 24px),
+		repeating-linear-gradient(90deg, transparent 0 23px, rgba(184, 243, 106, 0.05) 23px 24px),
+		var(--bg-inset);
+}
+
+/*
+ * The guest's VGA mode changes at runtime (720x400 text, 640x480, 1280x800
+ * GOP). Size the box from the canvas's intrinsic pixels and scale it
+ * uniformly; the old fixed 1024x768 CSS box stretched 720x400 text.
+ */
+.win-main .screen-panel {
+	min-height: 0;
+}
+
+/* The shell takes the free column height; the guest frame is letterboxed. */
+.win-main .screen-shell {
+	flex: 1;
+	display: flex;
+	align-items: center;
+	justify-content: center;
+}
+
+/*
+ * V64Machine writes inline 1024x768 CSS sizes on the container and canvas
+ * (its SDK display box). The lab sizes the box from the guest's current mode
+ * instead, so only this page overrides those inline styles.
+ */
+.win-main .screen-container {
+	width: auto !important;
+	height: auto !important;
+	flex: 0 0 auto;
+	transform-origin: top center;
+}
+
+.win-main .screen-container canvas {
+	width: auto !important;
+	height: auto !important;
+}
+
+.screen-shell[data-media="missing"] .screen-container {
+	display: none;
+}
+
+.screen-shell[data-captured="true"] {
+	box-shadow:
+		inset 0 0 0 2px rgba(184, 243, 106, 0.6),
+		0 18px 50px rgba(0, 0, 0, 0.35);
+}
+
+.screen-notice {
+	position: absolute;
+	inset: 0;
+	display: grid;
+	place-items: center;
+	overflow: auto;
+	padding: 22px;
+}
+
+.screen-notice[hidden] {
+	display: none;
+}
+
+.notice-card {
+	width: min(600px, 100%);
+	padding: 18px 20px;
+	background: linear-gradient(180deg, rgba(15, 18, 13, 0.97), rgba(8, 10, 8, 0.97));
+	border: 1px solid rgba(243, 196, 106, 0.38);
+	border-radius: 6px;
+	box-shadow: 0 20px 60px rgba(0, 0, 0, 0.45);
+	font-size: 11px;
+	line-height: 1.55;
+	color: var(--muted);
+}
+
+.notice-kicker {
+	margin: 0 0 6px;
+	color: var(--warn);
+	font-size: 9px;
+	letter-spacing: 0.16em;
+	text-transform: uppercase;
+}
+
+.notice-card h2 {
+	margin: 0 0 9px;
+	color: var(--text);
+	font-size: 14px;
+	font-weight: 600;
+	letter-spacing: 0.02em;
+	overflow-wrap: anywhere;
+}
+
+.notice-card h2 code {
+	color: var(--warn);
+	background: rgba(243, 196, 106, 0.09);
+	border-color: rgba(243, 196, 106, 0.28);
+}
+
+.notice-card p {
+	margin: 0 0 9px;
+}
+
+.notice-reason {
+	color: var(--text);
+}
+
+.notice-card ol {
+	margin: 0 0 12px;
+	padding-left: 18px;
+}
+
+.notice-card li {
+	margin-bottom: 6px;
+	overflow-wrap: anywhere;
+}
+
+.notice-card code {
+	overflow-wrap: anywhere;
+}
+
+.notice-actions {
+	display: flex;
+	align-items: center;
+	gap: 12px;
+	margin-top: 14px;
+}
+
+/* ---------- boot options ---------- */
+
+.win-option-grid {
+	display: grid;
+	grid-template-columns: 1fr 1fr;
+	gap: 9px 10px;
+	margin: 2px 0 10px;
+}
+
+.win-option-grid .field {
+	display: flex;
+	flex-direction: column;
+	gap: 4px;
+	min-width: 0;
+}
+
+.win-option-grid .field-wide {
+	grid-column: 1 / -1;
+}
+
+.win-option-grid .field > span {
+	color: var(--dim);
+	font-size: 9px;
+	letter-spacing: 0.1em;
+	text-transform: uppercase;
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+
+.win-option-grid input,
+.win-option-grid select {
+	width: 100%;
+	min-width: 0;
+}
+
+.win-option-grid input:disabled,
+.win-option-grid select:disabled {
+	opacity: 0.5;
+}
+
+/* ---------- serial tools ---------- */
+
+.serial-tools {
+	display: inline-flex;
+	align-items: center;
+	gap: 8px;
+}
+
+.serial-clear {
+	font: inherit;
+	font-size: 9px;
+	letter-spacing: 0.1em;
+	text-transform: uppercase;
+	color: var(--muted);
+	background: transparent;
+	border: 1px solid var(--line-strong);
+	border-radius: 3px;
+	padding: 2px 6px;
+	cursor: pointer;
+}
+
+.serial-clear:hover {
+	border-color: var(--accent);
+	color: var(--accent);
+}
+
+/* ---------- screen foot ---------- */
+
+.capture-state {
+	display: inline-flex;
+	align-items: center;
+	gap: 6px;
+	color: var(--dim);
+}
+
+.capture-state i {
+	width: 6px;
+	height: 6px;
+	border-radius: 50%;
+	background: var(--dim);
+	flex: none;
+}
+
+.capture-state[data-captured="true"] {
+	color: var(--accent);
+}
+
+.capture-state[data-captured="true"] i {
+	background: var(--accent);
+	box-shadow: 0 0 0 3px rgba(184, 243, 106, 0.12);
+}
+
+.screen-hint {
+	color: var(--dim);
+}
+
+.screen-foot {
+	align-items: center;
+	flex-wrap: wrap;
+	row-gap: 4px;
+}
+
+/* ---------- narrow screens ---------- */
+
+@media (max-width: 980px) {
+	.win-main {
+		grid-template-columns: minmax(0, 1fr);
+	}
+
+	.win-app {
+		height: auto;
+		min-height: 100dvh;
+	}
+
+	.win-main .serial-panel {
+		min-height: 240px;
+	}
+
+	body {
+		overflow: auto;
+	}
+}
+
+@media (max-width: 620px) {
+	.win-option-grid {
+		grid-template-columns: minmax(0, 1fr);
+	}
+
+	.win-option-grid .field-wide {
+		grid-column: auto;
+	}
+
+	.notice-actions {
+		flex-wrap: wrap;
+	}
+}
