@@ -50,8 +50,8 @@ interactive, persistent and programmable.
   3/3). Safari itself remains unavailable on a Linux host.
 - [ ] Publish an architecture diagram and a 2-minute demo recording.
 
-Next immediate work: guest OpenGL/virgl, browser-side `.wmi` loading, streaming
-snapshots, headed/hardware WebGPU validation, Firefox/Safari, Wine experiment.
+Next immediate work: Windows install media, streaming snapshots, damage
+tracking, a `.wmi` author trust store, and the architecture/demo recording.
 
 ## Phase 2 — Runtime infrastructure
 
@@ -68,7 +68,10 @@ snapshots, headed/hardware WebGPU validation, Firefox/Safari, Wine experiment.
   temporary extraction (unsigned).
 - [x] Browser-side single-file `.wmi` loading (gzip/tar validation, WebCrypto
   layer checks, in-memory read-only distro device).
-- [ ] Image signatures and a self-contained kernel layer in the browser.
+- [x] Ed25519 image signatures: CLI sign/verify plus browser-loader
+  verification of the embedded signature.
+- [ ] A self-contained kernel layer in the browser and a user trust store for
+  signing keys.
 - Snapshots, restore and migration between tabs/devices.
 - Observability: structured logs, counters, profile export, error taxonomy.
 - SDK stability: semver, API docs, typed events, cancellation everywhere.
@@ -107,6 +110,11 @@ Research complete; decision in ADR-0002.
     forwarding, honest limits and a deterministic Playwright gate
     (`pnpm test:v64-demo`, `apps/web/v64-results/`). The SDK is still not
     behind the shared `Machine` contract.
+  - [x] OVMF UEFI (`?uefi=1`) gated with `/sys/firmware/efi` and `/dev/sda`;
+    TPM 2.0 gated on SeaBIOS and on OVMF; Secure Boot wired, not gated.
+  - [x] Writable disk (`?disk=<MiB>`, memory or sparse IndexedDB), ACPI and
+    1–8 CPUs.
+  - [ ] Snapshot/restore and a declared boot budget for the v64 SDK.
 - [ ] Stage 2: legacy 32-bit Windows/DOS images with documented recipes.
 - [ ] box64 inside Unkernel for x86-64 Linux user binaries, measured against
   the v64 path before investing further.
