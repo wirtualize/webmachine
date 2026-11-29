@@ -416,17 +416,19 @@ kernel, not VGA text readback without OCR.
 ## Known limitations
 
 - The production backend is still only aarch64 Unkernel. The x86-64 v64
-  backend is a separate Stage 1 MVP. It now takes 1–8 CPUs (ACPI forced above
-  1), BIOS or OVMF UEFI, and a memory or sparse IndexedDB disk; the Linux/ISO
-  gates stay at one CPU because 2+ cores stall the Alpine ISOLINUX path. It
-  still has no guest network, audio, USB, TPM, snapshots or graphical desktop,
-  and `capabilities.display` says `text-vga` even when a guest draws graphics.
-  No Windows/DOS support is claimed. Its `/v64.html` lab page needs locally
-  built/staged assets (`pnpm setup:v64` then `pnpm setup:v64-demo`), and OVMF is
-  not staged by those scripts yet. The OVMF option also has no working gate:
-  `apps/web/src/v64-demo.ts` ignores `?uefi=1`, so the test named "boots Alpine
-  through OVMF UEFI" actually runs SeaBIOS (it asserts ACPI, persistence and
-  `sda`, none of which distinguish firmware).
+  backend is a separate Stage 1 MVP. It takes 1–8 CPUs (ACPI forced above 1),
+  BIOS or OVMF UEFI on q35 or i440fx (with v64's required `qemu_compatible`),
+  a TPM 2.0 device, a memory or sparse IndexedDB disk, and a wired-but-ungated
+  Secure Boot option; the Linux/ISO gates stay at one CPU because 2+ cores
+  stall the Alpine ISOLINUX path. It has no guest network, audio, USB,
+  snapshots or graphical desktop, and `capabilities.display` says `text-vga`
+  even when a guest draws graphics. No Windows/DOS support is claimed. The
+  `/v64.html` and `/windows.html` lab pages need locally staged assets
+  (`pnpm setup:v64`, `pnpm setup:v64-demo`, and `-- --tpm` for the LTS ISO);
+  OVMF, Secure Boot and TPM files are staged and hash-checked there. The UEFI
+  and TPM paths have gates (`pnpm test:v64-demo`, `pnpm test:v64-tpm`,
+  `pnpm test:v64-tpm-uefi`); Secure Boot has none because no signed ESP is
+  committed.
 - Networking requires an external Wisp relay and has Wisp's limits: no
   half-close, placeholder DNS addresses, no IPv6/UDP/inbound connections. The
   bundled test relay is development-only and must not be exposed publicly.
