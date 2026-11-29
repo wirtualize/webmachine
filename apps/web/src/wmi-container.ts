@@ -7,10 +7,23 @@
  * embedded Ed25519 signature when present, and returns a read-only block device
  * for the distro layer. No HTTP Range server is needed: Unkernel reads the
  * in-memory image through the BlockDevice interface.
+ *
+ * A valid signature still only proves "signed by the key in this manifest".
+ * The caller may pass a trusted key set (from the browser trust store) and a
+ * `requireTrusted` policy; the loader reports the signer fingerprint and the
+ * matched trusted name. Trust decisions never feed into layer hashing: every
+ * layer is checked against the manifest regardless of who signed it.
  */
 
-import { parseWmiManifest, verifyWmiManifestSignature, type WmiManifest } from "@wirtualize/webmachine";
+import {
+	decodeBase64,
+	encodeBase64,
+	parseWmiManifest,
+	verifyWmiManifestSignature,
+	type WmiManifest,
+} from "@wirtualize/webmachine";
 import { F_RO, type BlockDevice } from "unkernel";
+import { findTrustedKey, publicKeyFingerprint, type TrustedKeyInput } from "./trust-store.ts";
 
 const BLOCK = 512;
 
@@ -41,8 +54,36 @@ interface TarEntry {
 	data: Uint8Array;
 }
 
+/**
+ * What the loader learned about the manifest signature.
+ *
+ * `present` means a signature was present **and verified against its embedded
+ * key**. It says nothing about authorship unless `trustedName` is set, which
+ * only happens when the signing key matches `trustedKeys`.
+ */
+export interface WmiSignerInfo {
+	present: boolean;
+	/** SHA-256 of the SPKI DER, lowercase hex. Recomputed from the key. */
+	fingerprint?: string;
+	/** Standard base64 SPKI DER of the signing key. */
+	publicKey?: string;
+	/** Name of the matching trusted key, when one matched. */
+	trustedName?: string;
+}
+
+export interface WmiContainerOptions extends Partial<WmiContainerLimits> {
+	/** Keys this page trusts. Matched by SPKI bytes, never by a supplied fingerprint. */
+	trustedKeys?: readonly TrustedKeyInput[];
+	/**
+	 * Reject unsigned and untrusted images. A present-but-invalid signature is
+	 * always rejected, with or without this policy.
+	 */
+	requireTrusted?: boolean;
+}
+
 export interface WmiImage {
 	manifest: WmiManifest;
+	signer: WmiSignerInfo;
 	distro: { name: string; data: Uint8Array; disk: BlockDevice };
 }
 
@@ -77,9 +118,14 @@ function fail(message: string): never {
 }
 
 function limitsWith(options: Partial<WmiContainerLimits> | undefined): WmiContainerLimits {
-	const limits = { ...WMI_CONTAINER_LIMITS, ...options };
-	for (const [name, value] of Object.entries(limits)) {
+	const limits = { ...WMI_CONTAINER_LIMITS };
+	// Pick only known limit keys: the same options object also carries trust
+	// policy fields, which are not numeric limits.
+	for (const name of Object.keys(WMI_CONTAINER_LIMITS) as Array<keyof WmiContainerLimits>) {
+		const value = options?.[name];
+		if (value === undefined) continue;
 		if (!Number.isSafeInteger(value) || value <= 0) fail(`invalid ${name} limit: ${String(value)}`);
+		limits[name] = value;
 	}
 	return limits;
 }
@@ -195,7 +241,7 @@ async function sha256(bytes: Uint8Array): Promise<string> {
 
 export async function openWmiContainer(
 	bytes: Uint8Array,
-	options?: Partial<WmiContainerLimits>,
+	options?: WmiContainerOptions,
 ): Promise<WmiImage> {
 	if (bytes[0] !== 0x1f || bytes[1] !== 0x8b) fail("not a gzip-compressed .wmi container");
 	const limits = limitsWith(options);
@@ -205,11 +251,38 @@ export async function openWmiContainer(
 	if (!manifestEntry) fail("missing manifest.json");
 	if (manifestEntry.data.byteLength > limits.maxManifestBytes) fail("manifest.json is too large");
 	const manifest = parseWmiManifest(new TextDecoder().decode(manifestEntry.data));
+
+	let signer: WmiSignerInfo = { present: false };
 	if (manifest.provenance?.signature) {
+		const signature = manifest.provenance.signature;
 		try {
 			await verifyWmiManifestSignature(manifest);
 		} catch (error) {
 			fail(`signature: ${error instanceof Error ? error.message : String(error)}`);
+		}
+		let publicKeySpki: Uint8Array;
+		try {
+			publicKeySpki = decodeBase64(signature.publicKey, 1024);
+		} catch (error) {
+			fail(`signature: invalid public key: ${error instanceof Error ? error.message : String(error)}`);
+		}
+		const fingerprint = await publicKeyFingerprint(publicKeySpki);
+		const trustedName = findTrustedKey(options?.trustedKeys, publicKeySpki);
+		signer = {
+			present: true,
+			fingerprint,
+			publicKey: encodeBase64(publicKeySpki),
+			...(trustedName ? { trustedName } : {}),
+		};
+	}
+	if (options?.requireTrusted) {
+		if (!signer.present) {
+			fail("image is not signed and this page requires a trusted signer (?requireTrusted=1)");
+		}
+		if (!signer.trustedName) {
+			fail(
+				`the signer ${signer.fingerprint} is not trusted and this page requires a trusted signer (?requireTrusted=1)`,
+			);
 		}
 	}
 	if (manifest.machine.backend !== "unkernel") fail(`browser loading supports the unkernel backend, not ${manifest.machine.backend}`);
@@ -240,6 +313,7 @@ export async function openWmiContainer(
 	const data = distroEntry.data;
 	return {
 		manifest,
+		signer,
 		distro: {
 			name: manifest.name,
 			data,

@@ -2,25 +2,25 @@
   "schema": 1,
   "gate": "passed",
   "failure": null,
-  "started_at": "2026-11-29T11:05:01.976Z",
-  "finished_at": "2026-11-29T11:06:44.737Z",
+  "started_at": "2026-11-29T11:24:57.642Z",
+  "finished_at": "2026-11-29T11:26:30.396Z",
   "page": "/v64.html",
   "viewport": "1440x900",
   "browser": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/159.0.8154.6 Safari/537.36",
   "measurements": {
-    "page_start_to_running_ms": 93126,
-    "sdk_boot_ms": 92753.86500000954,
-    "emulator_load_ms": 111.625,
-    "start_to_login_ms": 92229.3600000143,
-    "login_to_shell_ms": 524.4950000047684,
-    "uname_duration_ms": 675.7099999785423,
-    "uname_wall_ms": 693,
-    "arithmetic_duration_ms": 124.83499997854233,
-    "arithmetic_wall_ms": 143,
-    "ui_command_wall_ms": 136,
+    "page_start_to_running_ms": 82742,
+    "sdk_boot_ms": 82186.24500000477,
+    "emulator_load_ms": 104.30499994754791,
+    "start_to_login_ms": 81299.33999997377,
+    "login_to_shell_ms": 886.8999999761581,
+    "uname_duration_ms": 786.8050000071526,
+    "uname_wall_ms": 800,
+    "arithmetic_duration_ms": 155.16000002622604,
+    "arithmetic_wall_ms": 185,
+    "ui_command_wall_ms": 137,
     "serial_bytes": 4451,
     "exec_calls": 4,
-    "integrity_verification_ms": 89.18000000715256
+    "integrity_verification_ms": 83.93000000715256
   },
   "proof": {
     "uname_m": "x86_64",
@@ -29,7 +29,7 @@
     "canvas": {
       "width": 1024,
       "height": 768,
-      "lit": 29199,
+      "lit": 29183,
       "colours": 4
     },
     "iso": {
@@ -97,7 +97,7 @@
         "delivery": "streamed",
         "verificationMs": null
       },
-      "verificationMs": 89.18000000715256
+      "verificationMs": 83.93000000715256
     }
   },
   "capabilities": {
@@ -122,10 +122,10 @@
     "runtimeResize": false
   },
   "range": {
-    "iso_requests": 656,
-    "status_206": 656,
+    "iso_requests": 669,
+    "status_206": 669,
     "status_200": 0,
-    "bytes_206": 51628032,
+    "bytes_206": 52144128,
     "content_ranges": [
       "bytes 34816-36863/69206016",
       "bytes 110592-112639/69206016",
@@ -190,7 +190,7 @@
     ],
     "event_count": 12,
     "exit_code": 0,
-    "input_wait_ms": 124,
+    "input_wait_ms": 167,
     "input_listing": "event0  event1  event2  mice    mouse0  mouse1"
   },
   "page_errors": []

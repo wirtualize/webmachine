@@ -43,6 +43,8 @@ const statusDiskEl = $<HTMLSpanElement>("#v64-status-disk");
 const statusFirmwareEl = $<HTMLSpanElement>("#v64-status-firmware");
 const firmwareSelect = $<HTMLSelectElement>("#v64-opt-firmware");
 const machineSelect = $<HTMLSelectElement>("#v64-opt-machine");
+const cpuFeaturesSelect = $<HTMLSelectElement>("#v64-opt-cpu");
+const isoIntegritySelect = $<HTMLSelectElement>("#v64-opt-iso");
 const diskInput = $<HTMLInputElement>("#v64-opt-disk");
 const diskBackendSelect = $<HTMLSelectElement>("#v64-opt-backend");
 const applyOptionsButton = $<HTMLButtonElement>("#v64-opt-apply");
@@ -255,6 +257,11 @@ function startBoot(): void {
 			// path keeps SeaBIOS streaming it with Range requests and labels the
 			// recorded digest as not verified.
 			const verifyIso = params.get("verifyiso") === "1";
+			const cpuParam = params.get("cpu");
+			const cpuFeatures =
+				cpuParam === "x86-64-v1" || cpuParam === "x86-64-v2" || cpuParam === "x86-64-v3"
+					? cpuParam
+					: undefined;
 			const fileSha256 = (file: string): string | undefined => current.files?.[file]?.sha256;
 			const diskMiB = Number(params.get("disk") ?? 0);
 			const diskBackend = params.get("backend") === "idb" ? "idb" : "memory";
@@ -287,6 +294,7 @@ function startBoot(): void {
 				...(acpi || machineType === "q35" ? { acpi: true } : {}),
 				...(machineType === "q35" ? { machineType } : {}),
 				...(firmware === "uefi" ? { firmware } : {}),
+				...(cpuFeatures ? { cpuFeatures } : {}),
 				...(Number.isFinite(diskMiB) && diskMiB > 0
 					? { disk: { sizeMiB: diskMiB, backend: diskBackend, name: diskName } }
 					: {}),
@@ -380,6 +388,10 @@ function syncOptionsFromUrl(): void {
 	firmwareSelect.value = params.get("uefi") === "1" ? "uefi" : "bios";
 	const machine = params.get("machine");
 	machineSelect.value = machine === "q35" || machine === "i440fx" ? machine : "";
+	const cpu = params.get("cpu");
+	cpuFeaturesSelect.value =
+		cpu === "x86-64-v1" || cpu === "x86-64-v2" || cpu === "x86-64-v3" ? cpu : "";
+	isoIntegritySelect.value = params.get("verifyiso") === "1" ? "verify" : "stream";
 	diskInput.value = params.get("disk") ?? "0";
 	diskBackendSelect.value = params.get("backend") === "idb" ? "idb" : "memory";
 }
@@ -391,6 +403,10 @@ applyOptionsButton.addEventListener("click", () => {
 	else params.delete("uefi");
 	if (machineSelect.value === "q35" || machineSelect.value === "i440fx") params.set("machine", machineSelect.value);
 	else params.delete("machine");
+	if (cpuFeaturesSelect.value) params.set("cpu", cpuFeaturesSelect.value);
+	else params.delete("cpu");
+	if (isoIntegritySelect.value === "verify") params.set("verifyiso", "1");
+	else params.delete("verifyiso");
 	const diskMiB = Number(diskInput.value);
 	if (Number.isFinite(diskMiB) && diskMiB > 0) {
 		params.set("disk", String(Math.min(4096, Math.max(1, Math.round(diskMiB)))));

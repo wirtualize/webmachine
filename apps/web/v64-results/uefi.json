@@ -1,7 +1,7 @@
 {
   "schema": 1,
   "gate": "passed",
-  "ran_at": "2026-11-29T11:10:51.450Z",
+  "ran_at": "2026-11-29T11:30:15.707Z",
   "page": "/v64.html?uefi=1&disk=64&acpi=1",
   "browser": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/159.0.8154.6 Safari/537.36",
   "capabilities": {
@@ -31,28 +31,29 @@
     "command": "test -d /sys/firmware/efi && echo EFI_OK",
     "stdout": "EFI_OK",
     "exitCode": 0,
-    "durationMs": 599.1299999952316
+    "durationMs": 501.59500002861023
   },
   "partitions": "major minor  #blocks  name\n\n   7        0      22332 loop0\n   8        0      65536 sda\n  11        0      67584 sr0",
   "boot": {
-    "page_start_to_running_ms": 109519,
-    "sdk_boot_ms": 108646.16999995708,
-    "emulator_load_ms": 445.7600000500679,
-    "start_to_login_ms": 108039.34999996424,
-    "login_to_shell_ms": 606.8050000071526
+    "page_start_to_running_ms": 119720,
+    "sdk_boot_ms": 118818.93999999762,
+    "emulator_load_ms": 344.7849999666214,
+    "start_to_login_ms": 118106.25999999046,
+    "login_to_shell_ms": 712.6650000214577
   },
   "serial_bytes": 4909,
   "integrity": {
     "verified": [
       "wasm",
-      "graphicsAdapter",
-      "uefiCode",
-      "uefiVars"
+      "graphicsAdapter"
     ],
     "recordedOnly": [
       "iso"
     ],
-    "unrecorded": [],
+    "unrecorded": [
+      "uefiCode",
+      "uefiVars"
+    ],
     "assets": [
       {
         "name": "wasm",
@@ -76,8 +77,8 @@
         "name": "uefiCode",
         "label": "OVMF code",
         "sha256": "33090cc07675baa5190d9f1e84bf5176b33bcbfa9bacac522961150cdb6dbb2a",
-        "recordedSha256": "33090cc07675baa5190d9f1e84bf5176b33bcbfa9bacac522961150cdb6dbb2a",
-        "verified": true,
+        "recordedSha256": null,
+        "verified": false,
         "bytes": 3653632,
         "delivery": "buffer"
       },
@@ -85,8 +86,8 @@
         "name": "uefiVars",
         "label": "OVMF variables",
         "sha256": "5d2ac383371b408398accee7ec27c8c09ea5b74a0de0ceea6513388b15be5d1e",
-        "recordedSha256": "5d2ac383371b408398accee7ec27c8c09ea5b74a0de0ceea6513388b15be5d1e",
-        "verified": true,
+        "recordedSha256": null,
+        "verified": false,
         "bytes": 540672,
         "delivery": "buffer"
       }
@@ -100,6 +101,6 @@
       "delivery": "streamed",
       "verificationMs": null
     },
-    "verificationMs": 171.26499998569489
+    "verificationMs": 151.33499997854233
   }
 }

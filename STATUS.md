@@ -31,6 +31,7 @@ the tests cover.
 | One tab owns the persistent disk | Playwright “keeps the persistent disk to one tab” |
 | Portable `.wmi` machine definitions and containers | CLI tests: create/pack/inspect/unpack, tamper and path rejection, sidecar copy, boot from both forms. Ed25519 signatures: a changed manifest byte fails `verify` and `inspect`; unsigned images still inspect. Playwright loads a signed container and rejects a post-signing change in the browser loader. A named keyring (`wm key trust/list/untrust`) makes `verify --trusted` accept only a pinned signer and report its name, while an untrusted-but-valid signature is reported distinctly from an invalid one; `unpack`/`boot --require-trusted` refuse unsigned or untrusted images |
 | Browser loads a single-file `.wmi` and boots its embedded distro | Playwright “boots a single-file .wmi container loaded in the browser” (WebCrypto SHA-256, in-memory block device) |
+| Browser labels and pins `.wmi` signers (F6) | Per-origin IndexedDB trust store (`webmachine-trust`) keyed by SHA-256 SPKI; badge shows `unsigned`, `signed · untrusted` or `signed · trusted (<name>)`; trust panel pins/removes keys; `?requireTrusted=1` and the image-UI checkbox reject unsigned/untrusted uploads without touching the running machine. Playwright “trusts, labels and untrusts a signed .wmi signer in the browser” and “requireTrusted rejects an unsigned .wmi upload…”; Node tests in `apps/web/test/trust-store.test.ts` |
 | Invalid `.wmi` upload is rejected without disturbing the machine | Playwright “rejects an invalid .wmi upload…” |
 | UI suspend/resume (in-memory snapshot) | Playwright “suspends and resumes a machine in memory” (guest file survives) |
 | Durable suspend across reload | Playwright “resumes a saved snapshot after a page reload” (gzip container: 15.3 MB raw → 2.9 MB stored for a 64 MiB guest, IndexedDB, reload + *resume saved*) |
@@ -643,6 +644,22 @@ Fixed on `fix/security-findings`:
 - **F5 (low)**: the browser loader verifies every accepted layer's size and
   SHA-256, not just the distro. Test: `apps/web/test/wmi-container.test.ts`
   (“the browser loader verifies every local layer, not just the distro”).
+- **F6 (low)**: the browser has a per-origin author trust store
+  (`apps/web/src/trust-store.ts`; IndexedDB `webmachine-trust`, keyed by the
+  SHA-256 SPKI fingerprint). Names and Ed25519 SPKI keys are validated and the
+  fingerprint is recomputed on every read. The loader accepts `trustedKeys` and
+  `requireTrusted`, returns the signer's presence/fingerprint/trusted name, and
+  the page shows `unsigned`, `signed · untrusted` or
+  `signed · trusted (<name>)` with a trust panel (pin by name, remove).
+  `?requireTrusted=1` / the checkbox rejects unsigned and untrusted uploads
+  before the running machine is touched; the default stays permissive but a
+  valid untrusted signature is always labelled. A present-but-invalid signature
+  is still rejected, and layer hashing is unchanged. Tests:
+  `apps/web/test/trust-store.test.ts`; Playwright “trusts, labels and untrusts
+  a signed .wmi signer in the browser” and “requireTrusted rejects an unsigned
+  .wmi upload without disturbing the machine”. Browser trust is TOFU, per
+  origin/profile, public keys only and unencrypted; it is not shared with the
+  CLI keyring and has no revocation/expiry.
 - **F7 (low)**: `wm image unpack --force` writes a sibling temp file and
   renames it over the destination, so an existing hardlink is replaced rather
   than written through. Test: `packages/cli/test/security.test.ts`
@@ -665,11 +682,11 @@ Fixed on `fix/security-findings`:
   terminal control characters”) and `packages/cli/test/security.test.ts`
   (“CLI errors never echo raw control characters…”).
 
-Remaining/open from the audit (not implemented here): F6 (browser key pinning),
-F12 (attacker-controlled distro/
-ISO/Wisp URLs), F13 (`?diskname=` namespacing/quota), F14 (unknown
+Remaining/open from the audit (not implemented here): F12 (attacker-controlled
+distro/ISO/Wisp URLs), F13 (`?diskname=` namespacing/quota), F14 (unknown
 `machine.display` field canonicalization), F15 (fail-closed keyring policy),
-F16 (release provenance/npm signatures) and F17 (guest-boundary notes).
+F16 (release provenance/npm signatures) and F17 (guest-boundary notes). F6 is
+closed by the browser trust store above.
 
 ## Known limitations
 
@@ -828,9 +845,10 @@ F16 (release provenance/npm signatures) and F17 (guest-boundary notes).
      Home key yields `EditionID=Core` while the image is `EnterpriseS`; replace
      the key (or drop it) and rerun to reach `ApplyUnattend`/copy.
   1. `.wmi` trust follow-ups: the CLI keyring (`wm key trust`, `verify
-     --trusted`, `--require-trusted`) is in `main`, but the browser loader
-     still checks only the embedded key. Revocation, expiry and rotation
-     metadata are not implemented.
+     --trusted`, `--require-trusted`) and the browser's per-origin trust store
+     (`?requireTrusted=1`, signer badge/panel) are in place. Revocation, expiry
+     and rotation metadata are not implemented, and the two stores are not
+     shared or synced.
   2. Hangover/ARM64EC/FEX is adopted (ADR-0005); x86-64 and i386 console PEs
      both run. A byte-checked **wined3d D3D9** device/frame now passes on Mesa
      **llvmpipe** (3/3) and now over browser **virgl** (3/3, byte-identical
@@ -903,13 +921,29 @@ F16 (release provenance/npm signatures) and F17 (guest-boundary notes).
 - `research/security-audit`: merged; `docs/research/security-audit.md` is the
   read-only audit (F1–F17).
 - `fix/security-findings`: merged into `main`; F1/F2/F3/F5/F7–F11 closed,
-  F4/F6/F12–F17 remain open.
+  F4/F12–F17 remain open.
+- `feat/browser-trust` (worktree, **awaiting integration**): browser-side F6
+  fix — per-origin IndexedDB trust store, signer badge/panel,
+  `?requireTrusted=1` and image-UI checkbox, loader signer info. Tests:
+  `apps/web/test/trust-store.test.ts` and the two Playwright tests above.
 - `feat/windows-readable-media`: merged into `main`; readable-media rebuild,
   structural verification and the WinPE/Setup run in
   `experiments/windows/media/`. It also caught the broken `scripts/fetch-v64.mjs`
   (`pnpm setup:v64` could not parse); the fix and a CI syntax check are in.
-- `feat/architecture-visual` (worktree, **in flight**): architecture page and
-  demo recording. No result yet.
+- `feat/architecture-visual`: merged into `main`; `docs/architecture.html` and
+  the 40 s base-shell recording in `docs/demo/` (`pnpm demo:record`).
+- `feat/asset-integrity`: merged into `main`; v64 verifies wasm/BIOS/OVMF/TPM
+  hashes before boot, the ISO is recorded-only unless `iso.verify` is set, and
+  stats report verified vs recorded.
+- `feat/shared-folder-tree`: merged into `main`; nested shared folders with
+  OPFS, IndexedDB fallback and durable trees (ADR-0010).
+- `feat/browser-trust` (worktree, **in flight**): a browser keyring and an
+  explicit trusted-image policy. No result yet.
+- `feat/multi-machine` (worktree, **in flight**): a multi-machine lab page with
+  a memory budget. No result yet.
+
+The two in-flight branches are not evidence; do not cite them until they report
+a measured outcome.
 
 ## Blockers
 
