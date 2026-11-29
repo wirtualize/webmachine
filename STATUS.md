@@ -48,7 +48,7 @@ the tests cover.
 | D3D9-virgl gate runs in scheduled/manual CI | GitHub Actions `d3d9-virgl` workflow (weekly); dispatch-validated 2026-11-28, clean-runner pass in 8m48s |
 | Real-app + i386 D3D9 gates in CI | GitHub Actions `wine-gui` workflow (weekly): wine32 install + PuTTY GUI + 7-Zip + i386 D3D9; dispatch-validated 2026-11-28, 9 min |
 | v64 browser lab at `/v64.html` (VGA canvas, serial form, keyboard, Range ISO) | `pnpm test:v64-demo`; `apps/web/v64-results/demo.json` |
-| v64 SDK has a UEFI (OVMF) firmware option | `V64BootSpec.firmware: "uefi"` swaps SeaBIOS for OVMF, forces q35+ACPI, loads vars as a writable buffer; `/windows.html?uefi=1` selects it (`apps/web/src/windows-demo.ts:18-19`); `b30f7bf`, `fc32c86` |
+| v64 SDK has a UEFI (OVMF) firmware option | `V64BootSpec.firmware: "uefi"` swaps SeaBIOS for OVMF, defaults to q35+ACPI (i440fx is supported with v64's `qemu_compatible`), loads vars as a writable buffer; `/windows.html?uefi=1` selects it (`apps/web/src/windows-demo.ts:18-19`); `b30f7bf`, `fc32c86` |
 | v64 boots Alpine through OVMF UEFI (gated) | `/v64.html?uefi=1` now sets `firmware: "uefi"`; `capabilities.firmware === "uefi"`, the guest reports `/sys/firmware/efi` (`EFI_OK`) and `/dev/sda`; OVMF is staged by `pnpm setup:v64` and `pnpm setup:v64-demo` with pinned SHA-256; `pnpm test:v64-demo`; evidence `apps/web/v64-results/uefi.json` |
 | v64 boots OVMF on i440fx with `qemu_compatible` | `machineType: "i440fx"` + UEFI enables v64's required QEMU PIIX layout automatically (explicit `false` is rejected); `/v64.html?uefi=1&machine=i440fx` booted Alpine in **130.9 s** with `EFI_OK` and `/dev/sda`; opt-in gate `WM_V64_I440FX=1 pnpm exec playwright test tests/browser/v64-demo.spec.ts -g i440fx` |
 | v64 SDK takes 1–8 CPUs and >2 GiB guest RAM | `V64BootSpec.cpus` forces ACPI above 1 and `memoryMiB > 2048` uses `extended_memory_size`; 1 CPU is gated, 2+ still stall the Alpine ISOLINUX ISO; nano11 crashed at 4 GiB with the cause open; `b30f7bf`, `01fa6e7` |
@@ -352,6 +352,41 @@ USB, TPM, snapshot, PTY, GUI or Windows/DOS claim. The keyboard map is physical
 PS/2 set-1 for the emulated US layout; the gate proves delivery to the guest
 kernel, not VGA text readback without OCR.
 
+### Windows ISO lab `/windows.html` (media lab; no install claim)
+
+`apps/web/windows.html` is now a real lab page alongside `/v64.html`, not a
+bare debug view. It boots installer media staged by the user through
+`V64Machine`, with the same topbar, state pill, boot strip, VGA canvas, serial
+console, status bar and error panel as the x86-64 lab. Boot options (ISO URL,
+SeaBIOS/OVMF, 1–2 CPUs, memory, disk size, memory/IndexedDB storage, disk name,
+i440fx/q35) are read from the query string; `apply and restart` rewrites it with
+`history.replaceState` and reboots. UEFI defaults to q35 + ACPI; i440fx is
+supported because the SDK enables v64's required `qemu_compatible`. The page passes all
+artifact URLs, including the OVMF Secure Boot and TPM 2.0 files, but does not
+offer Secure Boot/TPM controls.
+
+The ISO URL is checked with HEAD (Range fallback) **before** boot. A missing
+file, a non-OK response, a network error or an HTML SPA fallback becomes a
+`no media` setup state with the expected `apps/web/public/<name>` path and
+staging instructions; no canvas is left black and labelled `running`.
+`window.machine` is only set after a real `running` state.
+
+The PS/2 key map and make/break helpers moved to
+`apps/web/src/ps2-keyboard.ts`, shared by both lab pages, with a Node unit test
+(`apps/web/test/ps2-keyboard.test.ts`) for Shift+F10 (`2A,44,AA,C4`), arrows,
+F-keys, auto-repeat and release. Browser gate:
+`pnpm exec playwright test tests/browser/windows-lab.spec.ts` (2 tests, a few
+seconds, no Windows boot) asserts the missing-media notice, retry, option
+rewriting/restart and no page errors. A manual control booted the staged Alpine
+ISO through `/windows.html?iso=/v64/alpine.iso&disk=0&mem=512` in under a
+second to `running`, with a focused canvas and forwarded keys.
+
+Honest limits: **no Windows installation is claimed.** Win10/tiny10 Setup
+renders, but the staged local ISOs expose a stub ISO9660 tree, so WinPE cannot
+read `sources\install.esd` (see `experiments/windows/unattended/`). The lab
+itself needs a staged ISO and the pinned `/v64/` assets; the committed test
+never boots Windows.
+
 ## Implemented
 
 - pnpm monorepo: `@wirtualize/webmachine` SDK, `@wirtualize/webmachine-web`
@@ -428,7 +463,8 @@ kernel, not VGA text readback without OCR.
   OVMF, Secure Boot and TPM files are staged and hash-checked there. The UEFI
   and TPM paths have gates (`pnpm test:v64-demo`, `pnpm test:v64-tpm`,
   `pnpm test:v64-tpm-uefi`); Secure Boot has none because no signed ESP is
-  committed.
+  committed. `/windows.html` is a second front end for Windows installer
+  media, but the media/install blocker is unchanged.
 - Networking requires an external Wisp relay and has Wisp's limits: no
   half-close, placeholder DNS addresses, no IPv6/UDP/inbound connections. The
   bundled test relay is development-only and must not be exposed publicly.

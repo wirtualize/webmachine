@@ -1,4 +1,5 @@
 import { V64Machine, type V64BootProgress, type V64State } from "@wirtualize/webmachine-v64";
+import { attachPs2Keyboard, Ps2Keyboard } from "./ps2-keyboard.js";
 import { loadV64DemoManifest, type V64DemoManifest } from "./v64-manifest.js";
 import "./v64-demo.css";
 
@@ -57,127 +58,6 @@ const STAGE_LABELS: Record<string, string> = {
 	failed: "failed",
 };
 
-/**
- * PS/2 set-1 make codes for physical keys. Extended keys carry their 0xE0
- * prefix, matching what v64's keyboard_send_scancodes() expects (see its
- * src/app/keys.js). Release codes are derived by setting 0x80 on the final
- * byte, e.g. ArrowUp [0xE0, 0x48] -> [0xE0, 0xC8].
- *
- * This is a physical-key map for the emulated US layout: Shift is sent as its
- * own key, so the guest decides that Shift+a is "A". It is deliberately not a
- * character-level translation table.
- */
-const KEYMAP: Readonly<Record<string, readonly number[]>> = Object.freeze({
-	Escape: [0x01],
-	Digit1: [0x02],
-	Digit2: [0x03],
-	Digit3: [0x04],
-	Digit4: [0x05],
-	Digit5: [0x06],
-	Digit6: [0x07],
-	Digit7: [0x08],
-	Digit8: [0x09],
-	Digit9: [0x0a],
-	Digit0: [0x0b],
-	Minus: [0x0c],
-	Equal: [0x0d],
-	Backspace: [0x0e],
-	Tab: [0x0f],
-	KeyQ: [0x10],
-	KeyW: [0x11],
-	KeyE: [0x12],
-	KeyR: [0x13],
-	KeyT: [0x14],
-	KeyY: [0x15],
-	KeyU: [0x16],
-	KeyI: [0x17],
-	KeyO: [0x18],
-	KeyP: [0x19],
-	BracketLeft: [0x1a],
-	BracketRight: [0x1b],
-	Enter: [0x1c],
-	ControlLeft: [0x1d],
-	KeyA: [0x1e],
-	KeyS: [0x1f],
-	KeyD: [0x20],
-	KeyF: [0x21],
-	KeyG: [0x22],
-	KeyH: [0x23],
-	KeyJ: [0x24],
-	KeyK: [0x25],
-	KeyL: [0x26],
-	Semicolon: [0x27],
-	Quote: [0x28],
-	Backquote: [0x29],
-	ShiftLeft: [0x2a],
-	Backslash: [0x2b],
-	KeyZ: [0x2c],
-	KeyX: [0x2d],
-	KeyC: [0x2e],
-	KeyV: [0x2f],
-	KeyB: [0x30],
-	KeyN: [0x31],
-	KeyM: [0x32],
-	Comma: [0x33],
-	Period: [0x34],
-	Slash: [0x35],
-	ShiftRight: [0x36],
-	NumpadMultiply: [0x37],
-	AltLeft: [0x38],
-	Space: [0x39],
-	CapsLock: [0x3a],
-	F1: [0x3b],
-	F2: [0x3c],
-	F3: [0x3d],
-	F4: [0x3e],
-	F5: [0x3f],
-	F6: [0x40],
-	F7: [0x41],
-	F8: [0x42],
-	F9: [0x43],
-	F10: [0x44],
-	NumLock: [0x45],
-	ScrollLock: [0x46],
-	Numpad7: [0x47],
-	Numpad8: [0x48],
-	Numpad9: [0x49],
-	NumpadSubtract: [0x4a],
-	Numpad4: [0x4b],
-	Numpad5: [0x4c],
-	Numpad6: [0x4d],
-	NumpadAdd: [0x4e],
-	Numpad1: [0x4f],
-	Numpad2: [0x50],
-	Numpad3: [0x51],
-	Numpad0: [0x52],
-	NumpadDecimal: [0x53],
-	IntlBackslash: [0x56],
-	F11: [0x57],
-	F12: [0x58],
-	NumpadEnter: [0xe0, 0x1c],
-	ControlRight: [0xe0, 0x1d],
-	NumpadDivide: [0xe0, 0x35],
-	PrintScreen: [0xe0, 0x37],
-	AltRight: [0xe0, 0x38],
-	Home: [0xe0, 0x47],
-	ArrowUp: [0xe0, 0x48],
-	PageUp: [0xe0, 0x49],
-	ArrowLeft: [0xe0, 0x4b],
-	ArrowRight: [0xe0, 0x4d],
-	End: [0xe0, 0x4f],
-	ArrowDown: [0xe0, 0x50],
-	PageDown: [0xe0, 0x51],
-	Insert: [0xe0, 0x52],
-	Delete: [0xe0, 0x53],
-	MetaLeft: [0xe0, 0x5b],
-	MetaRight: [0xe0, 0x5c],
-	ContextMenu: [0xe0, 0x5d],
-});
-
-function releaseSequence(sequence: readonly number[]): number[] {
-	return sequence.map((code, index) => (index === sequence.length - 1 ? code | 0x80 : code));
-}
-
 let machine: V64Machine | undefined;
 let manifest: V64DemoManifest | undefined;
 let generation = 0;
@@ -187,8 +67,11 @@ let serialBuffer = "";
 let serialPending = "";
 let serialFrame = 0;
 let lastScale = -1;
-const pressedKeys = new Set<string>();
-const syntheticShift = new Set<string>();
+
+const keyboard = new Ps2Keyboard({
+	send: (codes) => machine?.sendScancodes(codes),
+	isActive: () => machine?.booted ?? false,
+});
 
 function setState(state: V64State): void {
 	statePill.dataset.state = state;
@@ -291,64 +174,6 @@ function fitScreen(): void {
 	screenShell.style.height = `${Math.ceil(SCREEN_HEIGHT * scale)}px`;
 }
 
-function sendMake(sequence: readonly number[]): void {
-	try {
-		machine?.sendScancodes([...sequence]);
-	} catch {
-		// A machine that stopped between keydown and send must not break the page.
-	}
-}
-
-function sendBreak(sequence: readonly number[]): void {
-	try {
-		machine?.sendScancodes(releaseSequence(sequence));
-	} catch {
-		// See sendMake.
-	}
-}
-
-function releaseAllKeys(): void {
-	if (!machine) {
-		pressedKeys.clear();
-		syntheticShift.clear();
-		return;
-	}
-	for (const code of pressedKeys) {
-		const sequence = KEYMAP[code];
-		if (sequence) sendBreak(sequence);
-	}
-	pressedKeys.clear();
-	if (syntheticShift.size > 0) {
-		sendBreak([0x2a]);
-		syntheticShift.clear();
-	}
-}
-
-function forwardKey(event: KeyboardEvent, down: boolean): void {
-	const sequence = KEYMAP[event.code];
-	if (!sequence) return;
-	event.preventDefault();
-	event.stopPropagation();
-	if (!machine?.booted) return;
-	if (down) {
-		if (event.repeat) return;
-		// Synthetic events (and some browser automation) set shiftKey without
-		// a separate Shift keydown. A real keyboard sends ShiftLeft/
-		// ShiftRight first, so this only fills the gap.
-		const shiftAlreadyDown = pressedKeys.has("ShiftLeft") || pressedKeys.has("ShiftRight");
-		if (event.shiftKey && !shiftAlreadyDown && !syntheticShift.has(event.code)) {
-			sendMake([0x2a]);
-			syntheticShift.add(event.code);
-		}
-		pressedKeys.add(event.code);
-		sendMake(sequence);
-	} else {
-		if (!pressedKeys.delete(event.code)) return;
-		sendBreak(sequence);
-		if (syntheticShift.delete(event.code)) sendBreak([0x2a]);
-	}
-}
-
 function startBoot(): void {
 	if (booting) return;
 	booting = true;
@@ -370,7 +195,7 @@ function startBoot(): void {
 
 	const previous = machine;
 	machine = undefined;
-	releaseAllKeys();
+	keyboard.releaseAll();
 
 	void (async () => {
 		try {
@@ -468,7 +293,7 @@ function startBoot(): void {
 			machine = undefined;
 			window.machine = undefined;
 			window.v64Demo = undefined;
-			releaseAllKeys();
+			keyboard.releaseAll();
 			setState("failed");
 			stageLabel.textContent = STAGE_LABELS.failed ?? "failed";
 			clockEl.textContent = "—";
@@ -483,11 +308,7 @@ function startBoot(): void {
 	})();
 }
 
-screenContainer.addEventListener("pointerdown", () => screenContainer.focus());
-screenContainer.addEventListener("keydown", (event) => forwardKey(event, true));
-screenContainer.addEventListener("keyup", (event) => forwardKey(event, false));
-screenContainer.addEventListener("blur", releaseAllKeys);
-window.addEventListener("blur", releaseAllKeys);
+attachPs2Keyboard(screenContainer, keyboard);
 
 commandForm.addEventListener("submit", (event) => {
 	event.preventDefault();
@@ -544,7 +365,7 @@ window.setInterval(() => {
 }, 250);
 
 window.addEventListener("pagehide", () => {
-	releaseAllKeys();
+	keyboard.releaseAll();
 	void machine?.stop().catch(() => undefined);
 });
 

@@ -1,31 +1,265 @@
 <!doctype html>
 <html lang="en">
 	<head>
-		<meta charset="utf-8" />
-		<meta name="viewport" content="width=device-width, initial-scale=1" />
-		<title>WebMachine — Windows ISO lab</title>
-		<style>
-			body { margin: 0; background: #0b0d10; color: #d7dde5; font: 14px system-ui, sans-serif; }
-			header { padding: 16px 20px; border-bottom: 1px solid #1e242c; display: flex; gap: 16px; align-items: baseline; }
-			h1 { font-size: 15px; margin: 0; letter-spacing: .08em; text-transform: uppercase; }
-			#win-state { color: #7ee787; font: 12px ui-monospace, monospace; }
-			#win-stage { color: #8b949e; font: 12px ui-monospace, monospace; }
-			main { display: grid; grid-template-columns: minmax(0, 2fr) minmax(260px, 1fr); gap: 16px; padding: 16px; }
-			#screen_container { background: #000; min-height: 360px; }
-			#screen_container canvas { width: 100%; height: auto; image-rendering: pixelated; }
-			#win-serial { background: #05070a; border: 1px solid #1e242c; padding: 10px; height: 60vh; overflow: auto; white-space: pre-wrap; font: 12px ui-monospace, monospace; color: #9fb0c3; }
-		</style>
+		<meta charset="UTF-8" />
+		<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+		<meta name="color-scheme" content="dark" />
+		<meta
+			name="description"
+			content="Wirtualize WebMachine Windows ISO lab — boot Windows installer media you stage locally through the pinned v64 x86-64 emulator. SeaBIOS or OVMF UEFI, VGA canvas with PS/2 keyboard capture, ATA disk, experimental."
+		/>
+		<link rel="icon" href="/icon.svg" type="image/svg+xml" />
+		<title>WebMachine Windows ISO lab</title>
 	</head>
 	<body>
-		<header>
-			<h1>Windows ISO lab</h1>
-			<span id="win-state">booting</span>
-			<span id="win-stage"></span>
-		</header>
-		<main>
-			<div id="screen_container"></div>
-			<pre id="win-serial"></pre>
-		</main>
+		<div class="win-app">
+			<header class="topbar">
+				<a class="brand" href="/" aria-label="WebMachine home">
+					<svg class="brand-mark" viewBox="0 0 40 40" aria-hidden="true">
+						<path d="M4 8h32v24H4z" fill="none" stroke="currentColor" stroke-width="1.5" />
+						<path d="M4 14h32M10 11h.01M14 11h.01" fill="none" stroke="currentColor" stroke-width="1.5" />
+						<path d="M10 20l4 7 4-5 3 3 5-5" fill="none" stroke="currentColor" stroke-width="2" />
+					</svg>
+					<span class="brand-text">
+						<strong>WEBMACHINE</strong>
+						<small>x86-64 lab</small>
+					</span>
+				</a>
+
+				<div class="lab-title">
+					<span class="lab-name">windows ISO lab</span>
+					<span class="lab-badge">experimental · media</span>
+				</div>
+
+				<div class="topbar-actions">
+					<a class="link-button" href="/v64.html">x86-64 lab</a>
+					<a class="link-button" href="/">aarch64 demo</a>
+					<button type="button" class="button" id="win-restart">restart</button>
+				</div>
+			</header>
+
+			<main class="win-main">
+				<section class="screen-panel" aria-label="Guest VGA console">
+					<div class="panel-head">
+						<div class="state-pill" id="win-state" data-state="booting" data-testid="win-state">
+							<span class="state-dot"></span>
+							<span class="state-label" id="win-state-label">starting</span>
+						</div>
+						<span class="stage-label" id="win-stage">checking the media</span>
+						<span class="boot-clock" id="win-clock">0.0 s</span>
+					</div>
+
+					<div class="boot-strip" id="win-boot" data-indeterminate="true">
+						<span class="boot-message" id="win-boot-message">checking the ISO URL</span>
+						<span class="boot-track"><i id="win-boot-bar"></i></span>
+					</div>
+
+					<div class="screen-shell" id="win-screen-shell" data-media="checking">
+						<div
+							class="screen-container"
+							id="screen_container"
+							tabindex="0"
+							aria-label="Guest VGA console. Click here, then type; keystrokes go to the guest's PS/2 keyboard."
+							data-testid="win-screen"
+						></div>
+
+						<div class="screen-notice" id="win-notice" role="status" data-testid="win-notice" hidden>
+							<div class="notice-card">
+								<p class="notice-kicker">media not staged</p>
+								<h2>No ISO at <code id="win-notice-iso">/win10.iso</code></h2>
+								<p class="notice-reason" id="win-notice-reason">
+									The page checked the ISO URL and found no readable image, so nothing was started.
+								</p>
+								<p>
+									This lab boots media you provide. The emulator, firmware and page are local; the Windows
+									image is not bundled or downloaded.
+								</p>
+								<ol>
+									<li>
+										Copy a Windows 10/tiny10 or WinPE ISO into
+										<code id="win-notice-target">apps/web/public/win10.iso</code>, which is served at the
+										requested URL. Images under <code>apps/web/public/*.iso</code> are gitignored and never
+										committed.
+									</li>
+									<li>
+										Or point the Vite dev server at a file outside the repository:
+										<code>WM_WIN10_ISO=/path/to/win10.iso pnpm dev</code>, then keep
+										<code>?iso=/win10.iso</code>.
+									</li>
+									<li>
+										The measured media notes (including the unreadable ISO9660 tree that stops Setup) are in
+										<code>experiments/windows/</code>.
+									</li>
+								</ol>
+								<div class="notice-actions">
+									<button type="button" class="button button-accent" id="win-retry">check again</button>
+									<a class="link-button" href="/v64.html">boot the Alpine lab instead</a>
+								</div>
+							</div>
+						</div>
+					</div>
+
+					<div class="screen-foot">
+						<span>VGA console · guest-sized canvas (mode follows the guest)</span>
+						<span class="capture-state" id="win-keyboard-state" data-captured="false">
+							<i></i>
+							<span id="win-keyboard-label">keyboard: click the screen to capture</span>
+						</span>
+						<span class="screen-hint">Shift+F10 = WinPE console</span>
+					</div>
+				</section>
+
+				<aside class="side-panel">
+					<section class="serial-panel" aria-label="Serial console">
+						<header class="serial-head">
+							<span>serial console</span>
+							<span class="serial-tools">
+								<span class="serial-count" id="win-serial-count">0 B</span>
+								<button type="button" class="serial-clear" id="win-serial-clear">clear</button>
+							</span>
+						</header>
+						<pre class="serial-log" id="win-serial" aria-live="polite" aria-label="Serial console output"></pre>
+					</section>
+
+					<section class="limits-panel options-panel" aria-label="Boot options">
+						<h2>Boot options</h2>
+						<div class="win-option-grid">
+							<label class="field field-wide" for="win-opt-iso">
+								<span>ISO URL</span>
+								<input
+									id="win-opt-iso"
+									name="iso"
+									type="text"
+									autocomplete="off"
+									autocapitalize="off"
+									spellcheck="false"
+									value="/win10.iso"
+								/>
+							</label>
+							<label class="field" for="win-opt-firmware">
+								<span>firmware</span>
+								<select id="win-opt-firmware" name="firmware">
+									<option value="bios">SeaBIOS</option>
+									<option value="uefi">OVMF (UEFI)</option>
+								</select>
+							</label>
+							<label class="field" for="win-opt-cpus">
+								<span>cpus</span>
+								<select id="win-opt-cpus" name="cpus">
+									<option value="1">1</option>
+									<option value="2">2</option>
+								</select>
+							</label>
+							<label class="field" for="win-opt-mem">
+								<span>memory (MiB)</span>
+								<input id="win-opt-mem" name="mem" type="number" min="512" max="4096" step="256" value="2048" />
+							</label>
+							<label class="field" for="win-opt-disk">
+								<span>disk (MiB)</span>
+								<input id="win-opt-disk" name="disk" type="number" min="0" max="65536" step="1024" value="24576" />
+							</label>
+							<label class="field" for="win-opt-backend">
+								<span>disk storage</span>
+								<select id="win-opt-backend" name="backend">
+									<option value="idb">persistent (IndexedDB)</option>
+									<option value="memory">memory (lost on stop)</option>
+								</select>
+							</label>
+							<label class="field" for="win-opt-diskname">
+								<span>disk name</span>
+								<input
+									id="win-opt-diskname"
+									name="diskname"
+									type="text"
+									autocomplete="off"
+									autocapitalize="off"
+									spellcheck="false"
+									value="win10-hda"
+								/>
+							</label>
+							<label class="field field-wide" for="win-opt-machine">
+								<span>machine (i440fx + UEFI uses QEMU-compatible layout)</span>
+								<select id="win-opt-machine" name="machine">
+									<option value="i440fx">i440fx (IDE)</option>
+									<option value="q35">q35 (AHCI)</option>
+								</select>
+							</label>
+						</div>
+						<button type="button" class="button button-accent" id="win-opt-apply">apply and restart</button>
+						<p class="option-note">
+							Apply rewrites the query string and restarts the machine. The ISO is checked before boot; a
+							missing file shows the setup notice instead of a black screen. More than one guest CPU is
+							allowed by the SDK but stalls the Alpine ISOLINUX ISO; Windows media with 2 CPUs is untested.
+						</p>
+					</section>
+
+					<section class="limits-panel">
+						<h2>What this is — and is not</h2>
+						<p>
+							A real <b>x86-64 PC</b> in your browser through the pinned <code>v64</code> emulator, booting an
+							installer ISO you stage locally. Firmware, guest kernel and Setup run client-side; nothing is
+							remote except the ISO file your own server provides.
+						</p>
+						<ul>
+							<li>
+								<b>Windows Setup is not claimed.</b> Win10/tiny10 Setup has rendered its language page on this
+								canvas, but no installation completes: the staged local ISOs expose only a stub ISO9660 tree,
+								so WinPE cannot read <code>sources\install.esd</code>. The evidence and device measurements
+								are in <code>experiments/windows/unattended/</code>.
+							</li>
+							<li>
+								<b>SeaBIOS or OVMF UEFI.</b> UEFI defaults to q35 + ACPI (i440fx is also supported) and loads the ISO before boot, so it is
+								slower. Secure Boot and TPM 2.0 artifacts are wired into the SDK but not offered here.
+							</li>
+							<li>
+								<b>One disk, no network.</b> The disk is IDE <code>hda</code> on i440fx or AHCI on q35; storage
+								is sparse IndexedDB (up to 64 GiB) or an in-memory buffer (≤4 GiB, lost on stop). No NIC,
+								audio, GPU or snapshots.
+							</li>
+							<li>
+								<b>Keyboard is real PS/2.</b> Click the canvas to capture input; Shift, arrows, F-keys and
+								Shift+F10 go to the guest. The serial console is output-only here.
+							</li>
+							<li>
+								<b>Boot is slow.</b> Firmware plus WinPE full-system emulation is minutes, not seconds; a
+								6-minute load to the Setup language page was measured on this host.
+							</li>
+						</ul>
+						<p class="provenance">
+							Pinned v64 build served from <code>/v64/build</code> · staged by
+							<code>pnpm setup:v64-demo</code> · no Windows image is included.
+						</p>
+					</section>
+				</aside>
+			</main>
+
+			<footer class="statusbar">
+				<span class="status-item"><b>backend</b><span id="win-status-backend">v64</span></span>
+				<span class="status-item"><b>cpus</b><span id="win-status-cpus">1</span></span>
+				<span class="status-item"><b>mem</b><span id="win-status-mem">2048 MiB</span></span>
+				<span class="status-item"><b>firmware</b><span id="win-status-firmware">SeaBIOS</span></span>
+				<span class="status-item"><b>machine</b><span id="win-status-machine">i440fx</span></span>
+				<span class="status-item"><b>disk</b><span id="win-status-disk">none</span></span>
+				<span class="status-item"><b>net</b><span id="win-status-net">none</span></span>
+				<span class="status-item"><b>iso</b><span id="win-status-iso">checking…</span></span>
+				<span class="status-spacer"></span>
+				<span class="status-item"><b>uptime</b><span id="win-status-uptime">0.0 s</span></span>
+			</footer>
+		</div>
+
+		<div class="error-panel" id="win-error" role="alert" hidden>
+			<div class="error-card">
+				<p class="error-title">the Windows lab did not start</p>
+				<pre id="win-error-message"></pre>
+				<div class="error-actions">
+					<button type="button" class="button button-accent" id="win-error-retry">retry boot</button>
+					<a class="link-button" href="/v64.html">back to the x86-64 lab</a>
+				</div>
+			</div>
+		</div>
+
+		<!-- The pinned release bundle defines global V86. It must load before the
+		     module below; both are static so the parser order is guaranteed. -->
 		<script src="/v64/build/libv86.js"></script>
 		<script type="module" src="/src/windows-demo.ts"></script>
 	</body>
