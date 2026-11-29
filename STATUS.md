@@ -1,4 +1,4 @@
-# STATUS — 2026-11-28
+# STATUS — 2026-11-29
 
 ## Where the project stands
 
@@ -48,6 +48,9 @@ the tests cover.
 | D3D9-virgl gate runs in scheduled/manual CI | GitHub Actions `d3d9-virgl` workflow (weekly); dispatch-validated 2026-11-28, clean-runner pass in 8m48s |
 | Real-app + i386 D3D9 gates in CI | GitHub Actions `wine-gui` workflow (weekly): wine32 install + PuTTY GUI + 7-Zip + i386 D3D9; dispatch-validated 2026-11-28, 9 min |
 | v64 browser lab at `/v64.html` (VGA canvas, serial form, keyboard, Range ISO) | `pnpm test:v64-demo`; `apps/web/v64-results/demo.json` |
+| v64 SDK has a UEFI (OVMF) firmware option | `V64BootSpec.firmware: "uefi"` swaps SeaBIOS for OVMF, forces q35+ACPI, loads vars as a writable buffer; `/windows.html?uefi=1` selects it (`apps/web/src/windows-demo.ts:18-19`); `b30f7bf`, `fc32c86` |
+| v64 SDK takes 1–8 CPUs and >2 GiB guest RAM | `V64BootSpec.cpus` forces ACPI above 1 and `memoryMiB > 2048` uses `extended_memory_size`; 1 CPU is gated, 2+ still stall the Alpine ISOLINUX ISO; nano11 crashed at 4 GiB with the cause open; `b30f7bf`, `01fa6e7` |
+| Windows guest: the disk works, Setup's disk list does not | WinPE `diskpart`: `v86 ATA HD`, SATA, Online; clean/create/format NTFS/active/assign → 39 GB Healthy; Setup lists no disks on IDE, q35 AHCI, memory disk, MBR and NTFS; `8117da8`; analysis in `docs/research/windows-disk-enumeration.md` |
 | Native aarch64 Wine 10.0 in the Debian guest | `pnpm test:wine`; `experiments/wine/results/2026-11-28T14-09-17Z-wine-smoke.json`: `ARM-42` 5/5, median 506 ms |
 | x86-64 Wine 10.0 under Box64 in the same guest | same report: `X64-42` 5/5, median 42.3 s (first 6.7 s), 83.7× native |
 | Wine packages and the x64 prefix survive a guest reboot | same report: data-disk overlay, `dpkg-query` after reboot, `X64-42` in 39.0 s |
@@ -308,10 +311,14 @@ pixels and 4 colours, and PS/2 keyboard forwarding proven against the guest’s
 `/dev/input/event0` for A, 1, Enter, Backspace, Left and Escape (Linux keycodes
 30, 2, 28, 14, 105, 1). Evidence: `apps/web/v64-results/`.
 
-The page is not a desktop: one CPU, text VGA, read-only live ISO, no disk,
-network, audio, snapshot, PTY, GUI, Windows/DOS or GPU claim. The keyboard map is
-physical PS/2 set-1 for the emulated US layout; the gate proves delivery to the
-guest kernel, not VGA text readback without OCR.
+The page is not a desktop. Its default boot is one CPU, text VGA and a read-only
+live ISO with no disk; additional query options exist for the lab experiments
+(`?disk=<MiB>&backend=idb|memory`, `?machine=q35`, `?acpi=1`, `?uefi=1`,
+`?cpus=<1-8>`), and only the 64 MiB disk + ACPI Alpine test is gated (its name
+mentions OVMF, but see the limitation below). There is still no network, audio,
+USB, TPM, snapshot, PTY, GUI or Windows/DOS claim. The keyboard map is physical
+PS/2 set-1 for the emulated US layout; the gate proves delivery to the guest
+kernel, not VGA text readback without OCR.
 
 ## Implemented
 
@@ -363,7 +370,8 @@ guest kernel, not VGA text readback without OCR.
   programs in parallel in one page; the demo still presents one at a time.
 - Unified runtime package: `bootMachine({backend})` normalizes console, exec and
   stop over Unkernel and v64 while preserving each backend's capabilities.
-- Experimental `@wirtualize/webmachine-v64`: full-system x86-64 boot, serial
+- Experimental `@wirtualize/webmachine-v64`: full-system x86-64 boot, BIOS or
+  OVMF UEFI firmware, 1–8 CPUs, ACPI, a memory or sparse IndexedDB disk, serial
   console/replay, honest serial-shell `exec`, stats, VGA PNG/frame access,
   harness/server reuse and a Playwright proof. Not in `packages/core` yet.
 - v64 browser lab `/v64.html`: pinned build loading, 512 MiB/one-CPU Alpine
@@ -376,11 +384,17 @@ guest kernel, not VGA text readback without OCR.
 ## Known limitations
 
 - The production backend is still only aarch64 Unkernel. The x86-64 v64
-  backend is a separate Stage 1 MVP: one CPU, text-mode VGA, read-only live ISO,
-  serial-shell `exec` (no stdin/PTY, stderr merged), no persistence, network,
-  audio, snapshot or graphical desktop. No Windows/DOS support is claimed. Its
-  `/v64.html` lab page needs locally built/staged assets (`pnpm setup:v64` then
-  `pnpm setup:v64-demo`) and is not part of the default aarch64 page.
+  backend is a separate Stage 1 MVP. It now takes 1–8 CPUs (ACPI forced above
+  1), BIOS or OVMF UEFI, and a memory or sparse IndexedDB disk; the Linux/ISO
+  gates stay at one CPU because 2+ cores stall the Alpine ISOLINUX path. It
+  still has no guest network, audio, USB, TPM, snapshots or graphical desktop,
+  and `capabilities.display` says `text-vga` even when a guest draws graphics.
+  No Windows/DOS support is claimed. Its `/v64.html` lab page needs locally
+  built/staged assets (`pnpm setup:v64` then `pnpm setup:v64-demo`), and OVMF is
+  not staged by those scripts yet. The OVMF option also has no working gate:
+  `apps/web/src/v64-demo.ts` ignores `?uefi=1`, so the test named "boots Alpine
+  through OVMF UEFI" actually runs SeaBIOS (it asserts ACPI, persistence and
+  `sda`, none of which distinguish firmware).
 - Networking requires an external Wisp relay and has Wisp's limits: no
   half-close, placeholder DNS addresses, no IPv6/UDP/inbound connections. The
   bundled test relay is development-only and must not be exposed publicly.
@@ -432,6 +446,12 @@ guest kernel, not VGA text readback without OCR.
   exec and evdev keyboard delivery; assets are staged locally and gitignored.
 - Persistent-disk snapshots merged: SDK-held CowDisk, in-session and reload
   resume, real generation mismatch rejection.
+- Windows-on-v64 track: the SDK gained OVMF UEFI, 1–8 CPUs, `extended_memory_size`
+  above 2 GiB and the sparse IDB disk (ADR-0007). Win10 22H2, Win8.1 eval and
+  tiny10 Setup render but list no disks, while WinPE's `diskpart` partitions and
+  formats the same disk; nano11 25H2 does not reach Setup (logo hang under BIOS,
+  tab crash under OVMF). Analysis: `docs/research/windows-disk-enumeration.md`.
+  In flight: `feat/windows-unattended`, `feat/v64-tpm` (no results yet).
 - Guest OpenGL merged: opt-in `gl`/`gpu`, `machine.gl` status and an optional
   Debian gate. Debian 13.7 Mesa 25 reports `virgl`; host is virglrenderer
   (wasm) on WebGL2; a 64×64 GLES2 draw read back 4096 non-zero pixels
@@ -488,6 +508,14 @@ guest kernel, not VGA text readback without OCR.
 - `feat/d3d9-virgl`: merged into `main`; worktree removed. The browser virgl
   gate now passes 3/3 and keeps the earlier blocked sRGB evidence in
   `experiments/d3d9-virgl/results/`.
+- `feat/windows-unattended` (worktree, **in flight**): unattended Setup with a
+  `DiskConfiguration` answer file. Uncommitted `experiments/windows/unattended/`;
+  no reported result.
+- `feat/v64-tpm` (worktree, **in flight**): TPM/UEFI boot matrix for
+  Windows 11-era media. No commits beyond `main`; no reported result.
+
+Neither in-flight branch is evidence. Do not cite them as results until they
+commit a measured outcome.
 
 ## Blockers
 
@@ -512,19 +540,24 @@ guest kernel, not VGA text readback without OCR.
   FEX CI build (2611, 2026-11-27) also crashes at the same address while its
   x86-64 DLL still works, so a DLL swap is not enough; matched Wine/WoW64
   integration is needed. 32-bit works via `wowbox64.dll` (Box64).
-- **Windows guest**: the v64 SDK now attaches an in-memory IDE disk (64 MiB
-  verified, `?disk=<MiB>`) and ACPI (`?acpi=1`; the ISO boots in ~60 s). Windows
-  has a >4 GiB persistent disk backend (sparse IndexedDB write-back). Windows
-  10 x64 Setup boots to its language/installation UI, but Setup lists **no
+- **Windows guest**: the v64 SDK attaches a writable disk (`?disk=<MiB>`, memory
+  or sparse IndexedDB write-back), ACPI, q35/AHCI, OVMF UEFI and 1–8 CPUs.
+  Windows 10 22H2 and Windows 8.1 eval Setup boot to their real UI but list **no
   disks** on i440fx IDE, q35 AHCI (`8086:2922`), a plain memory disk, a valid
-  MBR and a **formatted NTFS volume**; Win8.1 and tiny10 show the same. But
-  WinPE `diskpart` sees and can partition/format the disk (`v86 ATA HD`, SATA,
-  Online; `format fs=ntfs quick` succeeds), so storage binds and Setup's
-  **UI enumeration** is the defect. v64 verifies 8.1 only *from an existing
-  image*; CD installation is upstream-unverified. Next: unattended Setup
-  (`/unattend`) or a preinstalled image. nano11 hangs at the Win11 logo
-  (needs UEFI/TPM, not exposed by the SDK). `cpus > 1` stalls the ISO boot. Official Win10 x64 media is staged at
-  `/home/agent/assets/win10-22h2.iso` (6.1 GB, verified ISO).
+  MBR, a 40 GiB disk and a **formatted NTFS volume**; tiny10 23H2 x64 shows the
+  same (its `autounattend.xml` has no `DiskConfiguration`). WinPE's own
+  `diskpart` sees the disk (`v86 ATA HD`, SATA, Online) and can clean, create,
+  format NTFS, mark active and assign it (39 GB Healthy) — so storage binds and
+  Setup's **UI enumeration** is the defect. v64 verifies 8.1 only *from an
+  existing image*; CD installation is upstream-unverified. nano11 25H2 hangs at
+  the Windows logo under BIOS (2/4 GiB, 1–2 CPUs) and crashes the tab under
+  `/windows.html?uefi=1` (OVMF really ran); Alpine under OVMF is reported by the
+  commit message but not covered by a gate, because `/v64.html` ignores
+  `?uefi=1`. Unattended Setup
+  (`feat/windows-unattended`) and a TPM/UEFI matrix (`feat/v64-tpm`) are in
+  flight with no reported result. Official Win10 x64 media is staged at
+  `/home/agent/assets/win10-22h2.iso` (6.1 GB, SHA-256 in
+  `experiments/windows/README.md`). See `docs/research/windows-disk-enumeration.md`.
 - **neurovoid GPU evidence**: host access is now verified from a local test
   worktree on `feat/gpu-neurovoid`. RX 9070 XT / RADV GFX1201, Mesa 26.3.1,
   Chromium 159: WebGPU adapter `amd/rdna-4`, page and offscreen canvases,
