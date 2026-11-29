@@ -19,6 +19,13 @@ import {
 } from "@wirtualize/webmachine";
 import { BTN_LEFT, BTN_MIDDLE, BTN_RIGHT, MemoryFs, createAudioOut, domCodeToLinux, type CowDisk } from "unkernel";
 import { WebGpuPresenter, type WebGpuPresenterStats } from "./present-webgpu";
+import {
+	buildDiagnostics,
+	classifyError,
+	type DiagnosticFailure,
+	type DiagnosticsInput,
+	type WebMachineDiagnostics,
+} from "./diagnostics";
 import { openWmiContainer, type WmiSignerInfo } from "./wmi-container";
 import {
 	TRUST_NAME_RULE,
@@ -67,6 +74,14 @@ const bootBar = $<HTMLElement>("#boot-bar");
 const bootPct = $<HTMLSpanElement>("#boot-pct");
 const errorEl = $<HTMLDivElement>("#boot-error");
 const errorMessage = $<HTMLPreElement>("#boot-error-message");
+const diagnosticsOpen = $<HTMLButtonElement>("#btn-diagnostics");
+const diagnosticsPanel = $<HTMLDialogElement>("#diagnostics-panel");
+const diagnosticsBody = $<HTMLDivElement>("#diagnostics-body");
+const diagnosticsClose = $<HTMLButtonElement>("#diagnostics-close");
+const diagnosticsRefresh = $<HTMLButtonElement>("#diagnostics-refresh");
+const diagnosticsCopy = $<HTMLButtonElement>("#diagnostics-copy");
+const diagnosticsDownload = $<HTMLButtonElement>("#diagnostics-download");
+const diagnosticsStatus = $<HTMLSpanElement>("#diagnostics-status");
 const toastEl = $<HTMLDivElement>("#toast");
 const restartBtn = $<HTMLButtonElement>("#btn-restart");
 const resetBtn = $<HTMLButtonElement>("#btn-reset");
@@ -554,6 +569,16 @@ let imageName: string | undefined;
 let imageMemoryMiB: number | undefined;
 /** Signature facts for the currently loaded image, if any. */
 let imageSigner: WmiSignerInfo | undefined;
+/** Verified integrity summary of the loaded `.wmi` manifest. */
+interface ImageIntegritySummary {
+	layers: number;
+	bytes: number;
+	verified: boolean;
+	roles: string[];
+}
+let imageIntegrity: ImageIntegritySummary | undefined;
+/** The most recent boot/upload/resume failure, classified for the drawer. */
+let lastFailure: DiagnosticFailure | undefined;
 /** `?requireTrusted=1` or the image-UI checkbox: refuse unsigned/untrusted uploads. */
 let requireTrusted = params.get("requireTrusted") === "1";
 let trustStore: TrustStore | undefined;
@@ -564,6 +589,14 @@ let suspendRequested = false;
 let displayRaf: number | undefined;
 let displayFrames = 0;
 let fpsWindowStart = 0;
+
+/** Counters the page can observe itself; nothing here is inferred. */
+const pageCounters = { consoleBytes: 0, consoleChunks: 0, execCalls: 0 };
+const utf8Encoder = new TextEncoder();
+/** Boot progress stages for the current/last boot, bounded by the assembler. */
+let bootTrace: Array<{ stage: string; atMs: number; loadedBytes?: number; totalBytes?: number }> = [];
+let bootStartedAt = 0;
+let bootRunningAt: number | undefined;
 
 type DisplayBackend = "2d" | "webgpu";
 type PresenterState = "off" | "starting" | "ready" | "active" | "failed";
@@ -1765,6 +1798,29 @@ function showError(error: unknown): void {
 	console.error("[webmachine]", error);
 }
 
+function recordFailure(error: unknown, where: string): void {
+	lastFailure = classifyError(error, where);
+}
+
+/** Count exec calls made through this machine without changing their result. */
+function instrumentExecCounter(created: WebMachine): void {
+	const original = created.exec.bind(created);
+	Object.defineProperty(created, "exec", {
+		configurable: true,
+		writable: true,
+		value: (...args: Parameters<WebMachine["exec"]>) => {
+			pageCounters.execCalls++;
+			return original(...args);
+		},
+	});
+}
+
+function countConsoleText(text: string): void {
+	if (!text) return;
+	pageCounters.consoleBytes += utf8Encoder.encode(text).byteLength;
+	pageCounters.consoleChunks++;
+}
+
 async function imageAvailable(candidate: string): Promise<boolean> {
 	try {
 		const response = await fetch(candidate, { method: "HEAD" });
@@ -2113,10 +2169,450 @@ function updateStats(): void {
 
 window.setInterval(updateStats, 1000);
 
+/* ---------- diagnostics drawer ---------- */
+
+function snapshotDiagnostics(): NonNullable<DiagnosticsInput["snapshot"]> {
+	const saved = savedSnapshot;
+	if (saved) {
+		if ("manifest" in saved) {
+			return {
+				state: "saved",
+				format: "chunked",
+				createdAt: saved.createdAt,
+				memoryMiB: saved.memoryMiB,
+				persistence: saved.persistence,
+				chunks: saved.manifest.chunks,
+				chunkBytes: saved.manifest.chunkBytes,
+				containerBytes: saved.manifest.containerBytes,
+				sha256: saved.manifest.sha256,
+				...(saved.diskGen !== undefined ? { diskGen: saved.diskGen } : {}),
+				...(saved.diskIdentity ? { diskIdentity: saved.diskIdentity } : {}),
+			};
+		}
+		return {
+			state: "saved",
+			format: "legacy",
+			createdAt: saved.createdAt,
+			memoryMiB: saved.memoryMiB,
+			persistence: saved.persistence,
+			bytes: saved.bytes.byteLength,
+			...(saved.diskGen !== undefined ? { diskGen: saved.diskGen } : {}),
+			...(saved.diskIdentity ? { diskIdentity: saved.diskIdentity } : {}),
+		};
+	}
+	if (suspendedSnapshot) {
+		return {
+			state: "in-memory",
+			bytes: suspendedSnapshot.byteLength,
+			compressed: compressedSnapshotInfo(suspendedSnapshot) !== undefined,
+			persistence: suspendedPersistent,
+		};
+	}
+	return { state: "none" };
+}
+
+async function trustDiagnostics(): Promise<{ available: boolean; keys: number | null }> {
+	try {
+		const store = await readyTrustStore();
+		if (!store) return { available: false, keys: null };
+		return { available: true, keys: (await store.list()).length };
+	} catch {
+		return { available: trustStore !== undefined, keys: null };
+	}
+}
+
+function environmentDiagnostics(): NonNullable<DiagnosticsInput["environment"]> {
+	let opfs = false;
+	try {
+		opfs = typeof navigator.storage?.getDirectory === "function";
+	} catch {
+		// A denied storage manager means OPFS is not usable here.
+	}
+	const wasm = WebAssembly as unknown as { Suspending?: unknown };
+	return {
+		crossOriginIsolated: typeof crossOriginIsolated === "boolean" ? crossOriginIsolated : null,
+		jspi: typeof wasm.Suspending === "function",
+		userAgent: navigator.userAgent,
+		indexedDB: typeof indexedDB !== "undefined",
+		opfs,
+		hardwareConcurrency: navigator.hardwareConcurrency,
+		webgpu: Boolean(navigator.gpu),
+	};
+}
+
+/** Read the live page state into the pure assembler; never fabricate a field. */
+async function collectDiagnostics(): Promise<WebMachineDiagnostics> {
+	const current = machine;
+	const stats = current?.stats();
+	const capabilities = current?.capabilities;
+	const trust = await trustDiagnostics();
+	const disk = current?.dataDisk;
+	const state = current?.state ?? (stateEl.dataset.state as MachineState | undefined) ?? "booting";
+	return buildDiagnostics({
+		app: {
+			version: VERSION,
+			backend: capabilities?.backend ?? "unkernel",
+			guestArch: capabilities?.guestArch ?? "aarch64",
+			state,
+			source: sourceEl.textContent,
+		},
+		capabilities: {
+			cpus: stats?.cpus ?? current?.spec.cpus ?? null,
+			memoryMiB: current?.memoryMiB ?? null,
+			smp: capabilities?.smp ?? null,
+			kernelExecution: capabilities?.kernelExecution ?? null,
+			userExecution: capabilities?.userExecution ?? null,
+			persistence: capabilities?.persistence ?? [],
+			snapshots: capabilities?.snapshots ?? null,
+			snapshotCompression: capabilities?.snapshotCompression ?? null,
+			integrity: imageIntegrity?.verified ?? null,
+			graphics: capabilities?.graphics ?? [],
+			network: capabilities?.network ?? [],
+			audio: capabilities?.audio ?? null,
+			exec: capabilities?.exec ?? null,
+			pty: capabilities?.pty ?? null,
+		},
+		stats: stats ?? null,
+		boot: {
+			startedAt: bootStartedAt > 0 ? bootStartedAt : null,
+			runningAt: bootRunningAt ?? null,
+			stages: bootTrace,
+		},
+		counters: { ...pageCounters },
+		persistence: current?.persistence ?? null,
+		disk: disk ? { generation: disk.gen, identity: disk.identity } : null,
+		snapshot: snapshotDiagnostics(),
+		presenter: {
+			requested: webgpuRequested,
+			backend: displayBackend,
+			state: presenterState,
+			active: presenter?.active ?? false,
+			reason: presenterReason ?? null,
+			format: presenter?.format ?? null,
+			adapter: presenter?.adapter ?? null,
+			stats: presenter?.stats ?? null,
+		},
+		sharedFolder: sharedFolderStatus
+			? { backend: sharedFolderStatus.backend, notice: sharedFolderStatus.notice }
+			: null,
+		trust,
+		image:
+			imageName || imageSigner
+				? {
+						name: imageName ?? null,
+						signer: imageSigner
+							? {
+									present: imageSigner.present,
+									trusted: Boolean(imageSigner.trustedName),
+									name: imageSigner.trustedName ?? null,
+									fingerprint: imageSigner.fingerprint ?? null,
+								}
+							: null,
+						integrity: imageIntegrity ?? null,
+					}
+				: null,
+		environment: environmentDiagnostics(),
+		error: lastFailure ?? null,
+	});
+}
+
+let currentDiagnostics: WebMachineDiagnostics | undefined;
+let diagnosticsRefreshToken = 0;
+
+function diagnosticsValue(value: unknown): string {
+	if (value === null || value === undefined) return "—";
+	if (typeof value === "boolean") return value ? "yes" : "no";
+	if (Array.isArray(value)) return value.length > 0 ? value.join(", ") : "—";
+	return String(value);
+}
+
+interface DiagnosticsRowSpec {
+	key: string;
+	label: string;
+	value: unknown;
+}
+
+function diagnosticsSection(section: string, title: string, rows: DiagnosticsRowSpec[]): HTMLElement {
+	const element = document.createElement("section");
+	element.className = "diagnostics-section";
+	element.dataset.testid = "diagnostics-section";
+	element.dataset.section = section;
+	const heading = document.createElement("h3");
+	heading.textContent = title;
+	const grid = document.createElement("div");
+	grid.className = "diagnostics-grid";
+	for (const row of rows) {
+		const line = document.createElement("div");
+		line.className = "diagnostics-row";
+		line.dataset.testid = "diagnostics-row";
+		line.dataset.key = row.key;
+		const label = document.createElement("span");
+		label.className = "diagnostics-label";
+		label.textContent = row.label;
+		const value = document.createElement("code");
+		value.className = "diagnostics-value";
+		value.dataset.testid = "diagnostics-value";
+		value.textContent = diagnosticsValue(row.value);
+		line.append(label, value);
+		grid.append(line);
+	}
+	element.append(heading, grid);
+	return element;
+}
+
+function renderDiagnostics(report: WebMachineDiagnostics): void {
+	const bootStageNames = report.boot.stages.map((stage) => stage.stage);
+	const jit = report.machine.stats?.jit;
+	const adapter = report.presenter.adapter;
+	const adapterLabel =
+		adapter.vendor || adapter.architecture
+			? [adapter.vendor, adapter.architecture, adapter.device].filter(Boolean).join(" · ")
+			: null;
+	const signer = report.image?.signer;
+	const signerLabel = !report.image
+		? null
+		: signer?.present
+			? signer.trusted
+				? `signed · trusted (${signer.name ?? "—"}) · ${signer.fingerprintPrefix ?? "—"}`
+				: `signed · untrusted · ${signer.fingerprintPrefix ?? "—"}`
+			: "unsigned";
+	const integrity = report.image?.integrity;
+
+	const sections: HTMLElement[] = [
+		diagnosticsSection("app", "app", [
+			{ key: "app.version", label: "version", value: report.app.version },
+			{ key: "app.backend", label: "backend", value: report.app.backend },
+			{ key: "app.guestArch", label: "guest arch", value: report.app.guestArch },
+			{ key: "app.state", label: "state", value: report.app.state },
+			{ key: "app.source", label: "source", value: report.app.source },
+		]),
+		diagnosticsSection("capabilities", "capabilities", [
+			{ key: "capabilities.cpus", label: "cpus", value: report.capabilities.cpus },
+			{
+				key: "capabilities.memoryMiB",
+				label: "memory",
+				value: report.capabilities.memoryMiB === null ? null : `${report.capabilities.memoryMiB} MiB`,
+			},
+			{ key: "capabilities.persistence", label: "persistence", value: report.capabilities.persistence },
+			{ key: "capabilities.snapshots", label: "snapshots", value: report.capabilities.snapshots },
+			{ key: "capabilities.snapshotCompression", label: "snapshot gzip", value: report.capabilities.snapshotCompression },
+			{ key: "capabilities.integrity", label: "image integrity", value: report.capabilities.integrity },
+			{ key: "capabilities.graphics", label: "graphics", value: report.capabilities.graphics },
+			{ key: "capabilities.network", label: "network", value: report.capabilities.network },
+		]),
+		diagnosticsSection("boot", "boot", [
+			{
+				key: "boot.durationMs",
+				label: "boot time",
+				value: report.boot.durationMs === null ? null : `${Math.round(report.boot.durationMs)} ms`,
+			},
+			{
+				key: "boot.stages",
+				label: "stages",
+				value: bootStageNames.length > 0 ? bootStageNames.join(" → ") : null,
+			},
+		]),
+		diagnosticsSection("machine", "machine", [
+			{
+				key: "machine.uptimeMs",
+				label: "uptime",
+				value: report.machine.uptimeMs === null ? null : `${Math.round(report.machine.uptimeMs)} ms`,
+			},
+			{ key: "machine.stats.cpus", label: "stats cpus", value: report.machine.stats?.cpus ?? null },
+			{
+				key: "machine.stats.compileMs",
+				label: "kernel compile",
+				value:
+					report.machine.stats?.compileMs === null || report.machine.stats?.compileMs === undefined
+						? null
+						: `${report.machine.stats.compileMs.toFixed(1)} ms`,
+			},
+			{ key: "machine.stats.switches", label: "switches", value: report.machine.stats?.switches ?? null },
+			{ key: "machine.stats.idles", label: "idles", value: report.machine.stats?.idles ?? null },
+			{ key: "machine.stats.yields", label: "yields", value: report.machine.stats?.yields ?? null },
+			{
+				key: "machine.jit",
+				label: "jit",
+				value: jit ? `${jit.enabled ? "on" : "off"} · ${jit.compiled ?? 0} compiled · ${jit.failed ?? 0} failed` : null,
+			},
+			{
+				key: "machine.console",
+				label: "console",
+				value:
+					report.machine.console.bytes === null
+						? null
+						: `${report.machine.console.bytes} bytes · ${report.machine.console.chunks ?? 0} chunks`,
+			},
+			{ key: "machine.exec.calls", label: "exec calls", value: report.machine.exec.calls },
+		]),
+		diagnosticsSection("persistence", "persistence", [
+			{ key: "persistence.enabled", label: "enabled", value: report.persistence.enabled },
+			{ key: "persistence.kind", label: "kind", value: report.persistence.kind },
+			{ key: "persistence.snapshot", label: "snapshot capable", value: report.persistence.snapshot },
+			{ key: "persistence.notice", label: "notice", value: report.persistence.notice },
+			{ key: "persistence.disk.generation", label: "disk generation", value: report.persistence.disk.generation },
+			{ key: "persistence.disk.identity", label: "disk identity", value: report.persistence.disk.identity },
+		]),
+		diagnosticsSection("snapshot", "saved snapshot", [
+			{ key: "snapshot.state", label: "state", value: report.snapshot.state },
+			{ key: "snapshot.format", label: "format", value: report.snapshot.format },
+			{ key: "snapshot.chunks", label: "chunks", value: report.snapshot.chunks },
+			{
+				key: "snapshot.containerBytes",
+				label: "container bytes",
+				value: report.snapshot.containerBytes,
+			},
+			{ key: "snapshot.bytes", label: "bytes", value: report.snapshot.bytes },
+			{ key: "snapshot.createdAt", label: "created", value: report.snapshot.createdAt },
+			{ key: "snapshot.diskGen", label: "disk gen", value: report.snapshot.diskGen },
+		]),
+		diagnosticsSection("presenter", "display", [
+			{ key: "presenter.state", label: "presenter", value: report.presenter.state },
+			{ key: "presenter.backend", label: "backend", value: report.presenter.backend },
+			{ key: "presenter.active", label: "active", value: report.presenter.active },
+			{ key: "presenter.format", label: "format", value: report.presenter.format },
+			{ key: "presenter.adapter", label: "adapter", value: adapterLabel },
+			{ key: "presenter.frames", label: "frames", value: report.presenter.stats?.frames ?? null },
+			{ key: "presenter.reason", label: "reason", value: report.presenter.reason },
+		]),
+		diagnosticsSection("sharedFolder", "shared folder", [
+			{ key: "sharedFolder.backend", label: "backend", value: report.sharedFolder.backend },
+			{ key: "sharedFolder.durable", label: "durable", value: report.sharedFolder.durable },
+			{ key: "sharedFolder.notice", label: "notice", value: report.sharedFolder.notice },
+		]),
+		diagnosticsSection("trust", "trust & image", [
+			{ key: "trust.available", label: "trust store", value: report.trust.available },
+			{ key: "trust.keys", label: "trusted keys", value: report.trust.keys },
+			{ key: "image.name", label: "image", value: report.image?.name ?? null },
+			{ key: "image.signer", label: "signer", value: signerLabel },
+			{
+				key: "image.integrity",
+				label: "integrity",
+				value: integrity
+					? `${integrity.layers ?? "—"} layers · ${integrity.bytes ?? "—"} bytes · ${integrity.verified ? "verified" : "unverified"}`
+					: null,
+			},
+		]),
+		diagnosticsSection("environment", "environment", [
+			{ key: "environment.crossOriginIsolated", label: "cross-origin isolated", value: report.environment.crossOriginIsolated },
+			{ key: "environment.jspi", label: "jspi", value: report.environment.jspi },
+			{ key: "environment.indexedDB", label: "indexeddb", value: report.environment.indexedDB },
+			{ key: "environment.opfs", label: "opfs", value: report.environment.opfs },
+			{ key: "environment.hardwareConcurrency", label: "hardware threads", value: report.environment.hardwareConcurrency },
+			{ key: "environment.webgpu", label: "webgpu", value: report.environment.webgpu },
+			{ key: "environment.userAgent", label: "user agent", value: report.environment.userAgent },
+		]),
+		diagnosticsSection("error", "last failure", [
+			{ key: "error.code", label: "code", value: report.error?.code ?? "none" },
+			{ key: "error.where", label: "where", value: report.error?.where ?? null },
+			{ key: "error.message", label: "message", value: report.error?.message ?? null },
+			{ key: "error.at", label: "at", value: report.error?.at ?? null },
+			...(report.error?.stage ? [{ key: "error.stage", label: "stage", value: report.error.stage }] : []),
+		]),
+	];
+	diagnosticsBody.replaceChildren(...sections);
+}
+
+function diagnosticsJson(): string | undefined {
+	return currentDiagnostics ? JSON.stringify(currentDiagnostics, null, 2) : undefined;
+}
+
+async function refreshDiagnostics(): Promise<void> {
+	const token = ++diagnosticsRefreshToken;
+	diagnosticsStatus.textContent = "collecting…";
+	try {
+		const report = await collectDiagnostics();
+		if (token !== diagnosticsRefreshToken) return;
+		currentDiagnostics = report;
+		renderDiagnostics(report);
+		diagnosticsStatus.textContent = `refreshed ${new Date(report.generatedAt).toLocaleTimeString()}`;
+	} catch (error) {
+		if (token !== diagnosticsRefreshToken) return;
+		diagnosticsStatus.textContent = `could not collect diagnostics: ${
+			error instanceof Error ? error.message : String(error)
+		}`;
+	}
+}
+
+async function copyDiagnostics(): Promise<void> {
+	const json = diagnosticsJson();
+	if (!json) {
+		diagnosticsStatus.textContent = "nothing to copy yet; refresh first";
+		return;
+	}
+	try {
+		await navigator.clipboard.writeText(json);
+		diagnosticsStatus.textContent = "copied diagnostics JSON";
+	} catch {
+		// Clipboard permission is optional; keep the button useful without it.
+		const area = document.createElement("textarea");
+		area.value = json;
+		area.setAttribute("readonly", "");
+		area.style.position = "fixed";
+		area.style.opacity = "0";
+		document.body.append(area);
+		area.select();
+		const copied = document.execCommand("copy");
+		area.remove();
+		diagnosticsStatus.textContent = copied ? "copied diagnostics JSON" : "copy failed; download instead";
+	}
+}
+
+function downloadDiagnostics(): void {
+	const json = diagnosticsJson();
+	if (!json) {
+		diagnosticsStatus.textContent = "nothing to download yet; refresh first";
+		return;
+	}
+	const url = URL.createObjectURL(new Blob([json], { type: "application/json" }));
+	const anchor = document.createElement("a");
+	anchor.href = url;
+	anchor.download = "webmachine-diagnostics.json";
+	anchor.click();
+	window.setTimeout(() => URL.revokeObjectURL(url), 10_000);
+	diagnosticsStatus.textContent = "downloaded webmachine-diagnostics.json";
+}
+
+function openDiagnostics(): void {
+	if (!diagnosticsPanel.open) diagnosticsPanel.showModal();
+	void refreshDiagnostics();
+}
+
+function recordBootProgress(progress: BootProgress): void {
+	showBootProgress(progress);
+	const last = bootTrace[bootTrace.length - 1];
+	if (last?.stage === progress.stage) return;
+	bootTrace.push({
+		stage: progress.stage,
+		atMs: bootStartedAt > 0 ? performance.now() - bootStartedAt : 0,
+		...(progress.loadedBytes !== undefined ? { loadedBytes: progress.loadedBytes } : {}),
+		...(progress.totalBytes !== undefined ? { totalBytes: progress.totalBytes } : {}),
+	});
+	if (bootTrace.length > 24) bootTrace.shift();
+}
+
+diagnosticsOpen.addEventListener("click", openDiagnostics);
+diagnosticsClose.addEventListener("click", () => diagnosticsPanel.close());
+diagnosticsRefresh.addEventListener("click", () => void refreshDiagnostics());
+diagnosticsCopy.addEventListener("click", () => void copyDiagnostics());
+diagnosticsDownload.addEventListener("click", downloadDiagnostics);
+diagnosticsPanel.addEventListener("close", () => {
+	diagnosticsOpen.focus();
+});
+
 function attachMachine(created: WebMachine): void {
 	machine = created;
-	terminal.write(created.consoleText());
-	created.onOutput((text) => terminal.write(text));
+	pageCounters.consoleBytes = 0;
+	pageCounters.consoleChunks = 0;
+	pageCounters.execCalls = 0;
+	const history = created.consoleText();
+	countConsoleText(history);
+	terminal.write(history);
+	created.onOutput((text) => {
+		countConsoleText(text);
+		terminal.write(text);
+	});
+	instrumentExecCounter(created);
 	created.on("state", (state) => {
 		if (machine !== created) return;
 		setState(state);
@@ -2303,6 +2799,7 @@ async function toggleSuspend(): Promise<void> {
 		resumeSavedBtn.hidden = !durable;
 		toast(durable ? "machine suspended; it can be resumed after a reload" : "machine suspended in memory only");
 	} catch (error) {
+		recordFailure(error, "suspend");
 		toast(`suspend failed: ${error instanceof Error ? error.message : String(error)}`);
 		suspendBtn.disabled = false;
 	} finally {
@@ -2326,6 +2823,7 @@ async function resumeMachine(): Promise<void> {
 		terminal.write("\r\n\x1b[38;5;150m[resumed]\x1b[0m\r\n");
 		toast("machine resumed");
 	} catch (error) {
+		recordFailure(error, "resume");
 		toast(`resume failed: ${error instanceof Error ? error.message : String(error)}`);
 		suspendBtn.disabled = false;
 		suspendBtn.textContent = "resume";
@@ -2366,6 +2864,7 @@ async function resumeSaved(): Promise<void> {
 		terminal.write("\r\n\x1b[38;5;150m[resumed saved session]\x1b[0m\r\n");
 		toast("saved session resumed");
 	} catch (error) {
+		recordFailure(error, "resume-saved");
 		toast(`resume saved failed: ${error instanceof Error ? error.message : String(error)}`);
 		console.error("[webmachine] resume saved", error);
 	} finally {
@@ -2406,7 +2905,12 @@ async function start(): Promise<void> {
 	if (booting) return;
 	booting = true;
 	const gen = ++generation;
-	const bootStartedAt = performance.now();
+	bootStartedAt = performance.now();
+	bootRunningAt = undefined;
+	bootTrace = [];
+	pageCounters.consoleBytes = 0;
+	pageCounters.consoleChunks = 0;
+	pageCounters.execCalls = 0;
 
 	errorEl.hidden = true;
 	showBootProgress({ stage: "boot" });
@@ -2482,7 +2986,7 @@ async function start(): Promise<void> {
 				...(glRequested ? { gl: true } : {}),
 				...(gpuRequested ? { gpu: true } : {}),
 			},
-			{ onProgress: showBootProgress },
+			{ onProgress: recordBootProgress },
 		);
 
 		if (gen !== generation) {
@@ -2491,13 +2995,15 @@ async function start(): Promise<void> {
 		}
 
 		attachMachine(created);
+		bootRunningAt = performance.now();
 		window.__wmTimings = {
 			bootStart: bootStartedAt,
-			running: performance.now(),
+			running: bootRunningAt,
 		};
 	} catch (error) {
 		if (gen !== generation) return;
 		machine = undefined;
+		recordFailure(error, "boot");
 		setState("failed");
 		sourceEl.textContent = "failed";
 		showError(error);
@@ -2554,11 +3060,18 @@ imageInput.addEventListener("change", async () => {
 		imageName = image.manifest.name;
 		imageMemoryMiB = image.manifest.machine.memoryMiB;
 		imageSigner = image.signer;
+		imageIntegrity = {
+			layers: image.manifest.layers.length,
+			bytes: image.manifest.layers.reduce((total, layer) => total + layer.size, 0),
+			verified: true,
+			roles: [...new Set(image.manifest.layers.map((layer) => layer.role))],
+		};
 		await updateSignerBadge();
 		await updateSignerPanel();
 		toast(`loaded ${imageName} (${image.manifest.machine.arch}); booting`);
 		await start();
 	} catch (error) {
+		recordFailure(error, "image-upload");
 		toast(`image rejected: ${error instanceof Error ? error.message : String(error)}`);
 		console.error("[webmachine] image", error);
 	}
