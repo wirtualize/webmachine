@@ -1,0 +1,113 @@
+{
+  "schema": 1,
+  "gate": "measured-positive-nic",
+  "ran_at": "2026-11-29T20:26:00.000Z",
+  "summary": "The installed Windows 10 Enterprise LTSC 2021 booted from its 40 GiB IdbDisk with the HD-first boot order and the Intel PRO/1000 driver CD attached. pnputil /add-driver installed the pinned Microsoft Update Catalog package (e1g6032e.inf, 8.3.15.0) as oem2.inf and bound it to PCI\\VEN_8086&DEV_100E. The adapter DHCPed v64's Wisp address 192.168.86.100/24 from 192.168.86.1, and curl fetched http://example.com through the Wisp relay. OOBE advanced past the 'Why did my PC restart?' page into its update/account phase; after ~25 min it returned to the region page with [msoobe.exe] COMMIT: failed for plugin LocalUser Plugin (hr=0x800700490) and StartService for appsvc failed (0x8007042C). No desktop is claimed.",
+  "probe": {
+    "profile": "/home/agent/wm-profiles/win-final",
+    "origin": "http://127.0.0.1:4190",
+    "page": "http://127.0.0.1:4190/windows.html?machine=q35&disk=40960&mem=2048&iso=/e1000-driver.iso&diskname=win-final-40g&net=wisp&wisp=wisp%3A%2F%2F127.0.0.1%3A6102%2F&boot=hd",
+    "browser": "HeadlessChrome/159.0.8154.6",
+    "relay": "wisp://127.0.0.1:6102/ (wisp-js-server 0.5.3, -L NONE)",
+    "storage": "navigator.storage.persisted() == true, quota 16,128,616,815 bytes, CDP durableStorage held by unattended/storage-keeper.mjs",
+    "boot_order": "bootOrder: \"hd\" -> v64 boot_order 0x312 (HD first); the driver ISO stayed attached as D:",
+    "sdk_versions": "branch feat/windows-nic-driver at origin/main 6f137c5 + this change",
+    "sdk_stats_uptime_ms": 5420868.835
+  },
+  "driver": {
+    "source": "Microsoft Update Catalog 058ba7a4-06f4-472e-ae13-7c680a404649 (Intel - Network - Intel(R) PRO/1000 MT Desktop Adapter)",
+    "cab_url": "https://catalog.s.download.windowsupdate.com/msdownload/update/driver/drvs/2008/10/20215118_8bae4ec2a82eafff6358033d45f92fefb5401849.cab",
+    "cab_sha256": "8b3756d591b114bc712f89457bf0f09e27804c84eb382706983170473424d0a8",
+    "cab_bytes": 144410,
+    "inf": "e1g6032e.inf",
+    "inf_sha256": "d18394f8c951c4f421dbf6f5acc80730ae870e94420bb559825dd751205acd4b",
+    "sys": "E1G6032E.sys",
+    "sys_sha256": "30a293a704aaddd33df2e887ab2eb66138fba5a0e4fb18c6b4a33d30702e240f",
+    "cat": "e1g6032e.cat",
+    "cat_sha256": "c4c1cea231b7e0b466806ae982df5cfb815b9435a8cb959b28e63cd1e4751da0",
+    "driver_version": "8.3.15.0 (09/23/2008)",
+    "signer": "Microsoft Windows Hardware Compatibility Publisher",
+    "media_iso": "experiments/windows/driver/e1000-driver.iso",
+    "media_iso_sha256": "6d6314821e44c6db8ffa556ca8a325fc05d8ed9300e3a68fdbdab777dc947e0c",
+    "media_iso_bytes": 651264,
+    "published_name": "oem2.inf"
+  },
+  "timeline": [
+    { "at": "20:26Z", "event": "page opened; machine running; CD e1000-driver.iso (651,264 B), boot=hd" },
+    { "at": "20:27Z", "event": "SeaBIOS 'Booting from Hard Disk...' (HD-first works; CD stayed attached)" },
+    { "at": "20:29Z", "event": "Windows logo" },
+    { "at": "20:33Z", "event": "OOBE 'Just a moment...'" },
+    { "at": "20:49Z", "event": "guest reboot; Windows logo" },
+    { "at": "21:08Z", "event": "OOBE 'Hi there' region/language page" },
+    { "at": "21:09Z", "event": "Shift+F10 -> Administrator cmd.exe; dir D: lists the 7 driver files" },
+    { "at": "21:12Z", "event": "pnputil /add-driver D:\\e1g6032e.inf /install: 'Driver package added successfully', Published Name oem2.inf" },
+    { "at": "21:14Z", "event": "ipconfig /all: Intel(R) PRO/1000 MT Desktop Adapter, 192.168.86.100/24, gateway/DNS 192.168.86.1" },
+    { "at": "21:15Z", "event": "getmac /v: Ethernet, Intel(R) PRO/1000, 00-22-15-27-67-29" },
+    { "at": "21:16Z", "event": "pnputil /enum-drivers: oem2.inf, e1g6032e.inf, Intel, Network adapters, 8.3.15.0, signer Microsoft Windows Hardware Compatibility Publisher" },
+    { "at": "21:18Z", "event": "curl -s -m 30 http://example.com returned the real Example Domain HTML through Wisp" },
+    { "at": "21:20Z", "event": "OOBE region page Next -> 'Applying these settings'" },
+    { "at": "21:21Z", "event": "OOBE 'Why did my PC restart?' page; Next -> 'Just a moment...' (update phase)" },
+    { "at": "21:32Z", "event": "still in the update phase" },
+    { "at": "21:47Z", "event": "OOBE returned to 'Hi there' (region) after the update phase" },
+    { "at": "21:51Z", "event": "Shift+F10: UnattendGC\\setuperr.log: [msoobe.exe] COMMIT failed for LocalUser Plugin hr=0x800700490; StartService for appsvc failed 0x8007042C" },
+    { "at": "22:05Z", "event": "second region pass reached the same 'Why did my PC restart?' page and update phase; run stopped at 22:08Z" }
+  ],
+  "guest": {
+    "os": "Microsoft Windows [Version 10.0.19044.3324] (Enterprise LTSC 2021)",
+    "nic": {
+      "device_id": "PCI\\VEN_8086&DEV_100E&SUBSYS_001E8086&REV_02\\3&11583659&0&10",
+      "description": "Intel(R) PRO/1000 MT Desktop Adapter",
+      "mac": "00-22-15-27-67-29",
+      "ipv4": "192.168.86.100",
+      "subnet": "255.255.255.0",
+      "gateway": "192.168.86.1",
+      "dhcp_server": "192.168.86.1",
+      "dns": "192.168.86.1",
+      "transport": "\\Device\\Tcpip_{22EE66A4-D31C-4057-8404-70CE959E0205}"
+    },
+    "curl": "http://example.com returned <title>Example Domain</title>"
+  },
+  "result": {
+    "nic_enumerated": true,
+    "driver_installed": true,
+    "driver_bound": true,
+    "dhcp_lease": true,
+    "http_through_wisp": true,
+    "oobe_advanced_past_restart_page": true,
+    "oobe_completed": false,
+    "desktop": false,
+    "notes": "The driver binds and the guest has real TCP egress through v64's Wisp adapter. OOBE then enters its update/account phase and returns to the region page; UnattendGC\\setuperr.log records a LocalUser Plugin COMMIT failure (0x800700490) and an appxsvc start failure (0x8007042C), which is a different blocker from the NIC."
+  },
+  "oobe_log": {
+    "path": "C:\\Windows\\Panther\\UnattendGC\\setuperr.log",
+    "lines": [
+      "2026-11-29 17:37:03, Error [msoobe.exe] COMMIT: failed for plugin LocalUser Plugin with hr=0x800700490",
+      "2026-11-29 17:41:28, Error [msoobe.exe] StartService for appsvc failed [0x8007042C]",
+      "2026-11-29 20:02:47, Error [msoobe.exe] COMMIT: failed for plugin LocalUser Plugin with hr=0x800700490",
+      "2026-11-29 13:21:17, Error [msoobe.exe] COMMIT: failed for plugin LocalUser Plugin with hr=0x800700490"
+    ],
+    "note": "The guest clock is unreliable under v64 (the DHCP lease was reported as 1890), so these guest timestamps do not map cleanly to the host UTC timeline; they are the log as printed by the guest."
+  },
+  "evidence": [
+    "results/nic-08-26min.png",
+    "results/nic-11-43min.png",
+    "results/nic-14-dir-d.png",
+    "results/nic-17-pnputil-4min.png",
+    "results/nic-18-ipconfig.png",
+    "results/nic-19-getmac.png",
+    "results/nic-20-enum-drivers.png",
+    "results/nic-21-curl.png",
+    "results/nic-26-oobe-next-page.png",
+    "results/nic-28-10min-update.png",
+    "results/nic-33-setuperr.png",
+    "results/nic-34-unattendgc-err.png",
+    "results/nic-43-just-a-moment-cmd.png"
+  ],
+  "limits": [
+    "The driver is a 2008 Windows Vista/Server 2008 x64 WHQL package (the newest Microsoft-published package for DEV_100E); Windows 10 19044 accepted and bound it (oem2.inf, signer Microsoft Windows Hardware Compatibility Publisher).",
+    "No desktop, user account, activation or completed OOBE is claimed. OOBE loops back to the region page after its update phase.",
+    "The 40 GiB IdbDisk stayed in the existing win-final profile; the store was not evicted (persisted() true for the whole run).",
+    "The guest reaches public TCP only; Wisp has no inbound/UDP/IPv6 and DNS is answered by v64's adapter through the browser's DoH.",
+    "The guest clock/time zone is Pacific Time and drifts; timeline entries are UTC from the host."
+  ]
+}

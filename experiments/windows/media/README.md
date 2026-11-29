@@ -15,10 +15,15 @@ measured result of booting the rebuilt image in the real v64 lab.
 image to **100%** (past the previous 97% stall at the same point), installed
 features and updates, rebooted, and the installed Windows 10 Enterprise LTSC
 2021 booted from the 40 GiB `IdbDisk` through OOBE. It did **not** reach a
-desktop: OOBE stops on "Why did my PC restart?" because the guest has no
+desktop: OOBE first stopped on "Why did my PC restart?" because the guest had no
 network adapter, and an audit-mode logon stays at "Welcome". The 5.1 GB
-IndexedDB store survived the whole run. Details, timings and the persistence
-mechanism: [the persistent-storage retry](#persistent-storage-retry-2026-11-29-1408-1852z-installed-first-boot-no-desktop).
+IndexedDB store survived the whole run. **Follow-up 2026-11-29:** a pinned Intel
+PRO/1000 driver CD ([`../driver/`](../driver/README.md)) gives the installed
+system a working e1000 (`192.168.86.100`, real HTTP through Wisp), so the
+network blocker is gone; OOBE now advances past the update page and returns to
+the region page with `LocalUser Plugin`/`appxsvc` errors. Details, timings and
+the persistence mechanism:
+[the persistent-storage retry](#persistent-storage-retry-2026-11-29-1408-1852z-installed-first-boot-no-desktop).
 
 **Result (2026-11-29): the media defect is fixed.** WinPE lists and opens
 `D:\sources\install.esd` (3,135,611,742 bytes) from the rebuilt ISO. Setup then
@@ -349,18 +354,21 @@ with the 5.1 GB host store intact.
 
 ### Remaining blockers (both measured)
 
-1. **OOBE needs a network.** The page "Why did my PC restart? ... we think an
-   update will help get things working again" is OOBE's update-required path.
-   `ipconfig` in the installed system lists **no adapter** — the v64 lab has no
-   NIC. Setting `HKLM\SOFTWARE\Microsoft\Windows\CurrentVersion\OOBE\BypassNRO=1`
-   and rebooting did not change the page.
+1. **OOBE does not complete.** With the e1000 driver CD (see
+   [`../driver/`](../driver/README.md)) the adapter binds and the guest has real
+   HTTP through Wisp, but OOBE's update/account phase returns to the region page.
+   `C:\Windows\Panther\UnattendGC\setuperr.log` records
+   `[msoobe.exe] COMMIT: failed for plugin LocalUser Plugin with hr=0x800700490`
+   and `StartService for appsvc failed [0x8007042C]`. This is no longer a
+   network blocker.
 2. **Audit-mode logon stalls.** Ctrl+Shift+F3 rebooted into audit mode, showed
    `Administrator — Welcome` and stayed there for >10 min (renderer busy at
    ~133% CPU). No desktop, user session or activation is claimed.
 
-Next step: give the lab a NIC (or seed an offline OOBE answer that skips the
-update check and creates a local account) and re-run from the persisted profile;
-the 5.1 GB install no longer needs to be repeated from scratch.
+Next step: fix or bypass the OOBE local-account/`appxsvc` path (an answer file
+with a local account, or an image that was not sysprepped by tiny10) and re-run
+from the persisted profile; the 5.1 GB install and the working NIC no longer
+need to be repeated from scratch.
 
 ### Host space
 

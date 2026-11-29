@@ -19,10 +19,15 @@ was applied and no file copy started. Details and log lines below.
 The EnterpriseS key fixed image selection; a persistent IndexedDB origin then
 fixed the host-store loss, and Setup applied the image to 100%, installed
 features and updates, rebooted and booted the installed Windows 10 Enterprise
-LTSC 2021 to OOBE. OOBE stops on its update-required page because the guest has
-no network adapter, and an audit-mode logon stays at "Welcome". The measured
-result JSON is
-[`../media/results/2026-11-29T18-52-00Z-win-final-firstboot.json`](../media/results/2026-11-29T18-52-00Z-win-final-firstboot.json);
+LTSC 2021 to OOBE. OOBE stopped on its update-required page because the guest had
+no network adapter, and an audit-mode logon stayed at "Welcome". **Follow-up
+(2026-11-29):** `bootOrder: "hd"` plus the pinned Intel e1000 driver CD
+([`../driver/`](../driver/README.md)) binds the NIC and gives the guest real HTTP
+through Wisp; OOBE now advances past the update page and returns to the region
+page with `LocalUser Plugin`/`appxsvc` errors. The measured result JSON is
+[`../media/results/2026-11-29T18-52-00Z-win-final-firstboot.json`](../media/results/2026-11-29T18-52-00Z-win-final-firstboot.json)
+and the NIC run is
+[`../driver/results/2026-11-29T20-26-00Z-win-e1000-oobe.json`](../driver/results/2026-11-29T20-26-00Z-win-e1000-oobe.json);
 full details are in [`../media/README.md`](../media/README.md#persistent-storage-retry-2026-11-29-1408-1852z-installed-first-boot-no-desktop).
 
 ## Run configuration
