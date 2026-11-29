@@ -52,7 +52,7 @@ the tests cover.
 | Support detection and clear boot failure | `checkSupport()` gate in `WebMachine.start()` |
 | v64 x86-64 SDK backend boots Alpine and execs through `V64Machine` | `pnpm test:v64-sdk`; `packages/v64/results/latest.json` |
 | v64 SDK attaches an in-memory IDE disk | `V64BootSpec.disk` / `?disk=<MiB>`; Alpine sees `/dev/sda` (64 MiB, 131072 sectors) and random-sector writes read back identical within the session; Playwright test in `tests/browser/v64-demo.spec.ts` |
-| v64 guest networking over Wisp (real e1000) | `pnpm test:v64-network`: Alpine 3.24 boots with `network: "wisp"`, binds Intel `8086:100e` to `e1000`, DHCPs v64's `192.168.86.100/24` from `192.168.86.1`, reads a default route from `/proc/net/route`, gets `nameserver 192.168.86.1`, and `wget http://example.com` returns `Example Domain` (exit 0, 371 ms); `packages/v64/results/network.json` |
+| v64 guest networking over Wisp (real e1000) | `pnpm test:v64-network`: Alpine 3.24 boots with `network: "wisp"`, binds Intel `8086:100e` to `e1000`, DHCPs v64's `192.168.86.100/24` from `192.168.86.1`, reads a default route from `/proc/net/route`, gets `nameserver 192.168.86.1`, and `wget http://example.com` returns `Example Domain` (exit 0, 327–371 ms); `packages/v64/results/network.json` |
 | v64 network is off unless requested | Default `network: "none"` passes `net_device: {type:"none"}`; unit test asserts `capabilities.network == []`, and the existing `/v64.html` gate still boots with no NIC |
 | v64 lab pages expose Wisp networking | `/v64.html?net=wisp&wisp=<relay>` and `/windows.html?net=wisp&wisp=<relay>` add the e1000; both pages keep `none` as the default and show the relay/address in the status bar; Playwright “reaches the network with an e1000 NIC through a Wisp relay” |
 | v64 proof runs in scheduled/manual CI | GitHub Actions `x86` workflow: SDK proof + `/v64.html` lab, 3m32s with cached build/ISO |
@@ -109,9 +109,9 @@ fresh pages (`tests/bench/boot.mjs`, 20 000-iteration shell loop):
 | v64 demo page: small-artifact verification (BIOS path / UEFI path) | 76.6–94.9 ms / 133.9 ms (wasm + plugin + 2 firmware files; includes fetch) | — |
 | v64 demo page: `exec(uname -m)` / arithmetic / UI serial form | 0.54 s / 0.13 s / 0.13 s | — |
 | v64 demo page: ISO Range stream (default) | 656 `206`, 0 `200`, 51.6 MiB | — |
-| v64 networked boot (e1000 + Wisp, Alpine): boot → serial shell | 54.6 s SDK / 54.7 s page → running (2026-11-29) | — |
+| v64 networked boot (e1000 + Wisp, Alpine): boot → serial shell | 54.6–54.7 s SDK / 54.7–54.8 s page → running (2026-11-29, two runs) | — |
 | v64 guest DHCP / route / DNS | lease `192.168.86.100` from `192.168.86.1`; default route `0156A8C0`; `nameserver 192.168.86.1` | — |
-| v64 guest HTTP through Wisp (`wget http://example.com`) | exit 0, 371 ms, `Example Domain`, 577-byte body | — |
+| v64 guest HTTP through Wisp (`wget http://example.com`) | exit 0, 327–371 ms, `Example Domain`, 577-byte body | — |
 | v64 Debian 13 netinst: emulator → first serial byte | 17.7–20.2 s | — |
 | v64 Debian 13 netinst: emulator → installer language screen | 76.6–78.9 s (four runs; latest 76.9 s) | — |
 
@@ -386,7 +386,7 @@ spec still attaches no NIC.
 Measured by `pnpm test:v64-network` (its own `wisp-js-server` on an isolated
 loopback port; headless Chromium 159.0.8154.6):
 
-- boot with the NIC: **54.6 s** SDK start → serial shell;
+- boot with the NIC: **54.6–54.7 s** SDK start → serial shell;
 - guest PCI: vendor/device `0x8086 0x100e`, driver `/sys/bus/pci/drivers/e1000`;
 - `udhcpc -i eth0` (after `ip link set eth0 up`, because the Alpine live ISO
   does not run a DHCP client by default): `lease of 192.168.86.100 obtained
@@ -395,7 +395,7 @@ loopback port; headless Chromium 159.0.8154.6):
 - `/proc/net/route`: `eth0 00000000 0156A8C0 …`; `ip route`: `default via
   192.168.86.1 dev eth0`;
 - `/etc/resolv.conf`: `nameserver 192.168.86.1`;
-- `wget -T 30 -O - http://example.com`: exit 0 in **371 ms**, `Example Domain`.
+- `wget -T 30 -O - http://example.com`: exit 0 in **327–371 ms**, `Example Domain`.
 
 Evidence: `packages/v64/results/network.json`, `network-serial.txt`,
 `network-canvas.png`, `network-page.png`; the lab gate writes

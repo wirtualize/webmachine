@@ -65,10 +65,10 @@ DHCP server and NAT for a fixed `192.168.86.100/24` guest address.
 ## Evidence
 
 `pnpm test:v64-network` (2026-11-29, Chromium 159.0.8154.6,
-`wisp-js-server` 0.5.3): Alpine 3.24 booted in 54.6 s with the NIC; the guest
+`wisp-js-server` 0.5.3): Alpine 3.24 booted in 54.6–54.7 s with the NIC; the guest
 bound `8086:100e` to `e1000`, obtained `192.168.86.100` from `192.168.86.1`,
 had a default route (`/proc/net/route` `0156A8C0`), `nameserver 192.168.86.1`,
-and `wget http://example.com` returned `Example Domain` in 371 ms. See
+and `wget http://example.com` returned `Example Domain` in 327–371 ms. See
 `packages/v64/results/network.json`.
 
 The Windows OOBE probe (`experiments/windows/media/results/

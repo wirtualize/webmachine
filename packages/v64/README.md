@@ -243,13 +243,13 @@ headless Chromium 159.0.8154.6, `wisp-js-server` 0.5.3 on loopback):
 
 | Metric | Result |
 | --- | ---: |
-| Boot → serial shell with the NIC attached | **54.6 s** (SDK), 54.7 s page → running |
+| Boot → serial shell with the NIC attached | **54.6–54.7 s** (SDK), 54.7–54.8 s page → running |
 | e1000 bind | `0x8086 0x100e`, driver `e1000` |
 | `udhcpc -i eth0` → lease | `192.168.86.100` from `192.168.86.1`, exit 0 |
 | `ip -4 addr show eth0` | `inet 192.168.86.100/24 scope global eth0` |
 | `/proc/net/route` default | `eth0 00000000 0156A8C0 …`; `ip route` `default via 192.168.86.1` |
 | `/etc/resolv.conf` | `nameserver 192.168.86.1` |
-| `wget -T 30 -O - http://example.com` | exit 0, 371 ms, `Example Domain` (577-byte body, 740 bytes with wget's progress) |
+| `wget -T 30 -O - http://example.com` | exit 0, 327–371 ms, `Example Domain` (577-byte body, 740 bytes with wget's progress) |
 
 Evidence: `packages/v64/results/network.json`, `network-serial.txt`,
 `network-canvas.png`, `network-page.png`; the lab page writes
@@ -387,7 +387,7 @@ Committed evidence: `packages/v64/results/latest.json`.
 | `exec("sh", ["-c", "exit 7"])` | 0.07–0.12 s, exit 7 |
 | VGA canvas | 1024×768, 29 199 lit pixels, 4 colours |
 | ISO streaming | 656 HTTP `206` responses, 51 628 032 bytes, 0 whole-file fetches |
-| Networked boot (e1000 + Wisp, 2026-11-29) | **54.6 s** SDK boot; DHCP, route, DNS and HTTP proven (see above) |
+| Networked boot (e1000 + Wisp, 2026-11-29) | **54.6–54.7 s** SDK boot; DHCP, route, DNS and HTTP proven (see above) |
 
 Boot is SeaBIOS + the Alpine kernel + initramfs + userspace. It is not
 comparable to Unkernel's ~0.13 s unikernel boot. Host load changes the number;

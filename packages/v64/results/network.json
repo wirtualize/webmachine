@@ -1,15 +1,15 @@
 {
   "schema": 1,
   "proof": "v64-network-wisp-e1000",
-  "started_at": "2026-11-29T19:04:40.842Z",
-  "finished_at": "2026-11-29T19:05:38.951Z",
+  "started_at": "2026-11-29T20:08:18.954Z",
+  "finished_at": "2026-11-29T20:09:17.163Z",
   "gate": "passed",
   "failure": null,
   "relay": {
-    "url": "wisp://127.0.0.1:46807/",
-    "command": "wisp-js-server -P 46807 -L NONE"
+    "url": "wisp://127.0.0.1:41219/",
+    "command": "wisp-js-server -P 41219 -L NONE"
   },
-  "page": "http://127.0.0.1:35199/",
+  "page": "http://127.0.0.1:35991/",
   "browser": {
     "version": "159.0.8154.6",
     "user_agent": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/159.0.8154.6 Safari/537.36"
@@ -46,7 +46,7 @@
     },
     "stats_network": {
       "mode": "wisp",
-      "relay": "wisp://127.0.0.1:46807/",
+      "relay": "wisp://127.0.0.1:41219/",
       "nic": "e1000",
       "guestAddress": "192.168.86.100",
       "router": "192.168.86.1",
@@ -121,15 +121,15 @@
         "delivery": "streamed",
         "verificationMs": null
       },
-      "verificationMs": 39.32499998807907
+      "verificationMs": 40.080000042915344
     }
   },
   "measurements": {
-    "page_to_running_ms": 54715,
-    "sdk_boot_ms": 54590.46000003815,
-    "load_ms": 75.22499996423721,
-    "start_to_login_ms": 54315.99500000477,
-    "login_to_shell_ms": 274.460000038147,
+    "page_to_running_ms": 54844,
+    "sdk_boot_ms": 54722.2650000453,
+    "load_ms": 74.77999997138977,
+    "start_to_login_ms": 54442.90000003576,
+    "login_to_shell_ms": 279.3550000190735,
     "exec_calls": 12,
     "exec_failures": 0,
     "serial_bytes": 5990,
@@ -138,9 +138,9 @@
   "guest": {
     "link": {
       "command": "ip -o link show eth0",
-      "stdout": "2: eth0: <BROADCAST,MULTICAST> mtu 1500 qdisc noop state DOWN qlen 1000\\    link/ether 00:22:15:f5:29:28 brd ff:ff:ff:ff:ff:ff",
-      "durationMs": 383.8600000143051,
-      "waitMs": 388
+      "stdout": "2: eth0: <BROADCAST,MULTICAST> mtu 1500 qdisc noop state DOWN qlen 1000\\    link/ether 00:22:15:4b:f4:89 brd ff:ff:ff:ff:ff:ff",
+      "durationMs": 434.39500004053116,
+      "waitMs": 439
     },
     "driver": {
       "command": "readlink -f /sys/class/net/eth0/device/driver",
@@ -155,13 +155,13 @@
       "command": "ip link set eth0 up; udhcpc -i eth0 -q -n -t 5 -T 2",
       "stdout": "udhcpc: started, v1.37.0\nudhcpc: broadcasting discover\nudhcpc: broadcasting select for 192.168.86.100, server 192.168.86.1\nudhcpc: lease of 192.168.86.100 obtained from 192.168.86.1, lease time 134217728\nDHCP_EXIT=0",
       "exitCode": 0,
-      "durationMs": 1452.0149999856949
+      "durationMs": 1456.3050000071526
     },
     "address": {
       "command": "ip -4 -o addr show eth0",
       "stdout": "2: eth0    inet 192.168.86.100/24 scope global eth0\\       valid_lft forever preferred_lft forever",
-      "full_ip_addr": "1: lo: <LOOPBACK> mtu 65536 qdisc noop state DOWN qlen 1000\n    link/loopback 00:00:00:00:00:00 brd 00:00:00:00:00:00\n2: eth0: <BROADCAST,MULTICAST,UP,LOWER_UP> mtu 1500 qdisc pfifo_fast state UP qlen 1000\n    link/ether 00:22:15:f5:29:28 brd ff:ff:ff:ff:ff:ff\n    inet 192.168.86.100/24 scope global eth0\n       valid_lft forever preferred_lft forever\n    inet6 fe80::222:15ff:fef5:2928/64 scope link tentative \n       valid_lft forever preferred_lft forever",
-      "durationMs": 84.06999999284744
+      "full_ip_addr": "1: lo: <LOOPBACK> mtu 65536 qdisc noop state DOWN qlen 1000\n    link/loopback 00:00:00:00:00:00 brd 00:00:00:00:00:00\n2: eth0: <BROADCAST,MULTICAST,UP,LOWER_UP> mtu 1500 qdisc pfifo_fast state UP qlen 1000\n    link/ether 00:22:15:4b:f4:89 brd ff:ff:ff:ff:ff:ff\n    inet 192.168.86.100/24 scope global eth0\n       valid_lft forever preferred_lft forever\n    inet6 fe80::222:15ff:fe4b:f489/64 scope link tentative \n       valid_lft forever preferred_lft forever",
+      "durationMs": 77.36000001430511
     },
     "route": {
       "command": "cat /proc/net/route",
@@ -176,7 +176,7 @@
     "http": {
       "command": "wget -T 30 -O - http://example.com",
       "exitCode": 0,
-      "durationMs": 371.4200000166893,
+      "durationMs": 327.02499997615814,
       "first_lines": [
         "Connecting to example.com (172.66.147.243:80)",
         "writing to stdout",
@@ -193,7 +193,7 @@
     "lease": true,
     "example_domain": true,
     "dhcp_exit": true,
-    "tail": "00/24 scope global eth0\r\n       valid_lft forever preferred_lft forever\r\n    inet6 fe80::222:15ff:fef5:2928/64 scope link tentative \r\n       valid_lft forever preferred_lft forever\r\n\r\n__WM_END_WM9c460b591d9b9275__:0\r\nlocalhost:~# \u001b[6nprintf '\\n__WM_BEGIN_WM02b444f3338b1e63__\\n'; ( cat /proc/net/route\r\r\n ) 2>&1; __wm_status=$?; printf '\\n__WM_END_WM02b444f3338b1e63__:%s\\n' \"$__wm_st\r\r\natus\"\r\n\r\n__WM_BEGIN_WM02b444f3338b1e63__\r\nIface\tDestination\tGateway \tFlags\tRefCnt\tUse\tMetric\tMask\t\tMTU\tWindow\tIRTT                                                       \r\neth0\t00000000\t0156A8C0\t0003\t0\t0\t202\t00000000\t0\t0\t0                                                                             \r\neth0\t0056A8C0\t00000000\t0001\t0\t0\t0\t00FFFFFF\t0\t0\t0                                                                               \r\n\r\n__WM_END_WM02b444f3338b1e63__:0\r\nlocalhost:~# \u001b[6nprintf '\\n__WM_BEGIN_WMe73ff843f8c086ef__\\n'; ( ip route ) 2>&1; __\r\r\nwm_status=$?; printf '\\n__WM_END_WMe73ff843f8c086ef__:%s\\n' \"$__wm_status\"\r\n\r\n__WM_BEGIN_WMe73ff843f8c086ef__\r\ndefault via 192.168.86.1 dev eth0  metric 202 \r\n192.168.86.0/24 dev eth0 scope link  src 192.168.86.100 \r\n\r\n__WM_END_WMe73ff843f8c086ef__:0\r\nlocalhost:~# \u001b[6nprintf '\\n__WM_BEGIN_WM6eb8a22a4f9e84ec__\\n'; ( cat /etc/resolv.con\r\r\nf ) 2>&1; __wm_status=$?; printf '\\n__WM_END_WM6eb8a22a4f9e84ec__:%s\\n' \"$__wm_s\r\r\ntatus\"\r\n\r\n__WM_BEGIN_WM6eb8a22a4f9e84ec__\r\nnameserver 192.168.86.1\r\n\r\n__WM_END_WM6eb8a22a4f9e84ec__:0\r\nlocalhost:~# \u001b[6nprintf '\\n__WM_BEGIN_WMa7d06c5deb7b4bc9__\\n'; ( sh -c 'wget -T 30 -\r\r\nO - http://example.com 2>&1' ) 2>&1; __wm_status=$?; printf '\\n__WM_END_WMa7d06c\r\r\n5deb7b4bc9__:%s\\n' \"$__wm_status\"\r\n\r\n__WM_BEGIN_WMa7d06c5deb7b4bc9__\r\nConnecting to example.com (172.66.147.243:80)\r\nwriting to stdout\r\n<!doctype html><html lang=en><head><meta charset=utf-8><link rel=icon href=data:,><meta name=viewport content=\"width=device-width,initial-scale=1\"><title>Example Domain</title><style>html{color-scheme:light dark;background:light-dark(#eee,#222)}body{font:16px/1.6 system-ui,sans-serif;max-width:26em;margin:auto;padding:25vh 2em 2em;text-align:center}</style></head><body><p>This domain is for use in documentation examples without needing permission. This is not a service; avoid relying on it for testing and monitoring purposes.</p><script src=/s.js></script></body></html>\r\n\r-                    100% |********************************|   577  0:00:00 ETA\r\nwritten to stdout\r\n\r\n__WM_END_WMa7d06c5deb7b4bc9__:0\r\nlocalhost:~# \u001b[6n"
+    "tail": "00/24 scope global eth0\r\n       valid_lft forever preferred_lft forever\r\n    inet6 fe80::222:15ff:fe4b:f489/64 scope link tentative \r\n       valid_lft forever preferred_lft forever\r\n\r\n__WM_END_WM54da37655ed59414__:0\r\nlocalhost:~# \u001b[6nprintf '\\n__WM_BEGIN_WMadd73489345dfe09__\\n'; ( cat /proc/net/route\r\r\n ) 2>&1; __wm_status=$?; printf '\\n__WM_END_WMadd73489345dfe09__:%s\\n' \"$__wm_st\r\r\natus\"\r\n\r\n__WM_BEGIN_WMadd73489345dfe09__\r\nIface\tDestination\tGateway \tFlags\tRefCnt\tUse\tMetric\tMask\t\tMTU\tWindow\tIRTT                                                       \r\neth0\t00000000\t0156A8C0\t0003\t0\t0\t202\t00000000\t0\t0\t0                                                                             \r\neth0\t0056A8C0\t00000000\t0001\t0\t0\t0\t00FFFFFF\t0\t0\t0                                                                               \r\n\r\n__WM_END_WMadd73489345dfe09__:0\r\nlocalhost:~# \u001b[6nprintf '\\n__WM_BEGIN_WMde7772032db83979__\\n'; ( ip route ) 2>&1; __\r\r\nwm_status=$?; printf '\\n__WM_END_WMde7772032db83979__:%s\\n' \"$__wm_status\"\r\n\r\n__WM_BEGIN_WMde7772032db83979__\r\ndefault via 192.168.86.1 dev eth0  metric 202 \r\n192.168.86.0/24 dev eth0 scope link  src 192.168.86.100 \r\n\r\n__WM_END_WMde7772032db83979__:0\r\nlocalhost:~# \u001b[6nprintf '\\n__WM_BEGIN_WM5c48012a687c1fcc__\\n'; ( cat /etc/resolv.con\r\r\nf ) 2>&1; __wm_status=$?; printf '\\n__WM_END_WM5c48012a687c1fcc__:%s\\n' \"$__wm_s\r\r\ntatus\"\r\n\r\n__WM_BEGIN_WM5c48012a687c1fcc__\r\nnameserver 192.168.86.1\r\n\r\n__WM_END_WM5c48012a687c1fcc__:0\r\nlocalhost:~# \u001b[6nprintf '\\n__WM_BEGIN_WM8e1c4ec66cb57f2c__\\n'; ( sh -c 'wget -T 30 -\r\r\nO - http://example.com 2>&1' ) 2>&1; __wm_status=$?; printf '\\n__WM_END_WM8e1c4e\r\r\nc66cb57f2c__:%s\\n' \"$__wm_status\"\r\n\r\n__WM_BEGIN_WM8e1c4ec66cb57f2c__\r\nConnecting to example.com (172.66.147.243:80)\r\nwriting to stdout\r\n<!doctype html><html lang=en><head><meta charset=utf-8><link rel=icon href=data:,><meta name=viewport content=\"width=device-width,initial-scale=1\"><title>Example Domain</title><style>html{color-scheme:light dark;background:light-dark(#eee,#222)}body{font:16px/1.6 system-ui,sans-serif;max-width:26em;margin:auto;padding:25vh 2em 2em;text-align:center}</style></head><body><p>This domain is for use in documentation examples without needing permission. This is not a service; avoid relying on it for testing and monitoring purposes.</p><script src=/s.js></script></body></html>\r\n\r-                    100% |********************************|   577  0:00:00 ETA\r\nwritten to stdout\r\n\r\n__WM_END_WM8e1c4ec66cb57f2c__:0\r\nlocalhost:~# \u001b[6n"
   },
   "screenshots": {
     "canvas": "packages/v64/results/network-canvas.png",
