@@ -1,5 +1,5 @@
 import { execFileSync } from "node:child_process";
-import { existsSync, mkdtempSync, rmSync } from "node:fs";
+import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { expect, test } from "@playwright/test";
@@ -251,6 +251,49 @@ test("boots a single-file .wmi container loaded in the browser", async ({ page }
 
 		const release = await page.evaluate(() => window.__webmachine!.machine.exec("cat", ["/etc/alpine-release"]));
 		expect(release.stdout.trim()).toMatch(/^3\.\d+/);
+	} finally {
+		rmSync(dir, { recursive: true, force: true });
+	}
+});
+
+test("verifies a signed .wmi upload in the browser and rejects a changed manifest", async ({ page }) => {
+	test.skip(!existsSync(alpineImage), "Alpine image absent; run `pnpm setup`");
+	const dir = mkdtempSync(join(tmpdir(), "wm-browser-signed-"));
+	const manifest = join(dir, "signed.wmi");
+	const packed = join(dir, "signed.wmi.gz");
+	const tampered = join(dir, "tampered.wmi");
+	const tamperedPacked = join(dir, "tampered.wmi.gz");
+	const keys = join(dir, "keys");
+	const wm = (...args: string[]): void => {
+		execFileSync(process.execPath, ["packages/cli/dist/cli.js", ...args], { cwd: process.cwd(), stdio: "pipe" });
+	};
+	try {
+		wm("image", "create", "--name", "signed-image", "--distro", alpineImage, "--out", manifest);
+		wm("image", "sign", manifest, "--key", "generate", "--key-out", keys);
+		wm("image", "pack", manifest, "--out", packed);
+
+		// Change one covered byte after signing. The layer hashes still match,
+		// so only the signature check can reject this image.
+		const copy = JSON.parse(readFileSync(manifest, "utf8")) as { name: string };
+		copy.name = "signed-image-changed";
+		writeFileSync(tampered, JSON.stringify(copy));
+		wm("image", "pack", tampered, "--out", tamperedPacked);
+
+		await page.goto("/?persist=0");
+		await waitForRunning(page);
+		await page.setInputFiles('[data-testid="image-input"]', packed);
+		await expect.poll(() => page.locator("#machine-source").textContent(), { timeout: 60_000 }).toContain("signed-image");
+		await expect(page.getByTestId("machine-state")).toHaveAttribute("data-state", "running", { timeout: 60_000 });
+		const release = await page.evaluate(() => window.__webmachine!.machine.exec("cat", ["/etc/alpine-release"]));
+		expect(release.stdout.trim()).toMatch(/^3\.\d+/);
+
+		// The tampered upload must be refused by the loader's signature check
+		// and must leave the running machine untouched.
+		await page.setInputFiles('[data-testid="image-input"]', tamperedPacked);
+		await expect(page.locator("#toast")).toContainText("signature", { timeout: 60_000 });
+		await expect(page.getByTestId("machine-state")).toHaveAttribute("data-state", "running");
+		const pwd = await page.evaluate(() => window.__webmachine!.machine.exec("pwd"));
+		expect(pwd.exitCode).toBe(0);
 	} finally {
 		rmSync(dir, { recursive: true, force: true });
 	}
