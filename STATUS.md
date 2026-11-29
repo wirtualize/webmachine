@@ -547,6 +547,22 @@ here.
   `persistence.snapshot: false`.
 - Vite demo with cross-origin isolation, Alpine auto-detection, restart and
   disk reset, live status bar.
+- Diagnostics drawer (`apps/web/src/diagnostics.ts`): a pure
+  `buildDiagnostics()` assembler plus a top-bar modal that refreshes, copies
+  JSON and downloads `webmachine-diagnostics.json`. It reports the live
+  version/backend/guest state, capabilities, boot stages and duration,
+  `machine.stats()` (uptime, switches/idles/yields, cpus, block and JIT
+  counters), page-observed console bytes/chunks and exec calls, persistent
+  disk identity/generation, saved-snapshot format (chunked manifest or legacy
+  record), WebGPU presenter state/stats, shared-folder backend, trust-store
+  key count, loaded image signer/integrity summary and environment facts
+  (COI, JSPI, user agent, IndexedDB, OPFS, hardwareConcurrency, WebGPU). The
+  last boot/upload/resume failure is classified as `support-missing`,
+  `image-invalid`, `image-untrusted`, `snapshot-corrupt`, `boot-timeout` or
+  `unknown`. Node unit tests cover the assembler and taxonomy; the browser
+  gate boots the base shell, checks every reported row, proves copy/download
+  JSON round-trips, checks 390 px layout, and records a rejected `.wmi`
+  upload as `image-invalid`.
 - Framebuffer view with automatic tab switching, 60 fps canvas rendering,
   keyboard/mouse/wheel forwarding, and a one-click `glimmer` demo.
 - Optional WebGPU framebuffer presenter (`?webgpu=1`): `frameView()` uploads
@@ -831,6 +847,18 @@ closed by the browser trust store above.
   are unmeasured. The offline proof extracts the four tarballs and copies the
   pinned `unkernel` package from the local pnpm store instead of resolving it
   from a registry, so registry metadata is not exercised.
+- Diagnostics are a point-in-time report of what the page already exposes, not
+  a profiler, log stream or crash reporter. Opening/refreshing the drawer is
+  the only collection; nothing is stored or uploaded. Console bytes/chunks and
+  exec calls are counted by the demo page itself (`consoleText()` history plus
+  output events; calls made through the page's `machine.exec`), so work done
+  inside the worker/guest is not a separate counter. Failure classification is
+  stable but heuristic: Unkernel's `BootError.stage === "support"` is used
+  directly, while image/snapshot/timeout categories read the error message
+  because the SDK has no finer code. The export includes the browser user
+  agent and may include loaded image/file names; it deliberately omits console
+  buffers, public keys, whole fingerprints and private data. Snapshot SHA-256
+  is the public container hash. The drawer is not persisted across reloads.
 - All four packages declare Node >= 24 for tooling, but
   `@wirtualize/webmachine-v64` is browser-only at runtime and ships no v64
   bundle, BIOS, firmware or ISO. Distro images and v64 media remain

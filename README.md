@@ -56,6 +56,17 @@ canvas or device loss. The default remains 2D; capability is claimed only
 after a frame actually reaches the swapchain. See
 [docs/webgpu-display.md](docs/webgpu-display.md).
 
+The **diagnostics** button in the top bar opens a local, user-triggered report
+of the running page: version/backend/state, capabilities, boot and uptime
+timings, console and exec counters, JIT stats, persistence/disk identity, the
+saved snapshot format (chunked or legacy), presenter state, shared-folder
+backend, trust-store key count, loaded-image signer/integrity, browser
+environment facts, and the last classified boot/upload/resume failure. The
+drawer can refresh, copy the JSON, or download `webmachine-diagnostics.json`.
+Nothing is uploaded or collected in the background; the export can contain your
+user agent and file names, but no console buffer, private keys or full
+fingerprints. See [STATUS.md](STATUS.md) for the exact limits.
+
 Networking is opt-in and needs a Wisp relay (the browser cannot open raw
 sockets):
 

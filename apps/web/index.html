@@ -43,6 +43,17 @@
 					</button>
 				</div>
 
+				<button
+					type="button"
+					class="btn btn-quiet topbar-diagnostics"
+					id="btn-diagnostics"
+					data-testid="diagnostics-open"
+					aria-haspopup="dialog"
+					aria-controls="diagnostics-panel"
+				>
+					diagnostics
+				</button>
+
 				<div class="state-pill" data-testid="machine-state" data-state="booting">
 					<span class="state-dot"></span>
 					<span class="state-label">booting</span>
@@ -234,6 +245,41 @@
 					key to the key you pinned here.
 				</p>
 			</section>
+		</dialog>
+
+		<dialog
+			class="diagnostics-panel"
+			id="diagnostics-panel"
+			aria-labelledby="diagnostics-title"
+			data-testid="diagnostics-panel"
+		>
+			<div class="diagnostics-head">
+				<h2 id="diagnostics-title">diagnostics</h2>
+				<span
+					class="diagnostics-live"
+					id="diagnostics-status"
+					data-testid="diagnostics-status"
+					role="status"
+					aria-live="polite"
+				></span>
+				<button type="button" class="files-close" id="diagnostics-close" aria-label="Close diagnostics">×</button>
+			</div>
+			<div class="diagnostics-actions">
+				<button type="button" class="btn btn-quiet" id="diagnostics-refresh" data-testid="diagnostics-refresh">
+					refresh
+				</button>
+				<button type="button" class="btn btn-quiet" id="diagnostics-copy" data-testid="diagnostics-copy">
+					copy JSON
+				</button>
+				<button type="button" class="btn btn-quiet" id="diagnostics-download" data-testid="diagnostics-download">
+					download
+				</button>
+			</div>
+			<div class="diagnostics-body" id="diagnostics-body" data-testid="diagnostics-body"></div>
+			<p class="diagnostics-note">
+				Collected locally only when you open or refresh this drawer. The export can contain your
+				user agent, file names and this page's state, but no console buffer or private keys.
+			</p>
 		</dialog>
 
 		<script type="module" src="/src/main.ts"></script>
