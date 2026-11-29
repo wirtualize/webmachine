@@ -1249,6 +1249,11 @@ closed by the browser trust store above.
   PRO/1000 driver fetch/CD builder, and a measured Windows guest with a bound
   e1000, DHCP and real HTTP (`experiments/windows/driver/`). OOBE still loops
   on its LocalUser/appxsvc path, not the NIC.
+- `feat/windows-oobe` (worktree, **in flight**): local account + OOBE-skip
+  registry on the installed disk, then an oobeSystem answer file if needed.
+  No result yet.
+
+The OOBE branch is not evidence until it reports.
 
 
 ## Blockers
