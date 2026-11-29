@@ -3,6 +3,14 @@ import { createHash } from "node:crypto";
 import { gzipSync } from "node:zlib";
 import test from "node:test";
 
+import {
+	encodeBase64,
+	generateEd25519KeyPair,
+	importEd25519PrivateKey,
+	parseWmiManifest,
+	signWmiManifest,
+} from "@wirtualize/webmachine";
+
 import { WMI_CONTAINER_LIMITS, openWmiContainer } from "../src/wmi-container.ts";
 
 function sha256(bytes: Uint8Array): string {
@@ -107,4 +115,56 @@ test("the browser loader stops a decompression bomb at the configured cap", asyn
 		/decompressed data exceeds 1048576 bytes/,
 	);
 	assert.ok(Date.now() - started < 10_000, "the cap must abort the stream promptly");
+});
+
+test("the browser loader reports the signer and enforces an explicit trust policy", async () => {
+	const distro = Buffer.from("signed-distro-bytes");
+	const text = manifest([{ role: "distro", path: "alpine.erofs", size: distro.byteLength, sha256: sha256(distro) }]);
+	const pair = await generateEd25519KeyPair();
+	const privateKey = await importEd25519PrivateKey(pair.privateKeyPkcs8);
+	const signed = await signWmiManifest(parseWmiManifest(text), privateKey, pair.publicKeySpki);
+	const bytes = container(JSON.stringify(signed), [{ path: "alpine.erofs", data: distro }]);
+	const trustedKeys = [{ name: "alice", publicKey: encodeBase64(pair.publicKeySpki) }];
+
+	const trusted = await openWmiContainer(bytes, { trustedKeys });
+	assert.equal(trusted.signer.present, true);
+	assert.match(trusted.signer.fingerprint ?? "", /^[0-9a-f]{64}$/);
+	assert.equal(trusted.signer.trustedName, "alice");
+
+	// Without a pinned key the signature is valid but the signer is untrusted;
+	// the permissive default still loads it and reports that fact.
+	const untrusted = await openWmiContainer(bytes);
+	assert.equal(untrusted.signer.present, true);
+	assert.equal(untrusted.signer.trustedName, undefined);
+
+	const enforced = await openWmiContainer(bytes, { trustedKeys, requireTrusted: true });
+	assert.equal(enforced.signer.trustedName, "alice");
+	await assert.rejects(
+		() => openWmiContainer(bytes, { trustedKeys: [], requireTrusted: true }),
+		/not trusted and this page requires a trusted signer/,
+	);
+	const other = await generateEd25519KeyPair();
+	await assert.rejects(
+		() =>
+			openWmiContainer(bytes, {
+				trustedKeys: [{ name: "mallory", publicKey: encodeBase64(other.publicKeySpki) }],
+				requireTrusted: true,
+			}),
+		/not trusted and this page requires a trusted signer/,
+	);
+
+	// Unsigned images are rejected by the policy even though they load by
+	// default; a present-but-invalid signature is always rejected.
+	const unsigned = container(text, [{ path: "alpine.erofs", data: distro }]);
+	await assert.rejects(
+		() => openWmiContainer(unsigned, { trustedKeys, requireTrusted: true }),
+		/is not signed and this page requires a trusted signer/,
+	);
+	assert.equal((await openWmiContainer(unsigned)).signer.present, false);
+
+	const changed = { ...signed, name: "changed-after-signing" };
+	await assert.rejects(
+		() => openWmiContainer(container(JSON.stringify(changed), [{ path: "alpine.erofs", data: distro }]), { trustedKeys }),
+		/signature: signature does not match the manifest/,
+	);
 });

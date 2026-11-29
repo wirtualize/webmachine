@@ -123,6 +123,42 @@ body {
 	max-width: 280px;
 }
 
+.signer-badge {
+	appearance: none;
+	border: 1px solid var(--line);
+	border-radius: 2px;
+	background: transparent;
+	color: var(--muted);
+	font: inherit;
+	font-size: 10px;
+	letter-spacing: 0.02em;
+	padding: 3px 8px;
+	white-space: nowrap;
+	cursor: pointer;
+}
+
+.signer-badge:hover,
+.signer-badge:focus-visible {
+	color: var(--text);
+	border-color: var(--accent);
+	outline: none;
+}
+
+.signer-badge[data-trust="untrusted"] {
+	color: var(--warn);
+	border-color: rgba(243, 196, 106, 0.45);
+}
+
+.signer-badge[data-trust="trusted"] {
+	color: var(--accent);
+	border-color: rgba(184, 243, 106, 0.35);
+	background: var(--accent-soft);
+}
+
+.signer-badge[hidden] {
+	display: none;
+}
+
 .state-pill {
 	margin-left: auto;
 	display: inline-flex;
@@ -297,6 +333,27 @@ body {
 	margin-left: auto;
 	display: flex;
 	gap: 8px;
+	align-items: center;
+}
+
+.trust-toggle {
+	display: inline-flex;
+	align-items: center;
+	gap: 5px;
+	color: var(--dim);
+	font-size: 10px;
+	letter-spacing: 0.04em;
+	cursor: pointer;
+	user-select: none;
+}
+
+.trust-toggle input {
+	margin: 0;
+	accent-color: var(--accent);
+}
+
+.trust-toggle:hover {
+	color: var(--muted);
 }
 
 .btn {
@@ -827,6 +884,184 @@ body {
 	color: var(--dim);
 }
 
+/* ---------- signer / trust panel ---------- */
+
+.trust-panel {
+	width: min(460px, calc(100vw - 32px));
+	max-height: calc(100vh - 64px);
+	overflow: auto;
+	padding: 0;
+	border: 1px solid var(--line-strong);
+	border-radius: 3px;
+	background: #0b0f0d;
+	color: var(--text);
+	box-shadow: 0 24px 80px rgba(0, 0, 0, 0.7);
+}
+
+.trust-panel::backdrop {
+	background: rgba(2, 4, 3, 0.6);
+	backdrop-filter: blur(3px);
+}
+
+.trust-panel-head {
+	display: flex;
+	align-items: center;
+	gap: 10px;
+	padding: 12px 14px;
+	border-bottom: 1px solid var(--line);
+}
+
+.trust-panel-head h2 {
+	margin: 0;
+	font-size: 11px;
+	font-weight: 600;
+	letter-spacing: 0.14em;
+	text-transform: uppercase;
+	color: var(--muted);
+}
+
+.trust-panel-head .files-close {
+	margin-left: auto;
+}
+
+.trust-signer,
+.trust-list-section {
+	padding: 12px 14px;
+	border-bottom: 1px solid var(--line);
+}
+
+.trust-list-section {
+	border-bottom: 0;
+}
+
+.trust-signer p,
+.trust-list-section p {
+	margin: 0 0 8px;
+	line-height: 1.5;
+	color: var(--muted);
+	font-size: 11px;
+}
+
+.trust-signer p:last-child,
+.trust-list-section p:last-child {
+	margin-bottom: 0;
+}
+
+.trust-fingerprint {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 4px 10px;
+	font-size: 10px;
+}
+
+.trust-fingerprint span {
+	color: var(--dim);
+	letter-spacing: 0.08em;
+	text-transform: uppercase;
+}
+
+#signer-fingerprint {
+	color: var(--text);
+	word-break: break-all;
+	font-size: 10px;
+}
+
+.trust-signer form {
+	margin-top: 10px;
+	display: flex;
+	flex-direction: column;
+	gap: 6px;
+}
+
+.trust-signer form[hidden] {
+	display: none;
+}
+
+.trust-signer label {
+	font-size: 10px;
+	color: var(--dim);
+	letter-spacing: 0.06em;
+	text-transform: uppercase;
+}
+
+.trust-form-row {
+	display: flex;
+	gap: 8px;
+}
+
+.trust-form-row input {
+	flex: 1;
+	min-width: 0;
+	border: 1px solid var(--line-strong);
+	border-radius: 2px;
+	background: var(--bg-inset);
+	color: var(--text);
+	font: inherit;
+	font-size: 11px;
+	padding: 5px 8px;
+}
+
+.trust-form-row input:focus-visible {
+	outline: 1px solid var(--accent);
+	outline-offset: 1px;
+}
+
+.trust-status {
+	min-height: 1em;
+	color: var(--warn);
+	font-size: 10px;
+}
+
+.trust-list-section h3 {
+	margin: 0 0 8px;
+	font-size: 10px;
+	font-weight: 600;
+	letter-spacing: 0.12em;
+	text-transform: uppercase;
+	color: var(--dim);
+}
+
+.trust-list {
+	margin: 0 0 8px;
+	padding: 0;
+	list-style: none;
+	display: flex;
+	flex-direction: column;
+	gap: 4px;
+}
+
+.trust-list li {
+	display: flex;
+	align-items: center;
+	gap: 8px;
+	padding: 5px 6px;
+	border: 1px solid var(--line);
+	border-radius: 2px;
+	background: var(--bg-inset);
+}
+
+.trust-name {
+	color: var(--text);
+	font-size: 11px;
+}
+
+.trust-fp {
+	margin-left: auto;
+	color: var(--dim);
+	font-size: 9.5px;
+	cursor: help;
+}
+
+.trust-list .btn {
+	padding: 2px 7px;
+	font-size: 9px;
+}
+
+.trust-note {
+	color: var(--dim) !important;
+	font-size: 9.5px !important;
+}
+
 /* ---------- toast ---------- */
 
 .toast {
@@ -862,9 +1097,15 @@ body {
 		padding: 10px 14px;
 	}
 	.brand-text small,
-	.machine-title,
 	.frame-title,
 	.status-item:nth-child(6) {
+		display: none;
+	}
+	/* Keep the signer badge reachable on narrow screens, but not the long
+	   machine name/source text. */
+	.machine-title .prompt-glyph,
+	.machine-title #machine-name,
+	.machine-title .machine-source {
 		display: none;
 	}
 	.state-pill {

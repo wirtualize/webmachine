@@ -1,0 +1,270 @@
+/**
+ * Browser-side author trust store for `.wmi` images.
+ *
+ * A manifest signature only proves that the manifest and the public key
+ * embedded in it were produced together; an attacker who can rewrite the
+ * manifest can replace both. Authorship is a separate, user-owned decision:
+ * named Ed25519 public keys kept in this origin's IndexedDB
+ * (`webmachine-trust`, object store `keys`).
+ *
+ * A record is `{ name, publicKey, fingerprint, addedAt }`, keyed by the
+ * lowercase-hex SHA-256 of the SPKI DER. The fingerprint is *always*
+ * recomputed from `publicKey` when a record is read; a stored fingerprint is
+ * never trusted. Names are restricted to a small alphabet and keys must import
+ * as Ed25519 SPKI, so a corrupt or hand-edited record cannot silently become
+ * a trust anchor.
+ *
+ * The store contains public keys only. It is not encrypted, is scoped to one
+ * browser origin (and profile), and anyone who can run script in this origin or
+ * edit its IndexedDB can change it. Trust is trust-on-first-use: only pin a key
+ * that reached you through a channel you trust.
+ */
+import { decodeBase64, encodeBase64, importEd25519PublicKey } from "@wirtualize/webmachine";
+
+/** IndexedDB database and object store for the browser keyring. */
+export const TRUST_DATABASE = "webmachine-trust";
+export const TRUST_DATABASE_VERSION = 1;
+export const TRUST_STORE = "keys";
+
+/** Human-readable rule for trusted key names; matches the CLI keyring. */
+export const TRUST_NAME_RULE = '1-64 letters, digits, ".", "_" or "-", starting with a letter or digit';
+
+const TRUST_NAME_PATTERN = /^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$/;
+const FINGERPRINT_PATTERN = /^[0-9a-f]{64}$/;
+const MAX_PUBLIC_KEY_BYTES = 1024;
+
+export interface TrustedKey {
+	name: string;
+	/** Standard base64 SPKI DER. Public data, never a private key. */
+	publicKey: string;
+	/** SHA-256 of the SPKI DER, lowercase hex. Always recomputed on read. */
+	fingerprint: string;
+	addedAt: string;
+}
+
+/** The subset the loader needs to match a manifest signer. */
+export interface TrustedKeyInput {
+	name: string;
+	publicKey: string;
+}
+
+export function isTrustName(name: unknown): name is string {
+	return typeof name === "string" && TRUST_NAME_PATTERN.test(name);
+}
+
+export function assertTrustName(name: unknown): string {
+	if (!isTrustName(name)) throw new Error(`invalid trusted key name: use ${TRUST_NAME_RULE}`);
+	return name;
+}
+
+export async function publicKeyFingerprint(publicKeySpki: Uint8Array): Promise<string> {
+	const digest = new Uint8Array(await crypto.subtle.digest("SHA-256", publicKeySpki as Uint8Array<ArrayBuffer>));
+	let hex = "";
+	for (const byte of digest) hex += byte.toString(16).padStart(2, "0");
+	return hex;
+}
+
+export function equalBytes(a: Uint8Array, b: Uint8Array): boolean {
+	if (a.byteLength !== b.byteLength) return false;
+	let difference = 0;
+	for (let index = 0; index < a.byteLength; index++) difference |= a[index]! ^ b[index]!;
+	return difference === 0;
+}
+
+/** Strict base64 SPKI decoding. Shape/algorithm validation is separate. */
+export function decodePublicKeySpki(publicKey: unknown): Uint8Array {
+	if (typeof publicKey !== "string") throw new Error("trusted key has no publicKey");
+	return decodeBase64(publicKey, MAX_PUBLIC_KEY_BYTES);
+}
+
+/**
+ * Decode and import a trusted key as Ed25519 SPKI. Importing rejects a
+ * truncated DER blob or a different algorithm before it can be stored.
+ */
+export async function validateTrustedPublicKey(publicKey: unknown): Promise<Uint8Array> {
+	const spki = decodePublicKeySpki(publicKey);
+	try {
+		await importEd25519PublicKey(spki);
+	} catch {
+		throw new Error("trusted key is not an Ed25519 SPKI public key");
+	}
+	return spki;
+}
+
+/**
+ * Find the trusted name whose SPKI bytes equal `publicKeySpki`.
+ *
+ * Fingerprints are recomputed by `publicKeyFingerprint`; callers pass the raw
+ * bytes so a supplied fingerprint can never select a different key.
+ */
+export function findTrustedKey(
+	keys: readonly TrustedKeyInput[] | undefined,
+	publicKeySpki: Uint8Array,
+): string | undefined {
+	if (!keys?.length) return undefined;
+	for (const key of keys) {
+		const name = assertTrustName(key?.name);
+		let candidate: Uint8Array;
+		try {
+			candidate = decodePublicKeySpki(key.publicKey);
+		} catch (error) {
+			throw new Error(`invalid trusted key "${name}": ${error instanceof Error ? error.message : String(error)}`);
+		}
+		if (equalBytes(candidate, publicKeySpki)) return name;
+	}
+	return undefined;
+}
+
+/**
+ * Validate a stored record and return it with the fingerprint recomputed from
+ * the key. The record's own `fingerprint` value is deliberately ignored: a
+ * corrupt or edited field must not become the identity used for lookup.
+ */
+export async function parseTrustedKeyRecord(value: unknown): Promise<TrustedKey> {
+	if (typeof value !== "object" || value === null) throw new Error("malformed trust store entry");
+	const record = value as Record<string, unknown>;
+	const name = assertTrustName(record.name);
+	if (typeof record.addedAt !== "string" || Number.isNaN(Date.parse(record.addedAt))) {
+		throw new Error(`trusted key "${name}" has an invalid addedAt`);
+	}
+	const spki = await validateTrustedPublicKey(record.publicKey);
+	return {
+		name,
+		publicKey: encodeBase64(spki),
+		fingerprint: await publicKeyFingerprint(spki),
+		addedAt: new Date(record.addedAt).toISOString(),
+	};
+}
+
+export interface TrustStore {
+	/** Valid records sorted by name. Records that fail validation are skipped. */
+	list(): Promise<TrustedKey[]>;
+	/** The record stored under this recomputed fingerprint, if any. */
+	find(fingerprint: string): Promise<TrustedKey | undefined>;
+	/** The record whose key equals this SPKI, if any. */
+	findByPublicKey(publicKey: string): Promise<TrustedKey | undefined>;
+	/** Validate and store a key, refusing a name already used by another key. */
+	trust(name: string, publicKey: string): Promise<TrustedKey>;
+	/** Remove a record by fingerprint. Returns false when it was absent. */
+	untrust(fingerprint: string): Promise<boolean>;
+	close(): void;
+}
+
+function openDatabase(factory: IDBFactory): Promise<IDBDatabase | undefined> {
+	return new Promise((resolve) => {
+		let request: IDBOpenDBRequest;
+		try {
+			request = factory.open(TRUST_DATABASE, TRUST_DATABASE_VERSION);
+		} catch {
+			resolve(undefined);
+			return;
+		}
+		request.onupgradeneeded = () => {
+			const database = request.result;
+			if (!database.objectStoreNames.contains(TRUST_STORE)) database.createObjectStore(TRUST_STORE);
+		};
+		request.onsuccess = () => resolve(request.result);
+		request.onerror = () => resolve(undefined);
+		request.onblocked = () => resolve(undefined);
+	});
+}
+
+class BrowserTrustStore implements TrustStore {
+	private readonly database: IDBDatabase;
+
+	constructor(database: IDBDatabase) {
+		this.database = database;
+	}
+
+	private run<T>(mode: IDBTransactionMode, operation: (store: IDBObjectStore) => IDBRequest<T>): Promise<T> {
+		return new Promise((resolve, reject) => {
+			let result: T;
+			const transaction = this.database.transaction(TRUST_STORE, mode);
+			const request = operation(transaction.objectStore(TRUST_STORE));
+			request.onsuccess = () => {
+				result = request.result;
+			};
+			request.onerror = () => reject(request.error ?? new Error("trust store request failed"));
+			transaction.oncomplete = () => resolve(result);
+			transaction.onerror = () => reject(transaction.error ?? new Error("trust store transaction failed"));
+			transaction.onabort = () => reject(transaction.error ?? new Error("trust store transaction aborted"));
+		});
+	}
+
+	async list(): Promise<TrustedKey[]> {
+		const values = await this.run<unknown[]>("readonly", (store) => store.getAll());
+		const keys: TrustedKey[] = [];
+		for (const value of values) {
+			try {
+				keys.push(await parseTrustedKeyRecord(value));
+			} catch {
+				// A malformed entry is ignored: it never matches a signer, and one
+				// corrupt record must not make the whole store unusable.
+			}
+		}
+		keys.sort((a, b) => a.name.localeCompare(b.name) || a.fingerprint.localeCompare(b.fingerprint));
+		return keys;
+	}
+
+	async find(fingerprint: string): Promise<TrustedKey | undefined> {
+		if (!FINGERPRINT_PATTERN.test(fingerprint)) return undefined;
+		const value = await this.run<unknown>("readonly", (store) => store.get(fingerprint));
+		if (value === undefined) return undefined;
+		try {
+			const key = await parseTrustedKeyRecord(value);
+			// Never return a record whose recomputed identity differs from the
+			// key it was stored under.
+			return key.fingerprint === fingerprint ? key : undefined;
+		} catch {
+			return undefined;
+		}
+	}
+
+	async findByPublicKey(publicKey: string): Promise<TrustedKey | undefined> {
+		const spki = await validateTrustedPublicKey(publicKey);
+		return this.find(await publicKeyFingerprint(spki));
+	}
+
+	async trust(name: string, publicKey: string): Promise<TrustedKey> {
+		const keyName = assertTrustName(name);
+		const spki = await validateTrustedPublicKey(publicKey);
+		const fingerprint = await publicKeyFingerprint(spki);
+		const existing = await this.list();
+		const sameName = existing.find((key) => key.name === keyName);
+		if (sameName && sameName.fingerprint !== fingerprint) {
+			throw new Error(`a different key is already trusted as "${keyName}"`);
+		}
+		const previous = existing.find((key) => key.fingerprint === fingerprint);
+		const record: TrustedKey = {
+			name: keyName,
+			publicKey: encodeBase64(spki),
+			fingerprint,
+			addedAt: previous?.addedAt ?? new Date().toISOString(),
+		};
+		await this.run("readwrite", (store) => store.put(record, fingerprint));
+		return record;
+	}
+
+	async untrust(fingerprint: string): Promise<boolean> {
+		if (!FINGERPRINT_PATTERN.test(fingerprint)) throw new Error("invalid trusted key fingerprint");
+		if (!(await this.find(fingerprint))) return false;
+		await this.run("readwrite", (store) => store.delete(fingerprint));
+		return true;
+	}
+
+	close(): void {
+		this.database.close();
+	}
+}
+
+/**
+ * Open the origin's trust store. Returns `undefined` when IndexedDB is missing
+ * or cannot be opened, so the page can still run with an empty trust set.
+ */
+export async function openTrustStore(factory?: IDBFactory): Promise<TrustStore | undefined> {
+	const databaseFactory =
+		factory ?? (typeof indexedDB === "undefined" ? undefined : indexedDB);
+	if (!databaseFactory) return undefined;
+	const database = await openDatabase(databaseFactory);
+	return database ? new BrowserTrustStore(database) : undefined;
+}

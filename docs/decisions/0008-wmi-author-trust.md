@@ -44,9 +44,14 @@ authorship:
 4. Verification distinguishes three outcomes: unsigned, signature invalid, and
    signature valid but signer untrusted. They are never conflated in the exit
    code or message.
-5. The browser loader continues to verify the embedded signature only. A
-   browser keyring is future work; the loader's current guarantee is integrity
-   and "signed by the key in this manifest", not authorship.
+5. The browser loader has a **separate per-origin trust store** in IndexedDB
+   (`webmachine-trust`, object store `keys`), keyed by the SHA-256 of the SPKI
+   DER. It uses the same name alphabet and key validation; the fingerprint is
+   always recomputed from the key. `openWmiContainer` accepts a trusted key set
+   and a `requireTrusted` policy, returns the signer's presence, fingerprint and
+   matched trusted name, and the page exposes `?requireTrusted=1` plus a
+   checkbox. A valid untrusted signature is labelled, never silent. Trust
+   decisions are separate from layer hashing.
 6. Layer hashes are not optional and are checked at the point of use. Every
    `wmi/1` layer carries `size` and `sha256`; `wm boot --image` downloads each
    remote sidecar layer into a private temp file and verifies both while
@@ -64,12 +69,20 @@ authorship:
   revocation list, expiry, transparency log or remote lookup. Rotation means
   `wm key trust --force` with the new key and re-verification of what matters.
 - The keyring stores public keys only and relies on filesystem permissions; a
-  local attacker who can rewrite it can also rewrite the images.
+  local attacker who can rewrite it can also rewrite the images. The browser
+  store is the analogous per-origin store: public keys only, unencrypted, not
+  shared with the CLI and not synced between browsers or profiles. It is only
+  as strong as the page origin; script in that origin or a profile editor can
+  change it. Removing a key updates the badge to `signed · untrusted`
+  immediately.
 - `wm image inspect` remains a validity check and does not require trust, so
   diagnosing an image does not depend on the keyring.
 - A deployment that must not run unknown code should use
-  `--require-trusted` (CLI) and pass the public key out of band, not rely on an
-  image's own signature.
+  `--require-trusted` (CLI) or the browser's `?requireTrusted=1` and pass the
+  public key out of band, not rely on an image's own signature.
+- Browser trust is intentionally not a new layer in the `.wmi` format: layer
+  size and SHA-256 checks run for unsigned, untrusted and trusted images alike.
+  The signature and trust decision cover the manifest and the hashes it binds.
 
 ## Alternatives considered
 
@@ -93,8 +106,14 @@ authorship:
   `--require-trusted` gates `unpack` and `boot` while unsigned default boot
   still works; malformed keys, private keys, unsafe names and duplicates are
   rejected.
-- `tests/browser/boot.spec.ts`: the browser loads a signed container and
-  rejects a post-signing change with the running machine untouched.
+- `tests/browser/boot.spec.ts`: the browser loads a signed container, labels
+  it `signed · untrusted`, pins the signer through the UI, rejects a
+  post-signing change with the running machine untouched, and returns to
+  untrusted after removing the key. `?requireTrusted=1` refuses an unsigned
+  container; the image-UI checkbox restores the permissive default.
+- `apps/web/test/trust-store.test.ts`: the fingerprint is recomputed from the
+  SPKI and a stored one is ignored; names and Ed25519 SPKI keys are validated;
+  an untrusted key does not match by bytes.
 - `packages/core/test/image.test.ts`: missing size, missing hash and zero size
   are rejected for local and remote layers; control characters are rejected.
 - `packages/cli/test/image.test.ts`: `inspect`, `verify` and `boot --image`
@@ -103,5 +122,6 @@ authorship:
   verified by `inspect`, mismatched bytes are rejected before boot, matching
   bytes boot, and a non-http(s) redirect is refused.
 - `apps/web/test/wmi-container.test.ts`: the browser loader rejects a bad
-  `disk` layer hash and stops a gzip expansion at the configured cap.
+  `disk` layer hash, stops a gzip expansion at the configured cap, reports the
+  signer fingerprint/trusted name, and enforces `trustedKeys`/`requireTrusted`.
 - `docs/wmi.md` documents the commands, keyring layout and threat model.

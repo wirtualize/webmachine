@@ -65,6 +65,10 @@ async function waitForRunning(page: import("@playwright/test").Page): Promise<vo
 	await page.waitForFunction(() => window.__webmachine?.machine?.state === "running", undefined, { timeout: 120_000 });
 }
 
+function wmCli(...args: string[]): void {
+	execFileSync(process.execPath, ["packages/cli/dist/cli.js", ...args], { cwd: process.cwd(), stdio: "pipe" });
+}
+
 test("boots a real Linux machine and runs programs", async ({ page }) => {
 	const pageErrors: string[] = [];
 	page.on("pageerror", (error) => pageErrors.push(error.message));
@@ -308,6 +312,119 @@ test("verifies a signed .wmi upload in the browser and rejects a changed manifes
 		await expect(page.getByTestId("machine-state")).toHaveAttribute("data-state", "running");
 		const pwd = await page.evaluate(() => window.__webmachine!.machine.exec("pwd"));
 		expect(pwd.exitCode).toBe(0);
+	} finally {
+		rmSync(dir, { recursive: true, force: true });
+	}
+});
+
+test("trusts, labels and untrusts a signed .wmi signer in the browser", async ({ page }) => {
+	test.skip(!existsSync(alpineImage), "Alpine image absent; run `pnpm setup`");
+	test.setTimeout(240_000);
+	const dir = mkdtempSync(join(tmpdir(), "wm-browser-trust-"));
+	const manifest = join(dir, "trusted.wmi");
+	const packed = join(dir, "trusted.wmi.gz");
+	const tampered = join(dir, "tampered.wmi");
+	const tamperedPacked = join(dir, "tampered.wmi.gz");
+	const keys = join(dir, "keys");
+	try {
+		wmCli("image", "create", "--name", "trusted-image", "--distro", alpineImage, "--out", manifest);
+		wmCli("image", "sign", manifest, "--key", "generate", "--key-out", keys);
+		wmCli("image", "pack", manifest, "--out", packed);
+
+		// Change one covered byte after signing. Layer hashes still match, so only
+		// the signature check can reject this image.
+		const copy = JSON.parse(readFileSync(manifest, "utf8")) as { name: string };
+		copy.name = "trusted-image-changed";
+		writeFileSync(tampered, JSON.stringify(copy));
+		wmCli("image", "pack", tampered, "--out", tamperedPacked);
+
+		const badge = page.getByTestId("signer-badge");
+		await page.goto("/?distro=none&persist=0&requireTrusted=1");
+		await waitForRunning(page);
+		await expect(page.getByTestId("require-trusted")).toBeChecked();
+		await expect(badge).toBeHidden();
+
+		// A valid signature from an unknown key is rejected when the page
+		// requires trust, and the running base shell is untouched.
+		await page.setInputFiles('[data-testid="image-input"]', packed);
+		await expect(page.locator("#toast")).toContainText(/not trusted|requires a trusted signer/i, {
+			timeout: 60_000,
+		});
+		await expect(page.getByTestId("machine-state")).toHaveAttribute("data-state", "running");
+		await expect(badge).toBeHidden();
+		expect((await page.evaluate(() => window.__webmachine!.machine.exec("pwd"))).exitCode).toBe(0);
+
+		// The default stays permissive: the same image loads and is visibly
+		// labelled as signed by an untrusted key.
+		await page.getByTestId("require-trusted").uncheck();
+		await expect(page.getByTestId("require-trusted")).not.toBeChecked();
+		await page.setInputFiles('[data-testid="image-input"]', packed);
+		await expect(badge).toBeVisible({ timeout: 60_000 });
+		await expect(badge).toContainText("signed · untrusted");
+		await expect(badge).toHaveAttribute("data-trust", "untrusted");
+		await expect(page.locator("#machine-source")).toContainText("trusted-image");
+		await expect(page.getByTestId("machine-state")).toHaveAttribute("data-state", "running", { timeout: 60_000 });
+
+		// Pin the signer through the UI and watch the badge change in place.
+		await badge.click();
+		await expect(page.getByTestId("trust-panel")).toBeVisible();
+		await expect(page.getByTestId("signer-fingerprint")).toHaveText(/^[0-9a-f]{64}$/);
+		await page.getByTestId("trust-name").fill("test-author");
+		await page.getByTestId("trust-signer").click();
+		await expect(badge).toContainText("signed · trusted (test-author)");
+		await expect(badge).toHaveAttribute("data-trust", "trusted");
+		await expect(page.getByTestId("trust-list")).toContainText("test-author");
+		await page.getByRole("button", { name: "Close signer panel" }).click();
+
+		// A tampered container is still refused, and the trusted signer of the
+		// loaded image is unchanged.
+		await page.setInputFiles('[data-testid="image-input"]', tamperedPacked);
+		await expect(page.locator("#toast")).toContainText("signature", { timeout: 60_000 });
+		await expect(page.getByTestId("machine-state")).toHaveAttribute("data-state", "running");
+		await expect(badge).toContainText("signed · trusted (test-author)");
+		expect((await page.evaluate(() => window.__webmachine!.machine.exec("pwd"))).exitCode).toBe(0);
+
+		// Removing the key returns the loaded image to untrusted.
+		await badge.click();
+		await page.getByRole("button", { name: "Remove test-author" }).click();
+		await expect(badge).toContainText("signed · untrusted");
+		await expect(badge).toHaveAttribute("data-trust", "untrusted");
+		await expect(page.getByTestId("trust-list")).not.toContainText("test-author");
+	} finally {
+		rmSync(dir, { recursive: true, force: true });
+	}
+});
+
+test("requireTrusted rejects an unsigned .wmi upload without disturbing the machine", async ({ page }) => {
+	test.skip(!existsSync(alpineImage), "Alpine image absent; run `pnpm setup`");
+	const dir = mkdtempSync(join(tmpdir(), "wm-browser-unsigned-"));
+	const manifest = join(dir, "unsigned.wmi");
+	const packed = join(dir, "unsigned.wmi.gz");
+	try {
+		wmCli("image", "create", "--name", "unsigned-image", "--distro", alpineImage, "--out", manifest);
+		wmCli("image", "pack", manifest, "--out", packed);
+
+		const badge = page.getByTestId("signer-badge");
+		await page.goto("/?distro=none&persist=0&requireTrusted=1");
+		await waitForRunning(page);
+		await expect(page.getByTestId("require-trusted")).toBeChecked();
+
+		await page.setInputFiles('[data-testid="image-input"]', packed);
+		await expect(page.locator("#toast")).toContainText(/not signed|requires a trusted signer/i, {
+			timeout: 60_000,
+		});
+		await expect(page.getByTestId("machine-state")).toHaveAttribute("data-state", "running");
+		await expect(badge).toBeHidden();
+		expect((await page.evaluate(() => window.__webmachine!.machine.exec("pwd"))).exitCode).toBe(0);
+
+		// With the policy off, the same unsigned image is accepted and labelled.
+		await page.getByTestId("require-trusted").uncheck();
+		await page.setInputFiles('[data-testid="image-input"]', packed);
+		await expect(badge).toBeVisible({ timeout: 60_000 });
+		await expect(badge).toHaveText("unsigned");
+		await expect(badge).toHaveAttribute("data-trust", "unsigned");
+		await expect(page.locator("#machine-source")).toContainText("unsigned-image");
+		await expect(page.getByTestId("machine-state")).toHaveAttribute("data-state", "running", { timeout: 60_000 });
 	} finally {
 		rmSync(dir, { recursive: true, force: true });
 	}
