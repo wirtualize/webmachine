@@ -281,13 +281,21 @@ test("folder upload keeps the engine's webkitRelativePath tree", async ({ page }
 	});
 
 	await expect.poll(() => rootNames(page), { timeout: 30_000 }).toContain(directory.slice(1));
-	expect(await page.evaluate((dir) => (window as TabWindow).__webmachine!.workFs.list(dir).sort(), directory)).toEqual([
-		"sub",
-		"top.txt",
-	]);
-	expect(
-		await page.evaluate((dir) => (window as TabWindow).__webmachine!.workFs.list(dir).sort(), `${directory}/sub`),
-	).toEqual(["nested.txt"]);
+	// The change handler uploads asynchronously; the root appears once the
+	// first file lands, so poll for the nested directory instead of assuming
+	// both files finished in order.
+	await expect
+		.poll(
+			() => page.evaluate((dir) => (window as TabWindow).__webmachine!.workFs.list(dir).sort(), directory),
+			{ timeout: 30_000 },
+		)
+		.toEqual(["sub", "top.txt"]);
+	await expect
+		.poll(
+			() => page.evaluate((dir) => (window as TabWindow).__webmachine!.workFs.list(dir).sort(), `${directory}/sub`),
+			{ timeout: 30_000 },
+		)
+		.toEqual(["nested.txt"]);
 	const contents = await page.evaluate(async (dir) => {
 		const machine = (window as TabWindow).__webmachine!.machine;
 		return {
