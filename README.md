@@ -174,9 +174,11 @@ pnpm test:v64-sdk       # boot, uname -m, X86-42, exit codes, canvas proof
 
 Measured here: 63–77 s boot, 1024×768 VGA text output, `exec` 0.1–0.9 s. The
 gated Linux lab boots one CPU in text mode with no network or snapshots; the
-SDK also takes 1–8 CPUs, OVMF UEFI, a TPM 2.0 device and an optional disk. It
-is **not** Windows or gaming support. See `packages/v64/README.md` and
-ADR-0002.
+SDK also takes 1–8 CPUs, OVMF UEFI, a TPM 2.0 device and an optional disk.
+This is not a Windows desktop or gaming claim: the SDK does install and
+first-boot Windows 10 LTSC to OOBE from a 40 GiB persistent disk, but the lab
+has no NIC, so OOBE cannot pass and no desktop/user session is claimed. See
+`packages/v64/README.md` and ADR-0002.
 
 A second, non-Alpine x86 image is gated at the installer screen: the optional
 `pnpm test:v64-debian` boots the official Debian 13.8.0 (trixie) netinst ISO,
