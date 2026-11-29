@@ -8,7 +8,7 @@ and stats. Nothing here is a mock: the proof boots SeaBIOS and the guest kernel,
 runs commands inside Alpine, reads the guest's own exit statuses and captures
 the live VGA canvas.
 
-Status: Stage 1 SDK MVP, 2026-11-28. It is not integrated into
+Status: Stage 1 SDK MVP, 2026-11-29. It is not integrated into
 `@wirtualize/webmachine` or the shared `Machine` contract. A separate browser
 lab page, `/v64.html`, uses the package directly.
 
@@ -21,7 +21,10 @@ const machine = await V64Machine.boot({
   // Omit `iso` to use the experiment's cached /meta.json + /image/alpine.iso.
   iso: { url: "/image/alpine.iso", size: 69_206_016 },
   memoryMiB: 512,          // default 512
-  cpus: 1,                 // only 1 in this MVP; other values throw
+  cpus: 1,                 // 1-8 (q35/ACPI for >1)
+  firmware: "uefi",        // "bios" (SeaBIOS, default) or "uefi" (OVMF)
+  tpm: true,               // TPM 2.0; needs acpi: true
+  secureBoot: true,        // OVMF Secure Boot + Microsoft keys; UEFI/q35 only
   display: { width: 1024, height: 768 },
 });
 
@@ -109,6 +112,10 @@ The default login prompt is `localhost login:` and the default shell prompt is
   "cpus": 1,
   "display": ["text-vga"],
   "persistence": [],
+  "acpi": false,
+  "firmware": "bios",
+  "secureBoot": false,
+  "tpm": false,
   "network": [],
   "audio": false,
   "snapshots": false,
@@ -208,9 +215,16 @@ the exact commit and verifies the ISO digest.
 | `build/v86.wasm` | 2 941 336 | `1325eeb2807a710de3397a5963a54482fdaef8446eb61f9e68845ada0bb7284d` |
 | `build/libv86.js` | 957 632 | `e92ecd48c2fd7e4dcfb179864a285dca057193c8e24d46b4ea39cad8066ab2b0` |
 | `build/v86-bochs-vga.js` | 44 376 | `ce8415006ca38dc53bd807323fc01fcfc47e9d3c31b7aad3934636e4408d1984` |
+| `build/v86-tpm.js` | 10 071 | `1362cd21d22cc2097b34140ca45d0499cc5264e96b5285ad1ec54298fd61d1f1` |
+| `build/libtpms.wasm` | 2 127 439 | `90be68ea3cb48371fa70bcbe52f06e482f9939165e20ac5dd5feacd8c2bc2f5f` |
 | `bios/seabios.bin` | 131 072 | `73e3f359102e3a9982c35fce98eb7cd08f18303ac7f1ba6ebfbe6cdc1c244d98` |
 | `bios/vgabios.bin` | 36 352 | `a4bc0d80cc3ca028c73dafa8fee396b8d054ce87ebd8abfbd31b06b437607880` |
+| `bios/ovmf-code.fd` | 3 653 632 | `33090cc07675baa5190d9f1e84bf5176b33bcbfa9bacac522961150cdb6dbb2a` |
+| `bios/ovmf-vars.fd` | 540 672 | `5d2ac383371b408398accee7ec27c8c09ea5b74a0de0ceea6513388b15be5d1e` |
+| `bios/ovmf-secure-code.fd` | 3 653 632 | `32807682a9e5c0e2d192ecb6077941d4be8bcfa6b9cd6e60830c3a9f48c0555a` |
+| `bios/ovmf-vars-ms.fd` | 540 672 | `939b65c9cde1c802fa5fee66c76e83b9da3ad0bc27c17d03a9a6da9f710e6253` |
 | `alpine-virt-3.24.0-x86_64.iso` | 69 206 016 | `6cd1a38ae05cf96a5d0cbb2ddd6c630834babfeca1ecc5d1f05ec0b06b886102` |
+| `alpine-standard-3.24.0-x86_64.iso` (TPM) | 369 098 752 | `9f8bf67c1604381bf056f907d77adaf301fad9cc7b9e1fb73660c1b66f3ebd9f` |
 
 v64 commit: `bc033e209fe7add85f6f66a0b29d8c23ea896eeb`.
 The ISO digest is recorded in `/meta.json` and `stats().iso`; the SDK does not
@@ -221,8 +235,74 @@ before the cache is used.
 
 `V64BootSpec.firmware: "uefi"` (or `?uefi=1`) replaces SeaBIOS with OVMF
 (`bios/ovmf-code.fd`, `bios/ovmf-vars.fd` staged from the pinned v64 tree).
-UEFI forces q35 + ACPI. Alpine 3.24 boots through it with an IDE disk
-(Playwright test, ~1.2 min); Windows 11 media needs this boot path in practice.
+UEFI forces q35 + ACPI. The SDK wires the firmware and a writable NVRAM
+buffer; the OVMF + CD (ISO) path itself is not a measured gate here. Windows
+11 media needs this boot path in practice.
+
+## TPM 2.0
+
+`V64BootSpec.tpm: true` attaches v64's TPM 2.0 behind the CRB interface at
+`0xFED40000` and passes the explicit plugin/module URLs
+(`build/v86-tpm.js`, `build/libtpms.wasm`). It requires `acpi: true`: Linux
+binds `tpm_crb` to the ACPI `MSFT0101` device, and the firmware writes its
+event log into the TPM2 table. The TPM's permanent state is in memory for the
+life of the machine; there is no state image, persistence, or Physical
+Presence Interface in this SDK.
+
+`pnpm setup:v64` builds the plugin with the pinned Closure Compiler and copies
+`bios/libtpms.wasm`; neither needs a new system package. The LTS ISO needed by
+the probe is optional (352 MiB):
+
+```sh
+pnpm setup:v64 -- --tpm     # also fetch alpine-standard-3.24.0-x86_64.iso
+pnpm setup:v64-demo
+pnpm test:v64-tpm           # real boot + TPM probe
+```
+
+The proof boots Alpine 3.24's **standard/LTS** image because the virt kernel
+in the default ISO is built with `# CONFIG_TCG_TPM is not set`. It fails
+unless the guest reports all of: `/dev/tpm0` present, driver `tpm_crb`,
+`/sys/class/tpm/tpm0/tpm_version_major` = `2`, device HID `MSFT0101`,
+`tpm-rng-0` in the hwrng list, a valid `TPM2_GetRandom` response through
+`/dev/tpm0`, and a non-empty firmware event log plus a SHA-256 PCR 0.
+
+Measured on 2026-11-29 (BIOS/SeaBIOS, i440FX, 1 CPU, 512 MiB, shared host):
+
+| Probe | Result |
+| --- | --- |
+| Boot to serial shell | **106.3–228.9 s** over three boots; latest gate **117.4 s** |
+| `DRIVER`, `VERSION`, `HID` | `tpm_crb`, `2`, `MSFT0101` |
+| hwrng | `tpm-rng-0` |
+| `TPM2_GetRandom` (`0x17b`, 16 bytes) | valid 28-byte response through `/dev/tpm0` |
+| firmware event log | 992 bytes |
+| PCR 0 | 64 hex chars, SHA-256 |
+
+`V64_TPM_FIRMWARE=uefi pnpm test:v64-tpm` selects OVMF. It is not the default
+gate: in the measured OVMF + ISO boots the page's main thread stopped
+responding about 20 s after start and no serial login arrived within 420 s, so
+**UEFI + TPM is wired but not verified here**.
+The verified TPM configuration is the same BIOS + ACPI one v64's
+`tests/tpm/linux_tpm.mjs` uses.
+
+This is a software TPM for guests that require one, not a hardware root of
+trust. The page, host and anyone with the memory image can read or change its
+state; there is no endorsement certificate, tamper resistance or meaningful
+remote attestation.
+
+## Secure Boot
+
+`V64BootSpec.secureBoot: true` uses OVMF's Secure Boot + SMM build
+(`bios/ovmf-secure-code.fd`) with Microsoft's enrolled keys
+(`bios/ovmf-vars-ms.fd`), both staged from the pinned v64 tree. It requires
+`firmware: "uefi"` and q35 (the variable services run in SMM). The firmware
+verifies every image it loads; unsigned media is refused.
+
+This option is wired through v64's documented `firmware.secure_boot` contract
+and the Microsoft-key variable store, but **no signed-media boot is gated in
+this repository**. Alpine's ISO boot loader is not signed, so a Secure Boot
+boot of it is expected to be refused. A real gate needs a signed ESP (v64's
+upstream test uses a test key and an Authenticode-signed EFI application, and
+needs mingw/openssl) or a signed Windows image, neither of which is committed.
 
 ## ACPI and CPU count
 
@@ -250,7 +330,13 @@ page exposes it as `?disk=<MiB>` (1–4096). Capabilities report
   X server, Wayland, framebuffer app, GPU, WebGPU or audio. `runtimeResize` is
   false; the canvas can be scaled with CSS but the guest video mode is fixed.
 - **No persistence, network, snapshot/restore or PTY.** The ISO is a read-only
-  live image and every boot starts fresh.
+  live image and every boot starts fresh. The TPM's state is in memory too.
+- **TPM is verified only on BIOS + ACPI + Alpine's LTS kernel.** The default
+  Alpine virt kernel has no TPM driver. UEFI + TPM is wired but did not reach
+  a serial login in the measured window; Secure Boot is wired but no
+  signed-media boot is gated.
+- **No TPM 1.2, PPI, state image or attestation.** The CRB is v64's software
+  TPM, not a root of trust.
 - **`exec` is the serial shell**, with the limits above. It is not a guest
   agent, does not carry binary I/O, and cannot survive a command that consumes
   its own stdin.
@@ -271,9 +357,13 @@ page exposes it as `?disk=<MiB>` (1–4096). Capabilities report
 ## Tests
 
 ```sh
-pnpm --filter @wirtualize/webmachine-v64 test   # 18 pure unit tests, no VM
+pnpm --filter @wirtualize/webmachine-v64 test   # 20 pure unit tests, no VM
 pnpm test:v64-sdk                              # real Alpine proof, ~70-90 s
+pnpm test:v64-tpm                              # real TPM 2.0 proof, ~4 min (needs --tpm assets)
 ```
+
+`pnpm test:v64-tpm` skips with a clear message when the TPM plugin, module or
+LTS ISO is not staged. It writes `results/tpm.json` and `results/tpm-serial.txt`.
 
 Unit tests cover shell quoting, marker generation, command framing, output and
 exit-status parsing, chunk/boundary handling, CRLF normalisation, the bounded
@@ -286,8 +376,14 @@ browser or a VM. The browser proof is the only compatibility claim.
   built from the pinned commit; its source, Wasm and browser bundle are not
   committed.
 - SeaBIOS / SeaVGABIOS: LGPLv3, from the v64 `bios/` tree; not committed.
-- Alpine Linux 3.24.0 virt x86_64 ISO: downloaded from the official mirror and
-  SHA-256 verified; not redistributed here. Alpine's package licences apply.
+- OVMF / edk2: BSD-2-Clause-Patent, from the v64 `bios/` tree. The Microsoft
+  Secure Boot objects in `ovmf-vars-ms.fd` are BSD-2-Clause-Patent.
+- libtpms 0.10.2 and OpenSSL 3.5.9: compiled into `bios/libtpms.wasm` by
+  v64's `tools/libtpms/build.sh`; their licence texts are in v64's
+  `bios/LIBTPMS-LICENSES.txt`. Not committed here.
+- Alpine Linux 3.24.0 virt and standard x86_64 ISOs: downloaded from the
+  official mirror and SHA-256 verified; not redistributed here. Alpine's
+  package licences apply.
 - The adapter, SDK, harness, server wrapper and tests in this package are
   WebMachine code (MIT).
 - See `THIRD_PARTY_NOTICES.md` in the repository root.

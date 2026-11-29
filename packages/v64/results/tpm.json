@@ -1,0 +1,187 @@
+{
+  "schema": 1,
+  "proof": "v64-tpm2-alpine-x86_64",
+  "started_at": "2026-11-29T08:20:23.027Z",
+  "finished_at": "2026-11-29T08:22:21.967Z",
+  "gate": "passed",
+  "skipped": false,
+  "failure": null,
+  "configuration": {
+    "firmware": "bios",
+    "acpi": true,
+    "tpm": "2.0 (CRB)",
+    "memoryMiB": 512,
+    "iso": "alpine-standard-3.24.0-x86_64.iso",
+    "boot_timeout_ms": 900000
+  },
+  "proof_values": {
+    "device": {
+      "VERSION": "2",
+      "DRIVER": "tpm_crb",
+      "HID": "MSFT0101",
+      "HWRNG": "tpm-rng-0 none"
+    },
+    "get_random": "80010000001c00000000001042b1a57f9ab7d7fe24ac13a220e3479a",
+    "event_log_bytes": 992,
+    "pcr0_sha256": "e21b703ee69c77476bccb43ec0336a9a1b2914b378944f7b00a10214ca8fea93",
+    "serial": {
+      "chars": 2012,
+      "login_prompt": true,
+      "tpm_line": true
+    },
+    "page_errors": [],
+    "console_errors": []
+  },
+  "measurements": {
+    "boot_ms": 117448.42999994755,
+    "load_ms": 160.30000001192093,
+    "start_to_login_ms": 116858.42999994755
+  },
+  "machine": {
+    "state": "running",
+    "capabilities": {
+      "backend": "v64",
+      "guestArch": "x86_64",
+      "execution": "full-system-emulation",
+      "smp": false,
+      "cpus": 1,
+      "display": [
+        "text-vga"
+      ],
+      "persistence": [],
+      "acpi": true,
+      "firmware": "bios",
+      "secureBoot": false,
+      "tpm": true,
+      "network": [],
+      "audio": false,
+      "snapshots": false,
+      "pty": false,
+      "exec": true,
+      "runtimeResize": false
+    },
+    "stats": {
+      "backend": "v64",
+      "state": "running",
+      "guestArch": "x86_64",
+      "memoryMiB": 512,
+      "cpus": 1,
+      "smp": false,
+      "uptimeMs": 117628.37999999523,
+      "boot": {
+        "loadMs": 160.30000001192093,
+        "startToLoginMs": 116858.42999994755,
+        "loginToShellMs": 589.9950000047684,
+        "bootMs": 117448.42999994755
+      },
+      "serial": {
+        "bytes": 417,
+        "bufferedChars": 417
+      },
+      "exec": {
+        "calls": 0,
+        "failures": 0,
+        "lastDurationMs": null
+      },
+      "iso": {
+        "url": "/image/alpine-standard.iso",
+        "size": 369098752,
+        "sha256": "9f8bf67c1604381bf056f907d77adaf301fad9cc7b9e1fb73660c1b66f3ebd9f",
+        "name": "alpine-standard-3.24.0-x86_64.iso"
+      },
+      "display": {
+        "mode": "text-vga",
+        "canvasWidth": 1024,
+        "canvasHeight": 768
+      }
+    },
+    "progress": {
+      "stage": "running",
+      "message": "serial shell ready",
+      "elapsedMs": 117609.00500005484
+    }
+  },
+  "artifacts": {
+    "v64": {
+      "repo": "https://github.com/speedyHKjournalist/v64.git",
+      "commit": "bc033e209fe7add85f6f66a0b29d8c23ea896eeb",
+      "license": "BSD-2-Clause",
+      "source": "experiments/v64/.cache/v64"
+    },
+    "iso": {
+      "name": "alpine-virt-3.24.0-x86_64.iso",
+      "url": "https://dl-cdn.alpinelinux.org/alpine/v3.24/releases/x86_64/alpine-virt-3.24.0-x86_64.iso",
+      "size": 69206016,
+      "sha256": "6cd1a38ae05cf96a5d0cbb2ddd6c630834babfeca1ecc5d1f05ec0b06b886102"
+    },
+    "tpm_iso": {
+      "name": "alpine-standard-3.24.0-x86_64.iso",
+      "url": "https://dl-cdn.alpinelinux.org/alpine/v3.24/releases/x86_64/alpine-standard-3.24.0-x86_64.iso",
+      "size": 369098752,
+      "sha256": "9f8bf67c1604381bf056f907d77adaf301fad9cc7b9e1fb73660c1b66f3ebd9f"
+    },
+    "artifacts": {
+      "build/v86.wasm": {
+        "size": 2941336,
+        "sha256": "1325eeb2807a710de3397a5963a54482fdaef8446eb61f9e68845ada0bb7284d"
+      },
+      "build/v86-bochs-vga.js": {
+        "size": 44376,
+        "sha256": "ce8415006ca38dc53bd807323fc01fcfc47e9d3c31b7aad3934636e4408d1984"
+      },
+      "build/libv86.js": {
+        "size": 957632,
+        "sha256": "e92ecd48c2fd7e4dcfb179864a285dca057193c8e24d46b4ea39cad8066ab2b0"
+      },
+      "build/v86-tpm.js": {
+        "size": 10071,
+        "sha256": "1362cd21d22cc2097b34140ca45d0499cc5264e96b5285ad1ec54298fd61d1f1"
+      },
+      "build/libtpms.wasm": {
+        "size": 2127439,
+        "sha256": "90be68ea3cb48371fa70bcbe52f06e482f9939165e20ac5dd5feacd8c2bc2f5f"
+      }
+    },
+    "bios": {
+      "bios/seabios.bin": {
+        "size": 131072,
+        "sha256": "73e3f359102e3a9982c35fce98eb7cd08f18303ac7f1ba6ebfbe6cdc1c244d98"
+      },
+      "bios/vgabios.bin": {
+        "size": 36352,
+        "sha256": "a4bc0d80cc3ca028c73dafa8fee396b8d054ce87ebd8abfbd31b06b437607880"
+      },
+      "bios/ovmf-code.fd": {
+        "size": 3653632,
+        "sha256": "33090cc07675baa5190d9f1e84bf5176b33bcbfa9bacac522961150cdb6dbb2a"
+      },
+      "bios/ovmf-vars.fd": {
+        "size": 540672,
+        "sha256": "5d2ac383371b408398accee7ec27c8c09ea5b74a0de0ceea6513388b15be5d1e"
+      },
+      "bios/ovmf-secure-code.fd": {
+        "size": 3653632,
+        "sha256": "32807682a9e5c0e2d192ecb6077941d4be8bcfa6b9cd6e60830c3a9f48c0555a"
+      },
+      "bios/ovmf-vars-ms.fd": {
+        "size": 540672,
+        "sha256": "939b65c9cde1c802fa5fee66c76e83b9da3ad0bc27c17d03a9a6da9f710e6253"
+      }
+    },
+    "host": {
+      "platform": "linux",
+      "arch": "x64",
+      "node": "v24.22.2",
+      "note": "reconstructed cache for validation from the staged pinned build"
+    },
+    "built_at": "2026-11-29T07:24:44.983Z"
+  },
+  "browser": {
+    "version": "159.0.8154.6",
+    "user_agent": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/159.0.8154.6 Safari/537.36"
+  },
+  "serial_tail": "\r\r\nWelcome to Alpine Linux 3.24\r\n\rKernel 6.18.35-0-lts on x86_64 (/dev/ttyS0)\r\n\r\r\n\rlocalhost login: root\r\nWelcome to Alpine!\r\n\r\nThe Alpine Wiki contains a large amount of how-to guides and general\r\ninformation about administrating Alpine systems.\r\nSee <https://wiki.alpinelinux.org/>.\r\n\r\nYou can setup the system with the command: setup-alpine\r\n\r\nYou may change this message by editing /etc/motd.\r\n\r\nlocalhost:~# \u001b[6nprintf '\\n__WM_BEGIN_WM938781246516e8ec__\\n'; ( sh -c 'for i in $(s\r\r\neq 60); do [ -e /dev/tpm0 ] && break; modprobe tpm_crb 2>/dev/null; sleep 1; don\r\r\ne; echo VERSION=$(cat /sys/class/tpm/tpm0/tpm_version_major); echo DRIVER=$(base\r\r\nname $(readlink /sys/class/tpm/tpm0/device/driver)); echo HID=$(cat /sys/class/t\r\r\npm/tpm0/device/hid 2>/dev/null); echo HWRNG=$(cat /sys/class/misc/hw_random/rng_\r\r\navailable 2>/dev/null)' ) 2>&1; __wm_status=$?; printf '\\n__WM_END_WM93878124651\r\r\n6e8ec__:%s\\n' \"$__wm_status\"\r\n\r\n__WM_BEGIN_WM938781246516e8ec__\r\nVERSION=2\r\nDRIVER=tpm_crb\r\nHID=MSFT0101\r\nHWRNG=tpm-rng-0 none\r\n\r\n__WM_END_WM938781246516e8ec__:0\r\nlocalhost:~# \u001b[6nprintf '\\n__WM_BEGIN_WMf41b832b5a501f66__\\n'; ( sh -c 'exec 3<>/dev\r\r\n/tpm0; printf '\\''\\200\\001\\000\\000\\000\\014\\000\\000\\001\\173\\000\\020'\\'' >&3; dd b\r\r\ns=4096 count=1 <&3 2>/dev/null | od -An -v -tx1 | tr -d '\\'' \\n'\\''; exec 3>&-' \r\r\n) 2>&1; __wm_status=$?; printf '\\n__WM_END_WMf41b832b5a501f66__:%s\\n' \"$__wm_sta\r\r\ntus\"\r\n\r\n__WM_BEGIN_WMf41b832b5a501f66__\r\n80010000001c00000000001042b1a57f9ab7d7fe24ac13a220e3479a\r\n__WM_END_WMf41b832b5a501f66__:0\r\nlocalhost:~# \u001b[6nprintf '\\n__WM_BEGIN_WM5a0140e13b0ba57a__\\n'; ( sh -c 'echo LOG=$(w\r\r\nc -c < /sys/kernel/security/tpm0/binary_bios_measurements 2>/dev/null || echo 0)\r\r\n; echo PCR0=$(cat /sys/class/tpm/tpm0/pcr-sha256/0)' ) 2>&1; __wm_status=$?; pri\r\r\nntf '\\n__WM_END_WM5a0140e13b0ba57a__:%s\\n' \"$__wm_status\"\r\n\r\n__WM_BEGIN_WM5a0140e13b0ba57a__\r\nLOG=992\r\nPCR0=E21B703EE69C77476BCCB43EC0336A9A1B2914B378944F7B00A10214CA8FEA93\r\n\r\n__WM_END_WM5a0140e13b0ba57a__:0\r\nlocalhost:~# \u001b[6n",
+  "serial_bytes": 2012,
+  "page_errors": [],
+  "console_errors": []
+}

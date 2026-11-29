@@ -20,6 +20,9 @@ test("reports honest MVP capabilities before boot", () => {
 		display: ["text-vga"],
 		persistence: [],
 		acpi: false,
+		firmware: "bios",
+		secureBoot: false,
+		tpm: false,
 		network: [],
 		audio: false,
 		snapshots: false,
@@ -42,6 +45,26 @@ test("accepts 1-8 CPUs and rejects invalid specs", () => {
 	assert.throws(() => new V64Machine({ display: { width: 0, height: 768 } }), /display.width/);
 	assert.throws(() => new V64Machine({ display: { width: 1024, height: -1 } }), /display.height/);
 	assert.throws(() => new V64Machine({ bootTimeoutMs: 0 }), /bootTimeoutMs/);
+});
+
+test("TPM 2.0 needs ACPI and is reported honestly", () => {
+	assert.throws(() => new V64Machine({ tpm: true }), /tpm requires ACPI/);
+	const machine = new V64Machine({ tpm: true, acpi: true });
+	assert.equal(machine.capabilities.tpm, true);
+	assert.equal(machine.capabilities.acpi, true);
+	assert.equal(machine.capabilities.firmware, "bios");
+});
+
+test("Secure Boot needs UEFI on q35", () => {
+	assert.throws(() => new V64Machine({ secureBoot: true, acpi: true }), /secureBoot requires firmware/);
+	assert.throws(
+		() => new V64Machine({ secureBoot: true, firmware: "uefi", machineType: "i440fx", acpi: true }),
+		/secureBoot requires machineType/,
+	);
+	const machine = new V64Machine({ secureBoot: true, firmware: "uefi", acpi: true });
+	assert.equal(machine.capabilities.secureBoot, true);
+	assert.equal(machine.capabilities.firmware, "uefi");
+	assert.equal(machine.capabilities.tpm, false);
 });
 
 test("exec rejects before a machine is booted", async () => {

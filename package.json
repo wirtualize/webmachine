@@ -34,6 +34,7 @@
     "setup:v64-demo": "node scripts/prepare-v64-demo.mjs",
     "test:v64": "node experiments/v64/run.mjs",
     "test:v64-sdk": "pnpm --filter @wirtualize/webmachine-v64 build && node packages/v64/test/x86-sdk.mjs",
+    "test:v64-tpm": "pnpm --filter @wirtualize/webmachine-v64 build && node packages/v64/test/tpm-sdk.mjs",
     "test:v64-demo": "playwright test tests/browser/v64-demo.spec.ts",
     "test:wine": "node experiments/wine/run.mjs",
     "test:fex": "node experiments/fex/run.mjs",

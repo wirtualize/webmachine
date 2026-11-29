@@ -120,12 +120,22 @@ async function main() {
 	add("build/libv86.js", "build/libv86.js", artifacts.artifacts?.["build/libv86.js"], "libv86.js");
 	add("build/v86.wasm", "build/v86.wasm", artifacts.artifacts?.["build/v86.wasm"], "v86.wasm");
 	add("build/v86-bochs-vga.js", "build/v86-bochs-vga.js", artifacts.artifacts?.["build/v86-bochs-vga.js"], "v86-bochs-vga.js");
+	add("build/v86-tpm.js", "build/v86-tpm.js", artifacts.artifacts?.["build/v86-tpm.js"], "v86-tpm.js");
+	add("build/libtpms.wasm", "build/libtpms.wasm", artifacts.artifacts?.["build/libtpms.wasm"], "libtpms.wasm");
 	add("bios/seabios.bin", "bios/seabios.bin", artifacts.bios?.["bios/seabios.bin"], "seabios.bin");
 	add("bios/vgabios.bin", "bios/vgabios.bin", artifacts.bios?.["bios/vgabios.bin"], "vgabios.bin");
+	add("bios/ovmf-code.fd", "bios/ovmf-code.fd", artifacts.bios?.["bios/ovmf-code.fd"], "ovmf-code.fd");
+	add("bios/ovmf-vars.fd", "bios/ovmf-vars.fd", artifacts.bios?.["bios/ovmf-vars.fd"], "ovmf-vars.fd");
+	add("bios/ovmf-secure-code.fd", "bios/ovmf-secure-code.fd", artifacts.bios?.["bios/ovmf-secure-code.fd"], "ovmf-secure-code.fd");
+	add("bios/ovmf-vars-ms.fd", "bios/ovmf-vars-ms.fd", artifacts.bios?.["bios/ovmf-vars-ms.fd"], "ovmf-vars-ms.fd");
 
 	for (const file of files) requireFile(file.source, file.label);
 	const isoSource = path.join(IMAGE_DIR, iso.name);
 	requireFile(isoSource, iso.name);
+
+	const tpmIso = artifacts.tpm_iso;
+	const tpmIsoSource = tpmIso ? path.join(IMAGE_DIR, tpmIso.name) : null;
+	if (tpmIso) requireFile(tpmIsoSource, tpmIso.name);
 
 	fs.mkdirSync(PUBLIC, { recursive: true });
 
@@ -133,6 +143,9 @@ async function main() {
 		await stage(file.source, file.target, file.record.size, file.record.sha256, file.label);
 	}
 	await stage(isoSource, path.join(PUBLIC, "alpine.iso"), iso.size, iso.sha256, "alpine.iso");
+	if (tpmIso) {
+		await stage(tpmIsoSource, path.join(PUBLIC, "alpine-standard.iso"), tpmIso.size, tpmIso.sha256, "alpine-standard.iso");
+	}
 
 	const manifest = {
 		schema: 1,
@@ -150,9 +163,19 @@ async function main() {
 			sha256: iso.sha256,
 			sourceUrl: iso.url ?? null,
 		},
+		...(tpmIso ? {
+			tpmIso: {
+				name: tpmIso.name,
+				url: "/v64/alpine-standard.iso",
+				size: tpmIso.size,
+				sha256: tpmIso.sha256,
+				sourceUrl: tpmIso.url ?? null,
+			},
+		} : {}),
 		files: Object.fromEntries([
 			...files.map((file) => [path.relative(PUBLIC, file.target), { size: file.record.size, sha256: file.record.sha256 }]),
 			["alpine.iso", { size: iso.size, sha256: iso.sha256 }],
+			...(tpmIso ? [["alpine-standard.iso", { size: tpmIso.size, sha256: tpmIso.sha256 }]] : []),
 		]),
 	};
 	fs.writeFileSync(MANIFEST, JSON.stringify(manifest, null, 2) + "\n");

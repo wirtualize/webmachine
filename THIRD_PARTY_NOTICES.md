@@ -67,9 +67,16 @@ wrapper and tests are WebMachine code (MIT):
 - v64: https://github.com/speedyHKjournalist/v64, BSD-2-Clause, copyright the
   v86/v64 contributors. The spike harness and server are WebMachine code.
 - SeaBIOS and SeaVGABIOS: LGPLv3, from the v64 `bios/` directory.
-- Alpine Linux 3.24.0 virt x86_64 ISO: downloaded from the official Alpine
-  mirror and SHA-256 verified; not redistributed here. Alpine's own package
-  licenses apply.
+- OVMF/edk2 (including the Secure Boot build): BSD-2-Clause-Patent, from the
+  v64 `bios/` directory. `ovmf-vars-ms.fd` also carries Microsoft's Secure
+  Boot objects (BSD-2-Clause-Patent).
+- libtpms 0.10.2 and OpenSSL 3.5.9, compiled into `bios/libtpms.wasm` by
+  v64's `tools/libtpms/build.sh`; licence texts are in v64's
+  `bios/LIBTPMS-LICENSES.txt`. The TPM plugin (`build/v86-tpm.js`) is v64
+  source under BSD-2-Clause.
+- Alpine Linux 3.24.0 virt and standard x86_64 ISOs: downloaded from the
+  official Alpine mirror and SHA-256 verified; not redistributed here.
+  Alpine's own package licenses apply.
 - Closure Compiler (build-time jar, Apache-2.0) is downloaded by the setup
   script; it is not distributed with WebMachine.
 

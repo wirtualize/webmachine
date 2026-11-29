@@ -36,9 +36,17 @@ export interface V64ArtifactUrls {
 	wasmUrl?: string;
 	uefiCodeUrl?: string;
 	uefiVarsUrl?: string;
+	/** OVMF build with Secure Boot and SMM (`firmware.secure_boot`). */
+	uefiSecureCodeUrl?: string;
+	/** OVMF variable store with Microsoft's Secure Boot keys enrolled. */
+	uefiSecureVarsUrl?: string;
 	graphicsAdapterUrl?: string;
 	biosUrl?: string;
 	vgaBiosUrl?: string;
+	/** v64's TPM 2.0 device plugin (`build/v86-tpm.js`). */
+	tpmPluginUrl?: string;
+	/** libtpms 0.10.2 compiled to WebAssembly (`build/libtpms.wasm`). */
+	tpmWasmUrl?: string;
 }
 
 /**
@@ -85,6 +93,20 @@ export interface V64BootSpec {
 	 * q35 + ACPI and is required by Windows 11's boot path in practice.
 	 */
 	firmware?: "bios" | "uefi";
+	/**
+	 * Boot OVMF's Secure Boot + SMM build with Microsoft's keys enrolled.
+	 * Requires `firmware: "uefi"` and q35 (SMM). The guest still decides what
+	 * it trusts: unsigned media is refused by the firmware, so only signed
+	 * boot loaders (Windows, a signed shim/GRUB/ESP) reach userspace.
+	 */
+	secureBoot?: boolean;
+	/**
+	 * Attach v64's TPM 2.0 behind the CRB interface at 0xFED40000. Requires
+	 * `acpi: true` (the TPM2 table and the `MSFT0101` device). v64 supports
+	 * SeaBIOS and OVMF; this SDK's gate is BIOS + ACPI. The TPM's permanent
+	 * state is in memory for the life of the machine.
+	 */
+	tpm?: boolean;
 	/**
 	 * ISO source. Default `"cached"`, which reads `/meta.json` written by
 	 * `pnpm setup:v64` and uses `/image/alpine.iso` from the experiment server.
@@ -146,6 +168,12 @@ export interface V64Capabilities {
 	persistence: readonly string[];
 	/** ACPI tables are enabled (`acpi: true`), required by Windows. */
 	acpi: boolean;
+	/** Firmware in use: SeaBIOS or OVMF. */
+	firmware: "bios" | "uefi";
+	/** OVMF's Secure Boot + SMM build is active (`secureBoot: true`). */
+	secureBoot: boolean;
+	/** A TPM 2.0 (CRB) is attached (`tpm: true`). */
+	tpm: boolean;
 	/** No NIC is attached, so the guest has no network. */
 	network: readonly [];
 	audio: false;
