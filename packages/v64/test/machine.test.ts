@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 
-import { checkV64Support, V64Machine, V64UnsupportedError } from "../dist/index.js";
+import { checkV64Support, V64Machine } from "../dist/index.js";
 
 test("reports honest MVP capabilities before boot", () => {
 	const machine = new V64Machine();
