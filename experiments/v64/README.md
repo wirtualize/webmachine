@@ -13,7 +13,7 @@ changed. There is no mock or scripted boot.
 | Item | Value |
 | --- | --- |
 | v64 | [`speedyHKjournalist/v64`](https://github.com/speedyHKjournalist/v64) commit `bc033e209fe7add85f6f66a0b29d8c23ea896eeb` |
-| v64 build | release Rust/Wasm (`build/v86.wasm`), release Closure bundle (`build/libv86.js`), `bochs_vga` adapter plugin |
+| v64 build | release Rust/Wasm (`build/v86.wasm`), release Closure bundle (`build/libv86.js`), `bochs_vga` adapter plugin, `e1000` NIC plugin (`build/v86-e1000.js`, used only with `network: "wisp"`) |
 | Guest | Alpine Linux 3.24.0 virt x86_64, `alpine-virt-3.24.0-x86_64.iso`, 66 MiB |
 | ISO SHA-256 | `6cd1a38ae05cf96a5d0cbb2ddd6c630834babfeca1ecc5d1f05ec0b06b886102` (the digest v64's `tests/lib/alpine_image.mjs` pins) |
 | BIOS | `bios/seabios.bin`, `bios/vgabios.bin` from the same v64 commit |

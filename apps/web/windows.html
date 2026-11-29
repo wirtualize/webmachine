@@ -184,12 +184,36 @@
 									<option value="q35">q35 (AHCI)</option>
 								</select>
 							</label>
+							<label class="field" for="win-opt-network">
+								<span>network</span>
+								<select id="win-opt-network" name="net">
+									<option value="none">none (no NIC)</option>
+									<option value="wisp">wisp (e1000 relay)</option>
+								</select>
+							</label>
+							<label class="field field-wide" for="win-opt-wisp">
+								<span>wisp relay</span>
+								<input
+									id="win-opt-wisp"
+									name="wisp"
+									type="text"
+									autocomplete="off"
+									spellcheck="false"
+									placeholder="wisp://127.0.0.1:6001/"
+								/>
+							</label>
 						</div>
 						<button type="button" class="button button-accent" id="win-opt-apply">apply and restart</button>
 						<p class="option-note">
 							Apply rewrites the query string and restarts the machine. The ISO is checked before boot; a
 							missing file shows the setup notice instead of a black screen. More than one guest CPU is
 							allowed by the SDK but stalls the Alpine ISOLINUX ISO; Windows media with 2 CPUs is untested.
+							A fresh Windows OOBE has no network adapter unless <code>net=wisp</code> is set with a
+							reachable <code>wisp</code> relay: the page then attaches an Intel e1000, the guest DHCPs
+							<code>192.168.86.100</code>, and egress is public only. The guest image must also carry an
+							e1000 driver; the measured LTSC image enumerated the card but had no driver, so
+							<code>ipconfig</code> still showed nothing. An installed Windows image also needs
+							<code>diskname</code> pointed at its existing IndexedDB disk.
 						</p>
 					</section>
 

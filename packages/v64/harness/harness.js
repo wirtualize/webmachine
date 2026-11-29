@@ -46,6 +46,13 @@ async function main()
                 : "the ISO metadata is missing from /meta.json; run `pnpm setup:v64`");
         const memoryMiB = Number(params.get("mem")) || (firmware === "uefi" ? 768 : 512);
         const diskMiB = Number(params.get("disk")) || 0;
+        // `?net=wisp&wisp=wisp://127.0.0.1:6001` attaches the e1000 and the
+        // Wisp adapter. Without it the machine keeps `network: "none"`.
+        const network = params.get("net") === "wisp" ? "wisp" : "none";
+        const wispUrl = params.get("wisp") ?? undefined;
+        // The experiment cache records the e1000 plugin digest; passing it as
+        // a pin makes the SDK verify the exact bytes before v64 loads them.
+        const netAdapterSha256 = meta.artifacts?.["build/v86-e1000.js"]?.sha256;
         // An installer has no login prompt. `?login=0` enters `running` as
         // soon as the emulator starts so the proof can drive the boot loader
         // and the installer UI itself.
@@ -71,6 +78,11 @@ async function main()
             secureBoot,
             tpm,
             waitForLogin,
+            network,
+            ...(wispUrl ? { wispUrl } : {}),
+            ...(netAdapterSha256
+                ? { artifacts: { netAdapterSha256 } }
+                : {}),
             ...(diskMiB > 0 ? { disk: { sizeMiB: diskMiB } } : {}),
             ...(firmware === "uefi" || tpm ? { acpi: true } : {}),
             display: { width: 1024, height: 768 },

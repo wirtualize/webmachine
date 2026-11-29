@@ -78,6 +78,8 @@ const RESULT_CANVAS = path.join(RESULT_DIR, "demo-canvas.png");
 const RESULT_PAGE = path.join(RESULT_DIR, "demo-page.png");
 const RESULT_UEFI = path.join(RESULT_DIR, "uefi.json");
 
+const WISP_URL = `wisp://127.0.0.1:${process.env.WM_WISP_PORT ?? 6001}/`;
+
 test.use({ viewport: { width: 1440, height: 900 } });
 
 async function waitForRunning(page: import("@playwright/test").Page, timeout = 300_000): Promise<void> {
@@ -385,10 +387,124 @@ test("boots x86-64, execs and accepts UI input", async ({ page }) => {
 	}
 });
 
+test("reaches the network with an e1000 NIC through a Wisp relay", async ({ page }) => {
+	test.skip(!existsSync(MANIFEST), "v64 demo assets absent; run `pnpm setup:v64` then `pnpm setup:v64-demo`");
+	test.skip(!existsSync("apps/web/public/v64/build/v86-e1000.js"), "the e1000 plugin is absent; rerun `pnpm setup:v64` then `pnpm setup:v64-demo`");
+	test.setTimeout(420_000);
+
+	const evidence: Record<string, unknown> = {
+		schema: 1,
+		gate: "failed",
+		ran_at: new Date().toISOString(),
+		page: `/v64.html?net=wisp&wisp=${WISP_URL}`,
+		relay: WISP_URL,
+		browser: null,
+		capabilities: null,
+		nic: null,
+		dhcp: null,
+		address: null,
+		route: null,
+		dns: null,
+		http: null,
+		boot: {},
+		page_errors: [] as string[],
+	};
+
+	const pageErrors: string[] = [];
+	page.on("pageerror", (error) => pageErrors.push(error.message));
+	try {
+		await page.goto(`/v64.html?net=wisp&wisp=${encodeURIComponent(WISP_URL)}`, {
+			waitUntil: "domcontentloaded",
+		});
+		evidence.browser = await page.evaluate(() => navigator.userAgent);
+		await waitForRunning(page);
+		await expect(page.getByTestId("v64-state")).toHaveAttribute("data-state", "running");
+		await expect(page.locator("#v64-status-net")).toContainText("e1000");
+
+		const capabilities = await page.evaluate(() => window.machine!.capabilities);
+		expect(capabilities.network).toEqual(["wisp"]);
+		evidence.capabilities = capabilities;
+		const stats = await page.evaluate(() => window.machine!.stats());
+		expect((stats as unknown as { network?: { nic?: string; guestAddress?: string } }).network).toMatchObject({
+			mode: "wisp",
+			nic: "e1000",
+			guestAddress: "192.168.86.100",
+			router: "192.168.86.1",
+			dns: "192.168.86.1",
+		});
+		evidence.boot = {
+			sdk_boot_ms: stats.boot.bootMs,
+			emulator_load_ms: stats.boot.loadMs,
+			start_to_login_ms: stats.boot.startToLoginMs,
+		};
+
+		// Alpine's live ISO has an e1000 driver but no DHCP client running on
+		// eth0 by default; the NIC itself is the proof of attachment.
+		const driver = await page.evaluate(() =>
+			window.machine!.exec("sh", ["-c", "readlink -f /sys/class/net/eth0/device/driver 2>&1 || true"]),
+		);
+		expect(driver.stdout).toMatch(/e1000/);
+		const pci = await page.evaluate(() =>
+			window.machine!.exec("sh", [
+				"-c",
+				"cat /sys/class/net/eth0/device/vendor /sys/class/net/eth0/device/device 2>&1 || true",
+			]),
+		);
+		expect(pci.stdout).toMatch(/0x8086/i);
+		expect(pci.stdout).toMatch(/0x100e/i);
+		evidence.nic = { driver: driver.stdout.trim(), pci: pci.stdout.trim().replace(/\s+/g, " ") };
+
+		const dhcp = await page.evaluate(() =>
+			window.machine!.exec("sh", [
+				"-c",
+				"ip link set eth0 up; sleep 1; udhcpc -i eth0 -q -n -t 5 -T 2 2>&1; echo DHCP_EXIT=$?",
+			]),
+		);
+		expect(dhcp.stdout).toMatch(/lease of 192\.168\.86\.100 obtained/);
+		expect(dhcp.stdout).toContain("DHCP_EXIT=0");
+		evidence.dhcp = { stdout: dhcp.stdout.trim(), exitCode: dhcp.exitCode, durationMs: dhcp.durationMs };
+
+		const address = await page.evaluate(() => window.machine!.exec("sh", ["-c", "ip -4 -o addr show eth0"]));
+		expect(address.stdout).toContain("192.168.86.100/24");
+		const route = await page.evaluate(() => window.machine!.exec("cat", ["/proc/net/route"]));
+		expect(route.stdout).toMatch(/eth0\s+00000000\s+0156A8C0/);
+		const ipRoute = await page.evaluate(() => window.machine!.exec("ip", ["route"]));
+		expect(ipRoute.stdout).toMatch(/default via 192\.168\.86\.1/);
+		evidence.address = address.stdout.trim();
+		evidence.route = { proc_net_route: route.stdout.trim(), ip_route: ipRoute.stdout.trim() };
+
+		const resolv = await page.evaluate(() => window.machine!.exec("cat", ["/etc/resolv.conf"]));
+		expect(resolv.stdout).toMatch(/nameserver 192\.168\.86\.1/);
+		evidence.dns = resolv.stdout.trim();
+
+		const http = await page.evaluate(() =>
+			window.machine!.exec("sh", ["-c", "wget -T 30 -O - http://example.com 2>&1"]),
+		);
+		expect(http.exitCode).toBe(0);
+		expect(http.stdout).toContain("Example Domain");
+		evidence.http = {
+			exitCode: http.exitCode,
+			durationMs: http.durationMs,
+			bytes: http.stdout.length,
+			probe: http.stdout.split(/\r?\n/).filter((line) => line.includes("Example Domain")).slice(0, 2),
+		};
+
+		expect(pageErrors).toEqual([]);
+		evidence.page_errors = pageErrors;
+		evidence.gate = "passed";
+		mkdirSync(RESULT_DIR, { recursive: true });
+		writeFileSync(path.join(RESULT_DIR, "network.json"), JSON.stringify(evidence, null, 2) + "\n");
+	} catch (error) {
+		evidence.page_errors = pageErrors;
+		mkdirSync(RESULT_DIR, { recursive: true });
+		writeFileSync(path.join(RESULT_DIR, "network.json"), JSON.stringify(evidence, null, 2) + "\n");
+		throw error;
+	}
+});
+
 test("attaches an in-memory IDE disk and boots ACPI", async ({ page }) => {
 	test.skip(!existsSync(MANIFEST), "v64 demo assets absent; run `pnpm setup:v64` then `pnpm setup:v64-demo`");
 	test.setTimeout(420_000);
-
 	await page.goto("/v64.html?disk=64&acpi=1", { waitUntil: "domcontentloaded" });
 	await waitForRunning(page);
 

@@ -121,6 +121,7 @@ async function main() {
 	add("build/libv86.js", "build/libv86.js", artifacts.artifacts?.["build/libv86.js"], "libv86.js");
 	add("build/v86.wasm", "build/v86.wasm", artifacts.artifacts?.["build/v86.wasm"], "v86.wasm");
 	add("build/v86-bochs-vga.js", "build/v86-bochs-vga.js", artifacts.artifacts?.["build/v86-bochs-vga.js"], "v86-bochs-vga.js");
+	add("build/v86-e1000.js", "build/v86-e1000.js", artifacts.artifacts?.["build/v86-e1000.js"], "v86-e1000.js");
 	add("build/v86-tpm.js", "build/v86-tpm.js", artifacts.artifacts?.["build/v86-tpm.js"], "v86-tpm.js");
 	add("build/libtpms.wasm", "build/libtpms.wasm", artifacts.artifacts?.["build/libtpms.wasm"], "libtpms.wasm");
 	add("bios/seabios.bin", "bios/seabios.bin", artifacts.bios?.["bios/seabios.bin"], "seabios.bin");

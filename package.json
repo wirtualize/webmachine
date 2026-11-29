@@ -41,6 +41,7 @@
     "setup:v64-demo": "node scripts/prepare-v64-demo.mjs",
     "test:v64": "node experiments/v64/run.mjs",
     "test:v64-sdk": "pnpm --filter @wirtualize/webmachine-v64 build && node packages/v64/test/x86-sdk.mjs",
+    "test:v64-network": "pnpm --filter @wirtualize/webmachine-v64 build && node packages/v64/test/network-sdk.mjs",
     "test:v64-debian": "pnpm --filter @wirtualize/webmachine-v64 build && node packages/v64/test/debian-sdk.mjs",
     "test:v64-tpm": "pnpm --filter @wirtualize/webmachine-v64 build && node packages/v64/test/tpm-sdk.mjs",
     "test:v64-tpm-uefi": "pnpm --filter @wirtualize/webmachine-v64 build && V64_TPM_FIRMWARE=uefi node packages/v64/test/tpm-sdk.mjs",

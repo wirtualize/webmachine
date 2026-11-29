@@ -1,0 +1,131 @@
+
+ISOLINUX 6.04 6.04-pre1  Copyright (C) 1994-2015 H. Peter Anvin et al
+boot: [?7h
+
+Welcome to Alpine Linux 3.24
+Kernel 6.18.35-0-virt on x86_64 (/dev/ttyS0)
+
+localhost login: root
+Welcome to Alpine!
+
+The Alpine Wiki contains a large amount of how-to guides and general
+information about administrating Alpine systems.
+See <https://wiki.alpinelinux.org/>.
+
+You can setup the system with the command: setup-alpine
+
+You may change this message by editing /etc/motd.
+
+localhost:~# [6nprintf '\n__WM_BEGIN_WMc1dd8b5764568f24__\n'; ( sh -c 'ip -o link s
+how eth0 2>&1 || true' ) 2>&1; __wm_status=$?; printf '\n__WM_END_WMc1dd8b576456
+8f24__:%s\n' "$__wm_status"
+
+__WM_BEGIN_WMc1dd8b5764568f24__
+2: eth0: <BROADCAST,MULTICAST> mtu 1500 qdisc noop state DOWN qlen 1000\    link/ether 00:22:15:f1:cc:11 brd ff:ff:ff:ff:ff:ff
+
+__WM_END_WMc1dd8b5764568f24__:0
+localhost:~# [6nprintf '\n__WM_BEGIN_WM0ec49c7a81e18282__\n'; ( sh -c 'readlink -f 
+/sys/class/net/eth0/device/driver 2>&1 || true' ) 2>&1; __wm_status=$?; printf '
+\n__WM_END_WM0ec49c7a81e18282__:%s\n' "$__wm_status"
+
+__WM_BEGIN_WM0ec49c7a81e18282__
+/sys/bus/pci/drivers/e1000
+
+__WM_END_WM0ec49c7a81e18282__:0
+localhost:~# [6nprintf '\n__WM_BEGIN_WM88a848b7c049109e__\n'; ( sh -c 'cat /sys/cla
+ss/net/eth0/device/vendor /sys/class/net/eth0/device/device 2>&1 || true' ) 2>&1
+; __wm_status=$?; printf '\n__WM_END_WM88a848b7c049109e__:%s\n' "$__wm_status"
+
+__WM_BEGIN_WM88a848b7c049109e__
+0x8086
+0x100e
+
+__WM_END_WM88a848b7c049109e__:0
+localhost:~# [6nprintf '\n__WM_BEGIN_WMc9b9f52c7f988cc9__\n'; ( sh -c 'lspci 2>/dev
+/null | grep -i ethernet || true' ) 2>&1; __wm_status=$?; printf '\n__WM_END_WMc
+9b9f52c7f988cc9__:%s\n' "$__wm_status"
+
+__WM_BEGIN_WMc9b9f52c7f988cc9__
+
+__WM_END_WMc9b9f52c7f988cc9__:0
+localhost:~# [6nprintf '\n__WM_BEGIN_WMe0e529cb9ea898b8__\n'; ( sh -c 'ip -4 -o add
+r show eth0 2>&1 || true' ) 2>&1; __wm_status=$?; printf '\n__WM_END_WMe0e529cb9
+ea898b8__:%s\n' "$__wm_status"
+
+__WM_BEGIN_WMe0e529cb9ea898b8__
+
+__WM_END_WMe0e529cb9ea898b8__:0
+localhost:~# [6nprintf '\n__WM_BEGIN_WM8576224890151dfa__\n'; ( sh -c 'ip link set 
+eth0 up 2>&1; sleep 1; udhcpc -i eth0 -q -n -t 5 -T 2 2>&1; echo DHCP_EXIT=$?' )
+ 2>&1; __wm_status=$?; printf '\n__WM_END_WM8576224890151dfa__:%s\n' "$__wm_stat
+us"
+
+__WM_BEGIN_WM8576224890151dfa__
+udhcpc: started, v1.37.0
+udhcpc: broadcasting discover
+udhcpc: broadcasting select for 192.168.86.100, server 192.168.86.1
+udhcpc: lease of 192.168.86.100 obtained from 192.168.86.1, lease time 134217728
+DHCP_EXIT=0
+
+__WM_END_WM8576224890151dfa__:0
+localhost:~# [6nprintf '\n__WM_BEGIN_WM9e918462e7f218b1__\n'; ( sh -c 'ip -4 -o add
+r show eth0 2>&1' ) 2>&1; __wm_status=$?; printf '\n__WM_END_WM9e918462e7f218b1_
+_:%s\n' "$__wm_status"
+
+__WM_BEGIN_WM9e918462e7f218b1__
+2: eth0    inet 192.168.86.100/24 scope global eth0\       valid_lft forever preferred_lft forever
+
+__WM_END_WM9e918462e7f218b1__:0
+localhost:~# [6nprintf '\n__WM_BEGIN_WM938f59cfd38acf39__\n'; ( ip addr ) 2>&1; __w
+m_status=$?; printf '\n__WM_END_WM938f59cfd38acf39__:%s\n' "$__wm_status"
+
+__WM_BEGIN_WM938f59cfd38acf39__
+1: lo: <LOOPBACK> mtu 65536 qdisc noop state DOWN qlen 1000
+    link/loopback 00:00:00:00:00:00 brd 00:00:00:00:00:00
+2: eth0: <BROADCAST,MULTICAST,UP,LOWER_UP> mtu 1500 qdisc pfifo_fast state UP qlen 1000
+    link/ether 00:22:15:f1:cc:11 brd ff:ff:ff:ff:ff:ff
+    inet 192.168.86.100/24 scope global eth0
+       valid_lft forever preferred_lft forever
+    inet6 fe80::222:15ff:fef1:cc11/64 scope link 
+       valid_lft forever preferred_lft forever
+
+__WM_END_WM938f59cfd38acf39__:0
+localhost:~# [6nprintf '\n__WM_BEGIN_WMc01e8bbcb699a0f9__\n'; ( cat /proc/net/route
+ ) 2>&1; __wm_status=$?; printf '\n__WM_END_WMc01e8bbcb699a0f9__:%s\n' "$__wm_st
+atus"
+
+__WM_BEGIN_WMc01e8bbcb699a0f9__
+Iface	Destination	Gateway 	Flags	RefCnt	Use	Metric	Mask		MTU	Window	IRTT                                                       
+eth0	00000000	0156A8C0	0003	0	0	202	00000000	0	0	0                                                                             
+eth0	0056A8C0	00000000	0001	0	0	0	00FFFFFF	0	0	0                                                                               
+
+__WM_END_WMc01e8bbcb699a0f9__:0
+localhost:~# [6nprintf '\n__WM_BEGIN_WM021b2368a6b3af41__\n'; ( ip route ) 2>&1; __
+wm_status=$?; printf '\n__WM_END_WM021b2368a6b3af41__:%s\n' "$__wm_status"
+
+__WM_BEGIN_WM021b2368a6b3af41__
+default via 192.168.86.1 dev eth0  metric 202 
+192.168.86.0/24 dev eth0 scope link  src 192.168.86.100 
+
+__WM_END_WM021b2368a6b3af41__:0
+localhost:~# [6nprintf '\n__WM_BEGIN_WMbdfe3c16abfb78c5__\n'; ( cat /etc/resolv.con
+f ) 2>&1; __wm_status=$?; printf '\n__WM_END_WMbdfe3c16abfb78c5__:%s\n' "$__wm_s
+tatus"
+
+__WM_BEGIN_WMbdfe3c16abfb78c5__
+nameserver 192.168.86.1
+
+__WM_END_WMbdfe3c16abfb78c5__:0
+localhost:~# [6nprintf '\n__WM_BEGIN_WM655ba870e408c80f__\n'; ( sh -c 'wget -T 30 -
+O - http://example.com 2>&1' ) 2>&1; __wm_status=$?; printf '\n__WM_END_WM655ba8
+70e408c80f__:%s\n' "$__wm_status"
+
+__WM_BEGIN_WM655ba870e408c80f__
+Connecting to example.com (172.66.147.243:80)
+writing to stdout
+<!doctype html><html lang=en><head><meta charset=utf-8><link rel=icon href=data:,><meta name=viewport content="width=device-width,initial-scale=1"><title>Example Domain</title><style>html{color-scheme:light dark;background:light-dark(#eee,#222)}body{font:16px/1.6 system-ui,sans-serif;max-width:26em;margin:auto;padding:25vh 2em 2em;text-align:center}</style></head><body><p>This domain is for use in documentation examples without needing permission. This is not a service; avoid relying on it for testing and monitoring purposes.</p><script src=/s.js></script></body></html>
+-                    100% |********************************|   577  0:00:00 ETA
+written to stdout
+
+__WM_END_WM655ba870e408c80f__:0
+localhost:~# [6n

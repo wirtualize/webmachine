@@ -1,0 +1,207 @@
+{
+  "schema": 1,
+  "proof": "v64-network-wisp-e1000",
+  "started_at": "2026-11-29T20:10:26.131Z",
+  "finished_at": "2026-11-29T20:11:24.230Z",
+  "gate": "passed",
+  "failure": null,
+  "relay": {
+    "url": "wisp://127.0.0.1:35265/",
+    "command": "wisp-js-server -P 35265 -L NONE"
+  },
+  "page": "http://127.0.0.1:37967/",
+  "browser": {
+    "version": "159.0.8154.6",
+    "user_agent": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/159.0.8154.6 Safari/537.36"
+  },
+  "options": {
+    "network": "wisp",
+    "net_device": {
+      "type": "e1000",
+      "relay_url": "wisp://127.0.0.1:<port>",
+      "plugin_path": "blob: (verified v86-e1000.js)"
+    },
+    "capabilities": {
+      "backend": "v64",
+      "guestArch": "x86_64",
+      "execution": "full-system-emulation",
+      "smp": false,
+      "cpus": 1,
+      "display": [
+        "text-vga"
+      ],
+      "persistence": [],
+      "acpi": false,
+      "firmware": "bios",
+      "secureBoot": false,
+      "tpm": false,
+      "network": [
+        "wisp"
+      ],
+      "audio": false,
+      "snapshots": false,
+      "pty": false,
+      "exec": true,
+      "runtimeResize": false
+    },
+    "stats_network": {
+      "mode": "wisp",
+      "relay": "wisp://127.0.0.1:35265/",
+      "nic": "e1000",
+      "guestAddress": "192.168.86.100",
+      "router": "192.168.86.1",
+      "dns": "192.168.86.1",
+      "dnsMethod": "doh"
+    },
+    "integrity": {
+      "verified": [
+        "netAdapter"
+      ],
+      "recordedOnly": [
+        "iso"
+      ],
+      "unrecorded": [
+        "wasm",
+        "graphicsAdapter",
+        "bios",
+        "vgaBios"
+      ],
+      "assets": [
+        {
+          "name": "wasm",
+          "label": "v86 wasm core",
+          "sha256": "1325eeb2807a710de3397a5963a54482fdaef8446eb61f9e68845ada0bb7284d",
+          "recordedSha256": null,
+          "verified": false,
+          "bytes": 2941336,
+          "delivery": "blob-url"
+        },
+        {
+          "name": "graphicsAdapter",
+          "label": "graphics adapter plugin",
+          "sha256": "ce8415006ca38dc53bd807323fc01fcfc47e9d3c31b7aad3934636e4408d1984",
+          "recordedSha256": null,
+          "verified": false,
+          "bytes": 44376,
+          "delivery": "blob-url"
+        },
+        {
+          "name": "bios",
+          "label": "SeaBIOS",
+          "sha256": "73e3f359102e3a9982c35fce98eb7cd08f18303ac7f1ba6ebfbe6cdc1c244d98",
+          "recordedSha256": null,
+          "verified": false,
+          "bytes": 131072,
+          "delivery": "buffer"
+        },
+        {
+          "name": "vgaBios",
+          "label": "VGA BIOS",
+          "sha256": "a4bc0d80cc3ca028c73dafa8fee396b8d054ce87ebd8abfbd31b06b437607880",
+          "recordedSha256": null,
+          "verified": false,
+          "bytes": 36352,
+          "delivery": "buffer"
+        },
+        {
+          "name": "netAdapter",
+          "label": "e1000 network adapter",
+          "sha256": "50d50c0bd88581b0f5c7d871e35c1703cfb1b18a47759d915c6740565f5bbdc4",
+          "recordedSha256": "50d50c0bd88581b0f5c7d871e35c1703cfb1b18a47759d915c6740565f5bbdc4",
+          "verified": true,
+          "bytes": 29319,
+          "delivery": "blob-url"
+        }
+      ],
+      "iso": {
+        "name": "alpine-virt-3.24.0-x86_64.iso",
+        "size": 69206016,
+        "recordedSha256": "6cd1a38ae05cf96a5d0cbb2ddd6c630834babfeca1ecc5d1f05ec0b06b886102",
+        "sha256": null,
+        "verified": false,
+        "delivery": "streamed",
+        "verificationMs": null
+      },
+      "verificationMs": 38.95999997854233
+    }
+  },
+  "measurements": {
+    "page_to_running_ms": 54799,
+    "sdk_boot_ms": 54674.39999997616,
+    "load_ms": 76.72500002384186,
+    "start_to_login_ms": 54310.33499997854,
+    "login_to_shell_ms": 364.0600000023842,
+    "exec_calls": 12,
+    "exec_failures": 0,
+    "serial_bytes": 5980,
+    "stopped": true
+  },
+  "guest": {
+    "link": {
+      "command": "ip -o link show eth0",
+      "stdout": "2: eth0: <BROADCAST,MULTICAST> mtu 1500 qdisc noop state DOWN qlen 1000\\    link/ether 00:22:15:f1:cc:11 brd ff:ff:ff:ff:ff:ff",
+      "durationMs": 415.789999961853,
+      "waitMs": 420
+    },
+    "driver": {
+      "command": "readlink -f /sys/class/net/eth0/device/driver",
+      "stdout": "/sys/bus/pci/drivers/e1000",
+      "exitCode": 0
+    },
+    "pci": {
+      "id": "0x8086 0x100e",
+      "lspci": ""
+    },
+    "dhcp": {
+      "command": "ip link set eth0 up; udhcpc -i eth0 -q -n -t 5 -T 2",
+      "stdout": "udhcpc: started, v1.37.0\nudhcpc: broadcasting discover\nudhcpc: broadcasting select for 192.168.86.100, server 192.168.86.1\nudhcpc: lease of 192.168.86.100 obtained from 192.168.86.1, lease time 134217728\nDHCP_EXIT=0",
+      "exitCode": 0,
+      "durationMs": 1440.3149999976158
+    },
+    "address": {
+      "command": "ip -4 -o addr show eth0",
+      "stdout": "2: eth0    inet 192.168.86.100/24 scope global eth0\\       valid_lft forever preferred_lft forever",
+      "full_ip_addr": "1: lo: <LOOPBACK> mtu 65536 qdisc noop state DOWN qlen 1000\n    link/loopback 00:00:00:00:00:00 brd 00:00:00:00:00:00\n2: eth0: <BROADCAST,MULTICAST,UP,LOWER_UP> mtu 1500 qdisc pfifo_fast state UP qlen 1000\n    link/ether 00:22:15:f1:cc:11 brd ff:ff:ff:ff:ff:ff\n    inet 192.168.86.100/24 scope global eth0\n       valid_lft forever preferred_lft forever\n    inet6 fe80::222:15ff:fef1:cc11/64 scope link \n       valid_lft forever preferred_lft forever",
+      "durationMs": 75.58499997854233
+    },
+    "route": {
+      "command": "cat /proc/net/route",
+      "stdout": "Iface\tDestination\tGateway \tFlags\tRefCnt\tUse\tMetric\tMask\t\tMTU\tWindow\tIRTT                                                       \neth0\t00000000\t0156A8C0\t0003\t0\t0\t202\t00000000\t0\t0\t0                                                                             \neth0\t0056A8C0\t00000000\t0001\t0\t0\t0\t00FFFFFF\t0\t0\t0",
+      "ip_route": "default via 192.168.86.1 dev eth0  metric 202 \n192.168.86.0/24 dev eth0 scope link  src 192.168.86.100"
+    },
+    "dns": {
+      "command": "cat /etc/resolv.conf",
+      "stdout": "nameserver 192.168.86.1",
+      "exitCode": 0
+    },
+    "http": {
+      "command": "wget -T 30 -O - http://example.com",
+      "exitCode": 0,
+      "durationMs": 277.6899999976158,
+      "first_lines": [
+        "Connecting to example.com (172.66.147.243:80)",
+        "writing to stdout",
+        "<!doctype html><html lang=en><head><meta charset=utf-8><link rel=icon href=data:,><meta name=viewport content=\"width=device-width,initial-scale=1\"><title>Example Domain</title><style>html{color-scheme:light dark;background:light-dark(#eee,#222)}body{font:16px/1.6 system-ui,sans-serif;max-width:26em;margin:auto;padding:25vh 2em 2em;text-align:center}</style></head><body><p>This domain is for use in documentation examples without needing permission. This is not a service; avoid relying on it for testing and monitoring purposes.</p><script src=/s.js></script></body></html>",
+        "\r-                    100% |********************************|   577  0:00:00 ETA",
+        "written to stdout",
+        ""
+      ],
+      "body_bytes": 740
+    }
+  },
+  "serial": {
+    "chars": 5980,
+    "lease": true,
+    "example_domain": true,
+    "dhcp_exit": true,
+    "tail": "2.168.86.100/24 scope global eth0\r\n       valid_lft forever preferred_lft forever\r\n    inet6 fe80::222:15ff:fef1:cc11/64 scope link \r\n       valid_lft forever preferred_lft forever\r\n\r\n__WM_END_WM938f59cfd38acf39__:0\r\nlocalhost:~# \u001b[6nprintf '\\n__WM_BEGIN_WMc01e8bbcb699a0f9__\\n'; ( cat /proc/net/route\r\r\n ) 2>&1; __wm_status=$?; printf '\\n__WM_END_WMc01e8bbcb699a0f9__:%s\\n' \"$__wm_st\r\r\natus\"\r\n\r\n__WM_BEGIN_WMc01e8bbcb699a0f9__\r\nIface\tDestination\tGateway \tFlags\tRefCnt\tUse\tMetric\tMask\t\tMTU\tWindow\tIRTT                                                       \r\neth0\t00000000\t0156A8C0\t0003\t0\t0\t202\t00000000\t0\t0\t0                                                                             \r\neth0\t0056A8C0\t00000000\t0001\t0\t0\t0\t00FFFFFF\t0\t0\t0                                                                               \r\n\r\n__WM_END_WMc01e8bbcb699a0f9__:0\r\nlocalhost:~# \u001b[6nprintf '\\n__WM_BEGIN_WM021b2368a6b3af41__\\n'; ( ip route ) 2>&1; __\r\r\nwm_status=$?; printf '\\n__WM_END_WM021b2368a6b3af41__:%s\\n' \"$__wm_status\"\r\n\r\n__WM_BEGIN_WM021b2368a6b3af41__\r\ndefault via 192.168.86.1 dev eth0  metric 202 \r\n192.168.86.0/24 dev eth0 scope link  src 192.168.86.100 \r\n\r\n__WM_END_WM021b2368a6b3af41__:0\r\nlocalhost:~# \u001b[6nprintf '\\n__WM_BEGIN_WMbdfe3c16abfb78c5__\\n'; ( cat /etc/resolv.con\r\r\nf ) 2>&1; __wm_status=$?; printf '\\n__WM_END_WMbdfe3c16abfb78c5__:%s\\n' \"$__wm_s\r\r\ntatus\"\r\n\r\n__WM_BEGIN_WMbdfe3c16abfb78c5__\r\nnameserver 192.168.86.1\r\n\r\n__WM_END_WMbdfe3c16abfb78c5__:0\r\nlocalhost:~# \u001b[6nprintf '\\n__WM_BEGIN_WM655ba870e408c80f__\\n'; ( sh -c 'wget -T 30 -\r\r\nO - http://example.com 2>&1' ) 2>&1; __wm_status=$?; printf '\\n__WM_END_WM655ba8\r\r\n70e408c80f__:%s\\n' \"$__wm_status\"\r\n\r\n__WM_BEGIN_WM655ba870e408c80f__\r\nConnecting to example.com (172.66.147.243:80)\r\nwriting to stdout\r\n<!doctype html><html lang=en><head><meta charset=utf-8><link rel=icon href=data:,><meta name=viewport content=\"width=device-width,initial-scale=1\"><title>Example Domain</title><style>html{color-scheme:light dark;background:light-dark(#eee,#222)}body{font:16px/1.6 system-ui,sans-serif;max-width:26em;margin:auto;padding:25vh 2em 2em;text-align:center}</style></head><body><p>This domain is for use in documentation examples without needing permission. This is not a service; avoid relying on it for testing and monitoring purposes.</p><script src=/s.js></script></body></html>\r\n\r-                    100% |********************************|   577  0:00:00 ETA\r\nwritten to stdout\r\n\r\n__WM_END_WM655ba870e408c80f__:0\r\nlocalhost:~# \u001b[6n"
+  },
+  "screenshots": {
+    "canvas": "packages/v64/results/network-canvas.png",
+    "page": "packages/v64/results/network-page.png",
+    "serial_log": "packages/v64/results/network-serial.txt"
+  },
+  "page_errors": [],
+  "console_errors": [],
+  "serial_bytes": 5980
+}

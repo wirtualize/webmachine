@@ -127,13 +127,30 @@
 								<option value="memory">memory (lost on stop)</option>
 								<option value="idb">persistent (IndexedDB)</option>
 							</select>
+							<label for="v64-opt-network">network</label>
+							<select id="v64-opt-network" name="net">
+								<option value="none">none (no NIC)</option>
+								<option value="wisp">wisp (e1000 relay)</option>
+							</select>
+							<label for="v64-opt-wisp">wisp relay</label>
+							<input
+								id="v64-opt-wisp"
+								name="wisp"
+								type="text"
+								autocomplete="off"
+								spellcheck="false"
+								placeholder="wisp://127.0.0.1:6001/"
+							/>
 						</div>
 						<button type="button" class="button button-accent" id="v64-opt-apply">apply and restart</button>
 						<p class="option-note">
 							UEFI boots q35 + ACPI and loads the ISO before start, so it takes longer. A disk is an IDE
 							<code>hda</code>; the page boots one CPU because more cores stall this Alpine ISO.
 							<code>?verifyiso=1</code> downloads and hashes the ISO before boot; the default streams it
-							with Range requests and labels the recorded digest as not verified.
+							with Range requests and labels the recorded digest as not verified. Networking is opt-in:
+							<code>net=wisp</code> attaches an Intel e1000 and <code>wisp=&lt;relay&gt;</code> carries guest
+							TCP through a Wisp relay. Egress is public only; the guest's DHCP address is v64's
+							<code>192.168.86.100</code>.
 						</p>
 					</section>
 
@@ -148,7 +165,7 @@
 							<li><b>1–8 guest CPUs</b> in the SDK; this page boots one. 512 MiB RAM, fixed 1024×768 text VGA.</li>
 							<li><b>SeaBIOS or OVMF UEFI</b> (q35 + ACPI). The UEFI gate checks <code>/sys/firmware/efi</code> and the disk inside the guest. TPM 2.0 is gated in the SDK with Alpine's LTS image but not exposed here.</li>
 							<li><b>Serial shell</b> for commands. <code>exec</code> frames commands with markers and merges stderr into stdout.</li>
-							<li><b>No network, audio, snapshots or PTY.</b> The ISO is a read-only live image; the optional disk is memory- or IndexedDB-backed.</li>
+							<li><b>Optional Wisp networking</b> through a real Intel e1000 NIC: guest TCP is relayed, DHCP is v64's fixed <code>192.168.86.100</code>. Public egress only, no inbound/UDP/IPv6. No audio, snapshots or PTY.</li>
 							<li><b>Not a desktop and not Windows.</b> No GUI, framebuffer app, GPU, DOS or 32-bit guest claim.</li>
 							<li>Boot takes tens of seconds: firmware + kernel + initramfs full-system emulation, not a unikernel.</li>
 						</ul>
