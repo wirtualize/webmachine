@@ -15,6 +15,16 @@ does not install, because the Home product key in the answer file (`EditionID
 Core`) cannot match the ESD's only image (`EnterpriseS`). No disk configuration
 was applied and no file copy started. Details and log lines below.
 
+**Latest result (2026-11-29 18:52Z): installed and first-booted, no desktop.**
+The EnterpriseS key fixed image selection; a persistent IndexedDB origin then
+fixed the host-store loss, and Setup applied the image to 100%, installed
+features and updates, rebooted and booted the installed Windows 10 Enterprise
+LTSC 2021 to OOBE. OOBE stops on its update-required page because the guest has
+no network adapter, and an audit-mode logon stays at "Welcome". The measured
+result JSON is
+[`../media/results/2026-11-29T18-52-00Z-win-final-firstboot.json`](../media/results/2026-11-29T18-52-00Z-win-final-firstboot.json);
+full details are in [`../media/README.md`](../media/README.md#persistent-storage-retry-2026-11-29-1408-1852z-installed-first-boot-no-desktop).
+
 ## Run configuration
 
 | Field | Value |
@@ -81,6 +91,38 @@ the answer file's Home key `YTMG3-N6DKC-DKB77-7M9GH-8HVX7` makes Setup build an
 measured attempt needs an `EnterpriseS` generic/KMS client key (or no key
 constraint) in `unattend.xml`**; that is not yet measured. Full method,
 timings and evidence: [`../media/`](../media/README.md).
+
+## Follow-up (2026-11-29 14:08Z): persistent storage makes the install complete
+
+The 13:53 run applied the image to 97% and then lost its 4.2 GB IndexedDB
+origin directory. `main` added a `persist()` request before every disk-backed
+boot and `--unlimited-storage` to `browser.mjs`; this run measured both.
+
+- The page's own `navigator.storage.persist()` was **denied** for
+  `http://127.0.0.1:4190` (Chromium's heuristic), so the status bar would read
+  `best-effort`.
+- `Browser.grantPermissions { permissions: ["durableStorage"] }` over CDP made
+  `persisted()` true — but **only while that CDP connection is alive**, and a
+  `profile.content_settings.exceptions.durable_storage` entry in `Preferences`
+  was ignored.
+- `storage-keeper.mjs` therefore holds one CDP connection open, re-grants every
+  30 s and verifies `persisted()` every 5 min (58/58 true over 4 h 44 min). With
+  that, the status bar showed `storage: persistent` and the store grew to
+  5.1 GB without being unlinked.
+
+Result: apply **100%**, "Installing updates", reboot, first boot to OOBE
+(`Getting devices ready 14%` → `Getting ready` → `Just a moment...`), then OOBE's
+"Why did my PC restart?" update page, which cannot pass because `ipconfig` in
+the installed system lists no adapter. Ctrl+Shift+F3 audit mode reached the
+logon screen (`Administrator — Welcome`) but not a desktop. Measured details:
+[`../media/README.md`](../media/README.md#persistent-storage-retry-2026-11-29-1408-1852z-installed-first-boot-no-desktop).
+
+```sh
+# the storage mechanism used by the run
+node experiments/windows/unattended/storage-check.mjs http://127.0.0.1:4190/icon.svg
+WM_CDP_PORT=9334 WM_ORIGIN=http://127.0.0.1:4190 \
+  node experiments/windows/unattended/storage-keeper.mjs
+```
 
 ## What worked
 
@@ -238,12 +280,16 @@ No install, no first boot, no copy-phase timing was reached; do not quote one.
 | `deploy-unattend.vbs` | Pure-VBScript base64 decoder + MSXML validation for stripped WinPE |
 | `browser.mjs` | Long-lived headless Chromium with a CDP endpoint and persistent profile |
 | `ctl.mjs` | CDP driver: screenshots, scancodes, paced typing, serial tail |
+| `storage-check.mjs` | Reads `persisted()` / `persist()` / `estimate()` before a boot; optional CDP `durableStorage` grant |
+| `storage-keeper.mjs` | Holds the CDP grant alive for a multi-hour run and verifies `persisted()` every 5 min |
 | `winpe-device-measurement.md` | The §4 measurement, transcribed with evidence |
 | `results/` | Canvas screenshots referenced above |
 
 ## Honest limits
 
-- No Windows installation, no first boot, no desktop, no activation.
+- The installation and first boot are evidenced to OOBE and an audit-mode logon
+  screen; **no desktop, user session or activation** is claimed. OOBE is blocked
+  on its update-required page because the lab has no NIC.
 - The 40 GiB disk is sparse IndexedDB; only ~4 MB has been written.
 - The emulated storage is slow: `diskpart` needs minutes to enumerate, and
   Setup's own enumeration window may simply be too short; that hypothesis was

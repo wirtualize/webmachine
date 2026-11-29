@@ -10,6 +10,16 @@ first unattended attempt.
 This directory holds the rebuild tool, the structural verification and the
 measured result of booting the rebuilt image in the real v64 lab.
 
+**Latest result (2026-11-29 18:52Z): the image installs and boots.** With
+`navigator.storage.persisted()` held true for the lab origin, Setup applied the
+image to **100%** (past the previous 97% stall at the same point), installed
+features and updates, rebooted, and the installed Windows 10 Enterprise LTSC
+2021 booted from the 40 GiB `IdbDisk` through OOBE. It did **not** reach a
+desktop: OOBE stops on "Why did my PC restart?" because the guest has no
+network adapter, and an audit-mode logon stays at "Welcome". The 5.1 GB
+IndexedDB store survived the whole run. Details, timings and the persistence
+mechanism: [the persistent-storage retry](#persistent-storage-retry-2026-11-29-1408-1852z-installed-first-boot-no-desktop).
+
 **Result (2026-11-29): the media defect is fixed.** WinPE lists and opens
 `D:\sources\install.esd` (3,135,611,742 bytes) from the rebuilt ISO. Setup then
 reads the image and reports
@@ -259,9 +269,114 @@ run (`--unlimited-storage`, OPFS, or a memory disk for a copy-phase proof) and
 check host free space before starting. The product-key/image-selection blocker
 is solved; the open one is host-side persistence and the emulated apply rate.
 
+## Persistent-storage retry (2026-11-29 14:08–18:52Z): installed, first boot, no desktop
+
+The 13:53 run lost its host store at 97%. `main` then added
+`navigator.storage.persist()` before a disk-backed boot and `--unlimited-storage`
+to `browser.mjs`. This run measured whether a **granted** persistent origin
+keeps the store and lets the install finish. It did: the same media and answer
+file applied to 100%, Setup rebooted, and the installed OS booted to OOBE.
+
+### What `persist()` actually answered (measured)
+
+| Probe | Result |
+| --- | --- |
+| Page request before boot (fresh profile, `icon.svg` same origin) | supported, `persisted()` **false**, `persist()` returned **false** (denied), quota 10 GiB, usage 0 |
+| `Browser.grantPermissions { permissions: ["durableStorage"] }` over CDP | `persisted()` **true** |
+| Same after closing the CDP connection | back to **false** |
+| `profile.content_settings.exceptions.durable_storage` written into `Default/Preferences` before launch | ignored; `persisted()` stayed false |
+| Page status bar once the disk booted | **`storage: persistent`** |
+
+Chromium's persist heuristic denies a plain `http://127.0.0.1:PORT` origin, and
+the CDP grant only lives as long as the CDP connection that made it. The run
+therefore used `experiments/windows/unattended/storage-keeper.mjs`, which holds
+one CDP connection open, re-grants every 30 s and verifies `persisted()` every
+5 min: **58 verifies, all true**, no gap during the 4 h 44 min session. That is
+the mechanism that protected the store; the page's own `persist()` was denied
+and its status bar would have read `best-effort` without the keeper.
+
+### Run and phases
+
+Page `http://127.0.0.1:4190/windows.html?machine=q35&disk=40960&mem=2048&iso=/tiny10.iso&diskname=win-final-40g`,
+fresh profile `/home/agent/wm-profiles/win-final`, CDP :9334, one vCPU,
+2048 MiB, 40 GiB `IdbDisk`. The ISO was served from
+`/home/agent/assets/tiny10-readable.iso` through `WM_TINY10_ISO` (Range
+requests), so no 3.8 GB copy was made.
+
+| UTC | Phase | Host free | IDB store |
+| --- | --- | ---: | ---: |
+| 14:08:30 | page open, machine running, status bar `persistent` | 10.0 GB | 32 KiB |
+| 14:17:00 | Setup language screen (8.5 min) | 10.0 GB | 1 MiB |
+| 14:17:45 | `X:\sources\setup.exe /unattend:D:\unattend.xml` | 10.0 GB | 1 MiB |
+| 14:28:20 | Copying Windows files done; Getting files ready 0% | 9.8 GB | 11 MiB |
+| 15:18 / 15:37 / 16:15 | apply 39% / 62% / 86% | 9.6 / 8.7 / 7.7 GB | 2.0 / 2.8 / 3.9 GB |
+| 16:30 | apply **97%** — the previous run's stall point; origin dir present | 6.7 GB | 4.9 GB |
+| 16:34 | apply **100%** | 6.6 GB | **5.1 GB peak** |
+| 16:38 | Installing features done, Installing updates | 6.5 GB | 5.1 GB |
+| 16:44 | Setup UI gone, installed OS booting (Windows logo) | 6.5 GB | 5.1 GB |
+| 16:57 | first boot: "Getting devices ready 14%" | 6.5 GB | 5.1 GB |
+| 17:05 | "Getting ready" | 6.5 GB | 5.1 GB |
+| 17:44 | OOBE "Just a moment..." | 6.5 GB | 5.1 GB |
+| 18:15 | OOBE "Why did my PC restart?" | 6.5 GB | 5.2 GB |
+| 18:30 | Ctrl+Shift+F3 audit mode; logon "Administrator — Welcome" | 6.5 GB | 5.2 GB |
+
+Apply 0→100% took **2 h 6 min** (0.79 points/min average); the whole session
+was 4 h 44 min, longer than the previous 3 h budget because first boot added
+~2 h. Host free space never fell below **6.43 GB** (threshold was 4 GB) and the
+IndexedDB origin directory was never unlinked: the store grew to 5.1 GB and
+stayed there. `df` went from 10 GB free at start to 6.4 GB at the end.
+
+### First boot (evidenced, not claimed beyond what is shown)
+
+Screens in `results/` (`win-final-*.png`, real VGA canvas):
+
+| File | Shows |
+| --- | --- |
+| `win-final-apply-97-a.png` / `-97-b.png` | apply 100%, then "Installing updates" |
+| `win-final-updates-b.png` | Setup UI gone, Windows logo on black (rebooting into the installed OS) |
+| `win-final-firstboot-3.png` | boot spinner from the installed volume |
+| `win-final-firstboot-7.png` | "Getting devices ready 14%" |
+| `win-final-firstboot-11.png` / `-15.png` | "Getting ready" |
+| `win-final-firstboot-21.png` | OOBE "Just a moment..." |
+| `win-final-firstboot-28.png` | OOBE "Why did my PC restart?" |
+| `win-final-oobe-cmd.png` | Shift+F10 at OOBE: `C:\Windows\system32`, i.e. the installed system, not WinPE |
+| `win-final-oobe-installed-ver.png` | `ver` = **10.0.19044.3324**, `ipconfig` = no adapters |
+| `win-final-audit-logon-3.png` | logon screen, "Administrator — Welcome" (audit mode) |
+
+`ver` 10.0.19044.3324 matches the ESD image metadata. `C:` is the 40 GiB
+`IdbDisk`, so the installed system demonstrably booted off the emulated disk
+with the 5.1 GB host store intact.
+
+### Remaining blockers (both measured)
+
+1. **OOBE needs a network.** The page "Why did my PC restart? ... we think an
+   update will help get things working again" is OOBE's update-required path.
+   `ipconfig` in the installed system lists **no adapter** — the v64 lab has no
+   NIC. Setting `HKLM\SOFTWARE\Microsoft\Windows\CurrentVersion\OOBE\BypassNRO=1`
+   and rebooting did not change the page.
+2. **Audit-mode logon stalls.** Ctrl+Shift+F3 rebooted into audit mode, showed
+   `Administrator — Welcome` and stayed there for >10 min (renderer busy at
+   ~133% CPU). No desktop, user session or activation is claimed.
+
+Next step: give the lab a NIC (or seed an offline OOBE answer that skips the
+update check and creates a local account) and re-run from the persisted profile;
+the 5.1 GB install no longer needs to be repeated from scratch.
+
+### Host space
+
+Free space was the other risk: the host had 7.1 GB free before the run. Only
+rebuildable caches were removed, no user asset:
+
+- before: `~/.cache/go-build` 1.6 GB, `~/.cache/pnpm` 438 MB,
+  `~/.cache/uv` 854 MB, `~/.cache/gradle-dl` 276 MB, `~/.cache/mise` 848 MB,
+  `~/.cache/zig` 164 MB → 10 GB free;
+- during: Playwright `chromium-1254` + `chromium_headless_shell-1254` 696 MB
+  (the repo pins 1.65.1), npm cache 850 MB, `gradle-dist/*.zip` 129 MB.
+
 ## Honest limits
 
-- No Windows installation, first boot, desktop or activation.
+- The install is evidenced to OOBE and an audit-mode logon screen; **no
+  desktop, user session or activation** is claimed.
 - The rebuilt ISO is not a Microsoft-signed original and has no UDF tree; the
   ISO9660/Joliet rebuild is the point of the experiment. It is not committed
   (copyright), and the builder requires pycdlib.
