@@ -195,6 +195,48 @@ the answer file's `<ProductKey>` (or remove the key constraint and accept the
 image picker) and rerun. That must be measured before any install is claimed;
 the disk path and the media are now both ready to be exercised.
 
+## EnterpriseS key run: install in progress (2026-11-29)
+
+The ESD metadata was read from the image header (XML resource at offset
+3,135,603,008): one image, `INDEX 1`, `EDITIONID EnterpriseS`,
+`NAME "Windows 10 Enterprise LTSC 2021"`, build `10.0.19044.3324`, `en-US`.
+`unattend.xml` therefore changed only the product key (Home
+`YTMG3-…` → EnterpriseS KMS client `M7XTQ-FN8P6-TTKYV-9D4CC-J462D`) and added
+`OSImage/WillShowUI=OnError`; `DiskConfiguration`, the partitions and
+`/IMAGE/INDEX 1` are unchanged.
+
+The ISO was rebuilt with that answer file:
+`/home/agent/assets/tiny10-readable.iso`, 3,835,396,096 bytes, SHA-256
+`1043b5ebc8cbf8fe7d7db86924a65fa5ad0f929bc6073ede805ae72117d510b4`
+(previous build `14efc4e7…`). Run: fresh profile `win-ltsc`, port 4176, q35/AHCI,
+40 GiB `IdbDisk` `tiny10-ltsc-40g`, 2048 MiB, 1 vCPU.
+
+The key change worked. Setup skipped the language page, selected the image and
+applied the answer file's disk configuration:
+
+```
+11:10:23  DetermineDeviceSupport:Disk 0 has the necessary driver support
+11:10:23  PublishDiskInfoOnBlackboard: Successfully serialized disk info.
+11:10:23  CallBack_EditionID: Build is staged
+11:10:23  DiskSpaceReqs: Windows image size (from metadata) = [7848047135] bytes
+11:10:23  DiskSpaceReqs: Windows image size after padding = [9438158216] bytes
+11:10:24  PANTHR User selected clean install option
+11:10:24  CallBack_SetSelectedImageInfoOnBB: Exit
+11:10:24  CallBack_EditionID: PID Range Part Number = [RSS]X21-83261
+```
+
+`C:` was created, formatted and populated: `dir C:\` shows `$WINDOWS.~BT`
+(11:24), `$WINDOWS.~LS` (11:25), `PerfLogs`, `Program Files`,
+`Program Files (x86)`, `Users`, `Windows` (11:36), with 42,312,187,904 bytes
+free. The 40 GiB sparse IDB store grew from ~80 KB to **2.1 GB**.
+
+Setup progress (real canvas): "Copying Windows files" completed, then
+"Getting files ready for installation" 0% at 11:28 and **43% at 12:19** — about
+1.3 percentage points per minute, i.e. the apply phase alone is on the order of
+an hour and a half. The run was still applying the image when the 12:19
+checkpoint was written; no reboot, first boot or OOBE had happened. Evidence:
+`results/tiny10-ltsc-*.png`.
+
 ## Honest limits
 
 - No Windows installation, first boot, desktop or activation.
