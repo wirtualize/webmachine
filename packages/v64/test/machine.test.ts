@@ -30,8 +30,14 @@ test("reports honest MVP capabilities before boot", () => {
 	assert.throws(() => machine.write("echo nope\n"), /not running/);
 });
 
-test("rejects unsupported CPU counts and invalid specs", () => {
-	assert.throws(() => new V64Machine({ cpus: 2 }), V64UnsupportedError);
+test("accepts 1-8 CPUs and rejects invalid specs", () => {
+	const two = new V64Machine({ cpus: 2 });
+	assert.equal(two.capabilities.cpus, 2);
+	assert.equal(two.capabilities.smp, true);
+	assert.equal(two.capabilities.acpi, true);
+	assert.equal(new V64Machine({ cpus: 1 }).capabilities.smp, false);
+	assert.throws(() => new V64Machine({ cpus: 0 }), /cpus/);
+	assert.throws(() => new V64Machine({ cpus: 9 }), /cpus/);
 	assert.throws(() => new V64Machine({ memoryMiB: 8 }), /memoryMiB/);
 	assert.throws(() => new V64Machine({ display: { width: 0, height: 768 } }), /display.width/);
 	assert.throws(() => new V64Machine({ display: { width: 1024, height: -1 } }), /display.height/);
