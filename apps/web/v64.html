@@ -108,6 +108,18 @@
 								<option value="q35">q35 (AHCI)</option>
 								<option value="i440fx">i440fx (IDE)</option>
 							</select>
+							<label for="v64-opt-cpu">CPU features</label>
+							<select id="v64-opt-cpu" name="cpu">
+								<option value="">default (v3-class)</option>
+								<option value="x86-64-v3">x86-64-v3</option>
+								<option value="x86-64-v2">x86-64-v2</option>
+								<option value="x86-64-v1">x86-64-v1</option>
+							</select>
+							<label for="v64-opt-iso">ISO integrity</label>
+							<select id="v64-opt-iso" name="iso-integrity">
+								<option value="stream">stream (hash recorded only)</option>
+								<option value="verify">verify hash before boot</option>
+							</select>
 							<label for="v64-opt-disk">disk (MiB)</label>
 							<input id="v64-opt-disk" name="disk" type="number" min="0" max="4096" step="64" value="0" />
 							<label for="v64-opt-backend">disk storage</label>
