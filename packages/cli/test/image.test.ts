@@ -122,6 +122,40 @@ test("image inspect rejects path traversal and malformed manifests", async (t) =
 	);
 });
 
+test("image inspect, verify and boot reject a layer without size/sha256", async (t) => {
+	const dir = await mkdtemp(join(tmpdir(), "wm-image-"));
+	t.after(() => rm(dir, { recursive: true, force: true }));
+	const out = join(dir, "unhashed.wmi");
+	await writeFile(join(dir, "alpine.erofs"), "unhashed-layer");
+	await writeFile(
+		out,
+		JSON.stringify({
+			format: "wmi/1",
+			name: "unhashed",
+			createdAt: new Date().toISOString(),
+			machine: { backend: "unkernel", arch: "aarch64", memoryMiB: 128 },
+			kernel: { package: "unkernel", version: "x" },
+			layers: [{ role: "distro", path: "alpine.erofs" }],
+		}),
+	);
+	const keys = JSON.parse((await wm(["image", "keygen", "--out", join(dir, "keys")])).stdout).written;
+
+	for (const args of [
+		["image", "inspect", out],
+		["image", "verify", out, "--key", keys.publicKey],
+		["boot", "--image", out, "--quiet", "--", "true"],
+	]) {
+		await assert.rejects(
+			() => wm(args),
+			(error: { code?: number; stderr?: string }) => {
+				assert.equal(error.code, 1);
+				assert.match(error.stderr ?? "", /size|sha256/);
+				return true;
+			},
+		);
+	}
+});
+
 test("wm boot --image boots the recorded machine", async (t) => {
 	const dir = await mkdtemp(join(tmpdir(), "wm-image-"));
 	t.after(() => rm(dir, { recursive: true, force: true }));

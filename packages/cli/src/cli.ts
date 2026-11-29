@@ -26,9 +26,22 @@
  * `--require-trusted` on unpack/boot) matches the signer against that keyring.
  * Without a command `wm boot` gives an interactive console on stdin/stdout.
  */
-import { createHash } from "node:crypto";
-import { constants } from "node:fs";
-import { access, copyFile, lstat, mkdir, mkdtemp, open, readFile, realpath, rm, stat, writeFile } from "node:fs/promises";
+import { createHash, randomBytes } from "node:crypto";
+import { constants, rmSync } from "node:fs";
+import {
+	access,
+	copyFile,
+	lstat,
+	mkdir,
+	mkdtemp,
+	open,
+	readFile,
+	realpath,
+	rename,
+	rm,
+	stat,
+	writeFile,
+} from "node:fs/promises";
 import { createRequire } from "node:module";
 import { tmpdir } from "node:os";
 import { basename, dirname, join, relative, resolve, sep } from "node:path";
@@ -189,8 +202,233 @@ function parse(args: string[]): Parsed {
 	return { flags, command };
 }
 
-async function sha256File(path: string): Promise<string> {
-	return createHash("sha256").update(await readFile(path)).digest("hex");
+/**
+ * Make an attacker-controlled path or URL safe to print on a terminal. C0/C1
+ * controls (including ESC) become visible `\xNN` text; printable characters are
+ * unchanged so ordinary paths stay readable.
+ */
+function safeText(value: string): string {
+	let out = "";
+	for (const char of value) {
+		const code = char.codePointAt(0)!;
+		if (code < 0x20 || code === 0x7f || (code >= 0x80 && code <= 0x9f)) {
+			out += `\\x${code.toString(16).padStart(2, "0")}`;
+		} else {
+			out += char;
+		}
+	}
+	return out;
+}
+
+/**
+ * Temporary directories created by boot/remote-layer handling. Normal paths
+ * remove them with `finally`; the exit hook and signal wrapper cover process
+ * exits and SIGINT/SIGTERM so a private `wm-wmi-*` tree is never orphaned.
+ */
+const trackedTemporaryDirectories = new Set<string>();
+let temporaryExitHookInstalled = false;
+
+function trackTemporaryDirectory(directory: string): void {
+	trackedTemporaryDirectories.add(directory);
+	if (temporaryExitHookInstalled) return;
+	temporaryExitHookInstalled = true;
+	process.once("exit", cleanupTrackedTemporaries);
+}
+
+function untrackTemporaryDirectory(directory: string): void {
+	trackedTemporaryDirectories.delete(directory);
+}
+
+function cleanupTrackedTemporaries(): void {
+	for (const directory of trackedTemporaryDirectories) {
+		try {
+			rmSync(directory, { recursive: true, force: true });
+		} catch {
+			// Best effort: a removal failure must not mask the original outcome.
+		}
+	}
+	trackedTemporaryDirectories.clear();
+}
+
+/**
+ * Run `work` with signal handlers that remove tracked temp directories before
+ * re-delivering SIGINT/SIGTERM with the default action, preserving 130/143.
+ * Used for non-interactive `wm boot --image ... -- cmd`, where no other
+ * handler keeps the process alive.
+ */
+function withSignalCleanup<T>(work: () => Promise<T>): Promise<T> {
+	let fired = false;
+	const onSignal = (signal: NodeJS.Signals): void => {
+		if (fired) return;
+		fired = true;
+		cleanupTrackedTemporaries();
+		process.off("SIGINT", onSigint);
+		process.off("SIGTERM", onSigterm);
+		process.kill(process.pid, signal);
+	};
+	const onSigint = (): void => onSignal("SIGINT");
+	const onSigterm = (): void => onSignal("SIGTERM");
+	process.once("SIGINT", onSigint);
+	process.once("SIGTERM", onSigterm);
+	return work().finally(() => {
+		process.off("SIGINT", onSigint);
+		process.off("SIGTERM", onSigterm);
+	});
+}
+
+interface FileDigest {
+	size: number;
+	sha256: string;
+}
+
+/**
+ * Hash a file while streaming. When `maxBytes` is given (the manifest's
+ * declared size), reading stops as soon as the file grows past it: the whole
+ * layer is never buffered and a growing file cannot make verification race
+ * ahead of the bound.
+ */
+async function hashFileBounded(path: string, maxBytes?: number): Promise<FileDigest> {
+	const handle = await open(path, "r");
+	try {
+		const info = await handle.stat();
+		if (!info.isFile()) throw new Error(`not a regular file: ${safeText(path)}`);
+		if (maxBytes !== undefined && info.size > maxBytes) {
+			throw new Error(`size ${info.size}, expected ${maxBytes}`);
+		}
+		const hash = createHash("sha256");
+		let size = 0;
+		for await (const chunk of handle.createReadStream({ autoClose: false })) {
+			const bytes = chunk as Buffer;
+			size += bytes.byteLength;
+			if (maxBytes !== undefined && size > maxBytes) {
+				throw new Error(`size exceeds the declared ${maxBytes} bytes`);
+			}
+			hash.update(bytes);
+		}
+		return { size, sha256: hash.digest("hex") };
+	} finally {
+		await handle.close();
+	}
+}
+
+function isRemoteLayer(path: string): boolean {
+	return path.startsWith("http://") || path.startsWith("https://");
+}
+
+/** Write a file by creating a sibling temp file and renaming it into place. */
+async function writeFileAtomic(path: string, data: string | Uint8Array): Promise<void> {
+	const directory = dirname(resolve(path));
+	await mkdir(directory, { recursive: true });
+	const temporary = join(directory, `.${basename(path)}.${randomBytes(8).toString("hex")}.tmp`);
+	try {
+		await writeFile(temporary, data, { flag: "wx", mode: 0o644 });
+		await rename(temporary, path);
+	} catch (error) {
+		await rm(temporary, { force: true }).catch(() => undefined);
+		throw error;
+	}
+}
+
+function requireHttpUrl(value: string): URL {
+	let url: URL;
+	try {
+		url = new URL(value);
+	} catch {
+		throw new Error(`remote layer is not a valid URL: ${safeText(value)}`);
+	}
+	if (url.protocol !== "http:" && url.protocol !== "https:") {
+		throw new Error(`refusing non-http(s) remote layer: ${safeText(value)}`);
+	}
+	return url;
+}
+
+const MAX_REMOTE_REDIRECTS = 5;
+
+/**
+ * Download a remote layer into a private destination file, verifying the
+ * declared size and SHA-256 while the bytes stream. Redirects are followed
+ * manually and only to http(s); the verified file is what the caller boots, so
+ * the URL is never fetched a second time.
+ */
+async function downloadRemoteLayer(urlText: string, expected: { size: number; sha256: string }, destination: string): Promise<void> {
+	let current = requireHttpUrl(urlText);
+	let response: Response | undefined;
+	for (let redirects = 0; ; redirects++) {
+		response = await fetch(current, { redirect: "manual", signal: AbortSignal.timeout(60_000) });
+		if ([301, 302, 303, 307, 308].includes(response.status)) {
+			if (redirects >= MAX_REMOTE_REDIRECTS) {
+				await response.body?.cancel();
+				throw new Error(`too many redirects for ${safeText(urlText)}`);
+			}
+			const location = response.headers.get("location");
+			await response.body?.cancel();
+			if (!location) throw new Error(`redirect without a Location header for ${safeText(urlText)}`);
+			let next: URL;
+			try {
+				next = new URL(location, current);
+			} catch {
+				throw new Error(`invalid redirect target for ${safeText(urlText)}`);
+			}
+			if (next.protocol !== "http:" && next.protocol !== "https:") {
+				throw new Error(`refusing redirect to ${safeText(next.protocol)}`);
+			}
+			current = next;
+			continue;
+		}
+		break;
+	}
+	if (!response.ok || !response.body) {
+		await response.body?.cancel();
+		throw new Error(`GET ${safeText(current.href)} returned ${response.status}`);
+	}
+
+	const declared = response.headers.get("content-length");
+	if (declared !== null) {
+		const length = Number(declared);
+		if (!Number.isSafeInteger(length) || length < 0) {
+			await response.body.cancel();
+			throw new Error(`invalid Content-Length for ${safeText(urlText)}`);
+		}
+		if (length > expected.size) {
+			await response.body.cancel();
+			throw new Error(`remote layer is ${length} bytes, expected ${expected.size}`);
+		}
+	}
+
+	const handle = await open(destination, "wx", 0o600);
+	const hash = createHash("sha256");
+	let size = 0;
+	try {
+		const reader = response.body.getReader();
+		for (;;) {
+			const { done, value } = await reader.read();
+			if (done) break;
+			if (!value) continue;
+			size += value.byteLength;
+			if (size > expected.size) {
+				await reader.cancel();
+				throw new Error(`remote layer exceeds the declared ${expected.size} bytes`);
+			}
+			hash.update(value);
+			await handle.write(value);
+		}
+		await handle.sync();
+	} catch (error) {
+		await handle.close();
+		await rm(destination, { force: true }).catch(() => undefined);
+		throw error;
+	}
+	await handle.close();
+
+	const digest = hash.digest("hex");
+	if (size !== expected.size) {
+		await rm(destination, { force: true }).catch(() => undefined);
+		throw new Error(`remote layer size ${size}, expected ${expected.size}`);
+	}
+	if (digest !== expected.sha256) {
+		await rm(destination, { force: true }).catch(() => undefined);
+		throw new Error(`remote layer sha256 ${digest}, expected ${expected.sha256}`);
+	}
 }
 
 async function info(): Promise<void> {
@@ -320,7 +558,12 @@ async function runMachine(request: BootRequest, command: string[]): Promise<numb
 
 async function boot(parsed: Parsed): Promise<number> {
 	const image = parsed.flags.get("image");
-	if (image) return bootImage(image, parsed);
+	if (image) {
+		// A command boot has no other SIGINT/SIGTERM handler; cleanup must run
+		// before the signal terminates the process. Interactive boots keep
+		// runMachine's graceful shutdown handler.
+		return parsed.command.length > 0 ? withSignalCleanup(() => bootImage(image, parsed)) : bootImage(image, parsed);
+	}
 
 	const memoryMiB = Number(parsed.flags.get("mem") ?? 256);
 	const distro = parsed.flags.get("distro");
@@ -339,37 +582,61 @@ async function boot(parsed: Parsed): Promise<number> {
 
 interface LayerCheck {
 	layer: WmiLayer;
+	/** Local absolute path, or the remote URL for a deferred layer. */
 	path?: string;
 	ok: boolean;
 	problem?: string;
+	/** Remote layers are not fetched by inspect; boot downloads them later. */
+	remote?: boolean;
+	/** True only when the bytes on disk were measured against size and SHA-256. */
+	verified: boolean;
+	/** Local file actually used for the layer (remote downloads, after boot fetch). */
+	file?: string;
 }
 
 async function verifyLayers(manifest: WmiManifest, manifestPath: string): Promise<LayerCheck[]> {
 	const base = dirname(resolve(manifestPath));
 	const checks: LayerCheck[] = [];
 	for (const layer of manifest.layers) {
-		if (layer.path.startsWith("http://") || layer.path.startsWith("https://")) {
-			checks.push({ layer, path: layer.path, ok: true });
+		if (isRemoteLayer(layer.path)) {
+			// Inspect writes nothing and performs no network I/O. The layer is
+			// structurally addressed but its bytes are deferred to boot, where
+			// `boot --image` downloads and verifies them before use.
+			checks.push({ layer, path: layer.path, ok: true, remote: true, verified: false });
 			continue;
 		}
 		const path = resolve(base, layer.path);
-		const info = await stat(path).catch(() => undefined);
+		const info = await lstat(path).catch(() => undefined);
 		if (!info?.isFile()) {
-			checks.push({ layer, path, ok: false, problem: "missing" });
+			checks.push({ layer, path, ok: false, verified: false, problem: "missing" });
 			continue;
 		}
-		if (layer.size !== undefined && info.size !== layer.size) {
-			checks.push({ layer, path, ok: false, problem: `size ${info.size}, expected ${layer.size}` });
+		if (layer.size === undefined || layer.sha256 === undefined) {
+			checks.push({ layer, path, ok: false, verified: false, problem: "size and sha256 are required" });
 			continue;
 		}
-		if (layer.sha256) {
-			const digest = await sha256File(path);
-			if (digest !== layer.sha256) {
-				checks.push({ layer, path, ok: false, problem: `sha256 ${digest}, expected ${layer.sha256}` });
-				continue;
-			}
+		let digest: FileDigest;
+		try {
+			digest = await hashFileBounded(path, layer.size);
+		} catch (error) {
+			checks.push({
+				layer,
+				path,
+				ok: false,
+				verified: false,
+				problem: error instanceof Error ? error.message : String(error),
+			});
+			continue;
 		}
-		checks.push({ layer, path, ok: true });
+		if (digest.size !== layer.size) {
+			checks.push({ layer, path, ok: false, verified: false, problem: `size ${digest.size}, expected ${layer.size}` });
+			continue;
+		}
+		if (digest.sha256 !== layer.sha256) {
+			checks.push({ layer, path, ok: false, verified: false, problem: `sha256 ${digest.sha256}, expected ${layer.sha256}` });
+			continue;
+		}
+		checks.push({ layer, path, ok: true, verified: true, file: path });
 	}
 	return checks;
 }
@@ -569,16 +836,48 @@ async function extractEntries(root: string, entries: ExtractEntry[], force: bool
 	}
 	for (const { dest, data } of planned) {
 		await ensureDirectoryWithin(realRoot, dirname(dest));
-		const flags =
-			constants.O_WRONLY |
-			constants.O_CREAT |
-			(constants.O_NOFOLLOW ?? 0) |
-			(force ? constants.O_TRUNC : constants.O_EXCL);
-		const handle = await open(dest, flags, 0o644);
+		if (!force) {
+			const handle = await open(
+				dest,
+				constants.O_WRONLY | constants.O_CREAT | (constants.O_NOFOLLOW ?? 0) | constants.O_EXCL,
+				0o644,
+			);
+			try {
+				await handle.writeFile(data);
+			} finally {
+				await handle.close();
+			}
+			continue;
+		}
+		// With --force, write a fresh file in the destination directory and
+		// rename it into place. O_TRUNC would follow an existing hardlink and
+		// rewrite the other name(s) of that inode; rename replaces only this
+		// directory entry and leaves any linked victim untouched. It also
+		// replaces a symlink planted after the lstat check instead of following
+		// it.
+		const temporary = join(
+			dirname(dest),
+			`.${basename(dest)}.${randomBytes(8).toString("hex")}.wm-tmp`,
+		);
+		const handle = await open(
+			temporary,
+			constants.O_WRONLY | constants.O_CREAT | (constants.O_NOFOLLOW ?? 0) | constants.O_EXCL,
+			0o644,
+		);
 		try {
 			await handle.writeFile(data);
-		} finally {
+			await handle.sync();
+		} catch (error) {
 			await handle.close();
+			await rm(temporary, { force: true }).catch(() => undefined);
+			throw error;
+		}
+		await handle.close();
+		try {
+			await rename(temporary, dest);
+		} catch (error) {
+			await rm(temporary, { force: true }).catch(() => undefined);
+			throw error;
 		}
 	}
 }
@@ -599,6 +898,7 @@ async function bootContainer(parsed: Parsed, archive: OpenedContainer): Promise<
 	// Unkernel opens layer files lazily, so the extracted tree must outlive
 	// runMachine(). Remove it on every path, including boot and exec failures.
 	const temporary = await mkdtemp(join(tmpdir(), "wm-wmi-"));
+	trackTemporaryDirectory(temporary);
 	try {
 		await extractEntries(temporary, containerEntries(archive), true);
 		const layerPath = (role: "distro" | "kernel"): string | undefined => {
@@ -621,6 +921,7 @@ async function bootContainer(parsed: Parsed, archive: OpenedContainer): Promise<
 			parsed.command,
 		);
 	} finally {
+		untrackTemporaryDirectory(temporary);
 		await rm(temporary, { recursive: true, force: true }).catch(() => undefined);
 	}
 }
@@ -663,28 +964,71 @@ async function bootImage(imagePath: string, parsed: Parsed): Promise<number> {
 	const checks = await verifyLayers(manifest, file);
 	const failed = checks.filter((check) => !check.ok);
 	if (failed.length > 0) {
-		for (const check of failed) console.error(`wm: layer ${check.layer.role} ${check.layer.path}: ${check.problem}`);
+		for (const check of failed) {
+			console.error(
+				`wm: layer ${check.layer.role} ${safeText(check.layer.path ?? "")}: ${safeText(check.problem ?? "failed")}`,
+			);
+		}
 		return 2;
 	}
-	const distro = checks.find((check) => check.layer.role === "distro" && check.path)?.path;
-	const kernel = checks.find((check) => check.layer.role === "kernel" && check.path)?.path;
-	const memory = Number(parsed.flags.get("mem") ?? manifest.machine.memoryMiB);
-	const cpus = manifest.machine.cpus ?? 1;
 	if (manifest.machine.network && manifest.machine.network !== "none") {
 		console.error("wm: this image requests networking; wm boot cannot supply a relay yet");
 		return 2;
 	}
-	return runMachine(
-		{
-			memoryMiB: memory,
-			jit: parsed.flags.get("jit") !== "0",
-			...(distro ? { distro } : {}),
-			...(cpus > 1 ? { cpus } : {}),
-			...(kernel ? { kernelUrl: kernel } : {}),
-			quiet: parsed.flags.get("quiet") === "true",
-		},
-		parsed.command,
-	);
+
+	// Remote layers are fetched into a private temp directory, verified against
+	// the signed size/SHA-256 while streaming, and then booted from the local
+	// verified file. The URL is never handed to the runtime, so there is no
+	// verify-then-refetch window.
+	let temporary: string | undefined;
+	try {
+		const remoteFiles = new Map<string, string>();
+		for (let index = 0; index < manifest.layers.length; index++) {
+			const layer = manifest.layers[index]!;
+			if (!isRemoteLayer(layer.path)) continue;
+			if (!temporary) {
+				temporary = await mkdtemp(join(tmpdir(), "wm-wmi-"));
+				trackTemporaryDirectory(temporary);
+			}
+			const destination = join(temporary, `layer-${index}.bin`);
+			try {
+				await downloadRemoteLayer(layer.path, { size: layer.size, sha256: layer.sha256 }, destination);
+			} catch (error) {
+				console.error(
+					`wm: layer ${layer.role} ${safeText(layer.path)}: ${safeText(error instanceof Error ? error.message : String(error))}`,
+				);
+				return 2;
+			}
+			remoteFiles.set(layer.path, destination);
+		}
+
+		const layerFile = (role: "distro" | "kernel"): string | undefined => {
+			const check = checks.find((candidate) => candidate.layer.role === role && candidate.ok);
+			if (!check) return undefined;
+			if (check.remote) return remoteFiles.get(check.layer.path!);
+			return check.file ?? check.path;
+		};
+		const distro = layerFile("distro");
+		const kernel = layerFile("kernel");
+		const memory = Number(parsed.flags.get("mem") ?? manifest.machine.memoryMiB);
+		const cpus = manifest.machine.cpus ?? 1;
+		return await runMachine(
+			{
+				memoryMiB: memory,
+				jit: parsed.flags.get("jit") !== "0",
+				...(distro ? { distro } : {}),
+				...(cpus > 1 ? { cpus } : {}),
+				...(kernel ? { kernelUrl: kernel } : {}),
+				quiet: parsed.flags.get("quiet") === "true",
+			},
+			parsed.command,
+		);
+	} finally {
+		if (temporary) {
+			untrackTemporaryDirectory(temporary);
+			await rm(temporary, { recursive: true, force: true }).catch(() => undefined);
+		}
+	}
 }
 
 
@@ -709,7 +1053,17 @@ async function imageCreate(parsed: Parsed): Promise<number> {
 		}
 		const outputDir = dirname(resolve(output));
 		const source = resolve(distro);
-		const sourceHash = await sha256File(source);
+		// Never truncate the input: both the exact path and an existing
+		// hardlink/symlink that resolves to the same inode are refused.
+		const existingOutput = await stat(output).catch(() => undefined);
+		if (
+			resolve(output) === source ||
+			(existingOutput && existingOutput.dev === info.dev && existingOutput.ino === info.ino)
+		) {
+			console.error(`wm: image create --out ${safeText(output)} would overwrite the --distro input`);
+			return 2;
+		}
+		const sourceDigest = await hashFileBounded(source, info.size);
 		// A .wmi references its layers by relative path. If the source is not
 		// already beside the manifest, copy it into a sidecar layer, but never
 		// overwrite different bytes in an existing image directory.
@@ -718,8 +1072,8 @@ async function imageCreate(parsed: Parsed): Promise<number> {
 			await mkdir(outputDir, { recursive: true });
 			const existing = await stat(layerPath).catch(() => undefined);
 			if (existing?.isFile()) {
-				const existingHash = await sha256File(layerPath);
-				if (existingHash !== sourceHash) {
+				const existingHash = await hashFileBounded(layerPath);
+				if (existingHash.sha256 !== sourceDigest.sha256) {
 					console.error(`wm: refusing to overwrite ${layerPath} with different contents`);
 					return 2;
 				}
@@ -730,8 +1084,8 @@ async function imageCreate(parsed: Parsed): Promise<number> {
 		layers.push({
 			role: "distro",
 			path: relative(outputDir, layerPath),
-			size: info.size,
-			sha256: sourceHash,
+			size: sourceDigest.size,
+			sha256: sourceDigest.sha256,
 			description: basename(distro),
 		});
 	}
@@ -756,7 +1110,7 @@ async function imageCreate(parsed: Parsed): Promise<number> {
 	});
 
 	await mkdir(dirname(resolve(output)), { recursive: true });
-	await writeFile(output, serializeWmiManifest(manifest));
+	await writeFileAtomic(output, serializeWmiManifest(manifest));
 	console.log(
 		JSON.stringify(
 			{
@@ -910,17 +1264,22 @@ async function imageVerify(parsed: Parsed): Promise<number> {
 
 	let manifest: WmiManifest;
 	let container = false;
+	// `image verify` checks the signature only. A container is also fully
+	// opened here (which verifies every embedded layer); a sidecar's local and
+	// remote layer bytes are not read by this command.
+	let layerBytesVerified = false;
 	try {
 		const bytes = await readFile(file);
 		if (isContainer(bytes)) {
 			container = true;
+			layerBytesVerified = true;
 			manifest = openContainer(bytes).manifest;
 		} else {
 			manifest = parseWmiManifest(bytes.toString("utf8"));
 		}
 	} catch (error) {
 		const message = error instanceof Error ? error.message : String(error);
-		console.log(JSON.stringify({ file, signed: false, ok: false, error: message }, null, 2));
+		console.log(JSON.stringify({ file, signed: false, ok: false, layerBytesVerified: false, error: message }, null, 2));
 		console.error(`wm: ${message}`);
 		return 1;
 	}
@@ -929,7 +1288,7 @@ async function imageVerify(parsed: Parsed): Promise<number> {
 	if (!signature) {
 		console.log(
 			JSON.stringify(
-				{ file, container, signed: false, trusted: false, ok: false, error: "image is not signed" },
+				{ file, container, signed: false, trusted: false, ok: false, layerBytesVerified, error: "image is not signed" },
 				null,
 				2,
 			),
@@ -955,6 +1314,7 @@ async function imageVerify(parsed: Parsed): Promise<number> {
 						...(report.fingerprint ? { fingerprint: report.fingerprint } : {}),
 						keyring: directory,
 						ok: false,
+						layerBytesVerified,
 						error: report.error,
 					},
 					null,
@@ -976,6 +1336,7 @@ async function imageVerify(parsed: Parsed): Promise<number> {
 					publicKey: signature.publicKey,
 					keyring: directory,
 					ok: true,
+					layerBytesVerified,
 				},
 				null,
 				2,
@@ -990,7 +1351,7 @@ async function imageVerify(parsed: Parsed): Promise<number> {
 		const message = error instanceof Error ? error.message : String(error);
 		console.log(
 			JSON.stringify(
-				{ file, container, signed: true, alg: signature.alg, publicKey: signature.publicKey, ok: false, error: message },
+				{ file, container, signed: true, alg: signature.alg, publicKey: signature.publicKey, ok: false, layerBytesVerified, error: message },
 				null,
 				2,
 			),
@@ -1000,7 +1361,7 @@ async function imageVerify(parsed: Parsed): Promise<number> {
 	}
 	console.log(
 		JSON.stringify(
-			{ file, container, signed: true, alg: signature.alg, publicKey: signature.publicKey, ok: true },
+			{ file, container, signed: true, alg: signature.alg, publicKey: signature.publicKey, ok: true, layerBytesVerified },
 			null,
 			2,
 		),
@@ -1119,11 +1480,21 @@ async function imageInspect(parsed: Parsed): Promise<number> {
 				size: data.byteLength,
 				sha256: sha256Bytes(data),
 				ok: true,
+				verified: true,
 			}));
 			if (!signature.ok) {
 				console.log(
 					JSON.stringify(
-						{ file, container: true, entries, manifest: archive.manifest, verification, signature, ok: false },
+						{
+							file,
+							container: true,
+							entries,
+							manifest: archive.manifest,
+							verification,
+							layerBytesVerified: true,
+							signature,
+							ok: false,
+						},
 						null,
 						2,
 					),
@@ -1133,7 +1504,16 @@ async function imageInspect(parsed: Parsed): Promise<number> {
 			}
 			console.log(
 				JSON.stringify(
-					{ file, container: true, entries, manifest: archive.manifest, verification, signature, ok: true },
+					{
+						file,
+						container: true,
+						entries,
+						manifest: archive.manifest,
+						verification,
+						layerBytesVerified: true,
+						signature,
+						ok: true,
+					},
 					null,
 					2,
 				),
@@ -1148,15 +1528,26 @@ async function imageInspect(parsed: Parsed): Promise<number> {
 	}
 
 	const manifest = parseWmiManifest(bytes.toString("utf8"));
-	// Always verify layer hashes; `--no-verify` is intentionally not honored.
+	// Always verify local layer hashes; `--no-verify` is intentionally not
+	// honored. Remote layers are structurally valid here but deferred: inspect
+	// performs no network I/O and never claims their bytes were checked.
 	const checks = await verifyLayers(manifest, file);
 	const signature = await signatureReport(manifest);
+	const layerBytesVerified = checks.every((check) => check.verified);
 	const ok = checks.every((check) => check.ok) && signature.ok;
-	console.log(JSON.stringify({ file, container: false, manifest, verification: checks, signature, ok }, null, 2));
+	console.log(
+		JSON.stringify(
+			{ file, container: false, manifest, verification: checks, layerBytesVerified, signature, ok },
+			null,
+			2,
+		),
+	);
 	if (!ok) {
 		if (!signature.ok) console.error(`wm: image signature: ${signature.error}`);
 		for (const check of checks.filter((entry) => !entry.ok)) {
-			console.error(`wm: layer ${check.layer.role} ${check.layer.path}: ${check.problem}`);
+			console.error(
+				`wm: layer ${check.layer.role} ${safeText(check.layer.path ?? "")}: ${safeText(check.problem ?? "failed")}`,
+			);
 		}
 	}
 	return ok ? 0 : 1;
