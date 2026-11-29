@@ -18,8 +18,13 @@ export interface WmiLayer {
 	role: WmiLayerRole;
 	/** Relative path (or URL) to the layer; no absolute paths or `..`. */
 	path: string;
-	size?: number;
-	sha256?: string;
+	/**
+	 * Exact layer size in bytes. Required, including for remote layers: the
+	 * size and hash are what bind the signed manifest to the layer bytes.
+	 */
+	size: number;
+	/** Lowercase hex SHA-256 of the layer bytes. Required for every layer. */
+	sha256: string;
 	/** Human-readable provenance/description. */
 	description?: string;
 }
@@ -98,6 +103,10 @@ function layerPath(value: unknown, path: string): string {
 	const p = string(value, path);
 	if (p.startsWith("/") || p.startsWith("\\") || /^[a-zA-Z]:/.test(p)) fail(path, "must be relative");
 	if (p.split(/[\\/]/).includes("..")) fail(path, "must not contain '..'");
+	// Control characters can reach a terminal as escape sequences (OSC title,
+	// hyperlinks, clipboard) when the path is printed in an error message.
+	// eslint-disable-next-line no-control-regex
+	if (/[\u0000-\u001f\u007f-\u009f]/.test(p)) fail(path, "must not contain control characters");
 	if (!p.startsWith("https://") && !p.startsWith("http://") && p.includes(":")) fail(path, "unsupported URL scheme");
 	return p;
 }
@@ -128,17 +137,17 @@ export function validateWmiManifest(value: unknown): WmiManifest {
 
 	if (!Array.isArray(root.layers)) fail("$.layers", "expected an array");
 	const layers: WmiLayer[] = root.layers.map((entry, index) => {
-		const path = `$.layers[${index}]`;
-		const layer = record(entry, path);
-		if (!["distro", "disk", "kernel"].includes(String(layer.role))) fail(`${path}.role`, 'expected "distro", "disk" or "kernel"');
-		const out: WmiLayer = { role: layer.role as WmiLayerRole, path: layerPath(layer.path, `${path}.path`) };
-		if (layer.size !== undefined) out.size = integer(layer.size, `${path}.size`, 0, Number.MAX_SAFE_INTEGER);
-		if (layer.sha256 !== undefined) {
-			const digest = string(layer.sha256, `${path}.sha256`, 64);
-			if (!SHA256.test(digest)) fail(`${path}.sha256`, "expected a lowercase hex SHA-256");
-			out.sha256 = digest;
-		}
-		if (layer.description !== undefined) out.description = string(layer.description, `${path}.description`);
+		const where = `$.layers[${index}]`;
+		const layer = record(entry, where);
+		if (!["distro", "disk", "kernel"].includes(String(layer.role))) fail(`${where}.role`, 'expected "distro", "disk" or "kernel"');
+		const path = layerPath(layer.path, `${where}.path`);
+		// Layer integrity is not optional: a signed manifest only binds layer
+		// bytes through these two fields. `wm image create` always writes both.
+		const size = integer(layer.size, `${where}.size`, 1, Number.MAX_SAFE_INTEGER);
+		const digest = string(layer.sha256, `${where}.sha256`, 64);
+		if (!SHA256.test(digest)) fail(`${where}.sha256`, "expected a lowercase hex SHA-256");
+		const out: WmiLayer = { role: layer.role as WmiLayerRole, path, size, sha256: digest };
+		if (layer.description !== undefined) out.description = string(layer.description, `${where}.description`);
 		return out;
 	});
 
