@@ -231,28 +231,33 @@ separate proprietary/anti-cheat gate).
   - [x] q35/AHCI (`8086:2922`) and ACPI; a UEFI option through OVMF with
     writable NVRAM (`b30f7bf`, `fc32c86`). OVMF is selected by
     `/windows.html?uefi=1`.
-  - [ ] UEFI end to end: stage OVMF in the setup scripts and make the gate
-    actually select it. `/v64.html` ignores `?uefi=1` (`apps/web/src/v64-demo.ts`
-    sets no `firmware`), so the green "OVMF" Alpine test runs SeaBIOS and
-    `V64Capabilities` cannot report the firmware.
+  - [x] UEFI end to end: OVMF/Secure Boot assets are staged and hash-checked
+    by the setup scripts, `/v64.html?uefi=1` sets the firmware, the gate checks
+    `capabilities.firmware` plus the guest's `/sys/firmware/efi`, and
+    i440fx + `qemu_compatible` is an opt-in gate.
   - [x] Graphics-mode Setup frames on the live canvas (1024×768, PNG evidence
     in the opt-in gate); `capabilities.display` still reports `text-vga`.
-  - [ ] In-browser installation from official media. Win10 22H2, Win8.1 eval
-    and tiny10 reach Setup with an **empty disk list** on i440fx IDE, q35 AHCI,
-    memory disk, valid MBR and a formatted NTFS volume, while WinPE `diskpart`
-    cleans, partitions, formats NTFS and assigns the same disk (39 GB Healthy).
-    Next: Setup's `setupact.log`/`setupapi.dev.log`, unattended
-    `DiskConfiguration`, a USB mass-storage target, or a preinstalled image —
-    `docs/research/windows-disk-enumeration.md`.
+  - [x] In-browser installation from rebuilt media: tiny10 23H2's UDF-only
+    repack was rebuilt as ISO9660+Joliet, the EnterpriseS KMS key matches the
+    ESD's only image, and Setup partitions/formats a 40 GiB IdbDisk, applies in
+    2 h 06 min and first-boots Windows 10 Enterprise LTSC 2021 to OOBE. OOBE
+    needs a NIC/driver; no desktop is claimed. The earlier "empty disk list"
+    reading used unreadable media and is not established.
+  - [ ] Official Win10 22H2 media: still UDF-only locally; a readable rebuild
+    or an image with an inbox e1000 driver is open. v64 now has an opt-in
+    e1000 + Wisp NIC (Alpine measured); Windows enumerates the NIC but the
+    tiny10 image lacks a driver package.
+  - [ ] Windows desktop/OOBE completion: needs the NIC driver and network
+    (OOBE update/account pages) or an offline OOBE bypass.
   - [ ] Multi-CPU Windows: `cpus` accepts 1–8 with ACPI forced above 1, but 2+
     cores still stall the Alpine ISOLINUX path and no multi-core Windows run
     exists.
-  - [ ] Windows 11 / TPM / Secure Boot: nano11 25H2 hangs at the logo under BIOS
-    and crashes the tab with the UEFI firmware option (OVMF engaged); Alpine-on-OVMF
-    is only reported, not gated; TPM/Secure Boot media are in flight
-    (`feat/v64-tpm`).
-  - [ ] Reproducible UEFI assets: OVMF is not staged by `pnpm setup:v64` /
-    `pnpm setup:v64-demo` yet.
+  - [ ] Windows 11 / nano11: 25H2 still hangs at the logo under BIOS and the
+    q35+OVMF path stops yielding at BDS (`docs/research/nano11-boot.md`).
+    TPM 2.0 is gated on SeaBIOS and OVMF, and Secure Boot is wired but not
+    gated (no signed media).
+  - [x] Reproducible UEFI/TPM assets: OVMF, Secure Boot and libtpms files are
+    staged and hash-checked by `pnpm setup:v64`/`setup:v64-demo`.
   - Windows evaluation media (activation not required). tiny10/nano11 are not a
     compatibility baseline.
 - [ ] DXVK/VKD3D-Proton only on a real Vulkan 1.3-class surface; currently
