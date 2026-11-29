@@ -33,6 +33,11 @@ URL parameters: `?mem=512`, `?cpus=2`, `?worker=1`, `?jit=0`, `?persist=0`,
 `?disk=8` (data-disk GiB), `?distro=none`, `?display=0`, `?sound=0`,
 `?webgpu=1`, `?gl=1`, `?gpu=1`.
 
+Several independent machines in one page are an experimental lab:
+`/multi.html?machines=2&mem=128&budget=512` (2–4 cards, per-machine guest RAM
+reserved against a page budget). It is described below; it does not change the
+default single-machine startup.
+
 `?gl=1` gives the guest Mesa a real OpenGL renderer: virglrenderer compiled to
 wasm on the page's WebGL2, with frames read back to the guest. It needs a
 distro with Mesa packages; the demo prefers the Debian image and installs
@@ -235,6 +240,43 @@ network, audio, snapshot, PTY or GUI. It is **not** a desktop and does not claim
 Windows, DOS, 32-bit guests, GPU or gaming support. Boot is tens of seconds
 because it is full-system emulation, not a Unkernel-style boot.
 
+#### Multi-machine lab: `/multi.html`
+
+The multi-machine lab runs several independent Unkernel machines at once in one
+page and proves they do not interfere:
+
+![WebMachine multi-machine lab: two independent machines, isolation check passed](docs/media/multi-machine.png)
+
+Each card has its own xterm, state pill, memory/CPU line, backend label and
+start/stop/restart controls, and boots through
+`bootMachine()` from `@wirtualize/webmachine-runtime`. "run in all" sends a
+distinct marker (`A-42`, `B-42`, …) to every running machine and passes only
+when each returns its own marker and none of the others'.
+
+```bash
+pnpm dev                # open http://localhost:5173/multi.html
+pnpm test:multi         # Playwright: 2 machines, isolation, stop/restart, budget
+```
+
+URL parameters: `?machines=2..4` (default 2), `?mem=` per-machine guest RAM in
+MiB (clamped to 64–1024, default 128), `?budget=` total guest RAM in MiB
+(default 512), `?distro=base|alpine` (Alpine only when the image is staged with
+`pnpm setup`), `?autostart=0` to leave the cards idle.
+
+Guest memory is reserved **before** a boot starts. A card whose RAM would push
+the page past the budget is refused with an explicit message and never boots;
+stopping a machine releases only its own reservation, after which a refused
+card can start. With `?machines=3&mem=256&budget=512`, machines A and B run
+(512 MiB) and C is refused.
+
+Honest limits: these are separate machines, not one machine split across cards
+— there is **no scheduling, migration or cross-machine snapshot**. Each card is
+Unkernel with `worker: false`, no persistent disk and no network here. The
+unified runtime contract has no guest resize, so terminals keep the guest's
+boot geometry. v64 is offered as a page backend only when the `/v64` assets are
+staged; without them the control is hidden with a note. The base shell is
+enough for the gate; the optional Alpine case skips when the image is absent.
+
 ### Verified compatibility snapshot
 
 | Capability | State |
@@ -244,6 +286,7 @@ because it is full-system emulation, not a Unkernel-style boot.
 | WebGPU frame presentation | working, byte-exact; SwiftShader here, hardware Intel UHD 620 measured on `shard` |
 | Guest OpenGL | opt-in `gl: true`; virgl→WebGL2, GLES 3.0 readback; no page presentation |
 | x86-64 full-system | experimental v64 lab; text VGA, one CPU, 63–90 s boot |
+| Several machines at once | experimental `/multi.html`: 2–4 separate Unkernel machines, per-page guest-memory budget, isolation check; no scheduling or migration |
 | Wine (aarch64) | measured: `ARM-42` in ~0.51 s; 64-bit-only prefixes |
 | Wine x86-64 | Hangover 11.16 ARM64EC/FEX: `X64-42` in **66 ms** median (Box64 fallback: 42 s); console fixtures only |
 | Wine 32-bit | Hangover WoW64/Box64: `X86-32` in **683 ms** median, real 32-bit PuTTY and the 7-Zip installer/GUI open their windows; 32-bit FEX crashed in 11.16 |
@@ -295,6 +338,7 @@ pnpm test:webgpu    # Playwright: WebGPU presenter, readback, fallback (SwiftSha
 pnpm test:gl        # optional: Debian guest GL on virglrenderer, ~1.3 min
 pnpm test:v64-sdk   # experimental x86-64 backend proof (Alpine, serial exec, VGA)
 pnpm test:v64-demo  # /v64.html browser lab: boot, exec, canvas, Range, keyboard
+pnpm test:multi     # /multi.html: two machines, isolation, stop/restart, budget
 pnpm bench          # fresh-page boot and CPU benchmark
 pnpm bench:smp      # parallel speedup on one vs two guest CPUs
 pnpm bench:display  # 600 frames of glimmer: 2D vs WebGPU, verified pixels

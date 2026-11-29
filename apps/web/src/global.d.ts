@@ -4,6 +4,7 @@ import type { MemoryFs } from "unkernel";
 import type { SharedFolderBackendKind, SharedFolderEntry, SharedFolderWriteResult } from "./shared-folder.js";
 import type { V64DemoManifest } from "./v64-manifest.js";
 import type { WindowsLabDiagnostics } from "./windows-demo.js";
+import type { MultiLabApi } from "./multi-demo.js";
 
 declare global {
 	interface Window {
@@ -53,6 +54,8 @@ declare global {
 		};
 		/** Windows lab diagnostics; not part of the v64 SDK contract. */
 		windowsLab?: WindowsLabDiagnostics;
+		/** Multi-machine lab API, used by the Playwright isolation/budget gate. */
+		__multi?: MultiLabApi;
 		/** Raw PS/2 scancode bridge used by experiments/windows/unattended/ctl.mjs. */
 		sendKeys?(codes: number[]): void;
 		/** Type text through the emulated PS/2 keyboard (US layout). */

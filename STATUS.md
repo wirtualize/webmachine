@@ -40,6 +40,7 @@ the tests cover.
 | Shared-folder directories and durable trees | Playwright “uploads a directory tree over 9p, downloads it, and persists it across a reload”: nested directory upload, `find /mnt/work`, breadcrumb/create-folder, byte-checked download, reload, and API rejection of `..`/absolute/backslash/empty segments; `apps/web/test/shared-folder.test.ts` covers normalisation and both backends |
 | OPFS/IndexedDB backend choice and old-store migration | Playwright “uses IndexedDB for the shared folder when OPFS is not chosen” and “migrates root-only IndexedDB shared files without losing them” (`window.__webmachine.sharedFolder.backend`, bare key removed only after the OPFS copy) |
 | Two independent worker machines at once | Playwright “runs two independent worker machines at the same time” (A-42/B-42, both stopped cleanly) |
+| Multi-machine lab: 2–4 separate machines, budget and isolation | Playwright `multi-machine.spec.ts` “runs two isolated machines…” and “refuses a machine that would exceed the guest-memory budget”: two cards reach `running` with their own `uname -m` = `aarch64`, API `exec` returns `A-42`/`B-42`, typing in A’s terminal appears only in A, “run in all” passes 2/2, stopping and restarting A leaves B running and executable; `?machines=3&mem=256&budget=512` refuses C with an explicit “exceeds the 512 MiB guest-memory budget” message, never boots it, and lets it start after A stops. Optional Alpine case skips without the image |
 | Snapshot and restore (same session, no persistent disk) | Node test “snapshots and restores a machine” (134 MB in 13 ms; restore 52 ms) |
 | Snapshot and restore with the persistent disk (same session) | Playwright “snapshots and restores the persistent data disk with a matching identity” (19.8 MB encoded in 54–83 ms for 128 MiB + Alpine, retained CowDisk) |
 | Durable persistent-disk suspend across reload | Playwright “suspends and resumes a persistent-disk machine, in session and after reload” (20.1 MB encoded in 30–184 ms; resumed before any boot advanced the disk) |
@@ -446,6 +447,51 @@ read `sources\install.esd` (see `experiments/windows/unattended/`). The lab
 itself needs a staged ISO and the pinned `/v64/` assets; the committed test
 never boots Windows.
 
+### Multi-machine lab `/multi.html` (verified)
+
+`apps/web/multi.html` and `apps/web/src/multi-demo.ts` are a separate page next
+to the single-machine demo; the default startup and `main.ts` are unchanged.
+The page renders 2–4 cards (`?machines=`, default 2) and boots each through
+`bootMachine()` from `@wirtualize/webmachine-runtime` with the Unkernel
+backend, `worker: false`, no persistent disk and no network. Every card has its
+own xterm, state pill, `uname -m` result, backend label, memory line and
+start/stop/restart controls, and one runtime handle; nothing is shared between
+cards.
+
+Guest memory is reserved **before** a boot starts, against a page budget
+(`?budget=`, default 512 MiB) with per-machine RAM from `?mem=` (clamped
+64–1024, default 128 MiB). A card whose reservation would exceed the budget is
+moved to `refused` with an explicit message and no machine is created; stopping
+another machine releases its reservation and the refused card can then start.
+The header shows the total (`used / budget MiB`) and each card shows its own
+sized reservation.
+
+The isolation check (`run in all`, or `window.__multi.runInAll()`) sends
+`echo <card>-42` to every running machine in parallel and passes only when each
+output contains its own marker, none of the other cards’ markers and exit 0;
+per-card pass/fail badges and a page-level line report the result. Terminal
+input is bound per card: clicking a card focuses its xterm and `onData` writes
+only to that card’s handle. `window.__multi` exposes `machine(id)`,
+`machines()`, `budget()`, `lastIsolation()` and `errors()` for the gate.
+
+The gate is `pnpm test:multi` (`tests/browser/multi-machine.spec.ts`): four
+cases covering the default 512 MiB budget and two idle cards, two real
+machines with distinct API exec output and per-terminal keyboard routing,
+stop/restart isolation, the memory refusal with a third machine at 256 MiB
+each, and two Alpine machines when the image is staged. Latest run on this
+host: 4 passed in 12.1 s with Alpine staged; without the image 3 passed and
+the Alpine case skipped in 13.4 s. v64 is offered as the page backend only
+when `/v64/build/libv86.js` and the staged manifest exist; it is hidden with a
+note otherwise and is not exercised by this environment.
+
+Honest limits: the lab proves separate machines, a memory budget and
+per-machine isolation. It is **not** a scheduler: there is no placement,
+time-sharing, migration or cross-machine snapshot, and the cards are separate
+guest sessions. Cards do not use worker/SMP mode, persistent disks or
+networking, and the unified runtime contract has no guest resize, so each
+terminal keeps the guest’s boot geometry. No v64 multi-machine run is measured
+here.
+
 ## Implemented
 
 - pnpm monorepo: `@wirtualize/webmachine` SDK, `@wirtualize/webmachine-web`
@@ -524,7 +570,11 @@ never boots Windows.
   segments). Old root-only IndexedDB files are migrated without loss
   (ADR-0010).
 - Concurrent machines: two independent worker-backed machines boot and execute
-  programs in parallel in one page; the demo still presents one at a time.
+  programs in parallel in one page; the demo still presents one at a time. The
+  experimental `/multi.html` lab goes further at the API/page level: 2–4
+  separate Unkernel machines with per-card xterm/lifecycle, a page guest-memory
+  budget that refuses an over-budget boot, and a cross-machine isolation check
+  (`pnpm test:multi`). No scheduling or migration.
 - Unified runtime package: `bootMachine({backend})` normalizes console, exec and
   stop over Unkernel and v64 while preserving each backend's capabilities.
 - Experimental `@wirtualize/webmachine-v64`: full-system x86-64 boot, BIOS or
@@ -640,6 +690,13 @@ closed by the browser trust store above.
 
 ## Known limitations
 
+- `/multi.html` runs **separate machines**, not a scheduler: guest memory is
+  reserved per boot against a page budget, but there is no placement,
+  time-sharing, migration or cross-machine snapshot, and each card is its own
+  guest session. The lab uses Unkernel with `worker: false`, no persistent disk
+  and no network; the unified runtime contract exposes no resize, so terminals
+  keep the guest's boot geometry. Its v64 backend option is hidden unless the
+  `/v64` assets are staged, and no v64 multi-machine run is measured.
 - The production backend is still only aarch64 Unkernel. The x86-64 v64
   backend is a separate Stage 1 MVP. It takes 1–8 CPUs (ACPI forced above 1),
   BIOS or OVMF UEFI on q35 or i440fx (with v64's required `qemu_compatible`),

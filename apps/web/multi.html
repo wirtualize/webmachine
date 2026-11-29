@@ -1,0 +1,120 @@
+<!doctype html>
+<html lang="en">
+	<head>
+		<meta charset="UTF-8" />
+		<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+		<meta name="color-scheme" content="dark" />
+		<meta
+			name="description"
+			content="Wirtualize WebMachine multi-machine lab — several independent Linux machines running at once in one page, each with its own terminal and guest-memory reservation, with a real isolation check."
+		/>
+		<link rel="icon" href="/icon.svg" type="image/svg+xml" />
+		<title>WebMachine multi-machine lab</title>
+	</head>
+	<body>
+		<div class="multi-app">
+			<header class="topbar">
+				<a class="brand" href="/" aria-label="WebMachine home">
+					<svg class="brand-mark" viewBox="0 0 40 40" aria-hidden="true">
+						<path d="M4 8h32v24H4z" fill="none" stroke="currentColor" stroke-width="1.5" />
+						<path d="M4 14h32M10 11h.01M14 11h.01" fill="none" stroke="currentColor" stroke-width="1.5" />
+						<path d="M10 20l4 7 4-5 3 3 5-5" fill="none" stroke="currentColor" stroke-width="2" />
+					</svg>
+					<span class="brand-text">
+						<strong>WEBMACHINE</strong>
+						<small>multi-machine lab</small>
+					</span>
+				</a>
+
+				<div class="lab-title">
+					<span class="lab-name">multi-machine</span>
+					<span class="lab-badge">experimental · separate machines</span>
+				</div>
+
+				<div class="topbar-actions">
+					<a class="link-button" href="/">aarch64 demo</a>
+					<a class="link-button" href="/v64.html">x86-64 lab</a>
+				</div>
+			</header>
+
+			<section class="lab-controls" aria-label="Lab configuration and isolation check">
+				<div class="control-group">
+					<label class="control" for="opt-machines">
+						machines
+						<select id="opt-machines" data-testid="machine-count">
+							<option value="2">2</option>
+							<option value="3">3</option>
+							<option value="4">4</option>
+						</select>
+					</label>
+					<label class="control" for="opt-mem">
+						memory / machine
+						<select id="opt-mem" data-testid="machine-memory">
+							<option value="64">64 MiB</option>
+							<option value="128">128 MiB</option>
+							<option value="256">256 MiB</option>
+							<option value="512">512 MiB</option>
+						</select>
+					</label>
+					<label class="control" for="opt-distro">
+						guest
+						<select id="opt-distro" data-testid="guest-image">
+							<option value="base">base shell</option>
+							<option value="alpine">alpine 3.24</option>
+						</select>
+					</label>
+					<label class="control" for="opt-backend" id="backend-control" hidden>
+						backend
+						<select id="opt-backend" data-testid="backend-select">
+							<option value="unkernel">unkernel (aarch64)</option>
+							<option value="v64">v64 (x86-64)</option>
+						</select>
+					</label>
+				</div>
+
+				<div class="budget-block">
+					<span class="budget-label">guest memory</span>
+					<span class="budget-value" id="multi-budget" data-testid="memory-budget" aria-live="polite">—</span>
+				</div>
+
+				<div class="run-block">
+					<button type="button" class="button button-accent" id="btn-run-all" data-testid="run-in-all">
+						run in all
+					</button>
+					<p
+						class="isolation-result"
+						id="isolation-result"
+						data-testid="isolation-result"
+						data-result="pending"
+						aria-live="polite"
+					>
+						isolation: not run yet
+					</p>
+				</div>
+
+				<p class="lab-note" id="lab-note"></p>
+				<p class="limits-line">
+					Separate machines, not one machine split across cards: no scheduling, migration or snapshots between
+					them. Each is <b>Unkernel</b> (worker off, no persistent disk, no network) and its guest memory is
+					reserved before boot. <span id="multi-provenance">backend: unkernel</span>
+				</p>
+			</section>
+
+			<main class="multi-main">
+				<div class="machine-grid" id="machine-grid"></div>
+			</main>
+
+			<footer class="statusbar">
+				<span class="status-item"><b>backend</b><span id="status-backend">unkernel</span></span>
+				<span class="status-item"><b>machines</b><span id="status-machines">—</span></span>
+				<span class="status-item"><b>mem</b><span id="status-mem">—</span></span>
+				<span class="status-item"><b>isolation</b><span id="status-isolation">—</span></span>
+				<span class="status-item"><b>focus</b><span id="status-focus">—</span></span>
+				<span class="status-spacer"></span>
+				<span class="status-item"><b>runtime</b><span id="status-runtime">@wirtualize/webmachine-runtime</span></span>
+			</footer>
+		</div>
+
+		<script type="module" src="/src/multi-demo.ts"></script>
+	</body>
+</html>
