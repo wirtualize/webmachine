@@ -152,6 +152,13 @@ export interface DiagnosticsInput {
 		opfs?: unknown;
 		hardwareConcurrency?: unknown;
 		webgpu?: unknown;
+		/** Result of asking the browser to keep this origin's storage. */
+		persistentStorage?: {
+			supported?: unknown;
+			persisted?: unknown;
+			quotaBytes?: unknown;
+			usageBytes?: unknown;
+		} | null;
 	} | null;
 	error?: DiagnosticFailure | null;
 }
@@ -327,6 +334,12 @@ export interface WebMachineDiagnostics {
 		opfs: boolean | null;
 		hardwareConcurrency: number | null;
 		webgpu: boolean | null;
+		persistentStorage: {
+			supported: boolean | null;
+			persisted: boolean | null;
+			quotaBytes: number | null;
+			usageBytes: number | null;
+		};
 	};
 	error: DiagnosticFailure | null;
 }
@@ -605,6 +618,7 @@ export function buildDiagnostics(input: DiagnosticsInput): WebMachineDiagnostics
 	const trust = recordOf(input.trust);
 	const image = recordOf(input.image);
 	const environment = recordOf(input.environment);
+	const storage = recordOf(environment?.persistentStorage);
 
 	const startedAtMs = finiteNumber(boot?.startedAt);
 	const runningAtMs = finiteNumber(boot?.runningAt);
@@ -740,6 +754,12 @@ export function buildDiagnostics(input: DiagnosticsInput): WebMachineDiagnostics
 			opfs: boolean(environment?.opfs),
 			hardwareConcurrency: integer(environment?.hardwareConcurrency, 0, 1024),
 			webgpu: boolean(environment?.webgpu),
+			persistentStorage: {
+				supported: boolean(storage?.supported),
+				persisted: boolean(storage?.persisted),
+				quotaBytes: integer(storage?.quotaBytes, 0, 2 ** 53),
+				usageBytes: integer(storage?.usageBytes, 0, 2 ** 53),
+			},
 		},
 		error: failureOf(input.error),
 	};

@@ -1,5 +1,10 @@
 import { V64Machine, type V64BootProgress, type V64State } from "@wirtualize/webmachine-v64";
 import { attachPs2Keyboard, type Ps2ForwardedKey, Ps2Keyboard } from "./ps2-keyboard.js";
+import {
+	persistentStorageLabel,
+	requestPersistentStorage,
+	type PersistentStorageState,
+} from "./storage.js";
 import "./windows-demo.css";
 
 /**
@@ -45,6 +50,8 @@ export interface WindowsLabDiagnostics {
 	options: WindowsLabOptions;
 	lastForward: Ps2ForwardedKey | null;
 	error: string | null;
+	/** Result of asking the browser to keep the IndexedDB disk. */
+	storage?: PersistentStorageState;
 }
 
 interface IsoProbe {
@@ -98,6 +105,7 @@ const statusMem = $<HTMLSpanElement>("#win-status-mem");
 const statusFirmware = $<HTMLSpanElement>("#win-status-firmware");
 const statusMachine = $<HTMLSpanElement>("#win-status-machine");
 const statusDisk = $<HTMLSpanElement>("#win-status-disk");
+const statusStorage = $<HTMLSpanElement>("#win-status-storage");
 const statusIso = $<HTMLSpanElement>("#win-status-iso");
 const uptimeEl = $<HTMLSpanElement>("#win-status-uptime");
 
@@ -585,6 +593,22 @@ function startBoot(): void {
 						support.reasons.join("; ") +
 						". The pinned /v64/build/libv86.js bundle is required.",
 				);
+			}
+
+			// A 40 GiB IdbDisk is evictable unless the browser grants persistent
+			// storage; a long install can otherwise vanish near the end. Ask
+			// before the machine creates the disk, and report the answer.
+			if (options.diskMiB > 0 && options.backend === "idb") {
+				diagnostics.storage = await requestPersistentStorage();
+				statusStorage.textContent = persistentStorageLabel(diagnostics.storage);
+				statusStorage.title = diagnostics.storage.persisted
+					? "the browser granted persistent storage for this origin"
+					: `storage is best-effort${diagnostics.storage.error ? `: ${diagnostics.storage.error}` : ""}; the browser may evict the disk under pressure`;
+				if (!diagnostics.storage.persisted) {
+					console.warn("[windows-demo] persistent storage was not granted; the disk may be evicted", diagnostics.storage);
+				}
+			} else {
+				statusStorage.textContent = "memory disk";
 			}
 
 			const machineType: MachineType = options.machine;

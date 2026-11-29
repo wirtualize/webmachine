@@ -18,7 +18,10 @@ const profile = process.env.WM_PROFILE ?? "/home/agent/wm-profiles/win-ua";
 
 const context = await chromium.launchPersistentContext(profile, {
 	headless: true,
-	args: [`--remote-debugging-port=${port}`, "--no-sandbox"],
+	// `--unlimited-storage` disables the browser's per-origin quota/eviction
+	// logic. A 40 GiB IdbDisk needs it: the measured LTSC install lost its
+	// 4.2 GB origin store at 97% under the default quota policy.
+	args: [`--remote-debugging-port=${port}`, "--no-sandbox", "--unlimited-storage"],
 	// Keep Chromium in this session's own cgroup instead of letting it move
 	// itself into a desktop app-org.chromium.* scope, which is what the host's
 	// GUI/browser previews use. The emulated machine then lives and dies with

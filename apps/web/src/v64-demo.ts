@@ -1,6 +1,7 @@
 import { V64Machine, type V64BootProgress, type V64State, type V64Stats } from "@wirtualize/webmachine-v64";
 import { attachPs2Keyboard, Ps2Keyboard } from "./ps2-keyboard.js";
 import { loadV64DemoManifest, type V64DemoManifest } from "./v64-manifest.js";
+import { persistentStorageLabel, requestPersistentStorage } from "./storage.js";
 import "./v64-demo.css";
 
 const SCREEN_WIDTH = 1024;
@@ -40,6 +41,7 @@ const statusMemEl = $<HTMLSpanElement>("#v64-status-mem");
 const statusDisplayEl = $<HTMLSpanElement>("#v64-status-display");
 const statusCpusEl = $<HTMLSpanElement>("#v64-status-cpus");
 const statusDiskEl = $<HTMLSpanElement>("#v64-status-disk");
+const statusStorageEl = $<HTMLSpanElement>("#v64-status-storage");
 const statusFirmwareEl = $<HTMLSpanElement>("#v64-status-firmware");
 const firmwareSelect = $<HTMLSelectElement>("#v64-opt-firmware");
 const machineSelect = $<HTMLSelectElement>("#v64-opt-machine");
@@ -278,6 +280,19 @@ function startBoot(): void {
 					: firmware === "uefi"
 						? "q35"
 						: "i440fx";
+			// Persistent disks are evictable without the browser's permission,
+			// so ask before the machine creates an IndexedDB disk.
+			if (Number.isFinite(diskMiB) && diskMiB > 0 && diskBackend === "idb") {
+				const storage = await requestPersistentStorage();
+				statusStorageEl.textContent = persistentStorageLabel(storage);
+				statusStorageEl.title = storage.persisted
+					? "the browser granted persistent storage for this origin"
+					: `storage is best-effort${storage.error ? `: ${storage.error}` : ""}; the browser may evict the disk`;
+				if (!storage.persisted) console.warn("[v64-demo] persistent storage was not granted", storage);
+			} else {
+				statusStorageEl.textContent = "none";
+			}
+
 			const created = new V64Machine({
 				// Pinned local artifacts staged by `pnpm setup:v64-demo`.
 				// `?disk=<MiB>` attaches an IDE disk (hda): `backend=idb`

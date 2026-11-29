@@ -27,6 +27,7 @@ import {
 	type WebMachineDiagnostics,
 } from "./diagnostics";
 import { openWmiContainer, type WmiSignerInfo } from "./wmi-container";
+import { requestPersistentStorage, type PersistentStorageState } from "./storage";
 import {
 	TRUST_NAME_RULE,
 	isTrustName,
@@ -2221,6 +2222,9 @@ async function trustDiagnostics(): Promise<{ available: boolean; keys: number | 
 	}
 }
 
+/** Result of asking for persistent storage before a disk-backed boot. */
+let persistentStorage: PersistentStorageState | undefined;
+
 function environmentDiagnostics(): NonNullable<DiagnosticsInput["environment"]> {
 	let opfs = false;
 	try {
@@ -2237,6 +2241,14 @@ function environmentDiagnostics(): NonNullable<DiagnosticsInput["environment"]> 
 		opfs,
 		hardwareConcurrency: navigator.hardwareConcurrency,
 		webgpu: Boolean(navigator.gpu),
+		persistentStorage: persistentStorage
+			? {
+					supported: persistentStorage.supported,
+					persisted: persistentStorage.persisted,
+					quotaBytes: persistentStorage.quotaBytes,
+					usageBytes: persistentStorage.usageBytes,
+				}
+			: null,
 	};
 }
 
@@ -2964,6 +2976,14 @@ async function start(): Promise<void> {
 				: "base shell (busybox)";
 		sourceEl.textContent = cpus > 1 ? `${source} · ${cpus} cpu` : source;
 		const workerMode = params.get("worker") === "1" || cpus > 1;
+		if (params.get("persist") !== "0" && !workerMode) {
+			// IndexedDB is evictable without this request; record the answer in
+			// diagnostics rather than promising durability we do not have.
+			persistentStorage = await requestPersistentStorage();
+			if (!persistentStorage.persisted) {
+				console.warn("[webmachine] persistent storage was not granted; the disk may be evicted", persistentStorage);
+			}
+		}
 		const created = await bootMachine(
 			{
 				memoryMiB: Number.isFinite(memoryMiB) ? memoryMiB : 256,

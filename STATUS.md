@@ -1055,7 +1055,10 @@ closed by the browser trust store above.
   directory was unlinked at 13:28 and progress stopped at 97%; no reboot,
   first boot or OOBE. The next blocker is host-side persistence (use
   `--unlimited-storage`/OPFS and free host space), not the media, image or
-  storage driver. Earlier the answer file was accepted and Setup skipped the
+  storage driver. The lab pages now call `navigator.storage.persist()` before
+  creating an IndexedDB disk and report the answer (`storage` in the status
+  bar and diagnostics); the experiment runner passes `--unlimited-storage`.
+  That is a browser grant, not a guarantee. Earlier the answer file was accepted and Setup skipped the
   language UI and logged `Disk 0 has the necessary driver support`.
   Because every earlier "no disks" observation used unreadable media, the claim
   that Setup's disk enumeration is the defect is **not established**. The §4
