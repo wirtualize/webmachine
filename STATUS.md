@@ -1169,10 +1169,12 @@ closed by the browser trust store above.
   falls back to IndexedDB (table above).
 - `feat/v64-debian`: merged into `main`; the Debian 13 netinst reaches its
   installer language screen over serial (second non-Alpine x86 image).
-- `feat/windows-install-final` (worktree, **in flight**): LTSC install retry
-  with `navigator.storage.persist()` and `--unlimited-storage`. No result yet.
+- `feat/windows-install-final`: merged into `main`; persistent-storage retry
+  installs Windows 10 LTSC and reaches first boot/OOBE (no NIC, so no desktop).
+- `feat/v64-network` (worktree, **in flight**): a v64 NIC over a Wisp relay.
+  No result yet.
 
-The install retry is not evidence until it reports.
+The network branch is not evidence until it reports.
 
 
 ## Blockers
@@ -1203,48 +1205,23 @@ The install retry is not evidence until it reports.
   FEX CI build (2611, 2026-11-27) also crashes at the same address while its
   x86-64 DLL still works, so a DLL swap is not enough; matched Wine/WoW64
   integration is needed. 32-bit works via `wowbox64.dll` (Box64).
-- **Windows guest**: the v64 SDK now attaches an in-memory IDE disk (64 MiB
-  verified, `?disk=<MiB>`) and ACPI (`?acpi=1`; the ISO boots in ~60 s). Windows
-  has a >4 GiB persistent disk backend (sparse IndexedDB write-back). Windows
-  10 x64 Setup boots to its language/installation UI and reaches
-  "Select the driver to install"; Win8.1 and tiny10 show the same. WinPE
-  `diskpart` sees and can partition/format the disk (`v86 ATA HD`, SATA,
-  Online; `format fs=ntfs quick` succeeds).
-  **Unattended `/unattend` was tested 2026-11-29 across three measured
-  blockers; it now installs until host storage disappears.** (1) The staged
-  media was UDF-only; `experiments/windows/media/` rebuilt tiny10 as ISO9660
-  level 2 + Joliet and WinPE lists `D:\sources` (173 files, 3,697,408,208
-  bytes; `install.esd` 3,135,611,742). (2) Setup then stopped at "No images are
-  available" because the Home key yielded `EditionID=Core` while the ESD's one
-  image is `EnterpriseS` (Windows 10 Enterprise LTSC 2021, build 19044.3324);
-  the EnterpriseS KMS key `M7XTQ-FN8P6-TTKYV-9D4CC-J462D` fixed the match.
-  (3) Setup selected the image, logged `Disk 0 has the necessary driver
-  support` and `User selected clean install option`, partitioned/formatted
-  C: (42,312,187,904 bytes free), completed **Copying Windows files** and took
-  **Getting files ready for installation** to 0→43→55→66→73→78→91→97% over
-  about two hours. The 40 GiB IDB store grew to 4.2 GB, then its host origin
-  directory was unlinked at 13:28 and progress stopped at 97%; no reboot,
-  first boot or OOBE. The next blocker is host-side persistence (use
-  `--unlimited-storage`/OPFS and free host space), not the media, image or
-  storage driver. The lab pages now call `navigator.storage.persist()` before
-  creating an IndexedDB disk and report the answer (`storage` in the status
-  bar and diagnostics); the experiment runner passes `--unlimited-storage`.
-  That is a browser grant, not a guarantee. Earlier the answer file was accepted and Setup skipped the
-  language UI and logged `Disk 0 has the necessary driver support`.
-  Because every earlier "no disks" observation used unreadable media, the claim
-  that Setup's disk enumeration is the defect is **not established**. The §4
-  device measurement is recorded: AHCI function `Started` on `mshdc.inf`
-  (msahci), `v86 ATA HD` `Started` on `disk.inf`, no problem code, `storahci`
-  simply not bound. Method, answer-file gotchas
-  (`CreatePartition`/`ModifyPartition`, mandatory `ProductKey`), screenshots and
-  timings: `experiments/windows/unattended/` and
-  `experiments/windows/media/`. v64 verifies 8.1 only *from an
-  existing image*; CD installation is upstream-unverified. nano11 25H2 stalls
-  at the Windows logo under BIOS, and q35+OVMF stops yielding at the BDS
-  transition while i440fx reaches BDS (`docs/research/nano11-boot.md`).
-  `cpus > 1` stalls the Alpine ISO boot. Official Win10 x64 media is staged at
-  `/home/agent/assets/win10-22h2.iso` (6.1 GB; UDF-only tree, see above). See
-  also `docs/research/windows-disk-enumeration.md`.
+- **Windows guest**: the v64 SDK installs and first-boots **Windows 10
+  Enterprise LTSC 2021** (`10.0.19044.3324`) from the rebuilt ISO9660+Joliet
+  tiny10 media on a 40 GiB `IdbDisk`: Setup partitions/formats C:, applies the
+  image in **2 h 06 min**, reboots and boots the installed system (Getting
+  devices ready → Getting ready → OOBE). The 5.1 GB store survived the 4 h 44
+  min run only because a CDP `durableStorage` grant held
+  `navigator.storage.persisted()` true; the page's own `persist()` is denied on
+  a bare `127.0.0.1` origin, so the lab otherwise reports best-effort. **OOBE
+  cannot pass without a NIC** (`ipconfig` lists no adapter); Ctrl+Shift+F3
+  audit mode reaches the logon screen but no desktop appears. No desktop, user
+  session or activation is claimed. The earlier "Setup lists no disks" reading
+  used unreadable media and is not established: WinPE `diskpart` and Setup's
+  engine both see Disk 0 (AHCI `Started` on `mshdc.inf`, `v86 ATA HD` on
+  `disk.inf`, `storahci` not bound). Method, screenshots and timings:
+  `experiments/windows/media/` and `experiments/windows/unattended/`. nano11
+  25H2 and the q35+OVMF stall are documented in
+  `docs/research/nano11-boot.md`.
 - **neurovoid GPU evidence**: host access is now verified from a local test
   worktree on `feat/gpu-neurovoid`. RX 9070 XT / RADV GFX1201, Mesa 26.3.1,
   Chromium 159: WebGPU adapter `amd/rdna-4`, page and offscreen canvases,
