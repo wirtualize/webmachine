@@ -1228,6 +1228,11 @@ closed by the browser trust store above.
 - `feat/v64-network`: merged into `main`; opt-in e1000 + Wisp relay gives v64
   guests public TCP (`192.168.86.100`, DHCP/DNS/HTTP measured); Windows OOBE
   enumerates the NIC but the image lacks an e1000 driver.
+- `feat/windows-nic-driver` (worktree, **in flight**): `bootOrder: "hd"`, an
+  e1000 driver medium for the installed LTSC image, and an OOBE completion
+  attempt. No result yet.
+
+The driver/OOBE branch is not evidence until it reports.
 
 
 ## Blockers
