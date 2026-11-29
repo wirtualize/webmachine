@@ -36,6 +36,8 @@ the tests cover.
 | Durable suspend across reload | Playwright “resumes a saved snapshot after a page reload” (gzip container: 15.3 MB raw → 2.9 MB stored for a 64 MiB guest, IndexedDB, reload + *resume saved*) |
 | Compressed snapshots (gzip container, optional) | Node test “compresses a snapshot, restores it, and rejects damaged containers”: 128 MiB base shell 16.1 MB → 2.95 MB (18.3%), gzip 0.28–0.32 s, decode 0.11–0.28 s, restore 0.18 s; Alpine 3.24 19.0 MB → 3.94 MB (20.8%), 0.28–0.33 s; truncated/flipped/wrong-version data rejected; ADR-0009 |
 | Host↔guest shared folder over 9p | Playwright “shares files between host and guest over 9p” (both directions) |
+| Shared-folder directories and durable trees | Playwright “uploads a directory tree over 9p, downloads it, and persists it across a reload”: nested directory upload, `find /mnt/work`, breadcrumb/create-folder, byte-checked download, reload, and API rejection of `..`/absolute/backslash/empty segments; `apps/web/test/shared-folder.test.ts` covers normalisation and both backends |
+| OPFS/IndexedDB backend choice and old-store migration | Playwright “uses IndexedDB for the shared folder when OPFS is not chosen” and “migrates root-only IndexedDB shared files without losing them” (`window.__webmachine.sharedFolder.backend`, bare key removed only after the OPFS copy) |
 | Two independent worker machines at once | Playwright “runs two independent worker machines at the same time” (A-42/B-42, both stopped cleanly) |
 | Snapshot and restore (same session, no persistent disk) | Node test “snapshots and restores a machine” (134 MB in 13 ms; restore 52 ms) |
 | Snapshot and restore with the persistent disk (same session) | Playwright “snapshots and restores the persistent data disk with a matching identity” (19.8 MB encoded in 54–83 ms for 128 MiB + Alpine, retained CowDisk) |
@@ -512,8 +514,14 @@ never boots Windows.
   After a reload the demo defers the automatic boot and offers *resume saved*
   first, because booting would advance the disk generation.
 - Shared folder: a MemoryFs is mounted at `/mnt/work` over 9p; the demo can
-  upload host files, list/download guest files, sees guest writes live, and
-  persists root files in IndexedDB across reloads.
+  upload host files or whole directories, browse nested directories with a
+  breadcrumb, create a directory, download a file, and sees guest writes live.
+  The tree persists across reloads in OPFS when it is writable, otherwise in
+  the existing `webmachine-workspace` IndexedDB store, otherwise in memory
+  with an explicit "memory (not durable)" badge. Paths are validated in the
+  host-side folder API (no `..`, absolute paths, backslashes or empty
+  segments). Old root-only IndexedDB files are migrated without loss
+  (ADR-0010).
 - Concurrent machines: two independent worker-backed machines boot and execute
   programs in parallel in one page; the demo still presents one at a time.
 - Unified runtime package: `bootMachine({backend})` normalizes console, exec and
@@ -653,8 +661,16 @@ F16 (release provenance/npm signatures) and F17 (guest-boundary notes).
   opt-in and readback-only via virgl on software WebGL2 here; it is not
   presented in the page, `gpu`/virtio scanout is unverified, and Vulkan is not
   wired. Worker/SMP mode still uses 2D.
-- Shared-folder root files persist in IndexedDB across reloads; subdirectories,
-  symlinks and worker/SMP mounts are not supported yet.
+- Shared-folder trees persist across reloads in OPFS when available and
+  writable, with IndexedDB as the fallback and for browsers without OPFS
+  (ADR-0010). OPFS is still origin storage and may be evicted under quota
+  pressure; the demo does not request persistent storage. A browser with
+  neither keeps the folder in memory and says so. Symlinks created in the
+  guest are readable over 9p but not persisted; there is no cross-tab lock for
+  the shared folder (two tabs writing one path race). Worker/SMP mounts are
+  not supported: Unkernel mounts an `Fs` where the 9p server runs and the SDK
+  has no transfer/proxy for a page-thread `Fs` into a worker, so the demo
+  hides the panel there.
 - SMP is verified with 2 CPUs and the release SMP kernel; more CPUs are
   untested. The measured parallel speedup is 1.35× (68% of ideal) on two
   shell loops; SMP adds boot time and worker transport overhead.

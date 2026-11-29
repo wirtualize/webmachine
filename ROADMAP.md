@@ -35,8 +35,13 @@ interactive, persistent and programmable.
   a 64 MiB guest, ~3.9 MB for the 128 MiB Alpine guest) with raw snapshots
   still accepted (ADR-0009).
 - [x] Host↔guest shared folder over 9p (upload/list/download, both directions).
-- [x] Persist shared-folder root files in IndexedDB across reloads.
-- [ ] Shared-folder subdirectories/OPFS and mounts in worker mode.
+- [x] Durable shared-folder trees: OPFS first with IndexedDB fallback, nested
+  paths, directory upload (picker and drag/drop), breadcrumb navigation,
+  create-folder, download, and in-place migration of the old root-only
+  IndexedDB store (ADR-0010).
+- [ ] Shared-folder mounts in worker/SMP mode (Unkernel mounts the `Fs` where
+  the 9p server runs; the SDK has no transfer/proxy for a host `Fs` into a
+  worker, so the demo hides the panel there).
 - [x] Snapshot with persistent-disk identity: the SDK holds the inline
   `CowDisk`, resumes it in session, reopens the same IndexedDB identity and
   generation after a reload, and surfaces Unkernel's mismatch error.

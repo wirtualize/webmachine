@@ -99,7 +99,7 @@ Measured on the development host (Chromium 159, 256 MiB): SDK boot
 | Console | wasm host callbacks, ANSI stream | implemented |
 | Terminal sessions | vsock + `kwtty`, pty or pipes | implemented |
 | Disk | `kwblk` virtio-like block device; IndexedDB overlay | implemented |
-| Filesystem sharing | 9p over vsock (`mounts`); demo `/mnt/work`, root files in IndexedDB | implemented (inline mode) |
+| Filesystem sharing | 9p over vsock (`mounts`); demo `/mnt/work`, full tree in OPFS with IndexedDB fallback (ADR-0010) | implemented (inline mode; no worker mount) |
 | Network | `kwnet` via direct host sockets (Node) or Wisp proxy; DHCP/DNS in the guest | implemented, opt-in |
 | Framebuffer | `/dev/fb0` (`kwfb`), RGBA frames, canvas at 60 fps | implemented |
 | WebGPU presentation | `frameView()` + `writeTexture` + full-screen draw, 2D fallback | implemented, opt-in (`?webgpu=1`) |
@@ -143,6 +143,14 @@ when a second backend or a Rust/WASM device implementation requires it.
   automatic boot so nothing advances the disk before *resume saved*, and
   surfaces the generation error if the disk did change. Worker/SMP and
   custom-kernel machines still use a spec-built disk and do not support this.
+- Shared folder: the page still mounts a `MemoryFs` at `/mnt/work`, but its
+  tree is restored from and mirrored to OPFS when `navigator.storage.
+  getDirectory()` is writable, with the `webmachine-workspace` IndexedDB store
+  as the fallback (ADR-0010). Uploads (files or directories), guest writes,
+  renames and removals update both; a quota/write error is reported and the
+  guest-visible copy stays. Paths are validated in the folder API. Worker/SMP
+  machines have no mount because the SDK does not transfer an `Fs` into a
+  worker.
 - `.wmi/1` machine definitions: a validated JSON manifest with backend/device
   configuration and size/SHA-256-checked sidecar layers; `wm image` creates and
   inspects them, `wm boot --image` verifies and boots, and the browser loader

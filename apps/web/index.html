@@ -103,13 +103,46 @@
 						<header>
 							<span>shared folder</span>
 							<code>/mnt/work</code>
+							<span
+								class="files-backend"
+								id="files-backend"
+								data-testid="files-backend"
+								data-backend="pending"
+								title="shared-folder storage backend"
+							>opening…</span>
 							<button type="button" id="files-close" class="files-close" aria-label="Close shared files">×</button>
 						</header>
+						<nav class="files-crumbs" id="files-crumbs" aria-label="Shared folder path"></nav>
 						<ul id="files-list" class="files-list"></ul>
+						<div id="files-empty" class="files-empty">
+							this folder is empty — upload files or create a folder
+						</div>
 						<footer>
-							<button type="button" id="files-upload" class="btn">upload</button>
-							<input type="file" id="file-input" multiple hidden />
-							<span id="files-empty" class="files-empty">no files</span>
+							<div class="files-actions">
+								<button type="button" id="files-upload" class="btn">upload files</button>
+								<button type="button" id="files-upload-folder" class="btn btn-quiet">upload folder</button>
+								<input type="file" id="file-input" multiple hidden />
+								<input
+									type="file"
+									id="folder-input"
+									webkitdirectory
+									multiple
+									hidden
+									data-testid="folder-input"
+								/>
+							</div>
+							<form id="files-mkdir" class="files-mkdir">
+								<input
+									type="text"
+									id="files-mkdir-name"
+									placeholder="new folder"
+									aria-label="New folder name"
+									autocomplete="off"
+									spellcheck="false"
+								/>
+								<button type="submit" class="btn btn-quiet">create folder</button>
+							</form>
+							<span id="files-status" class="files-status" role="status"></span>
 						</footer>
 					</aside>
 
@@ -128,6 +161,7 @@
 				<span class="status-item"><b>mem</b><span id="status-mem">—</span></span>
 				<span class="status-item"><b>jit</b><span id="status-jit">on</span></span>
 				<span class="status-item"><b>disk</b><span id="status-disk">none</span></span>
+				<span class="status-item"><b>files</b><span id="status-files">—</span></span>
 				<span class="status-item"><b>audio</b><span id="status-audio">off</span></span>
 				<span class="status-item"><b>gpu</b><span id="status-gpu">2d</span></span>
 				<span class="status-item"><b>gl</b><span id="status-gl" title="guest GL is off">off</span></span>

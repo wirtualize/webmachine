@@ -1,6 +1,7 @@
 import type { WebMachine } from "@wirtualize/webmachine";
 import type { V64Machine } from "@wirtualize/webmachine-v64";
 import type { MemoryFs } from "unkernel";
+import type { SharedFolderBackendKind, SharedFolderEntry, SharedFolderWriteResult } from "./shared-folder.js";
 import type { V64DemoManifest } from "./v64-manifest.js";
 import type { WindowsLabDiagnostics } from "./windows-demo.js";
 
@@ -11,6 +12,17 @@ declare global {
 			WebMachine: typeof WebMachine;
 			version: string;
 			workFs: MemoryFs;
+			/** The durable tree behind `/mnt/work`; paths are relative to the root. */
+			sharedFolder?: {
+				backend: SharedFolderBackendKind;
+				notice?: string;
+				list(path?: string): Promise<SharedFolderEntry[]>;
+				read(path: string): Promise<Uint8Array>;
+				write(path: string, bytes: Uint8Array): Promise<SharedFolderWriteResult>;
+				mkdir(path: string): Promise<SharedFolderWriteResult>;
+				remove(path: string): Promise<SharedFolderWriteResult>;
+				flush(): Promise<void>;
+			};
 			display: {
 				info(): Record<string, unknown>;
 				verify(): Promise<unknown>;

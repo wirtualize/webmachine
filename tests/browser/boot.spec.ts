@@ -1,5 +1,5 @@
 import { execFileSync } from "node:child_process";
-import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { expect, test } from "@playwright/test";
@@ -22,6 +22,16 @@ interface TestMachine {
 	stop(): Promise<{ code: number }>;
 	closeDataDisk(): Promise<void>;
 	workFs?: { list(path?: string): string[]; readText(path: string): string; readFile(path: string): Uint8Array };
+	sharedFolder?: {
+		backend: "opfs" | "indexeddb" | "memory";
+		notice?: string;
+		list(path?: string): Promise<Array<{ name: string; kind: string; size: number }>>;
+		read(path: string): Promise<Uint8Array>;
+		write(path: string, bytes: Uint8Array): Promise<{ path: string; persisted: boolean; error?: string }>;
+		mkdir(path: string): Promise<{ path: string; persisted: boolean; error?: string }>;
+		remove(path: string): Promise<{ path: string; persisted: boolean; error?: string }>;
+		flush(): Promise<void>;
+	};
 }
 
 declare global {
@@ -32,6 +42,7 @@ declare global {
 				boot(spec?: Record<string, unknown>): Promise<TestMachine>;
 				restoreBytes(bytes: Uint8Array, spec?: Record<string, unknown>): Promise<TestMachine>;
 			};
+			sharedFolder?: TestMachine["sharedFolder"];
 		};
 		__wmSuspend?: {
 			bytes: number;
@@ -375,6 +386,179 @@ test("persists the shared folder across a reload", async ({ page }) => {
 	await waitForRunning(page);
 	const content = await page.evaluate(() => window.__webmachine!.machine.exec("cat", ["/mnt/work/workspace.txt"]));
 	expect(content.stdout).toBe("workspace-persisted\n");
+});
+
+test("uploads a directory tree over 9p, downloads it, and persists it across a reload", async ({ page }) => {
+	await page.goto("/?distro=none&persist=0");
+	await waitForRunning(page);
+	await page.getByRole("button", { name: "shared files" }).click();
+	await expect(page.getByTestId("files-backend")).not.toHaveAttribute("data-backend", "pending");
+	const backend = await page.getByTestId("files-backend").getAttribute("data-backend");
+	expect(["opfs", "indexeddb"]).toContain(backend);
+
+	const directory = mkdtempSync(join(tmpdir(), "wm-shared-tree-"));
+	try {
+		mkdirSync(join(directory, "upload-dir", "nested"), { recursive: true });
+		writeFileSync(join(directory, "upload-dir", "nested", "note.txt"), "nested-bytes\n");
+		writeFileSync(join(directory, "upload-dir", "top.txt"), "top-bytes\n");
+		await page.setInputFiles("#folder-input", join(directory, "upload-dir"));
+
+		const rootRow = page.locator('[data-testid="file-row"][data-name="upload-dir"]');
+		await expect(rootRow).toHaveAttribute("data-kind", "dir");
+		await rootRow.getByRole("button", { name: "Open upload-dir" }).click();
+		const nestedRow = page.locator('[data-testid="file-row"][data-name="nested"]');
+		await expect(nestedRow).toHaveAttribute("data-kind", "dir");
+		await nestedRow.getByRole("button", { name: "Open nested" }).click();
+		await expect(page.locator('[data-testid="file-row"][data-name="note.txt"]')).toHaveAttribute("data-kind", "file");
+
+		// The guest must see the nested tree over 9p, not just the host UI.
+		const listing = await page.evaluate(() =>
+			window.__webmachine!.machine.exec("sh", ["-c", "find /mnt/work -type f | sort"]),
+		);
+		expect(listing.exitCode).toBe(0);
+		expect(listing.stdout).toContain("/mnt/work/upload-dir/nested/note.txt");
+		expect(listing.stdout).toContain("/mnt/work/upload-dir/top.txt");
+
+		const [download] = await Promise.all([
+			page.waitForEvent("download"),
+			page
+				.locator('[data-testid="file-row"][data-name="note.txt"]')
+				.getByRole("button", { name: "Download note.txt" })
+				.click(),
+		]);
+		expect(download.suggestedFilename()).toBe("note.txt");
+		const saved = await download.path();
+		expect(saved).toBeTruthy();
+		expect(readFileSync(saved!, "utf8")).toBe("nested-bytes\n");
+
+		await page.reload();
+		await waitForRunning(page);
+		const content = await page.evaluate(() =>
+			window.__webmachine!.machine.exec("cat", ["/mnt/work/upload-dir/nested/note.txt"]),
+		);
+		expect(content.stdout).toBe("nested-bytes\n");
+		await page.getByRole("button", { name: "shared files" }).click();
+		await page
+			.locator('[data-testid="file-row"][data-name="upload-dir"]')
+			.getByRole("button", { name: "Open upload-dir" })
+			.click();
+		await page
+			.locator('[data-testid="file-row"][data-name="nested"]')
+			.getByRole("button", { name: "Open nested" })
+			.click();
+		await expect(page.locator('[data-testid="file-row"][data-name="note.txt"]')).toBeVisible();
+
+		// Create a directory from the panel, then go up via the breadcrumb.
+		await page.getByLabel("New folder name").fill("made");
+		await page.getByRole("button", { name: "create folder" }).click();
+		await expect(page.locator('[data-testid="file-row"][data-name="made"]')).toBeVisible();
+		const made = await page.evaluate(() =>
+			window.__webmachine!.machine.exec("sh", ["-c", "test -d /mnt/work/upload-dir/nested/made && echo yes"]),
+		);
+		expect(made.stdout.trim()).toBe("yes");
+		await page.getByTestId("crumb").filter({ hasText: /^work$/ }).click();
+		await expect(page.locator('[data-testid="file-row"][data-name="upload-dir"]')).toBeVisible();
+
+		// Traversal, absolute paths, backslashes and empty segments are rejected
+		// by the folder API itself, not only by the panel.
+		const rejection = await page.evaluate(async () => {
+			const folder = window.__webmachine!.sharedFolder!;
+			const attempts: Array<[string, () => Promise<unknown>]> = [
+				["traversal", () => folder.write("../escape.txt", new Uint8Array([1]))],
+				["absolute", () => folder.write("/absolute.txt", new Uint8Array([1]))],
+				["backslash", () => folder.write("dir\\file.txt", new Uint8Array([1]))],
+				["empty segment", () => folder.mkdir("a//b")],
+			];
+			const results: string[] = [];
+			for (const [name, run] of attempts) {
+				try {
+					await run();
+					results.push(`${name}: accepted`);
+				} catch (error) {
+					results.push(`${name}: ${(error as Error).message}`);
+				}
+			}
+			return { results, root: (await folder.list("/")).map((entry) => entry.name) };
+		});
+		for (const result of rejection.results) expect(result).toMatch(/: shared folder: /);
+		expect(rejection.root).not.toContain("escape.txt");
+		expect(rejection.root).not.toContain("absolute.txt");
+	} finally {
+		rmSync(directory, { recursive: true, force: true });
+	}
+});
+
+test("uses IndexedDB for the shared folder when OPFS is not chosen", async ({ page }) => {
+	await page.goto("/?distro=none&persist=0&shared=indexeddb");
+	await waitForRunning(page);
+	await page.getByRole("button", { name: "shared files" }).click();
+	await expect.poll(() => page.evaluate(() => Boolean(window.__webmachine!.sharedFolder))).toBe(true);
+	await expect(page.getByTestId("files-backend")).toHaveAttribute("data-backend", "indexeddb");
+
+	const written = await page.evaluate(async () => {
+		const folder = window.__webmachine!.sharedFolder!;
+		const result = await folder.write("idb-dir/file.txt", new TextEncoder().encode("idb-bytes\n"));
+		await folder.flush();
+		return { backend: folder.backend, result, list: await folder.list("idb-dir") };
+	});
+	expect(written.backend).toBe("indexeddb");
+	expect(written.result.persisted).toBe(true);
+	expect(written.list.map((entry) => entry.name)).toEqual(["file.txt"]);
+
+	await page.reload();
+	await waitForRunning(page);
+	const content = await page.evaluate(() =>
+		window.__webmachine!.machine.exec("cat", ["/mnt/work/idb-dir/file.txt"]),
+	);
+	expect(content.stdout).toBe("idb-bytes\n");
+});
+
+test("migrates root-only IndexedDB shared files without losing them", async ({ page }) => {
+	// Start on the IndexedDB backend, seed a record in the old root-only format,
+	// then reload on the automatic backend (OPFS here) so the migration runs.
+	await page.goto("/?distro=none&persist=0&shared=indexeddb");
+	await waitForRunning(page);
+	await page.evaluate(async () => {
+		await new Promise<void>((resolve, reject) => {
+			const request = indexedDB.open("webmachine-workspace", 1);
+			request.onupgradeneeded = () => {
+				if (!request.result.objectStoreNames.contains("files")) request.result.createObjectStore("files");
+			};
+			request.onsuccess = () => {
+				const database = request.result;
+				const transaction = database.transaction("files", "readwrite");
+				transaction.objectStore("files").put(new TextEncoder().encode("legacy-bytes\n"), "legacy-root.txt");
+				transaction.oncomplete = () => {
+					database.close();
+					resolve();
+				};
+				transaction.onerror = () => reject(transaction.error);
+			};
+			request.onerror = () => reject(request.error);
+		});
+	});
+
+	await page.goto("/?distro=none&persist=0");
+	await waitForRunning(page);
+	await expect.poll(() => page.evaluate(() => window.__webmachine!.workFs!.list("/"))).toContain("legacy-root.txt");
+	const content = await page.evaluate(() => window.__webmachine!.machine.exec("cat", ["/mnt/work/legacy-root.txt"]));
+	expect(content.stdout).toBe("legacy-bytes\n");
+
+	const keys = await page.evaluate(async () => {
+		const database = await new Promise<IDBDatabase>((resolve, reject) => {
+			const request = indexedDB.open("webmachine-workspace", 1);
+			request.onsuccess = () => resolve(request.result);
+			request.onerror = () => reject(request.error);
+		});
+		const result = await new Promise<IDBValidKey[]>((resolve, reject) => {
+			const request = database.transaction("files", "readonly").objectStore("files").getAllKeys();
+			request.onsuccess = () => resolve(request.result);
+			request.onerror = () => reject(request.error);
+		});
+		database.close();
+		return result;
+	});
+	expect(keys).not.toContain("legacy-root.txt");
 });
 
 test("suspends and resumes a machine in memory", async ({ page }) => {

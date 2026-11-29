@@ -531,6 +531,11 @@ body {
 	display: none;
 }
 
+.files-panel[data-drop="true"] {
+	border-color: var(--accent);
+	box-shadow: 0 0 0 1px var(--accent), 0 20px 60px rgba(0, 0, 0, 0.6);
+}
+
 .files-panel header {
 	display: flex;
 	align-items: center;
@@ -551,13 +556,66 @@ body {
 }
 
 .files-close {
-	margin-left: auto;
+	margin-left: 0;
 	border: 0;
 	background: transparent;
 	color: var(--dim);
 	font-size: 16px;
 	line-height: 1;
 	cursor: pointer;
+}
+
+.files-backend {
+	margin-left: auto;
+	padding: 1px 5px;
+	border: 1px solid var(--line);
+	color: var(--muted);
+	font-size: 9px;
+	letter-spacing: 0.04em;
+	text-transform: lowercase;
+	cursor: help;
+}
+
+.files-backend[data-backend="opfs"],
+.files-backend[data-backend="indexeddb"] {
+	border-color: var(--accent);
+	color: var(--accent);
+}
+
+.files-backend[data-backend="memory"] {
+	border-color: var(--error);
+	color: var(--error);
+}
+
+.files-crumbs {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: 2px;
+	padding: 5px 8px;
+	border-bottom: 1px solid var(--line);
+	font-size: 10px;
+}
+
+.files-crumbs button {
+	border: 0;
+	background: transparent;
+	color: var(--muted);
+	font: inherit;
+	padding: 1px 3px;
+	cursor: pointer;
+}
+
+.files-crumbs button:hover {
+	color: var(--accent);
+}
+
+.files-crumbs button[aria-current="true"] {
+	color: var(--text);
+}
+
+.files-crumbs .crumb-sep {
+	color: var(--dim);
 }
 
 .files-close:hover {
@@ -596,6 +654,26 @@ body {
 	color: var(--text);
 }
 
+.files-list li[data-kind="dir"] .file-name::before {
+	content: "▸ ";
+	color: var(--accent);
+}
+
+.files-list .file-open {
+	border: 1px solid var(--line);
+	background: transparent;
+	color: var(--muted);
+	font: inherit;
+	font-size: 9.5px;
+	padding: 2px 6px;
+	cursor: pointer;
+}
+
+.files-list .file-open:hover {
+	border-color: var(--accent);
+	color: var(--accent);
+}
+
 .files-list .file-size {
 	color: var(--dim);
 	font-size: 9.5px;
@@ -619,15 +697,52 @@ body {
 
 .files-panel footer {
 	display: flex;
-	align-items: center;
-	gap: 10px;
+	flex-direction: column;
+	gap: 6px;
 	padding: 8px 10px;
 	border-top: 1px solid var(--line);
 }
 
+.files-actions {
+	display: flex;
+	gap: 6px;
+}
+
+.files-mkdir {
+	display: flex;
+	gap: 6px;
+}
+
+.files-mkdir input {
+	flex: 1;
+	min-width: 0;
+	border: 1px solid var(--line);
+	background: rgba(0, 0, 0, 0.35);
+	color: var(--text);
+	font: inherit;
+	font-size: 10px;
+	padding: 4px 6px;
+}
+
+.files-mkdir input:focus {
+	outline: none;
+	border-color: var(--accent);
+}
+
+.files-status {
+	color: var(--dim);
+	font-size: 9.5px;
+}
+
 .files-empty {
+	padding: 14px 10px;
 	color: var(--dim);
 	font-size: 10px;
+	line-height: 1.5;
+}
+
+.files-empty[hidden] {
+	display: none;
 }
 
 /* ---------- boot error ---------- */
