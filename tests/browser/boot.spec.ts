@@ -917,6 +917,21 @@ test("resumes a saved snapshot after a page reload", async ({ page }) => {
 	const restored = await page.evaluate(() => window.__webmachine!.machine.exec("cat", ["/tmp/wm-durable"]));
 	expect(restored.stdout.trim()).toBe("durable-snapshot");
 
+	// A stale key from a larger/older snapshot is removed by the next save.
+	await page.evaluate(
+		() =>
+			new Promise<void>((resolve) => {
+				const request = indexedDB.open("webmachine-snapshots", 1);
+				request.onsuccess = () => {
+					const tx = request.result.transaction("snapshots", "readwrite");
+					tx.objectStore("snapshots").put(new Uint8Array([1, 2, 3]), "latest:chunk:99");
+					tx.oncomplete = () => resolve();
+					tx.onerror = () => resolve();
+				};
+				request.onerror = () => resolve();
+			}),
+	);
+
 	// A missing chunk is a refusal with its index, not a partial resume.
 	await page.getByRole("button", { name: "suspend" }).click();
 	await page.waitForFunction(
@@ -930,6 +945,22 @@ test("resumes a saved snapshot after a page reload", async ({ page }) => {
 	await expect(page.getByTestId("machine-state")).toContainText("suspended", { timeout: 30_000 });
 	const second = await page.evaluate(() => window.__wmSuspend);
 	expect(second?.chunks ?? 0).toBeGreaterThan(2);
+	const keysAfterOverwrite = await page.evaluate(
+		() =>
+			new Promise<string[]>((resolve) => {
+				const request = indexedDB.open("webmachine-snapshots", 1);
+				request.onsuccess = () => {
+					const get = request.result.transaction("snapshots", "readonly").objectStore("snapshots").getAllKeys();
+					get.onsuccess = () => resolve(get.result as string[]);
+					get.onerror = () => resolve([]);
+				};
+				request.onerror = () => resolve([]);
+			}),
+	);
+	expect(keysAfterOverwrite).not.toContain("latest:chunk:99");
+	expect(keysAfterOverwrite.filter((key) => key.startsWith("latest:chunk:"))).toHaveLength(
+		second?.chunks ?? 0,
+	);
 	await page.evaluate(
 		(index) =>
 			new Promise<void>((resolve) => {
