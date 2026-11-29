@@ -52,11 +52,11 @@ lists no disks**: i440fx IDE, q35 AHCI and a plain 4 GiB in-memory disk all
 reach "Select the driver to install" with an empty list and the automatic
 "media driver … is missing" dialog. The backend is therefore not the cause, and
 neither is a missing driver: WinPE's storage stack binds this controller well
-enough for `diskpart` to partition and format the disk (below), so the empty
-list is a Setup-side enumeration failure. The inbox `storahci`/`pciide` INFs
-already match v64's PCI IDs and are boot-start in the failing WinPE images
-(`docs/research/windows-disk-enumeration.md` §1), so re-loading them through
-the dialog is not expected to help. Installing Win10 is not claimed.
+enough for `diskpart` to partition and format the disk (below). The unattended
+run (§ "unattended/") then showed Setup's engine logging Disk 0 as supported,
+so the empty list itself is **not established as an enumeration bug**: the
+local media's WinPE cannot read `sources\install.esd`, and the dialog's text is
+about that missing medium. Installing Win10 is not claimed.
 
 The same happens with **Windows 8.1 Enterprise x64 evaluation** (official
 Japanese eval ISO, 4,023,949,312 bytes, `IR3_CENA_X64FREE_JA-JP_DV9`): Setup
@@ -192,6 +192,37 @@ skips immediately and the default `pnpm test:browser` suite is unaffected.
 `WM_WIN10_ISO` selects a different local image for both the middleware and
 the test's skip check. The lab page works in dev and preview; a production
 build also emits `windows.html`.
+
+## Unattended attempt (2026-11-29): answer file accepted, disk still invisible
+
+`/unattend` was tested end to end on the same lab (q35/AHCI, 40 GiB `IdbDisk`):
+WinPE `Shift+F10` console, `diskpart` clean/create/format/active/assign to
+`C:` (NTFS 39 GB, active), answer file deployed by base64 + a VBScript decoder
+(stripped WinPE has no `certutil`) and `X:\sources\setup.exe
+/unattend:C:\unattend.xml`.
+
+Setup now **accepts** the file: validation passes, the language page is
+skipped, the windowsPE settings are applied and its engine logs
+`DetermineDeviceSupport:Disk 0 has the necessary driver support` plus
+`GatherDiskInfo_ThreadFunc:Successfully reenumerated disks...`. It then parses
+`DiskConfiguration` but never applies it (`ApplyUnattend` 0 times) and stops on
+the driver page with "A media driver your computer needs is missing". The
+measured blocker is the media: both ISOs are UDF-only repacks with a stub
+ISO9660 tree, and both WinPE images lack the UDF service, so `D:\sources` is
+unreadable (`dir D:\sources` → File Not Found; the CD mounts as ISO9660).
+Because the earlier "Setup lists no disks" observations used this same
+unreadable media, that conclusion is not established by the empty page — in
+this run the engine sees Disk 0.
+
+Answer-file gotchas measured on the way: the list elements are
+`CreatePartition`/`ModifyPartition` (singular; `Partition` fails SMI with
+`0x80220001 "Setting is not defined in this component"`), `UserData` needs a
+real `<ProductKey>`, and the emulated console drops the first character of a
+line typed right after Enter. The research §4 measurement was taken in the
+same WinPE: the AHCI function is `Started` on `mshdc.inf` (msahci), the
+`v86 ATA HD` disk is `Started` on `disk.inf`, no device has a problem code,
+and `storahci` is simply not bound. Method, screenshots, timings and the full
+text are in [`unattended/`](unattended/README.md).
 
 ## Honest limits
 

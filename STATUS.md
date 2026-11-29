@@ -53,7 +53,7 @@ the tests cover.
 | v64 SDK takes 1–8 CPUs and >2 GiB guest RAM | `V64BootSpec.cpus` forces ACPI above 1 and `memoryMiB > 2048` uses `extended_memory_size`; 1 CPU is gated, 2+ still stall the Alpine ISOLINUX ISO; nano11 crashed at 4 GiB with the cause open; `b30f7bf`, `01fa6e7` |
 | v64 SDK has a real TPM 2.0 guest device | `V64BootSpec.tpm` + `pnpm test:v64-tpm` (BIOS+ACPI, 992-byte log) and `pnpm test:v64-tpm-uefi` (OVMF+q35, 2837-byte log): Alpine 3.24 standard/LTS, `/dev/tpm0`, `tpm_crb`, version 2, `MSFT0101`, `tpm-rng-0`, GetRandom, SHA-256 PCR 0; `packages/v64/results/tpm.json` |
 | v64 SDK Secure Boot option is wired, not gated | `V64BootSpec.secureBoot` selects OVMF Secure Boot+SMM and Microsoft keys on UEFI/q35; no signed-media boot is committed or measured, so this is not a compatibility claim |
-| Windows guest: the disk works, Setup's disk list does not | WinPE `diskpart`: `v86 ATA HD`, SATA, Online; clean/create/format NTFS/active/assign → 39 GB Healthy; Setup lists no disks on IDE, q35 AHCI, memory disk, MBR and NTFS; `8117da8`; analysis in `docs/research/windows-disk-enumeration.md` |
+| Windows guest: the disk works, install does not | WinPE `diskpart`: `v86 ATA HD`, SATA, Online; clean/create/format NTFS/active/assign → 39 GB Healthy; unattended Setup accepts the answer file, logs `Disk 0 has the necessary driver support`, then cannot read `sources\install.esd` because the staged ISOs expose only a stub ISO9660 tree; `8117da8`, `ae983cc`; `experiments/windows/unattended/` |
 | Native aarch64 Wine 10.0 in the Debian guest | `pnpm test:wine`; `experiments/wine/results/2026-11-28T14-09-17Z-wine-smoke.json`: `ARM-42` 5/5, median 506 ms |
 | x86-64 Wine 10.0 under Box64 in the same guest | same report: `X64-42` 5/5, median 42.3 s (first 6.7 s), 83.7× native |
 | Wine packages and the x64 prefix survive a guest reboot | same report: data-disk overlay, `dpkg-query` after reboot, `X64-42` in 39.0 s |
@@ -506,6 +506,12 @@ kernel, not VGA text readback without OCR.
   adapter `intel/gen-9`, `pnpm test:webgpu` 6/6, 2d-reuse 3.505 ms vs WebGPU
   2.105 ms, byte-exact. Both hosts' numbers are kept in `bench/results/`.
 - Next implementation (in priority order):
+  0. Windows: unblock the media before another install attempt. Both staged
+     ISOs carry a stub ISO9660 tree (files only in UDF) and the WinPE images
+     have no UDF service, so Setup cannot read `sources\install.esd`. Rebuild
+     a test ISO with ISO9660+Joliet (or add the UDF recognizer to WinPE), then
+     retest `/unattend`: it now validates, skips the language UI, and the
+     engine logs Disk 0 supported, so the disk path is ready to be proven.
   1. A trust store for `.wmi` authors. Ed25519 signing, `verify --key`, and
      rejection of a bad signature are in `55eccd9`. The embedded key alone is
      not authorship.
@@ -553,17 +559,14 @@ kernel, not VGA text readback without OCR.
 - `feat/d3d9-virgl`: merged into `main`; worktree removed. The browser virgl
   gate now passes 3/3 and keeps the earlier blocked sRGB evidence in
   `experiments/d3d9-virgl/results/`.
-- `feat/windows-unattended` (worktree, **in flight**): unattended Setup with a
-  `DiskConfiguration` answer file. Uncommitted `experiments/windows/unattended/`;
-  no reported result.
+- `feat/windows-unattended`: merged into `main`. Answer file, WinPE deploy
+  method, the research §4 device measurement and the negative install result
+  are in `experiments/windows/unattended/`.
 - `feat/v64-tpm`: merged into `main`. TPM 2.0 is gated on SeaBIOS and on
   OVMF (q35), Secure Boot is wired but not gated, and the v64 README records
   the device probes and the in-memory-state limit.
 - `feat/v64-uefi`: merged into `main`; `/v64.html?uefi=1` now really selects
   OVMF and the Playwright gate checks `EFI_OK` inside the guest.
-
-The Windows-unattended branch is not evidence until it commits a measured
-outcome.
 
 ## Blockers
 
@@ -588,24 +591,37 @@ outcome.
   FEX CI build (2611, 2026-11-27) also crashes at the same address while its
   x86-64 DLL still works, so a DLL swap is not enough; matched Wine/WoW64
   integration is needed. 32-bit works via `wowbox64.dll` (Box64).
-- **Windows guest**: the v64 SDK attaches a writable disk (`?disk=<MiB>`, memory
-  or sparse IndexedDB write-back), ACPI, q35/AHCI, OVMF UEFI and 1–8 CPUs.
-  Windows 10 22H2 and Windows 8.1 eval Setup boot to their real UI but list **no
-  disks** on i440fx IDE, q35 AHCI (`8086:2922`), a plain memory disk, a valid
-  MBR, a 40 GiB disk and a **formatted NTFS volume**; tiny10 23H2 x64 shows the
-  same (its `autounattend.xml` has no `DiskConfiguration`). WinPE's own
-  `diskpart` sees the disk (`v86 ATA HD`, SATA, Online) and can clean, create,
-  format NTFS, mark active and assign it (39 GB Healthy) — so storage binds and
-  Setup's **UI enumeration** is the defect. v64 verifies 8.1 only *from an
-  existing image*; CD installation is upstream-unverified. nano11 25H2 hangs at
-  the Windows logo under BIOS (2/4 GiB, 1–2 CPUs) and crashes the tab under
-  `/windows.html?uefi=1` (OVMF really ran); Alpine under OVMF is reported by the
-  commit message but not covered by a gate, because `/v64.html` ignores
-  `?uefi=1`. Unattended Setup
-  (`feat/windows-unattended`) and a TPM/UEFI matrix (`feat/v64-tpm`) are in
-  flight with no reported result. Official Win10 x64 media is staged at
-  `/home/agent/assets/win10-22h2.iso` (6.1 GB, SHA-256 in
-  `experiments/windows/README.md`). See `docs/research/windows-disk-enumeration.md`.
+- **Windows guest**: the v64 SDK now attaches an in-memory IDE disk (64 MiB
+  verified, `?disk=<MiB>`) and ACPI (`?acpi=1`; the ISO boots in ~60 s). Windows
+  has a >4 GiB persistent disk backend (sparse IndexedDB write-back). Windows
+  10 x64 Setup boots to its language/installation UI and reaches
+  "Select the driver to install"; Win8.1 and tiny10 show the same. WinPE
+  `diskpart` sees and can partition/format the disk (`v86 ATA HD`, SATA,
+  Online; `format fs=ntfs quick` succeeds).
+  **Unattended `/unattend` was tested 2026-11-29 and does not install either,
+  but it moves the diagnosis.** The answer file now validates (Setup skips the
+  language page and applies the windowsPE settings) and Setup's engine logs
+  `DetermineDeviceSupport:Disk 0 has the necessary driver support` twice and
+  `GatherDiskInfo_ThreadFunc:Successfully reenumerated disks...`, then parses
+  `DiskConfiguration`. It still never applies it (`ApplyUnattend` 0 times) and
+  ends on the driver page with "A media driver your computer needs is missing".
+  The measured blocker is the **media**: both local ISOs are UDF-only repacks
+  with a stub ISO9660 tree (verified from the raw volume descriptors), and both
+  WinPE images lack the UDF service, so `D:\sources\install.esd` is unreadable
+  (`dir D:\sources` → File Not Found). Because every earlier "no disks"
+  observation used the same unreadable media, the earlier claim that Setup's
+  disk enumeration is the defect is **not established**; the engine sees Disk 0
+  in this run. The §4 device measurement is recorded: AHCI function `Started`
+  on `mshdc.inf` (msahci), `v86 ATA HD` `Started` on `disk.inf`, no problem
+  code, `storahci` simply not bound. Method, answer-file gotchas
+  (`CreatePartition`/`ModifyPartition`, mandatory `ProductKey`), screenshots and
+  timings: `experiments/windows/unattended/`. v64 verifies 8.1 only *from an
+  existing image*; CD installation is upstream-unverified. nano11 25H2 stalls
+  at the Windows logo under BIOS, and q35+OVMF stops yielding at the BDS
+  transition while i440fx reaches BDS (`docs/research/nano11-boot.md`).
+  `cpus > 1` stalls the Alpine ISO boot. Official Win10 x64 media is staged at
+  `/home/agent/assets/win10-22h2.iso` (6.1 GB; UDF-only tree, see above). See
+  also `docs/research/windows-disk-enumeration.md`.
 - **neurovoid GPU evidence**: host access is now verified from a local test
   worktree on `feat/gpu-neurovoid`. RX 9070 XT / RADV GFX1201, Mesa 26.3.1,
   Chromium 159: WebGPU adapter `amd/rdna-4`, page and offscreen canvases,
