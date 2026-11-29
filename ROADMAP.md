@@ -142,6 +142,10 @@ Research complete; decision in ADR-0002.
     gated on SeaBIOS and on OVMF; Secure Boot wired, not gated.
   - [x] Writable disk (`?disk=<MiB>`, memory or sparse IndexedDB), ACPI and
     1–8 CPUs.
+  - [x] Second non-Alpine x86 image: Debian 13 (trixie) netinst reaches its
+    installer language screen over serial (SeaBIOS/i440fx, 1 CPU, 1024 MiB,
+    76.6–78.9 s) via `pnpm setup:v64-debian` + `pnpm test:v64-debian`;
+    installer-screen compatibility only, no installation.
   - [ ] Snapshot/restore and a declared boot budget for the v64 SDK.
 - [ ] Stage 2: legacy 32-bit Windows/DOS images with documented recipes.
 - [ ] box64 inside Unkernel for x86-64 Linux user binaries, measured against
