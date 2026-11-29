@@ -2,6 +2,14 @@
 
 The WebMachine runtime SDK. Boot a real Linux machine inside a browser (or
 Node) and control its lifecycle, console, processes, disks and snapshots.
+MIT, ESM only.
+
+## Install
+
+```sh
+npm install @wirtualize/webmachine
+# or: pnpm add @wirtualize/webmachine
+```
 
 ```ts
 import { WebMachine } from "@wirtualize/webmachine";
@@ -74,8 +82,19 @@ Requires `?persist=1` (or `persistence: true`) and a browser with IndexedDB.
 ## Requirements
 
 A browser with JSPI (Chrome/Edge 137+, Firefox 153+, Safari 27+) or Node 24+.
-Worker mode and SMP need a cross-origin isolated page (COOP/COEP).
+Worker mode and SMP need a cross-origin isolated page (COOP/COEP). Browsers
+also need the Unkernel wasm asset served as `application/wasm`; production
+headers, asset layout, caching and CSP notes are in
+[`docs/embedding.md`](https://github.com/wirtualize/webmachine/blob/main/docs/embedding.md).
+
+The package is a bundler-friendly ESM module: `unkernel` resolves its kernel
+wasm with `new URL("./unkernel.wasm", import.meta.url)`, so keep `unkernel`
+out of a dependency optimizer that would rewrite that URL (the demo's Vite
+config sets `optimizeDeps.exclude: ["unkernel"]`). Distro images and v64
+firmware/ISO files are not included in this package.
 
 ## Status
 
-Pre-alpha. See `STATUS.md` and `ARCHITECTURE.md` in the repository root.
+Pre-alpha. See
+[`STATUS.md`](https://github.com/wirtualize/webmachine/blob/main/STATUS.md) and
+[`ARCHITECTURE.md`](https://github.com/wirtualize/webmachine/blob/main/ARCHITECTURE.md).

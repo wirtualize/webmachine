@@ -40,7 +40,8 @@ interactive, persistent and programmable.
   generation after a reload, and surfaces Unkernel's mismatch error.
 - [ ] Streaming/compressed snapshots; worker/SMP and custom-kernel
   persistent-disk snapshots.
-- [ ] Package the SDK and CLI; document embedding and hosting headers.
+- [x] Package the SDK and CLI as installable npm tarballs; document embedding
+  and hosting headers (`docs/embedding.md`, `pnpm pack:check`).
 - [x] SMP machine with 2 CPUs (SMP kernel bundle + workers); measured
   1.35× parallel speedup on two shell loops.
 - [x] Firefox 159 boots the guest, terminal input, snapshots and IndexedDB
