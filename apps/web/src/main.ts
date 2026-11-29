@@ -4,7 +4,14 @@ import "@xterm/xterm/css/xterm.css";
 import { VERSION, WebMachine, boot as bootMachine, compressedSnapshotInfo, type BootProgress, type MachineDisplayMode, type MachineState } from "@wirtualize/webmachine";
 import { BTN_LEFT, BTN_MIDDLE, BTN_RIGHT, MemoryFs, createAudioOut, domCodeToLinux, type CowDisk } from "unkernel";
 import { WebGpuPresenter, type WebGpuPresenterStats } from "./present-webgpu";
-import { openWmiContainer } from "./wmi-container";
+import { openWmiContainer, type WmiSignerInfo } from "./wmi-container";
+import {
+	TRUST_NAME_RULE,
+	isTrustName,
+	openTrustStore,
+	type TrustedKey,
+	type TrustStore,
+} from "./trust-store";
 import {
 	MemoryBackend,
 	SharedFolder,
@@ -28,6 +35,17 @@ const terminalEl = $<HTMLDivElement>("#terminal");
 const stateEl = $<HTMLDivElement>('[data-testid="machine-state"]');
 const stateLabel = stateEl.querySelector<HTMLSpanElement>(".state-label");
 const sourceEl = $<HTMLSpanElement>("#machine-source");
+const signerBadge = $<HTMLButtonElement>("#signer-badge");
+const requireTrustedInput = $<HTMLInputElement>("#require-trusted");
+const trustPanel = $<HTMLDialogElement>("#trust-panel");
+const trustClose = $<HTMLButtonElement>("#trust-close");
+const trustForm = $<HTMLFormElement>("#trust-form");
+const trustName = $<HTMLInputElement>("#trust-name");
+const trustStatus = $<HTMLParagraphElement>("#trust-status");
+const trustList = $<HTMLUListElement>("#trust-list");
+const trustEmpty = $<HTMLParagraphElement>("#trust-empty");
+const signerSummary = $<HTMLParagraphElement>("#signer-summary");
+const signerFingerprint = $<HTMLElement>("#signer-fingerprint");
 const bootStrip = $<HTMLDivElement>("#boot-strip");
 const bootStage = $<HTMLSpanElement>("#boot-stage");
 const bootBar = $<HTMLElement>("#boot-bar");
@@ -264,6 +282,13 @@ let currentDistroUrl: string | undefined;
 let imageDisk: DistroSource | undefined;
 let imageName: string | undefined;
 let imageMemoryMiB: number | undefined;
+/** Signature facts for the currently loaded image, if any. */
+let imageSigner: WmiSignerInfo | undefined;
+/** `?requireTrusted=1` or the image-UI checkbox: refuse unsigned/untrusted uploads. */
+let requireTrusted = params.get("requireTrusted") === "1";
+let trustStore: TrustStore | undefined;
+let trustStoreRequest: Promise<TrustStore | undefined> | undefined;
+let trustRefresh = 0;
 let currentWisp = false;
 let suspendRequested = false;
 let displayRaf: number | undefined;
@@ -1264,6 +1289,204 @@ function toast(message: string): void {
 	}, 4200);
 }
 
+/** Open (once) the origin's author trust store. `undefined` means unavailable. */
+async function readyTrustStore(): Promise<TrustStore | undefined> {
+	if (trustStore) return trustStore;
+	trustStoreRequest ??= openTrustStore();
+	trustStore = await trustStoreRequest;
+	return trustStore;
+}
+
+/**
+ * Resolve trust for a signer against the live store. The store is authoritative
+ * once it is open: removing a key immediately makes the badge untrusted again.
+ */
+async function resolveTrustedName(signer: WmiSignerInfo): Promise<string | undefined> {
+	if (!signer.present || !signer.fingerprint) return undefined;
+	const store = await readyTrustStore();
+	if (!store) return signer.trustedName;
+	try {
+		return (await store.find(signer.fingerprint))?.name;
+	} catch {
+		return undefined;
+	}
+}
+
+async function updateSignerBadge(): Promise<void> {
+	const signer = imageSigner;
+	if (!signer) {
+		signerBadge.hidden = true;
+		return;
+	}
+	signerBadge.hidden = false;
+	if (!signer.present) {
+		signerBadge.textContent = "unsigned";
+		signerBadge.dataset.trust = "unsigned";
+		signerBadge.title = "Unsigned image: layer hashes were checked, but no author signed the manifest.";
+		return;
+	}
+	const trustedName = await resolveTrustedName(signer);
+	if (imageSigner !== signer) return;
+	if (trustedName) signer.trustedName = trustedName;
+	else delete signer.trustedName;
+	signerBadge.textContent = trustedName ? `signed · trusted (${trustedName})` : "signed · untrusted";
+	signerBadge.dataset.trust = trustedName ? "trusted" : "untrusted";
+	signerBadge.title = `${
+		trustedName
+			? `Signature verified; the signing key is trusted as "${trustedName}".`
+			: "Signature verified, but this browser does not trust the signing key."
+	}\nfingerprint ${signer.fingerprint}`;
+}
+
+function renderTrustRows(records: TrustedKey[]): void {
+	for (const record of records) {
+		const row = document.createElement("li");
+		row.dataset.testid = "trust-row";
+		row.dataset.fingerprint = record.fingerprint;
+
+		const name = document.createElement("span");
+		name.className = "trust-name";
+		name.textContent = record.name;
+
+		const fingerprint = document.createElement("code");
+		fingerprint.className = "trust-fp";
+		fingerprint.textContent = `${record.fingerprint.slice(0, 16)}…`;
+		fingerprint.title = record.fingerprint;
+
+		const remove = document.createElement("button");
+		remove.type = "button";
+		remove.className = "btn btn-quiet";
+		remove.textContent = "remove";
+		remove.setAttribute("aria-label", `Remove ${record.name}`);
+		remove.addEventListener("click", () => void removeTrustedKey(record));
+
+		row.append(name, fingerprint, remove);
+		trustList.append(row);
+	}
+}
+
+async function updateSignerPanel(): Promise<void> {
+	const token = ++trustRefresh;
+	const signer = imageSigner;
+	const store = await readyTrustStore();
+	const trustedName = signer?.present ? await resolveTrustedName(signer) : undefined;
+
+	let summary: string;
+	if (!signer) summary = "No image is loaded. Upload a .wmi container to inspect its signer.";
+	else if (!signer.present) {
+		summary = "This image is unsigned. Its layer hashes are checked, but no author identity is attached.";
+	} else if (trustedName) {
+		summary = `Signature verified. The signing key is trusted as "${trustedName}".`;
+	} else {
+		summary = "Signature verified, but the signing key is not trusted in this browser.";
+	}
+	if (requireTrusted && (!signer || !signer.present || !trustedName)) {
+		summary += " This page only accepts images signed by a trusted key.";
+	}
+
+	let records: TrustedKey[] = [];
+	let status = "";
+	if (!store) status = "trust store unavailable: this browser has no IndexedDB";
+	else {
+		try {
+			records = await store.list();
+		} catch (error) {
+			status = `trust store error: ${error instanceof Error ? error.message : String(error)}`;
+		}
+	}
+	if (token !== trustRefresh) return;
+
+	signerSummary.textContent = summary;
+	signerFingerprint.textContent = signer?.fingerprint ?? "—";
+	signerFingerprint.title = signer?.fingerprint ?? "";
+	trustForm.hidden = !(store && signer?.present && signer.publicKey && !trustedName);
+	trustName.disabled = !store;
+	trustList.replaceChildren();
+	renderTrustRows(records);
+	trustEmpty.hidden = records.length > 0;
+	trustEmpty.textContent = store ? "no trusted signers in this browser" : "trust store unavailable";
+	trustStatus.textContent = status;
+}
+
+async function removeTrustedKey(record: TrustedKey): Promise<void> {
+	const store = await readyTrustStore();
+	if (!store) {
+		toast("trust store unavailable: this browser has no IndexedDB");
+		return;
+	}
+	try {
+		const removed = await store.untrust(record.fingerprint);
+		toast(removed ? `removed trusted signer ${record.name}` : `not trusted: ${record.name}`);
+		await updateSignerBadge();
+		await updateSignerPanel();
+	} catch (error) {
+		toast(`could not remove trusted signer: ${error instanceof Error ? error.message : String(error)}`);
+	}
+}
+
+function openTrustPanel(): void {
+	if (!trustPanel.open) trustPanel.showModal();
+	void updateSignerPanel();
+}
+
+function trustCurrentSigner(event: SubmitEvent): void {
+	event.preventDefault();
+	const signer = imageSigner;
+	if (!signer?.present || !signer.publicKey) return;
+	const name = trustName.value.trim();
+	if (!isTrustName(name)) {
+		trustName.setCustomValidity(`use ${TRUST_NAME_RULE}`);
+		trustName.reportValidity();
+		return;
+	}
+	trustName.setCustomValidity("");
+	const publicKey = signer.publicKey;
+	void (async () => {
+		try {
+			const store = await readyTrustStore();
+			if (!store) throw new Error("this browser has no IndexedDB trust store");
+			const record = await store.trust(name, publicKey);
+			signer.trustedName = record.name;
+			trustName.value = "";
+			trustName.setCustomValidity("");
+			trustStatus.textContent = "";
+			toast(`trusted ${record.name} (${record.fingerprint.slice(0, 16)}…)`);
+			await updateSignerBadge();
+			await updateSignerPanel();
+		} catch (error) {
+			const message = error instanceof Error ? error.message : String(error);
+			trustName.setCustomValidity(message);
+			trustName.reportValidity();
+		}
+	})();
+}
+
+function setRequireTrusted(value: boolean): void {
+	requireTrusted = value;
+	requireTrustedInput.checked = value;
+	const url = new URL(location.href);
+	if (value) url.searchParams.set("requireTrusted", "1");
+	else url.searchParams.delete("requireTrusted");
+	history.replaceState(null, "", url);
+}
+
+requireTrustedInput.checked = requireTrusted;
+requireTrustedInput.addEventListener("change", () => {
+	setRequireTrusted(requireTrustedInput.checked);
+	toast(
+		requireTrusted
+			? "uploads must now be signed by a trusted key"
+			: "unsigned and untrusted images may load again",
+	);
+	if (trustPanel.open) void updateSignerPanel();
+});
+signerBadge.addEventListener("click", openTrustPanel);
+trustClose.addEventListener("click", () => trustPanel.close());
+trustName.addEventListener("input", () => trustName.setCustomValidity(""));
+trustForm.addEventListener("submit", trustCurrentSigner);
+void updateSignerBadge();
+void readyTrustStore();
+
 function showError(error: unknown): void {
 	const message = error instanceof Error ? `${error.name}: ${error.message}` : String(error);
 	errorMessage.textContent = message;
@@ -2032,10 +2255,25 @@ imageInput.addEventListener("change", async () => {
 	if (!file) return;
 	try {
 		toast(`reading ${file.name}…`);
-		const image = await openWmiContainer(new Uint8Array(await file.arrayBuffer()));
+		let trustedKeys: TrustedKey[] = [];
+		const store = await readyTrustStore();
+		if (store) {
+			try {
+				trustedKeys = await store.list();
+			} catch (error) {
+				toast(`trust store unavailable: ${error instanceof Error ? error.message : String(error)}`);
+			}
+		}
+		const image = await openWmiContainer(new Uint8Array(await file.arrayBuffer()), {
+			trustedKeys,
+			requireTrusted,
+		});
 		imageDisk = image.distro.disk;
 		imageName = image.manifest.name;
 		imageMemoryMiB = image.manifest.machine.memoryMiB;
+		imageSigner = image.signer;
+		await updateSignerBadge();
+		await updateSignerPanel();
 		toast(`loaded ${imageName} (${image.manifest.machine.arch}); booting`);
 		await start();
 	} catch (error) {

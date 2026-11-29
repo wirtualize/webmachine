@@ -122,7 +122,8 @@ the audited commit.
 | F1, F2, F3, F5, F7, F8, F9, F10, F11 | **Fixed** on `main` (`fix/security-findings`): mandatory layer `size`/`sha256`, remote layers fetched and hash-verified before boot, bounded browser decompression, all-layer browser checks, hardlink/symlink-safe writes, signal cleanup, input/output refusal, control-character escaping. Regression tests in `packages/{core,cli}/test` and `apps/web/test`. |
 | F14 | **Fixed**: `validateWmiManifest` rebuilds `machine.display` as `{width,height}`, so unknown nested fields are dropped like every other unknown field; test in `packages/core/test/signature.test.ts`. |
 | F4 | **In progress** on `feat/asset-integrity`: verify small v64 assets at use and label the ISO hash as verified vs recorded. |
-| F6, F12, F13, F15, F16, F17 | **Open**, recorded in `STATUS.md`. |
+| F6 | **Fixed** on `feat/browser-trust`: per-origin IndexedDB trust store keyed by SHA-256 SPKI, signer badge (`unsigned` / `signed · untrusted` / `signed · trusted (<name>)`), `?requireTrusted=1` and an image-UI checkbox. Trust is TOFU, public-keys-only and separate from layer hashing; see `docs/wmi.md` and ADR-0008. |
+| F12, F13, F15, F16, F17 | **Open**, recorded in `STATUS.md`. |
 
 ---
 
@@ -407,7 +408,8 @@ layer.
 
 ### F6 — Low: browser loader has no trust-anchor equivalent
 
-**Status: Verified by inspection / documented.**
+**Status: Fixed on `feat/browser-trust` (2026-11-29).** The original finding
+follows.
 
 **Where:** `apps/web/src/wmi-container.ts:148-154` verifies only the embedded
 key. ADR-0008 records this as future work (`docs/decisions/0008-wmi-author-trust.md:47-49`).
@@ -427,6 +429,21 @@ when no key is configured. Keep the current behaviour as the default for
 compatibility.
 
 **Effort:** S/M.
+
+**Implemented (2026-11-29).** `apps/web/src/trust-store.ts` adds a per-origin
+IndexedDB store (`webmachine-trust`, `keys`) keyed by the SHA-256 SPKI
+fingerprint. Records are `{ name, publicKey, fingerprint, addedAt }`; names and
+Ed25519 SPKI keys are validated and the fingerprint is recomputed on every read
+(a stored fingerprint is ignored). `openWmiContainer` accepts `trustedKeys` and
+`requireTrusted`, returns the signer's presence/fingerprint/trusted name, and
+rejects unsigned or untrusted images under the policy. The page shows a badge
+(`unsigned`, `signed · untrusted`, `signed · trusted (<name>)`), a trust panel
+with the fingerprint, a name prompt, and remove actions. `?requireTrusted=1`
+and a checkbox set the policy; the default stays permissive but a valid
+untrusted signature is always labelled. Layer hashing is unchanged and runs for
+every load. This is trust-on-first-use, per origin/profile, with public keys
+stored unencrypted; there is no revocation, expiry, transparency log or sharing
+with the CLI keyring.
 
 ---
 

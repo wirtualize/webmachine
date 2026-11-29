@@ -25,7 +25,9 @@ manifest and signature were made together; it does not identify the author.
 Authorship requires pinning a key out of band: either
 `wm image verify --key <public.spki>`, or a named key in the trust store
 (`wm key trust`) with `wm image verify --trusted` and
-`--require-trusted` on `unpack`/`boot --image`.
+`--require-trusted` on `unpack`/`boot --image`. The browser demo has its own
+per-origin trust store and can pin keys with the same rules; see
+[Author trust in the browser](#author-trust-in-the-browser).
 
 ## Manifest example
 
@@ -219,6 +221,12 @@ verification.
   does not prove who signed it, because an attacker can replace the key and the
   signature together. Use `--trusted`/`--key` (a key obtained out of band) when
   authenticity matters. See [Author trust](#author-trust-keyring).
+- In the browser, a valid signature from an untrusted key is accepted by
+  default but is visibly labelled `signed · untrusted`; it is never silent.
+  `?requireTrusted=1` (or the image-UI checkbox) makes the loader reject
+  unsigned and untrusted images before boot. A present-but-invalid signature is
+  rejected either way. See
+  [Author trust in the browser](#author-trust-in-the-browser).
 
 ## Author trust (keyring)
 
@@ -277,6 +285,59 @@ against a local attacker who can already rewrite your config.
 - **Layer bytes are checked separately.** The signature covers hashes, not
   layer contents. The reader still checks each layer's size and SHA-256, so
   substituting a layer fails even when the manifest signature is trusted.
+
+### Author trust in the browser
+
+The demo can pin author keys without the CLI. Its trust store is a separate,
+per-origin keyring in IndexedDB: database `webmachine-trust`, object store
+`keys`, one record per key, keyed by the lowercase-hex SHA-256 of the SPKI DER:
+
+```json
+{
+  "name": "alpine-maintainers",
+  "publicKey": "<base64 SPKI>",
+  "fingerprint": "<sha256(spki)>",
+  "addedAt": "2026-11-29T00:00:00.000Z"
+}
+```
+
+The same validation rules apply: names must match
+`[A-Za-z0-9][A-Za-z0-9._-]{0,63}`, keys must import as Ed25519 SPKI, and the
+fingerprint is recomputed from the key on every read. A `fingerprint` field in
+a stored record is never trusted; a lookup ignores a record whose recomputed
+identity differs from the fingerprint it was stored under. The store contains
+public keys only. It is **not encrypted**, is scoped to one browser origin and
+profile, and is not shared with the CLI keyring
+(`$WM_KEYRING` / `~/.config/webmachine/trust`).
+
+After a container is loaded, the machine-source area shows one of:
+
+- `unsigned` — no signature; layer hashes are checked, authorship is not;
+- `signed · untrusted` — signature valid against its embedded key, but no
+  stored key matches it;
+- `signed · trusted (<name>)` — signature valid and the signing key matches a
+  pinned key with that name.
+
+The badge opens a small panel with the full signer fingerprint, a **trust this
+signer** action that asks for a name, and the list of pinned keys with remove
+actions. Trusting is trust-on-first-use: the panel can only pin the key that is
+in the loaded image, so only do it when that key reached you through a channel
+you trust. Removing a key immediately returns the loaded image to
+`signed · untrusted`.
+
+`?requireTrusted=1` — or the **require trusted** checkbox in the image UI —
+changes the load policy: an unsigned container and a container signed by an
+untrusted key are rejected before the running machine is touched. The default
+stays permissive for compatibility, but an untrusted signature is always
+labelled. A present signature that does not verify is rejected regardless.
+Trust decisions apply to the manifest signature only; every embedded layer's
+size and SHA-256 is still checked against the manifest, trusted signer or not.
+
+There is no expiry, revocation list, transparency log or key server in either
+store. Rotation and removal are manual, and a compromised key remains trusted
+until removed. The browser store is only as strong as the page origin: script
+running in this origin, or anyone who can edit this profile's IndexedDB, can
+change it.
 
 ## Container layout
 
@@ -340,6 +401,11 @@ embedded Ed25519 signature when present, and boots the distro layer through an
 in-memory read-only `BlockDevice`. A bad non-distro layer hash rejects the whole
 container, matching the CLI. No HTTP Range server is needed.
 
+The loader reports the signer's presence, recomputed fingerprint and matched
+trusted name. With `requireTrusted` it refuses an unsigned or untrusted image
+before boot; the UI shows the signer state badge described in
+[Author trust in the browser](#author-trust-in-the-browser).
+
 The browser loader currently supports the `unkernel` backend and an embedded
 `distro` layer. Kernel layers, remote layers and sidecar-only JSON manifests
 must be staged by the CLI/server path instead; errors are explicit. Invalid
@@ -373,6 +439,13 @@ files leave the running machine untouched.
 - The keyring pins named keys locally. It has no revocation, expiry or remote
   lookup, and trusting a key is trust-on-first-use unless that key came from a
   channel you trust.
+- The browser demo's trust store is a separate per-origin IndexedDB database of
+  public keys. It is unencrypted, is not shared with the CLI, and is only as
+  strong as the page origin and browser profile. `?requireTrusted=1` pins the
+  policy for that page load; the default remains permissive but labels an
+  untrusted signature. F6 is closed by this store; attacker-controlled
+  `?distro=`/`?iso=`/`?wisp=` URLs (F12) and `?diskname=` namespacing (F13)
+  remain separate open findings.
 - Not yet implemented: streaming or random-access container reads, multi-layer
-  disambiguation, migration/reboot policy, and browser-side image loading
-  against the CLI keyring. Those are tracked in `ROADMAP.md`.
+  disambiguation, migration/reboot policy, and sharing a trust decision between
+  the CLI keyring and the browser store. Those are tracked in `ROADMAP.md`.
