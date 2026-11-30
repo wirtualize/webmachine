@@ -83,6 +83,21 @@
       "targetWrites": "none",
       "outcome": "full 35-minute window; no Setup UI and no target-disk write",
       "evidence": "2026-11-30-install-i440fx-1cpu.log, 2026-11-30-install-i440fx-logo.png"
+    },
+    {
+      "id": "q35-8k-2cpu-4096mib",
+      "machine": "q35 AHCI, smpJit",
+      "cpus": 2,
+      "smpJit": true,
+      "cpuFeatures": "default",
+      "memoryMiB": 4096,
+      "bdsSerial": "BdsDxe: starting Boot0001 \"UEFI v86 ATA HD\"",
+      "observedSeconds": 1329,
+      "canvas": "TianoCore logo, lit 17280, 65 colours for the whole 22.2 min",
+      "colouredUi": false,
+      "targetWrites": "none",
+      "outcome": "more guest RAM does not change the stall (Windows 11's 4 GiB requirement was a candidate)",
+      "evidence": "2026-11-30-install-q35-2cpu-4096mib.log"
     }
   ],
   "facts": {

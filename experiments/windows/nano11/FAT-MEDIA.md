@@ -176,6 +176,7 @@ at the root, no CD, no TPM, 2048 MiB, 40 GiB `IdbDisk` target. Four runs:
 | q35/AHCI, smpJit | 2 | default | 15.2 min | TianoCore logo only | none |
 | q35/AHCI | 1 | default | 10.2 min | TianoCore logo only | none |
 | q35/AHCI | 1 | x86-64-v2 | 15.2 min | TianoCore logo only | none |
+| q35/AHCI, smpJit | 2 | default, 4096 MiB | 22.2 min | TianoCore logo only | none |
 | i440fx/IDE | 1 | default | **35.2 min** | TianoCore logo only | none |
 
 "None" is checked, not assumed: every IndexedDB origin under the browser

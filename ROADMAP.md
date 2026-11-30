@@ -278,10 +278,10 @@ separate proprietary/anti-cheat gate).
     11–17 MB/s (q35, 1–2 vCPU) and 3.9 MB/s (i440fx IDE); 8 KiB FAT clusters are
     the largest OVMF accepts. `wimlib-imagex` trims boot.wim from 579 MB to
     284–315 MB, but the real WIM (original and trimmed) still produces no frame
-    and no target-disk write after the handoff for 15 min on q35 (1 and 2 vCPU,
-    x86-64-v2) and i440fx, so the open blocker is the winload/WinPE phase, not
-    the FAT/AHCI read. Setup UI and install are not claimed
-    (`experiments/windows/nano11/FAT-MEDIA.md`).
+    and no target-disk write after the handoff for 15–22 min on q35 (1 and 2
+    vCPU, x86-64-v2, 2048 and 4096 MiB) and 35 min on i440fx, so the open
+    blocker is the winload/WinPE phase, not the FAT/AHCI read. Setup UI and
+    install are not claimed (`experiments/windows/nano11/FAT-MEDIA.md`).
     TPM 2.0 is gated on SeaBIOS and OVMF, and Secure Boot is wired but not
     gated (no signed media).
   - [x] Reproducible UEFI/TPM assets: OVMF, Secure Boot and libtpms files are
