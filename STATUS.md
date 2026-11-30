@@ -987,9 +987,10 @@ closed by the browser trust store above.
   BIOS or OVMF UEFI on q35 or i440fx (with v64's required `qemu_compatible`),
   a TPM 2.0 device, a memory or sparse IndexedDB disk, and a wired-but-ungated
   Secure Boot option; the Linux/ISO gates stay at one CPU because 2+ cores
-  stall the Alpine ISOLINUX path, and a 2-vCPU Windows boot is interpreted
-  (multicore JIT is not exposed) and reached no desktop in 62.6 min on the
-  installed disk (`experiments/windows/smp/`). Guest networking is opt-in
+  stall the Alpine ISOLINUX path. The Windows disk reaches a **2-vCPU desktop**
+  with the opt-in multicore JIT (`smpJit`): 16.3 min to the `wm` desktop,
+  `NUMBER_OF_PROCESSORS=2`, NIC/HTTP working; the interpreted path reached no
+  sign-in in 62.6 min (`experiments/windows/smp/`). Guest networking is opt-in
   (`network: "wisp"`),
   and the backend has no audio, USB, snapshots or graphical desktop;
   `capabilities.display` says `text-vga`
@@ -1306,10 +1307,9 @@ closed by the browser trust store above.
 - `feat/windows-smp`: merged into `main`; two vCPUs run both APs but only
   through v64's cooperative interpreter, so no sign-in was reached in 62.6 min.
   `V64BootSpec.smpJit` now exposes `experimental_smp_jit`.
-- `feat/windows-smp-jit` (worktree, **in flight**): boots the installed LTSC
-  desktop with 2 vCPUs and the multicore JIT. No result yet.
-
-The JIT desktop run is not evidence until it reports.
+- `feat/windows-smp-jit`: merged into `main`; 2 vCPUs + `smpJit` reach the
+  `wm` Explorer desktop in 16.3 min with `NUMBER_OF_PROCESSORS=2`, NIC/HTTP and
+  no BSOD in 42.6 min (`experiments/windows/smp/`).
 
 
 ## Blockers
@@ -1360,9 +1360,11 @@ The JIT desktop run is not evidence until it reports.
   a local `wm` account later produced a real Explorer desktop
   (`experiments/windows/oobe/`), so the desktop is measured, while activation
   and update completion are not. The 2-vCPU probe on that same disk
-  (`experiments/windows/smp/`) ran both APs (APIC 0/1, IPIs) but is
-  interpreter-only and reached no sign-in in 62.6 min, versus ~12 min to the
-  `wm` desktop at 1 CPU; a 2-vCPU desktop is not claimed. The earlier "Setup
+  (`experiments/windows/smp/`) ran both APs (APIC 0/1, IPIs); interpreted it
+  reached no sign-in in 62.6 min, but with `smpJit` it reached the `wm` desktop
+  in **16.3 min**, `NUMBER_OF_PROCESSORS=2`, NIC/HTTP working, no BSOD in
+  42.6 min. Parallel vCPU workers, activation and update completion remain
+  unmeasured. The earlier "Setup
   lists no disks" reading
   used unreadable media and is not established: WinPE `diskpart` and Setup's
   engine both see Disk 0 (AHCI `Started` on `mshdc.inf`, `v86 ATA HD` on

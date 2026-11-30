@@ -317,7 +317,7 @@ enough for the gate; the optional Alpine case skips when the image is absent.
 | Guest OpenGL | opt-in `gl: true`; virgl→WebGL2, GLES 3.0 readback; no page presentation |
 | x86-64 full-system | v64 SDK: 1–8 CPUs, SeaBIOS/OVMF, TPM option, optional disk, opt-in Wisp NIC; Alpine and Debian installer gated |
 | x86-64 guest networking | opt-in `network: "wisp"`: e1000, DHCP `192.168.86.100`, public TCP egress through a Wisp relay; no inbound/UDP/IPv6 |
-| Windows 10 LTSC 2021 (x64) | installs from rebuilt media on a 40 GiB IndexedDB disk (2 h 06 min apply, 5.1 GB store), binds an Intel e1000 through Wisp (DHCP + HTTP) and reaches a local-account **Explorer desktop**; tiny10 is stripped (no Start/search), no activation or update completion |
+| Windows 10 LTSC 2021 (x64) | installs from rebuilt media on a 40 GiB IndexedDB disk (2 h 06 min apply, 5.1 GB store), binds an Intel e1000 through Wisp (DHCP + HTTP) and reaches a local-account **Explorer desktop** (2 vCPUs with `smpJit`); tiny10 is stripped (no Start/search), no activation or update completion |
 | Several machines at once | experimental `/multi.html`: 2–4 separate Unkernel machines, per-page guest-memory budget, isolation check; no scheduling or migration |
 | Wine (aarch64) | measured: `ARM-42` in ~0.51 s; 64-bit-only prefixes |
 | Wine x86-64 | Hangover 11.16 ARM64EC/FEX: `X64-42` in **66 ms** median (Box64 fallback: 42 s); console fixtures only |
