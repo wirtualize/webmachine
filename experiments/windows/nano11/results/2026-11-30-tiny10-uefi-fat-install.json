@@ -1,0 +1,66 @@
+{
+  "schema": 1,
+  "kind": "tiny10-uefi-fat-install-control",
+  "date": "2026-11-30",
+  "goal": "Prove the UEFI FAT-ESP path end to end: boot tiny10's WinPE from the MBR/FAT32 media disk under OVMF q35/AHCI, let the answer file configure the 40 GiB IdbDisk target and begin applying the install.",
+  "source": {
+    "path": "/home/agent/assets/tiny10-x64-23h2.iso",
+    "bytes": 3839819776
+  },
+  "media": {
+    "builder": "experiments/windows/media/build-fat-media.py",
+    "path": "/home/agent/.cache/wm-nano11/tiny10-uefi-full.img (deleted after load)",
+    "bytes": 3911055360,
+    "format": "MBR, one type-0xEF partition at LBA 2048, FAT32 8 KiB clusters, 64 MiB free",
+    "files": 882,
+    "contents": [
+      "the full tiny10 setup tree from its UDF namespace",
+      "sources/boot.wim 421782351 B, sha256 cbcca3c293b2dd3ceaf33dc83bde3071fe30cc51ea988bb07efe0dcb98085d68",
+      "sources/install.esd 3135611742 B, sha256 42d234f69a8cacb657ac67b24b72b40a3c3ce8844ec0d947c9e2ca862e819cfb (single image: Windows 10 Enterprise LTSC 2021, INDEX 1, build 10.0.19044.3324)",
+      "Autounattend.xml = experiments/windows/nano11/Autounattend-tiny10-uEFI-FAT.xml (EnterpriseS KMS key, /IMAGE/INDEX 1, DiskID 1, GPT EFI/MSR/NTFS)"
+    ],
+    "verification": "pyfatfs reopened the partition and compared size + SHA-256 of all 882 files (boot.wim and install.esd printed)"
+  },
+  "configuration": {
+    "page": "/windows.html?iso=none&media=/nano11-fat.img&uefi=1&machine=q35&cpus=1&smpjit=0&mem=2048&disk=40960&diskname=tiny10-uefi-hdb&backend=idb&boot=hd",
+    "firmware": "OVMF UEFI",
+    "machine": "q35 + AHCI (media hda, target hdb)",
+    "cpus": 1,
+    "memoryMiB": 2048,
+    "cd": "none",
+    "target": "hdb, 40 GiB IdbDisk named tiny10-uefi-hdb",
+    "tpm": false,
+    "secureBoot": false
+  },
+  "timingsSeconds": {
+    "pageOpenToMachineRunning": 50,
+    "pageOpenToSolidSetupBackground": 170,
+    "setupIsStarting": 200,
+    "answerFileRunSynchronousRegVisible": 440,
+    "installingWindowsPage": 620,
+    "copyingWindowsFilesZeroPercent": 740,
+    "operatorStop": 981
+  },
+  "observed": {
+    "answerFile": "consumed: the language page was skipped; at +440 s a `X:\\windows\\SYSTEM32\\reg.exe` console window showed the LabConfig RunSynchronous commands executing",
+    "imageSelection": "the EnterpriseS KMS key + /IMAGE/INDEX 1 selected the ESD's single image (no edition-mismatch error, unlike the earlier Home-key run)",
+    "diskConfiguration": "ran: Setup created/formatted the target and the fresh origin's IndexedDB store grew 72 KiB -> 1.4 MB by +740 s -> 1.5 MB by +951 s, i.e. the 40 GiB IdbDisk on hdb was partitioned/written",
+    "apply": "'Installing Windows' page, 'Copying Windows files (0%)' from +740 s through +981 s",
+    "serial": "311 B, only the two BdsDxe lines",
+    "pageErrors": [],
+    "crash": false,
+    "outcome": "stopped by the operator at 16.4 min to free the single Chromium slot; the copy phase had just begun"
+  },
+  "meaning": "On the same v64 OVMF q35/AHCI machine and the same MBR/FAT32 media-disk mechanism that nano11's WinPE never leaves, a 19044 WinPE boots, Setup consumes the answer file, selects the image, partitions/formats the hdb IdbDisk and starts copying files. The UEFI FAT-ESP path is proven end to end through the start of apply. Only the full apply/first boot is not measured here (the earlier readable-ISO run measured 2 h 06 min for the same image under 1 vCPU).",
+  "evidence": [
+    "results/2026-11-30-tiny10-uefi-fat-runsynchronous.png (+440 s, answer-file reg.exe window over 'Setup is starting')",
+    "results/2026-11-30-tiny10-uefi-fat-copying.png (+740 s, 'Installing Windows / Copying Windows files (0%)')",
+    "results/2026-11-30-tiny10-uefi-fat-install.log",
+    "results/2026-11-30-tiny10-uefi-fat-install-result.json (per-checkpoint canvas stats)"
+  ],
+  "caveats": [
+    "One run; host shared with other sessions.",
+    "Stopped during 'Copying Windows files (0%)', so no percentage above 0, no reboot and no first boot from the UEFI FAT path is claimed here; the apply time for this image under 1 vCPU was 2 h 06 min in the readable-ISO run.",
+    "The answer file installs tiny10 (Windows 10 LTSC 2021), not nano11; the point is the path and the disk, not the image."
+  ]
+}
