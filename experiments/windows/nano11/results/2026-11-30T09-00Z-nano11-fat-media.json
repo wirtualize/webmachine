@@ -1,0 +1,65 @@
+{
+  "schema": 1,
+  "kind": "nano11-fat-media-boot",
+  "date": "2026-11-30",
+  "source": {
+    "path": "/home/agent/assets/nano11-25h2.iso",
+    "bytes": 2463565824,
+    "sha256": "a1e0614372768cbe2d24de74b78a4a97bc1017ea5080dfed1d2125e4a527eb1a"
+  },
+  "media": {
+    "builder": "experiments/windows/media/build-fat-media.py",
+    "format": "MBR, one type-0xEF partition at LBA 2048, FAT32 4 KiB clusters",
+    "path": "/home/agent/.cache/wm-nano11/nano11-fat.img",
+    "bytes": 2548196352,
+    "sha256": "c722c8efa07b17995cc5335945988d7665d2de879702f755ef7f912bbce09184",
+    "files": 953,
+    "contents": [
+      "EFI/BOOT/BOOTX64.EFI",
+      "EFI/Microsoft/Boot/BCD",
+      "boot/BCD, boot/boot.sdi, boot/fonts",
+      "bootmgr, bootmgr.efi, setup.exe",
+      "sources/boot.wim 579145089 B",
+      "sources/install.esd 1624865266 B",
+      "Autounattend.xml"
+    ],
+    "freeSpaceMiB": 64,
+    "verification": "pyfatfs re-read every file and compared size and SHA-256 (an earlier build of the same tree)"
+  },
+  "configuration": {
+    "page": "/windows.html?iso=none&media=/nano11-fat.img&uefi=1&machine=q35&cpus=2&smpjit=1&mem=2048&disk=40960&diskname=nano11-hdb&backend=idb&boot=hd",
+    "firmware": "OVMF UEFI",
+    "machine": "q35",
+    "cpus": 2,
+    "smpJit": true,
+    "memoryMiB": 2048,
+    "cd": "none",
+    "mediaDisk": "hda (2.55 GB FAT image held in guest memory)",
+    "target": "hdb, 40 GiB IDB disk (nano11-hdb)",
+    "tpm": false,
+    "secureBoot": false,
+    "bypasses": "Autounattend.xml RunSynchronous LabConfig (TPM/SecureBoot/RAM/CPU)"
+  },
+  "result": {
+    "bds": "Boot0001 \"UEFI v86 ATA HD\" from PciRoot(0x0)/Pci(0x1F,0x2)/Sata(0x0,0xFFFF,0x0)",
+    "bds_sec": 218,
+    "windows_boot_manager": "started from the FAT ESP (BdsDxe: starting Boot0001)",
+    "full_media": "stayed on the TianoCore logo after BdsDxe: starting for 25 min (2 CPU) and 7.6 min (1 CPU, 64 MiB free); 11.5 min in a second 2-CPU run before the driver process was stopped by a harness timeout",
+    "stub_probe": {
+      "image": "/home/agent/.cache/wm-nano11/nano11-boot-stub.img",
+      "bytes": 344073216,
+      "changes": "boot.wim replaced with 4 MiB of zeroes; install.esd excluded",
+      "result": "Windows Recovery screen, blue, 1280x800, File: \\windows\\system32\\boot\\winload.efi, Error code: 0xc00000bb (0xc00000bb = the ramdisk image does not contain the loader)",
+      "meaning": "bootmgfw.efi, the BCD and the ramdisk/WIM handoff all execute under v64; the full image's delay is the 579 MB boot.wim being read into the ramdisk"
+    },
+    "page_errors": [],
+    "crash": false
+  },
+  "fetch_limit": {
+    "measured": "Chromium fetch of a single response body: 1,800,000,000 B ok, 2,480,956,416 B TypeError: Failed to fetch",
+    "workaround": "windows-demo.ts fetches <1 GiB Range windows and streams them into one ArrayBuffer"
+  },
+  "stub_screenshot": "results/2026-11-30-fat-stub-winrecovery.png",
+  "full_screenshot": "results/2026-11-30-fat-full-bds.png",
+  "conclusion": "The FAT ESP is the medium Windows boots: OVMF starts Boot0001 from the q35 AHCI disk and the Windows boot manager, BCD and ramdisk path run (proved by the 0xc00000bb recovery screen from the stub WIM). The remaining blocker is throughput: bootmgr reads the 579 MB boot.wim into RAM over v64's emulated AHCI slowly enough that WinPE/Setup was not observed inside the run window, and install.esd would then add another 1.6 GB of reads before apply."
+}

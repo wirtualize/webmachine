@@ -1,0 +1,351 @@
+#!/usr/bin/env node
+/**
+ * Boot the nano11 FAT media disk in headless Chromium and watch the install.
+ *
+ * The page (/windows.html?media=…&iso=none&uefi=1) fetches the FAT image the
+ * builder wrote and v64 attaches it as hda; the target is a 40 GiB IdbDisk on
+ * hdb. This driver keeps the browser alive for hours, checkpoints the canvas,
+ * serial text and machine stats every interval, and can type into the guest
+ * (Shift+F10 + commands) at set times for interactive probes.
+ *
+ * Usage (from the repo root, one Chromium at a time):
+ *   node experiments/windows/nano11/run-fat.mjs \
+ *     --media /nano11-fat.img --disk 40960 --diskname nano11-hdb \
+ *     --minutes 200 --out /tmp/opencode/nano11-fat-run
+ * Flags:
+ *   --media URL        media disk URL on the dev server (default /nano11-fat.img)
+ *   --mem MiB          guest RAM (default 2048)
+ *   --cpus N           1 or 2 (default 2, with the SMP JIT)
+ *   --disk MiB         target IdbDisk size (default 40960); 0 attaches none
+ *   --diskname NAME    IdbDisk name (default nano11-hdb)
+ *   --minutes N        run length (default 200)
+ *   --interval SEC     checkpoint cadence (default 30)
+ *   --port PORT        dev server port (default 4199)
+ *   --type AT=TEXT     after AT seconds, type TEXT and press Enter (repeatable;
+ *                      use \n for a newline inside TEXT)
+ *   --scancodes AT=C1,C2  after AT seconds, send raw scancodes (repeatable)
+ *   --fresh            delete the target IdbDisk before booting
+ */
+
+import { spawn } from "node:child_process";
+import { mkdirSync, appendFileSync, writeFileSync, existsSync, statSync } from "node:fs";
+import { fileURLToPath, pathToFileURL } from "node:url";
+import path from "node:path";
+import { setTimeout as delay } from "node:timers/promises";
+
+const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../../..");
+const CHROMIUM_PROFILE = "/home/agent/.cache/wm-nano11/profile-nano11";
+
+const flags = parseArgs(process.argv.slice(2));
+
+const OUT = flags.out ?? "/tmp/opencode/nano11-fat-run";
+mkdirSync(OUT, { recursive: true });
+const logLine = (line) => {
+	appendFileSync(path.join(OUT, "log.txt"), `${new Date().toISOString()} ${line}\n`);
+	console.log(line);
+};
+
+function parseArgs(argv) {
+	const out = {};
+	for (let index = 0; index < argv.length; index++) {
+		const flag = argv[index];
+		const next = () => argv[++index];
+		switch (flag) {
+			case "--media": out.media = next(); break;
+			case "--mem": out.mem = Number(next()); break;
+			case "--cpus": out.cpus = Number(next()); break;
+			case "--disk": out.disk = Number(next()); break;
+			case "--diskname": out.diskname = next(); break;
+			case "--minutes": out.minutes = Number(next()); break;
+			case "--interval": out.interval = Number(next()); break;
+			case "--port": out.port = Number(next()); break;
+			case "--out": out.out = next(); break;
+			case "--type": (out.type ??= []).push(next()); break;
+			case "--scancodes": (out.scancodes ??= []).push(next()); break;
+			case "--fresh": out.fresh = true; break;
+			case "--no-smpjit": out.noSmpJit = true; break;
+			default: throw new Error(`unknown flag: ${flag}`);
+		}
+	}
+	return out;
+}
+
+async function startServer(port) {
+	const mediaFile = process.env.WM_NANO11_FAT_IMG ?? "/home/agent/.cache/wm-nano11/nano11-fat.img";
+	const bootFile = process.env.WM_NANO11_BOOT_IMG ?? "/home/agent/.cache/wm-nano11/nano11-boot-probe.img";
+	const occupied = await fetch(`http://127.0.0.1:${port}/windows.html`, { method: "HEAD" })
+		.then(() => true)
+		.catch(() => false);
+	if (occupied) throw new Error(`port ${port} is already serving a page; pass --port with a free port`);
+	const child = spawn(
+		process.platform === "win32" ? "pnpm.cmd" : "pnpm",
+		["--dir", path.join(ROOT, "apps/web"), "exec", "vite", "--port", String(port), "--strictPort"],
+		{ env: { ...process.env, WM_NANO11_FAT_IMG: mediaFile, WM_NANO11_BOOT_IMG: bootFile }, stdio: ["ignore", "pipe", "pipe"] },
+	);
+	child.stdout.on("data", (chunk) => logLine(`[vite] ${String(chunk).trimEnd()}`));
+	child.stderr.on("data", (chunk) => logLine(`[vite:err] ${String(chunk).trimEnd()}`));
+	const base = `http://127.0.0.1:${port}`;
+	for (let attempt = 0; attempt < 90; attempt++) {
+		await delay(500);
+		try {
+			const response = await fetch(`${base}/windows.html`, { method: "HEAD" });
+			if (response.ok) return { base, child };
+		} catch {
+			// still starting
+		}
+	}
+	child.kill("SIGTERM");
+	throw new Error(`the dev server did not come up on ${base}`);
+}
+
+const { chromium } = await import("playwright").catch(() => import("@playwright/test"));
+
+const started = Date.now();
+const server = await startServer(flags.port ?? 4199);
+
+const params = new URLSearchParams({
+	iso: "none",
+	media: flags.media ?? "/nano11-fat.img",
+	uefi: "1",
+	machine: "q35",
+	cpus: String(flags.cpus ?? 2),
+	smpjit: flags.noSmpJit || (flags.cpus ?? 2) < 2 ? "0" : "1",
+	mem: String(flags.mem ?? 2048),
+	disk: String(flags.disk ?? 40960),
+	diskname: flags.diskname ?? "nano11-hdb",
+	backend: "idb",
+	boot: "hd",
+});
+const url = `${server.base}/windows.html?${params}`;
+logLine(`page: ${url}`);
+
+const context = await chromium.launchPersistentContext(CHROMIUM_PROFILE, {
+	headless: true,
+	viewport: { width: 1440, height: 1000 },
+	args: ["--disable-dev-shm-usage", "--no-sandbox-arg-needed", "--disable-gpu"],
+});
+const page = context.pages()[0] ?? await context.newPage();
+
+// The page's navigator.storage.persist() is denied on a plain loopback HTTP
+// origin; the CDP durableStorage grant makes persisted() true and keeps the
+// 40 GiB IdbDisk from being evicted during a multi-hour apply.
+const cdp = await context.newCDPSession(page);
+const grantStorage = async () => {
+	try {
+		await cdp.send("Browser.grantPermissions", {
+			origin: server.base,
+			permissions: ["durableStorage"],
+		});
+	} catch (error) {
+		logLine(`[storage] grant failed: ${error.message}`);
+	}
+};
+await grantStorage();
+const storageTimer = setInterval(() => void grantStorage(), 30_000);
+storageTimer.unref?.();
+page.on("console", (message) => {
+	if (message.type() === "error" || message.type() === "warning") {
+		logLine(`[console:${message.type()}] ${message.text()}`);
+	}
+});
+page.on("pageerror", (error) => logLine(`[pageerror] ${error.message}`));
+page.on("crash", () => logLine("[page] CRASH"));
+
+if (flags.fresh) {
+	await page.goto(`${server.base}/windows.html?disk=0&iso=none`, { waitUntil: "domcontentloaded" });
+	await page.evaluate(async (name) => {
+		if (typeof window.deleteIdbDisk === "function") {
+			await window.deleteIdbDisk(name);
+		}
+	}, flags.diskname ?? "nano11-hdb");
+	logLine(`[fresh] deleted the ${flags.diskname ?? "nano11-hdb"} IdbDisk if it existed`);
+}
+
+const mediaPath = process.env.WM_NANO11_FAT_IMG ?? "/home/agent/.cache/wm-nano11/nano11-fat.img";
+const summary = {
+	schema: 1,
+	kind: "nano11-fat-install",
+	startedAt: new Date(started).toISOString(),
+	url,
+	media: {
+		url: flags.media ?? "/nano11-fat.img",
+		path: existsSync(mediaPath) ? mediaPath : null,
+		bytes: existsSync(mediaPath) ? statSync(mediaPath).size : null,
+	},
+	checkpoints: [],
+};
+
+await page.goto(url, { waitUntil: "domcontentloaded" });
+
+// Once the media image is in guest memory the server-side file is no longer
+// needed. A 2.4 GB image plus an 8–9 GB install would otherwise leave the host
+// under its reserve; the bytes are hashed before deletion for the evidence.
+let mediaDeleted = false;
+const mediaPathForDelete = mediaPath;
+if (flags.keepMedia !== true) {
+	for (let attempt = 0; attempt < 240; attempt++) {
+		await delay(500);
+		const state = await page.evaluate(() => {
+			const pill = document.querySelector("#win-state");
+			return (
+				window.machine?.state ??
+				pill?.dataset.state ??
+				window.windowsLab?.machine?.state ??
+				null
+			);
+		}).catch(() => null);
+		if (state === "booting" || state === "running") {
+			const { createHash } = await import("node:crypto");
+			const { createReadStream, unlinkSync } = await import("node:fs");
+			try {
+				const digest = await new Promise((resolve, reject) => {
+					const hash = createHash("sha256");
+					createReadStream(mediaPathForDelete, { highWaterMark: 8 * 1024 * 1024 })
+						.on("data", (chunk) => hash.update(chunk))
+						.on("error", reject)
+						.on("end", () => resolve(hash.digest("hex")));
+				});
+				summary.media.sha256 = digest;
+				unlinkSync(mediaPathForDelete);
+				mediaDeleted = true;
+				logLine(`[media] in guest memory; deleted ${mediaPathForDelete} (sha256 ${digest.slice(0, 16)}…) to keep disk headroom`);
+			} catch (error) {
+				logLine(`[media] could not hash/delete ${mediaPathForDelete}: ${error.message}`);
+			}
+			break;
+		}
+		if (state === "failed" || state === "stopped") break;
+	}
+}
+summary.media.deletedAfterLoad = mediaDeleted;
+
+const types = (flags.type ?? []).map((entry) => {
+	const [at, text] = splitFirst(entry, "=");
+	return { at: Number(at) * 1000, text: text.replaceAll("\\n", "\n") };
+});
+const scancodes = (flags.scancodes ?? []).map((entry) => {
+	const [at, codes] = splitFirst(entry, "=");
+	return { at: Number(at) * 1000, codes: codes.split(",").map(Number) };
+});
+const actions = [...types, ...scancodes].sort((a, b) => a.at - b.at);
+let actionIndex = 0;
+
+function splitFirst(value, separator) {
+	const at = value.indexOf(separator);
+	return [value.slice(0, at), value.slice(at + separator.length)];
+}
+
+const limitMs = (flags.minutes ?? 200) * 60_000;
+const intervalMs = (flags.interval ?? 30) * 1000;
+
+while (Date.now() - started < limitMs) {
+	const elapsed = Math.round((Date.now() - started) / 1000);
+	while (actionIndex < actions.length && Date.now() - started >= actions[actionIndex].at) {
+		const action = actions[actionIndex++];
+		try {
+			if (action.text !== undefined) {
+				logLine(`[action +${elapsed}s] typing ${JSON.stringify(action.text)}`);
+				await page.evaluate((text) => {
+					window.typeText?.(text.split("\n")[0] ?? "");
+					window.sendKeys?.([28]);
+				}, action.text);
+			} else {
+				logLine(`[action +${elapsed}s] scancodes ${action.codes.join(",")}`);
+				await page.evaluate((codes) => window.sendKeys?.(codes), action.codes);
+			}
+		} catch (error) {
+			logLine(`[action] failed: ${error.message}`);
+		}
+	}
+
+	const checkpoint = await snapshot(page, elapsed);
+	summary.checkpoints.push(checkpoint);
+	if (checkpoint.canvasLit !== null && checkpoint.canvasLit > 1000 && checkpoint.screenshot) {
+		logLine(
+			`[+${elapsed}s] state=${checkpoint.state} canvas=${checkpoint.canvasWidth}x${checkpoint.canvasHeight} lit=${checkpoint.canvasLit} colours=${checkpoint.canvasColours} serial=${checkpoint.serialBytes}B`,
+		);
+	}
+	if (checkpoint.state === "failed") {
+		logLine(`[+${elapsed}s] machine failed: ${checkpoint.error}`);
+		break;
+	}
+	await delay(intervalMs);
+}
+
+const elapsed = Math.round((Date.now() - started) / 1000);
+summary.finishedAt = new Date().toISOString();
+summary.elapsedSeconds = elapsed;
+summary.final = await snapshot(page, elapsed).catch(() => null);
+writeFileSync(path.join(OUT, "result.json"), JSON.stringify(summary, null, 2) + "\n");
+logLine(`done after ${elapsed}s; evidence in ${OUT}`);
+
+await context.close().catch(() => undefined);
+server.child.kill("SIGTERM");
+process.exit(0);
+
+async function snapshot(page, elapsed) {
+	const checkpoint = { seconds: elapsed };
+	try {
+		const diagnostics = await page.evaluate(() => {
+			const machine = window.machine ?? null;
+			const canvas = document.querySelector("#screen_container canvas");
+			const serial = document.querySelector("#win-serial");
+			const state = machine?.state ?? null;
+			const stats = machine ? machine.stats() : null;
+			return {
+				state,
+				error: machine?.error ?? null,
+				stats,
+				serialBytes: stats?.serial.bytes ?? 0,
+				serialText: serial?.textContent ?? "",
+				canvasWidth: canvas?.width ?? 0,
+				canvasHeight: canvas?.height ?? 0,
+				screenshot: machine && state === "running" ? machine.screenshot() : null,
+			};
+		});
+		Object.assign(checkpoint, {
+			state: diagnostics.state,
+			error: diagnostics.error,
+			serialBytes: diagnostics.serialBytes,
+			canvasWidth: diagnostics.canvasWidth,
+			canvasHeight: diagnostics.canvasHeight,
+			mediaDisks: diagnostics.stats?.mediaDisks ?? [],
+			persistence: diagnostics.stats?.persistence ?? [],
+			cpus: diagnostics.stats?.cpus ?? null,
+			uptimeMs: diagnostics.stats?.uptimeMs ?? null,
+		});
+		if (diagnostics.screenshot) {
+			const png = Buffer.from(diagnostics.screenshot.split(",")[1], "base64");
+			const name = `canvas-${String(elapsed).padStart(6, "0")}.png`;
+			writeFileSync(path.join(OUT, name), png);
+			checkpoint.screenshot = name;
+			const image = await page.evaluate(() => {
+				const canvas = document.querySelector("#screen_container canvas");
+				if (!canvas) return null;
+				const context = canvas.getContext("2d");
+				const data = context.getImageData(0, 0, canvas.width, canvas.height).data;
+				let lit = 0;
+				const colours = new Set();
+				for (let index = 0; index + 2 < data.length; index += 4) {
+					if (data[index] || data[index + 1] || data[index + 2]) {
+						lit++;
+						colours.add((data[index] << 16) | (data[index + 1] << 8) | data[index + 2]);
+					}
+				}
+				return { lit, colours: colours.size };
+			});
+			checkpoint.canvasLit = image?.lit ?? 0;
+			checkpoint.canvasColours = image?.colours ?? 0;
+		} else {
+			checkpoint.canvasLit = null;
+			checkpoint.canvasColours = null;
+		}
+		if (checkpoint.serialBytes > 0) {
+			writeFileSync(path.join(OUT, "serial.txt"), diagnostics.serialText ?? "");
+			checkpoint.serialTail = (diagnostics.serialText ?? "").slice(-2000);
+		}
+	} catch (error) {
+		checkpoint.error = `snapshot failed: ${error.message}`;
+	}
+	return checkpoint;
+}

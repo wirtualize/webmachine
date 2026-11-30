@@ -56,6 +56,8 @@ export type {
 	V64IsoIntegrity,
 	V64IsoSource,
 	V64IsoSpec,
+	V64MediaDisk,
+	V64MediaDiskInfo,
 	V64State,
 	V64Stats,
 	V64SupportReport,

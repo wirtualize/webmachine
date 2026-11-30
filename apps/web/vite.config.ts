@@ -70,6 +70,11 @@ export default defineConfig({
 		windowsIso("/win81.iso", "WM_WIN81_ISO", "/home/agent/assets/win81-eval-ja.iso"),
 		windowsIso("/tiny10.iso", "WM_TINY10_ISO", "/home/agent/assets/tiny10-x64-23h2.iso"),
 		windowsIso("/nano11.iso", "WM_NANO11_ISO", "/home/agent/assets/nano11-25h2.iso"),
+		// FAT media disks built by experiments/windows/media/build-fat-media.py.
+		// The browser fetches the whole image as an ArrayBuffer and v64 attaches
+		// it as hda; these are outside the repository and never in `public/`.
+		windowsIso("/nano11-fat.img", "WM_NANO11_FAT_IMG", "/home/agent/.cache/wm-nano11/nano11-fat.img"),
+		windowsIso("/nano11-boot.img", "WM_NANO11_BOOT_IMG", "/home/agent/.cache/wm-nano11/nano11-boot-probe.img"),
 	],
 	server: {
 		headers: isolationHeaders,

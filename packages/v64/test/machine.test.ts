@@ -115,6 +115,47 @@ test("bootOrder selects the firmware boot device, and hd needs a disk", () => {
 	);
 });
 
+test("mediaDisks validate, attach as hda/hdb and move the target disk", () => {
+	const boot = new Uint8Array(4096).fill(0xaa);
+	// A view into a larger buffer must hand v64 exactly the given bytes.
+	const backing = new Uint8Array(8192);
+	backing.set(boot, 1024);
+	const view = backing.subarray(1024, 1024 + boot.byteLength);
+
+	const mediaOnly = new V64Machine({ iso: "none", bootOrder: "hd", mediaDisks: [{ image: boot }] });
+	assert.deepEqual(mediaOnly.stats().mediaDisks, [{ name: null, bytes: 4096, port: "hda" }]);
+	assert.deepEqual(mediaOnly.capabilities.persistence, []);
+
+	const two = new V64Machine({
+		iso: "none",
+		bootOrder: "hd",
+		machineType: "q35",
+		acpi: true,
+		disk: { sizeMiB: 64 },
+		mediaDisks: [{ image: boot, name: "boot.img" }, { image: view, name: "install.img" }],
+	});
+	assert.deepEqual(two.stats().mediaDisks, [
+		{ name: "boot.img", bytes: 4096, port: "hda" },
+		{ name: "install.img", bytes: 4096, port: "hdb" },
+	]);
+
+	// Two media disks put the target on SATA port 3, which only q35 has.
+	assert.throws(
+		() =>
+			new V64Machine({
+				disk: { sizeMiB: 64 },
+				mediaDisks: [{ image: boot }, { image: boot }],
+			}),
+		/requires machineType: "q35"/,
+	);
+	assert.throws(() => new V64Machine({ mediaDisks: [{ image: new Uint8Array(0) }] }), /non-empty/);
+	assert.throws(
+		() => new V64Machine({ mediaDisks: [{ image: boot }, { image: boot }, { image: boot }] }),
+		/at most 2/,
+	);
+	assert.throws(() => new V64Machine({ mediaDisks: [{} as never] }), /image is required/);
+});
+
 test("iso: none attaches no CD and reports no ISO", () => {
 	const machine = new V64Machine({ iso: "none", disk: { sizeMiB: 64 }, bootOrder: "hd" });
 	assert.equal(machine.state, "created");
