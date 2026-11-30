@@ -96,6 +96,14 @@ def collect_tree(iso, excludes):
     return files, dirs
 
 
+def put_stub(spec, excludes):
+    guest, _, size = spec.partition(":")
+    guest = guest.lstrip("/").replace("\\", "/")
+    if guest in excludes:
+        return None
+    return (guest, None, "stub", int(size))
+
+
 def put_local(spec, excludes):
     source, _, guest = spec.partition(":")
     if not guest:
@@ -203,7 +211,7 @@ def directory_entries(name, short, attr, cluster, size, lfn):
     return entries
 
 
-def plan_image(files, dirs, label):
+def plan_image(files, dirs, label, slack_bytes=0):
     cluster_sectors = 8
     cluster_bytes = cluster_sectors * SECTOR
 
@@ -247,7 +255,10 @@ def plan_image(files, dirs, label):
         entries_bytes += count
 
     file_clusters = sum(max(1, -(-size // cluster_bytes)) for _, _, _, size in files)
-    total_clusters = total_dir_clusters + file_clusters
+    data_clusters = total_dir_clusters + file_clusters
+    # Leave real free clusters: Windows boot manager writes bootstat.dat to the
+    # ESP, and a completely full FAT is not a medium Setup expects.
+    total_clusters = data_clusters + max(0, -(-slack_bytes // cluster_bytes))
     fat_sectors = -(-((total_clusters + 2) * 4) // SECTOR)
     data_sectors = total_clusters * cluster_sectors
     partition_sectors = RESERVED_SECTORS + NUM_FATS * fat_sectors + data_sectors
@@ -257,6 +268,7 @@ def plan_image(files, dirs, label):
         "cluster_bytes": cluster_bytes,
         "dir_clusters": dir_clusters,
         "total_clusters": total_clusters,
+        "data_clusters": data_clusters,
         "fat_sectors": fat_sectors,
         "partition_sectors": partition_sectors,
         "total_sectors": total_sectors,
@@ -365,11 +377,12 @@ def write_fat(image, layout, fat_base, fat_sectors, chains):
     image[second : second + len(fat)] = fat
 
 
-def build(iso_path, output, excludes, puts, label):
+def build(iso_path, output, excludes, puts, label, slack_bytes=64 * 1024 * 1024, stubs=()):
     started = time.time()
     iso = pycdlib.PyCdlib()
     iso.open(iso_path)
     files, dirs = collect_tree(iso, excludes)
+    stubs = [put_stub(spec, set()) for spec in stubs]
     for spec in puts:
         put = put_local(spec, excludes)
         if put:
@@ -379,9 +392,11 @@ def build(iso_path, output, excludes, puts, label):
                 dirs.add(parent)
                 parent = os.path.dirname(parent)
             files.append(put)
+    stub_paths = {stub[0] for stub in stubs if stub}
+    files = [entry for entry in files if entry[0] not in stub_paths] + [stub for stub in stubs if stub]
     print(f"tree: {len(files)} files, {len(dirs)} directories, {sum(f[3] for f in files)} bytes")
 
-    layout = plan_image(files, dirs, label[:11])
+    layout = plan_image(files, dirs, label[:11], slack_bytes)
     total = layout["total_sectors"] * SECTOR
     print(
         f"image: {total} bytes, {layout['total_clusters']} clusters of "
@@ -406,8 +421,8 @@ def build(iso_path, output, excludes, puts, label):
         count = max(1, -(-size // cluster_bytes))
         file_clusters[guest] = (next_cluster, count)
         next_cluster += count
-    if next_cluster - 2 != layout["total_clusters"]:
-        raise SystemExit(f"cluster accounting mismatch: {next_cluster - 2} != {layout['total_clusters']}")
+    if next_cluster - 2 != layout["data_clusters"]:
+        raise SystemExit(f"cluster accounting mismatch: {next_cluster - 2} != {layout['data_clusters']}")
 
     # Directory contents.
     for directory, items in layout["per_dir"].items():
@@ -456,6 +471,9 @@ def build(iso_path, output, excludes, puts, label):
         start = data_start + (first - 2) * cluster_bytes
         if kind == "iso":
             iso.get_file_from_iso_fp(SliceWriter(image, start, size), udf_path="/" + guest)
+        elif kind == "stub":
+            # Zeroes; the image is already zero-filled. Diagnostic only.
+            pass
         else:
             with open(source, "rb") as handle:
                 written = 0
@@ -534,10 +552,12 @@ def main():
     parser.add_argument("--exclude", action="append", default=[], help="guest path to omit (repeatable)")
     parser.add_argument("--put", action="append", default=[], help="LOCAL:DEST file to add (repeatable)")
     parser.add_argument("--label", default="NANO11BOOT", help="FAT volume label (11 chars)")
+    parser.add_argument("--slack-mb", type=int, default=64, help="free space left on the FAT (MiB, default 64)")
+    parser.add_argument("--stub", action="append", default=[], help="GUEST:SIZE replace a file with zeroes (diagnostic)")
     parser.add_argument("--no-verify", action="store_true", help="skip the pyfatfs read-back")
     args = parser.parse_args()
     excludes = {path.lstrip("/") for path in args.exclude}
-    files, _, _ = build(args.source, args.output, excludes, args.put, args.label[:11])
+    files, _, _ = build(args.source, args.output, excludes, args.put, args.label[:11], args.slack_mb * 1024 * 1024, args.stub)
     if not args.no_verify:
         verify(args.output, files)
 
