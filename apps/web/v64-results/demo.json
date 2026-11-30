@@ -2,25 +2,25 @@
   "schema": 1,
   "gate": "passed",
   "failure": null,
-  "started_at": "2026-11-29T19:10:43.298Z",
-  "finished_at": "2026-11-29T19:11:56.815Z",
+  "started_at": "2026-11-29T20:16:32.831Z",
+  "finished_at": "2026-11-29T20:17:46.542Z",
   "page": "/v64.html",
   "viewport": "1440x900",
   "browser": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/159.0.8154.6 Safari/537.36",
   "measurements": {
-    "page_start_to_running_ms": 64145,
-    "sdk_boot_ms": 63765.32499998808,
-    "emulator_load_ms": 95.37000000476837,
-    "start_to_login_ms": 63283.41499996185,
-    "login_to_shell_ms": 481.9000000357628,
-    "uname_duration_ms": 486.8799999952316,
-    "uname_wall_ms": 502,
-    "arithmetic_duration_ms": 118.98499995470047,
-    "arithmetic_wall_ms": 127,
-    "ui_command_wall_ms": 133,
+    "page_start_to_running_ms": 64463,
+    "sdk_boot_ms": 64069.41500002146,
+    "emulator_load_ms": 96.84999996423721,
+    "start_to_login_ms": 63652.09999996424,
+    "login_to_shell_ms": 417.3100000023842,
+    "uname_duration_ms": 374.4899999499321,
+    "uname_wall_ms": 391,
+    "arithmetic_duration_ms": 126.84500002861023,
+    "arithmetic_wall_ms": 142,
+    "ui_command_wall_ms": 119,
     "serial_bytes": 4451,
     "exec_calls": 4,
-    "integrity_verification_ms": 72.46499997377396
+    "integrity_verification_ms": 67.2150000333786
   },
   "proof": {
     "uname_m": "x86_64",
@@ -97,7 +97,7 @@
         "delivery": "streamed",
         "verificationMs": null
       },
-      "verificationMs": 72.46499997377396
+      "verificationMs": 67.2150000333786
     }
   },
   "capabilities": {
@@ -190,7 +190,7 @@
     ],
     "event_count": 12,
     "exit_code": 0,
-    "input_wait_ms": 121,
+    "input_wait_ms": 116,
     "input_listing": "event0  event1  event2  mice    mouse0  mouse1"
   },
   "page_errors": []
