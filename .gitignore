@@ -3,6 +3,8 @@ dist/
 *.tsbuildinfo
 .DS_Store
 .cache/
+__pycache__/
+*.pyc
 apps/web/public/distros/*.erofs
 apps/web/public/distros/*.img
 apps/web/public/kernels/*.wasm
