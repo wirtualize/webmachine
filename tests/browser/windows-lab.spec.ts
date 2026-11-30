@@ -137,6 +137,7 @@ test("boot options rewrite the query string and restart the media check", async 
 	await page.locator("#win-opt-machine").selectOption("i440fx");
 	await page.locator("#win-opt-boot").selectOption("hd");
 	await page.locator("#win-opt-cpus").selectOption("2");
+	await page.locator("#win-opt-smpjit").check();
 	await page.locator("#win-opt-mem").fill("1024");
 	await page.locator("#win-opt-disk").fill("4096");
 	await page.locator("#win-opt-backend").selectOption("memory");
@@ -149,6 +150,7 @@ test("boot options rewrite the query string and restart the media check", async 
 	expect(url.searchParams.get("iso")).toBe("/missing-two.iso");
 	expect(url.searchParams.get("uefi")).toBe("1");
 	expect(url.searchParams.get("cpus")).toBe("2");
+	expect(url.searchParams.get("smpjit")).toBe("1");
 	expect(url.searchParams.get("mem")).toBe("1024");
 	expect(url.searchParams.get("disk")).toBe("4096");
 	expect(url.searchParams.get("backend")).toBe("memory");

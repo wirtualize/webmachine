@@ -215,6 +215,12 @@
 	grid-column: 1 / -1;
 }
 
+.win-option-grid .field-check input {
+	width: auto;
+	align-self: flex-start;
+	margin-top: 2px;
+}
+
 .win-option-grid .field > span {
 	color: var(--dim);
 	font-size: 9px;
