@@ -60,6 +60,14 @@ Setup's *Load driver / media driver missing* page (+489 s) without touching
 the target disk, i.e. the old Setup rejects the 25H2 source tree. So the
 remaining blocker is the **Windows 11 25H2 WinPE kernel itself**.
 
+A winpeshl→cmd→`diskpart` probe (`probe-winpe-diskpart.py`) proves how far:
+the same instrumentation writes 4.3 MB to the target from the 19044 WinPE at
++543 s, while the identically instrumented 25H2 `boot.wim` never starts user
+mode (TianoCore logo from +36 s to +306 s, target store 72 KiB). The stall is
+before WinPE user mode in the 25H2 kernel/handoff path. On the same FAT ESP the
+full tiny10 tree also consumes the answer file, partitions the target and
+reaches "Copying Windows files (0%)" at +740 s.
+
 ## Reproduce
 
 ```bash

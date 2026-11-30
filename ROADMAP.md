@@ -287,11 +287,16 @@ separate proprietary/anti-cheat gate).
     at **+181 s** (running at +31 s), while the 25H2 WinPE paints only
     TianoCore; nano11's `install.esd` + tree with that 19044 WinPE reaches
     "Setup is starting" and then the old Setup's *media driver missing* page
-    without writing the target. So the firmware/display handoff, FAT ESP,
-    bootmgr/BCD and winload are proven and the remaining blocker is the
-    **25H2 WinPE kernel after handoff**. Next: serial/EMS or boot logging for
-    that WinPE, or a Windows 11 22H2/23H2 WinPE to separate "25H2" from "any
-    Win11 WinPE".
+    without writing the target. The same instrumentation (`winpeshl.ini` →
+    cmd → `wpeinit` → `diskpart`) writes 4.3 MB to the target from the 19044
+    WinPE but the 25H2 probe never reaches user mode, so the 25H2 kernel stops
+    **before WinPE user mode**. The full tiny10 tree on the same FAT ESP
+    reaches "Copying Windows files (0%)" at +740 s with the target store
+    growing 72 KiB → 1.4 MB, so the firmware/display handoff, FAT ESP,
+    bootmgr/BCD, winload, Setup and disk configuration are proven and the
+    remaining blocker is the **25H2 WinPE kernel after handoff**. Next:
+    serial/EMS or boot logging for that WinPE, or a Windows 11 22H2/23H2 WinPE
+    to separate "25H2" from "any Win11 WinPE".
     TPM 2.0 is gated on SeaBIOS and OVMF, and Secure Boot is wired but not
     gated (no signed media).
   - [x] Reproducible UEFI/TPM assets: OVMF, Secure Boot and libtpms files are

@@ -259,6 +259,45 @@ object is `{7619dcc9-fafe-11d9-b411-000476eba25f}` in
 `EFI/Microsoft/Boot/BCD`), or a different Windows 11 WinPE (22H2/23H2) to
 separate "25H2" from "any Win11 WinPE".
 
+## The 25H2 WinPE never reaches user mode (2026-11-30)
+
+To separate "the kernel stops" from "only Setup/display fails", both boot WIMs
+were instrumented identically with `probe-winpe-diskpart.py`: `winpeshl.ini`
+runs `cmd.exe /c wmprobe.cmd`, which does `wpeinit`, then `diskpart`
+(`select disk 1 / clean / create partition primary / format fs=ntfs quick /
+assign C`) and writes `C:\WMPROBE.TXT`. The WIM is re-captured with
+`wimlib-imagex capture --boot`, because a capture **without** `--boot`
+(Boot Index 0) is rejected by bootmgr with a Recovery screen
+`\windows\system32\boot\winload.efi  0xc0000487` at +67 s (measured, discarded).
+
+| Probe WIM | Boot Index | After BDS | Target `IdbDisk` |
+| --- | --- | --- | --- |
+| nano11 25H2 `boot.wim` image 1 | 1 | TianoCore logo from +36 s through +306 s; no cmd/diskpart window | **no write** (store 72 KiB) |
+| tiny10 19044 `boot.wim` image 2 | 1 | `Microsoft DiskPart version 10.0.19041.964` console at +153 s | **4.3 MB by +634 s** (clean/create/format ran) |
+
+The control proves the instrumentation works: the same `winpeshl.ini`, cmd,
+`wpeinit` and `diskpart` run and write the target. The 25H2 WinPE never starts
+user mode within 5 minutes on the same machine, so the failure is **before
+WinPE user mode in the 25H2 kernel/handoff path** — not a Setup UI or display
+defect, and not a missing disk. Evidence:
+`results/2026-11-30-winpe-diskpart-probe.json`,
+`results/2026-11-30-winpe-probe-25h2.png`,
+`results/2026-11-30-winpe-probe-tiny10.png`.
+
+## UEFI FAT ESP install control (2026-11-30)
+
+The same medium with tiny10's full tree (both `boot.wim` and `install.esd`) and
+an EnterpriseS answer file (`Autounattend-tiny10-uEFI-FAT.xml`, `/IMAGE/INDEX 1`,
+DiskID 1) proves the path end to end: at +200 s Setup is starting, at +440 s the
+answer file's `reg.exe` RunSynchronous commands run, at +620 s the
+"Installing Windows" page appears and at +740 s **"Copying Windows files (0%)"**
+while the target IdbDisk store grows 72 KiB → 1.4 MB (1.5 MB by +951 s). Stopped
+at 16.4 min to free the Chromium slot; the full apply/first boot was not
+repeated here (the readable-ISO run measured 2 h 06 min for this image under
+1 vCPU). So the UEFI FAT-ESP path boots, configures the disk and starts apply;
+only the 25H2 WinPE stops it for nano11.
+`results/2026-11-30-tiny10-uefi-fat-install.json`.
+
 ## Limits
 
 - The media image is held in guest memory; with 2048 MiB of guest RAM the

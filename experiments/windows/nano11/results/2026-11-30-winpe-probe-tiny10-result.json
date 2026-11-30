@@ -1,0 +1,528 @@
+{
+  "schema": 1,
+  "kind": "nano11-fat-install",
+  "startedAt": "2026-11-30T21:52:51.981Z",
+  "url": "http://127.0.0.1:4487/windows.html?iso=none&media=%2Fnano11-fat.img&uefi=1&machine=q35&cpus=1&smpjit=0&mem=2048&disk=40960&diskname=t10probe-hdb&backend=idb&boot=hd",
+  "media": {
+    "url": "/nano11-fat.img",
+    "path": "/home/agent/.cache/wm-nano11/tiny10-probe-diskpart.img",
+    "bytes": 757212160,
+    "sha256": "0ebd4c64f5069a02db13c1ef47f18b2dab147c3a2c812330aa2500a3bf193906",
+    "deletedAfterLoad": true
+  },
+  "configuration": {
+    "machine": "q35",
+    "cpus": 1,
+    "smpJit": false,
+    "memoryMiB": 2048,
+    "diskMiB": 40960,
+    "diskName": "t10probe-hdb"
+  },
+  "checkpoints": [
+    {
+      "seconds": 3,
+      "state": "running",
+      "error": null,
+      "instructions": 363282835,
+      "serialBytes": 0,
+      "canvasWidth": 720,
+      "canvasHeight": 400,
+      "mediaDisks": [
+        {
+          "name": "nano11-fat.img",
+          "bytes": 757212160,
+          "port": "hda"
+        }
+      ],
+      "persistence": [],
+      "cpus": 1,
+      "uptimeMs": 996.7049999833107,
+      "screenshot": "canvas-000003.png",
+      "canvasLit": 0,
+      "canvasColours": 0
+    },
+    {
+      "seconds": 33,
+      "state": "running",
+      "error": null,
+      "instructions": 1987993121,
+      "serialBytes": 311,
+      "canvasWidth": 1280,
+      "canvasHeight": 800,
+      "mediaDisks": [
+        {
+          "name": "nano11-fat.img",
+          "bytes": 757212160,
+          "port": "hda"
+        }
+      ],
+      "persistence": [],
+      "cpus": 1,
+      "uptimeMs": 31016.544999957085,
+      "screenshot": "canvas-000033.png",
+      "canvasLit": 11295,
+      "canvasColours": 79,
+      "serialTail": "\u001b[2J\u001b[01;01H\u001b[=3h\u001b[2J\u001b[01;01H\u001b[2J\u001b[01;01H\u001b[=3h\u001b[2J\u001b[01;01H\u001b[2J\u001b[01;01H\u001b[=3h\u001b[2J\u001b[01;01HBdsDxe: loading Boot0001 \"UEFI v86 ATA HD\" from PciRoot(0x0)/Pci(0x1F,0x2)/Sata(0x0,0xFFFF,0x0)\r\nBdsDxe: starting Boot0001 \"UEFI v86 ATA HD\" from PciRoot(0x0)/Pci(0x1F,0x2)/Sata(0x0,0xFFFF,0x0)\r\n\u001b[2J\u001b[01;01H\u001b[=3h\u001b[2J\u001b[01;01H"
+    },
+    {
+      "seconds": 63,
+      "state": "running",
+      "error": null,
+      "instructions": 2287494168,
+      "serialBytes": 311,
+      "canvasWidth": 1280,
+      "canvasHeight": 800,
+      "mediaDisks": [
+        {
+          "name": "nano11-fat.img",
+          "bytes": 757212160,
+          "port": "hda"
+        }
+      ],
+      "persistence": [],
+      "cpus": 1,
+      "uptimeMs": 61045.185000002384,
+      "screenshot": "canvas-000063.png",
+      "canvasLit": 11235,
+      "canvasColours": 77,
+      "serialTail": "\u001b[2J\u001b[01;01H\u001b[=3h\u001b[2J\u001b[01;01H\u001b[2J\u001b[01;01H\u001b[=3h\u001b[2J\u001b[01;01H\u001b[2J\u001b[01;01H\u001b[=3h\u001b[2J\u001b[01;01HBdsDxe: loading Boot0001 \"UEFI v86 ATA HD\" from PciRoot(0x0)/Pci(0x1F,0x2)/Sata(0x0,0xFFFF,0x0)\r\nBdsDxe: starting Boot0001 \"UEFI v86 ATA HD\" from PciRoot(0x0)/Pci(0x1F,0x2)/Sata(0x0,0xFFFF,0x0)\r\n\u001b[2J\u001b[01;01H\u001b[=3h\u001b[2J\u001b[01;01H"
+    },
+    {
+      "seconds": 93,
+      "state": "running",
+      "error": null,
+      "instructions": 2089367469,
+      "serialBytes": 311,
+      "canvasWidth": 1280,
+      "canvasHeight": 800,
+      "mediaDisks": [
+        {
+          "name": "nano11-fat.img",
+          "bytes": 757212160,
+          "port": "hda"
+        }
+      ],
+      "persistence": [],
+      "cpus": 1,
+      "uptimeMs": 91079.53999996185,
+      "screenshot": "canvas-000093.png",
+      "canvasLit": 11297,
+      "canvasColours": 79,
+      "serialTail": "\u001b[2J\u001b[01;01H\u001b[=3h\u001b[2J\u001b[01;01H\u001b[2J\u001b[01;01H\u001b[=3h\u001b[2J\u001b[01;01H\u001b[2J\u001b[01;01H\u001b[=3h\u001b[2J\u001b[01;01HBdsDxe: loading Boot0001 \"UEFI v86 ATA HD\" from PciRoot(0x0)/Pci(0x1F,0x2)/Sata(0x0,0xFFFF,0x0)\r\nBdsDxe: starting Boot0001 \"UEFI v86 ATA HD\" from PciRoot(0x0)/Pci(0x1F,0x2)/Sata(0x0,0xFFFF,0x0)\r\n\u001b[2J\u001b[01;01H\u001b[=3h\u001b[2J\u001b[01;01H"
+    },
+    {
+      "seconds": 123,
+      "state": "running",
+      "error": null,
+      "instructions": 1589875314,
+      "serialBytes": 311,
+      "canvasWidth": 1280,
+      "canvasHeight": 800,
+      "mediaDisks": [
+        {
+          "name": "nano11-fat.img",
+          "bytes": 757212160,
+          "port": "hda"
+        }
+      ],
+      "persistence": [],
+      "cpus": 1,
+      "uptimeMs": 121106.40499997139,
+      "screenshot": "canvas-000123.png",
+      "canvasLit": 513350,
+      "canvasColours": 486,
+      "serialTail": "\u001b[2J\u001b[01;01H\u001b[=3h\u001b[2J\u001b[01;01H\u001b[2J\u001b[01;01H\u001b[=3h\u001b[2J\u001b[01;01H\u001b[2J\u001b[01;01H\u001b[=3h\u001b[2J\u001b[01;01HBdsDxe: loading Boot0001 \"UEFI v86 ATA HD\" from PciRoot(0x0)/Pci(0x1F,0x2)/Sata(0x0,0xFFFF,0x0)\r\nBdsDxe: starting Boot0001 \"UEFI v86 ATA HD\" from PciRoot(0x0)/Pci(0x1F,0x2)/Sata(0x0,0xFFFF,0x0)\r\n\u001b[2J\u001b[01;01H\u001b[=3h\u001b[2J\u001b[01;01H"
+    },
+    {
+      "seconds": 153,
+      "state": "running",
+      "error": null,
+      "instructions": 366610684,
+      "serialBytes": 311,
+      "canvasWidth": 1280,
+      "canvasHeight": 800,
+      "mediaDisks": [
+        {
+          "name": "nano11-fat.img",
+          "bytes": 757212160,
+          "port": "hda"
+        }
+      ],
+      "persistence": [],
+      "cpus": 1,
+      "uptimeMs": 151133.6399999857,
+      "screenshot": "canvas-000153.png",
+      "canvasLit": 1021862,
+      "canvasColours": 474,
+      "serialTail": "\u001b[2J\u001b[01;01H\u001b[=3h\u001b[2J\u001b[01;01H\u001b[2J\u001b[01;01H\u001b[=3h\u001b[2J\u001b[01;01H\u001b[2J\u001b[01;01H\u001b[=3h\u001b[2J\u001b[01;01HBdsDxe: loading Boot0001 \"UEFI v86 ATA HD\" from PciRoot(0x0)/Pci(0x1F,0x2)/Sata(0x0,0xFFFF,0x0)\r\nBdsDxe: starting Boot0001 \"UEFI v86 ATA HD\" from PciRoot(0x0)/Pci(0x1F,0x2)/Sata(0x0,0xFFFF,0x0)\r\n\u001b[2J\u001b[01;01H\u001b[=3h\u001b[2J\u001b[01;01H"
+    },
+    {
+      "seconds": 183,
+      "state": "running",
+      "error": null,
+      "instructions": 559870750,
+      "serialBytes": 311,
+      "canvasWidth": 1280,
+      "canvasHeight": 800,
+      "mediaDisks": [
+        {
+          "name": "nano11-fat.img",
+          "bytes": 757212160,
+          "port": "hda"
+        }
+      ],
+      "persistence": [],
+      "cpus": 1,
+      "uptimeMs": 181157.77499997616,
+      "screenshot": "canvas-000183.png",
+      "canvasLit": 1021862,
+      "canvasColours": 525,
+      "serialTail": "\u001b[2J\u001b[01;01H\u001b[=3h\u001b[2J\u001b[01;01H\u001b[2J\u001b[01;01H\u001b[=3h\u001b[2J\u001b[01;01H\u001b[2J\u001b[01;01H\u001b[=3h\u001b[2J\u001b[01;01HBdsDxe: loading Boot0001 \"UEFI v86 ATA HD\" from PciRoot(0x0)/Pci(0x1F,0x2)/Sata(0x0,0xFFFF,0x0)\r\nBdsDxe: starting Boot0001 \"UEFI v86 ATA HD\" from PciRoot(0x0)/Pci(0x1F,0x2)/Sata(0x0,0xFFFF,0x0)\r\n\u001b[2J\u001b[01;01H\u001b[=3h\u001b[2J\u001b[01;01H"
+    },
+    {
+      "seconds": 213,
+      "state": "running",
+      "error": null,
+      "instructions": 993805424,
+      "serialBytes": 311,
+      "canvasWidth": 1280,
+      "canvasHeight": 800,
+      "mediaDisks": [
+        {
+          "name": "nano11-fat.img",
+          "bytes": 757212160,
+          "port": "hda"
+        }
+      ],
+      "persistence": [],
+      "cpus": 1,
+      "uptimeMs": 211182.0299999714,
+      "screenshot": "canvas-000213.png",
+      "canvasLit": 1021862,
+      "canvasColours": 526,
+      "serialTail": "\u001b[2J\u001b[01;01H\u001b[=3h\u001b[2J\u001b[01;01H\u001b[2J\u001b[01;01H\u001b[=3h\u001b[2J\u001b[01;01H\u001b[2J\u001b[01;01H\u001b[=3h\u001b[2J\u001b[01;01HBdsDxe: loading Boot0001 \"UEFI v86 ATA HD\" from PciRoot(0x0)/Pci(0x1F,0x2)/Sata(0x0,0xFFFF,0x0)\r\nBdsDxe: starting Boot0001 \"UEFI v86 ATA HD\" from PciRoot(0x0)/Pci(0x1F,0x2)/Sata(0x0,0xFFFF,0x0)\r\n\u001b[2J\u001b[01;01H\u001b[=3h\u001b[2J\u001b[01;01H"
+    },
+    {
+      "seconds": 243,
+      "state": "running",
+      "error": null,
+      "instructions": 3677530344,
+      "serialBytes": 311,
+      "canvasWidth": 1280,
+      "canvasHeight": 800,
+      "mediaDisks": [
+        {
+          "name": "nano11-fat.img",
+          "bytes": 757212160,
+          "port": "hda"
+        }
+      ],
+      "persistence": [],
+      "cpus": 1,
+      "uptimeMs": 241209.47999995947,
+      "screenshot": "canvas-000243.png",
+      "canvasLit": 1021862,
+      "canvasColours": 526,
+      "serialTail": "\u001b[2J\u001b[01;01H\u001b[=3h\u001b[2J\u001b[01;01H\u001b[2J\u001b[01;01H\u001b[=3h\u001b[2J\u001b[01;01H\u001b[2J\u001b[01;01H\u001b[=3h\u001b[2J\u001b[01;01HBdsDxe: loading Boot0001 \"UEFI v86 ATA HD\" from PciRoot(0x0)/Pci(0x1F,0x2)/Sata(0x0,0xFFFF,0x0)\r\nBdsDxe: starting Boot0001 \"UEFI v86 ATA HD\" from PciRoot(0x0)/Pci(0x1F,0x2)/Sata(0x0,0xFFFF,0x0)\r\n\u001b[2J\u001b[01;01H\u001b[=3h\u001b[2J\u001b[01;01H"
+    },
+    {
+      "seconds": 273,
+      "state": "running",
+      "error": null,
+      "instructions": 2101442854,
+      "serialBytes": 311,
+      "canvasWidth": 1280,
+      "canvasHeight": 800,
+      "mediaDisks": [
+        {
+          "name": "nano11-fat.img",
+          "bytes": 757212160,
+          "port": "hda"
+        }
+      ],
+      "persistence": [],
+      "cpus": 1,
+      "uptimeMs": 271243.58499997854,
+      "screenshot": "canvas-000273.png",
+      "canvasLit": 1021862,
+      "canvasColours": 525,
+      "serialTail": "\u001b[2J\u001b[01;01H\u001b[=3h\u001b[2J\u001b[01;01H\u001b[2J\u001b[01;01H\u001b[=3h\u001b[2J\u001b[01;01H\u001b[2J\u001b[01;01H\u001b[=3h\u001b[2J\u001b[01;01HBdsDxe: loading Boot0001 \"UEFI v86 ATA HD\" from PciRoot(0x0)/Pci(0x1F,0x2)/Sata(0x0,0xFFFF,0x0)\r\nBdsDxe: starting Boot0001 \"UEFI v86 ATA HD\" from PciRoot(0x0)/Pci(0x1F,0x2)/Sata(0x0,0xFFFF,0x0)\r\n\u001b[2J\u001b[01;01H\u001b[=3h\u001b[2J\u001b[01;01H"
+    },
+    {
+      "seconds": 303,
+      "state": "running",
+      "error": null,
+      "instructions": 1543268259,
+      "serialBytes": 311,
+      "canvasWidth": 1280,
+      "canvasHeight": 800,
+      "mediaDisks": [
+        {
+          "name": "nano11-fat.img",
+          "bytes": 757212160,
+          "port": "hda"
+        }
+      ],
+      "persistence": [],
+      "cpus": 1,
+      "uptimeMs": 301267.375,
+      "screenshot": "canvas-000303.png",
+      "canvasLit": 1021862,
+      "canvasColours": 526,
+      "serialTail": "\u001b[2J\u001b[01;01H\u001b[=3h\u001b[2J\u001b[01;01H\u001b[2J\u001b[01;01H\u001b[=3h\u001b[2J\u001b[01;01H\u001b[2J\u001b[01;01H\u001b[=3h\u001b[2J\u001b[01;01HBdsDxe: loading Boot0001 \"UEFI v86 ATA HD\" from PciRoot(0x0)/Pci(0x1F,0x2)/Sata(0x0,0xFFFF,0x0)\r\nBdsDxe: starting Boot0001 \"UEFI v86 ATA HD\" from PciRoot(0x0)/Pci(0x1F,0x2)/Sata(0x0,0xFFFF,0x0)\r\n\u001b[2J\u001b[01;01H\u001b[=3h\u001b[2J\u001b[01;01H"
+    },
+    {
+      "seconds": 333,
+      "state": "running",
+      "error": null,
+      "instructions": 698830496,
+      "serialBytes": 311,
+      "canvasWidth": 1280,
+      "canvasHeight": 800,
+      "mediaDisks": [
+        {
+          "name": "nano11-fat.img",
+          "bytes": 757212160,
+          "port": "hda"
+        }
+      ],
+      "persistence": [],
+      "cpus": 1,
+      "uptimeMs": 331291.5299999714,
+      "screenshot": "canvas-000333.png",
+      "canvasLit": 1021862,
+      "canvasColours": 526,
+      "serialTail": "\u001b[2J\u001b[01;01H\u001b[=3h\u001b[2J\u001b[01;01H\u001b[2J\u001b[01;01H\u001b[=3h\u001b[2J\u001b[01;01H\u001b[2J\u001b[01;01H\u001b[=3h\u001b[2J\u001b[01;01HBdsDxe: loading Boot0001 \"UEFI v86 ATA HD\" from PciRoot(0x0)/Pci(0x1F,0x2)/Sata(0x0,0xFFFF,0x0)\r\nBdsDxe: starting Boot0001 \"UEFI v86 ATA HD\" from PciRoot(0x0)/Pci(0x1F,0x2)/Sata(0x0,0xFFFF,0x0)\r\n\u001b[2J\u001b[01;01H\u001b[=3h\u001b[2J\u001b[01;01H"
+    },
+    {
+      "seconds": 363,
+      "state": "running",
+      "error": null,
+      "instructions": 463471116,
+      "serialBytes": 311,
+      "canvasWidth": 1280,
+      "canvasHeight": 800,
+      "mediaDisks": [
+        {
+          "name": "nano11-fat.img",
+          "bytes": 757212160,
+          "port": "hda"
+        }
+      ],
+      "persistence": [],
+      "cpus": 1,
+      "uptimeMs": 361313.36500000954,
+      "screenshot": "canvas-000363.png",
+      "canvasLit": 1021862,
+      "canvasColours": 525,
+      "serialTail": "\u001b[2J\u001b[01;01H\u001b[=3h\u001b[2J\u001b[01;01H\u001b[2J\u001b[01;01H\u001b[=3h\u001b[2J\u001b[01;01H\u001b[2J\u001b[01;01H\u001b[=3h\u001b[2J\u001b[01;01HBdsDxe: loading Boot0001 \"UEFI v86 ATA HD\" from PciRoot(0x0)/Pci(0x1F,0x2)/Sata(0x0,0xFFFF,0x0)\r\nBdsDxe: starting Boot0001 \"UEFI v86 ATA HD\" from PciRoot(0x0)/Pci(0x1F,0x2)/Sata(0x0,0xFFFF,0x0)\r\n\u001b[2J\u001b[01;01H\u001b[=3h\u001b[2J\u001b[01;01H"
+    },
+    {
+      "seconds": 393,
+      "state": "running",
+      "error": null,
+      "instructions": 164467690,
+      "serialBytes": 311,
+      "canvasWidth": 1280,
+      "canvasHeight": 800,
+      "mediaDisks": [
+        {
+          "name": "nano11-fat.img",
+          "bytes": 757212160,
+          "port": "hda"
+        }
+      ],
+      "persistence": [],
+      "cpus": 1,
+      "uptimeMs": 391333.6549999714,
+      "screenshot": "canvas-000393.png",
+      "canvasLit": 1021862,
+      "canvasColours": 526,
+      "serialTail": "\u001b[2J\u001b[01;01H\u001b[=3h\u001b[2J\u001b[01;01H\u001b[2J\u001b[01;01H\u001b[=3h\u001b[2J\u001b[01;01H\u001b[2J\u001b[01;01H\u001b[=3h\u001b[2J\u001b[01;01HBdsDxe: loading Boot0001 \"UEFI v86 ATA HD\" from PciRoot(0x0)/Pci(0x1F,0x2)/Sata(0x0,0xFFFF,0x0)\r\nBdsDxe: starting Boot0001 \"UEFI v86 ATA HD\" from PciRoot(0x0)/Pci(0x1F,0x2)/Sata(0x0,0xFFFF,0x0)\r\n\u001b[2J\u001b[01;01H\u001b[=3h\u001b[2J\u001b[01;01H"
+    },
+    {
+      "seconds": 423,
+      "state": "running",
+      "error": null,
+      "instructions": 1473392923,
+      "serialBytes": 311,
+      "canvasWidth": 1280,
+      "canvasHeight": 800,
+      "mediaDisks": [
+        {
+          "name": "nano11-fat.img",
+          "bytes": 757212160,
+          "port": "hda"
+        }
+      ],
+      "persistence": [],
+      "cpus": 1,
+      "uptimeMs": 421355.63499999046,
+      "screenshot": "canvas-000423.png",
+      "canvasLit": 0,
+      "canvasColours": 0,
+      "serialTail": "\u001b[2J\u001b[01;01H\u001b[=3h\u001b[2J\u001b[01;01H\u001b[2J\u001b[01;01H\u001b[=3h\u001b[2J\u001b[01;01H\u001b[2J\u001b[01;01H\u001b[=3h\u001b[2J\u001b[01;01HBdsDxe: loading Boot0001 \"UEFI v86 ATA HD\" from PciRoot(0x0)/Pci(0x1F,0x2)/Sata(0x0,0xFFFF,0x0)\r\nBdsDxe: starting Boot0001 \"UEFI v86 ATA HD\" from PciRoot(0x0)/Pci(0x1F,0x2)/Sata(0x0,0xFFFF,0x0)\r\n\u001b[2J\u001b[01;01H\u001b[=3h\u001b[2J\u001b[01;01H"
+    },
+    {
+      "seconds": 453,
+      "state": "running",
+      "error": null,
+      "instructions": 1440236558,
+      "serialBytes": 622,
+      "canvasWidth": 1280,
+      "canvasHeight": 800,
+      "mediaDisks": [
+        {
+          "name": "nano11-fat.img",
+          "bytes": 757212160,
+          "port": "hda"
+        }
+      ],
+      "persistence": [],
+      "cpus": 1,
+      "uptimeMs": 451372.6749999523,
+      "screenshot": "canvas-000453.png",
+      "canvasLit": 11194,
+      "canvasColours": 64,
+      "serialTail": "\u001b[2J\u001b[01;01H\u001b[=3h\u001b[2J\u001b[01;01H\u001b[2J\u001b[01;01H\u001b[=3h\u001b[2J\u001b[01;01H\u001b[2J\u001b[01;01H\u001b[=3h\u001b[2J\u001b[01;01HBdsDxe: loading Boot0001 \"UEFI v86 ATA HD\" from PciRoot(0x0)/Pci(0x1F,0x2)/Sata(0x0,0xFFFF,0x0)\r\nBdsDxe: starting Boot0001 \"UEFI v86 ATA HD\" from PciRoot(0x0)/Pci(0x1F,0x2)/Sata(0x0,0xFFFF,0x0)\r\n\u001b[2J\u001b[01;01H\u001b[=3h\u001b[2J\u001b[01;01H\u001b[2J\u001b[01;01H\u001b[=3h\u001b[2J\u001b[01;01H\u001b[2J\u001b[01;01H\u001b[=3h\u001b[2J\u001b[01;01H\u001b[2J\u001b[01;01H\u001b[=3h\u001b[2J\u001b[01;01HBdsDxe: loading Boot0001 \"UEFI v86 ATA HD\" from PciRoot(0x0)/Pci(0x1F,0x2)/Sata(0x0,0xFFFF,0x0)\r\nBdsDxe: starting Boot0001 \"UEFI v86 ATA HD\" from PciRoot(0x0)/Pci(0x1F,0x2)/Sata(0x0,0xFFFF,0x0)\r\n\u001b[2J\u001b[01;01H\u001b[=3h\u001b[2J\u001b[01;01H"
+    },
+    {
+      "seconds": 483,
+      "state": "running",
+      "error": null,
+      "instructions": 141753285,
+      "serialBytes": 622,
+      "canvasWidth": 1280,
+      "canvasHeight": 800,
+      "mediaDisks": [
+        {
+          "name": "nano11-fat.img",
+          "bytes": 757212160,
+          "port": "hda"
+        }
+      ],
+      "persistence": [],
+      "cpus": 1,
+      "uptimeMs": 481390.16499996185,
+      "screenshot": "canvas-000483.png",
+      "canvasLit": 11215,
+      "canvasColours": 74,
+      "serialTail": "\u001b[2J\u001b[01;01H\u001b[=3h\u001b[2J\u001b[01;01H\u001b[2J\u001b[01;01H\u001b[=3h\u001b[2J\u001b[01;01H\u001b[2J\u001b[01;01H\u001b[=3h\u001b[2J\u001b[01;01HBdsDxe: loading Boot0001 \"UEFI v86 ATA HD\" from PciRoot(0x0)/Pci(0x1F,0x2)/Sata(0x0,0xFFFF,0x0)\r\nBdsDxe: starting Boot0001 \"UEFI v86 ATA HD\" from PciRoot(0x0)/Pci(0x1F,0x2)/Sata(0x0,0xFFFF,0x0)\r\n\u001b[2J\u001b[01;01H\u001b[=3h\u001b[2J\u001b[01;01H\u001b[2J\u001b[01;01H\u001b[=3h\u001b[2J\u001b[01;01H\u001b[2J\u001b[01;01H\u001b[=3h\u001b[2J\u001b[01;01H\u001b[2J\u001b[01;01H\u001b[=3h\u001b[2J\u001b[01;01HBdsDxe: loading Boot0001 \"UEFI v86 ATA HD\" from PciRoot(0x0)/Pci(0x1F,0x2)/Sata(0x0,0xFFFF,0x0)\r\nBdsDxe: starting Boot0001 \"UEFI v86 ATA HD\" from PciRoot(0x0)/Pci(0x1F,0x2)/Sata(0x0,0xFFFF,0x0)\r\n\u001b[2J\u001b[01;01H\u001b[=3h\u001b[2J\u001b[01;01H"
+    },
+    {
+      "seconds": 513,
+      "state": "running",
+      "error": null,
+      "instructions": 1122122000,
+      "serialBytes": 622,
+      "canvasWidth": 1280,
+      "canvasHeight": 800,
+      "mediaDisks": [
+        {
+          "name": "nano11-fat.img",
+          "bytes": 757212160,
+          "port": "hda"
+        }
+      ],
+      "persistence": [],
+      "cpus": 1,
+      "uptimeMs": 511413.28999996185,
+      "screenshot": "canvas-000513.png",
+      "canvasLit": 11286,
+      "canvasColours": 77,
+      "serialTail": "\u001b[2J\u001b[01;01H\u001b[=3h\u001b[2J\u001b[01;01H\u001b[2J\u001b[01;01H\u001b[=3h\u001b[2J\u001b[01;01H\u001b[2J\u001b[01;01H\u001b[=3h\u001b[2J\u001b[01;01HBdsDxe: loading Boot0001 \"UEFI v86 ATA HD\" from PciRoot(0x0)/Pci(0x1F,0x2)/Sata(0x0,0xFFFF,0x0)\r\nBdsDxe: starting Boot0001 \"UEFI v86 ATA HD\" from PciRoot(0x0)/Pci(0x1F,0x2)/Sata(0x0,0xFFFF,0x0)\r\n\u001b[2J\u001b[01;01H\u001b[=3h\u001b[2J\u001b[01;01H\u001b[2J\u001b[01;01H\u001b[=3h\u001b[2J\u001b[01;01H\u001b[2J\u001b[01;01H\u001b[=3h\u001b[2J\u001b[01;01H\u001b[2J\u001b[01;01H\u001b[=3h\u001b[2J\u001b[01;01HBdsDxe: loading Boot0001 \"UEFI v86 ATA HD\" from PciRoot(0x0)/Pci(0x1F,0x2)/Sata(0x0,0xFFFF,0x0)\r\nBdsDxe: starting Boot0001 \"UEFI v86 ATA HD\" from PciRoot(0x0)/Pci(0x1F,0x2)/Sata(0x0,0xFFFF,0x0)\r\n\u001b[2J\u001b[01;01H\u001b[=3h\u001b[2J\u001b[01;01H"
+    },
+    {
+      "seconds": 543,
+      "state": "running",
+      "error": null,
+      "instructions": 704454257,
+      "serialBytes": 622,
+      "canvasWidth": 1280,
+      "canvasHeight": 800,
+      "mediaDisks": [
+        {
+          "name": "nano11-fat.img",
+          "bytes": 757212160,
+          "port": "hda"
+        }
+      ],
+      "persistence": [],
+      "cpus": 1,
+      "uptimeMs": 541434.6899999976,
+      "screenshot": "canvas-000543.png",
+      "canvasLit": 11293,
+      "canvasColours": 78,
+      "serialTail": "\u001b[2J\u001b[01;01H\u001b[=3h\u001b[2J\u001b[01;01H\u001b[2J\u001b[01;01H\u001b[=3h\u001b[2J\u001b[01;01H\u001b[2J\u001b[01;01H\u001b[=3h\u001b[2J\u001b[01;01HBdsDxe: loading Boot0001 \"UEFI v86 ATA HD\" from PciRoot(0x0)/Pci(0x1F,0x2)/Sata(0x0,0xFFFF,0x0)\r\nBdsDxe: starting Boot0001 \"UEFI v86 ATA HD\" from PciRoot(0x0)/Pci(0x1F,0x2)/Sata(0x0,0xFFFF,0x0)\r\n\u001b[2J\u001b[01;01H\u001b[=3h\u001b[2J\u001b[01;01H\u001b[2J\u001b[01;01H\u001b[=3h\u001b[2J\u001b[01;01H\u001b[2J\u001b[01;01H\u001b[=3h\u001b[2J\u001b[01;01H\u001b[2J\u001b[01;01H\u001b[=3h\u001b[2J\u001b[01;01HBdsDxe: loading Boot0001 \"UEFI v86 ATA HD\" from PciRoot(0x0)/Pci(0x1F,0x2)/Sata(0x0,0xFFFF,0x0)\r\nBdsDxe: starting Boot0001 \"UEFI v86 ATA HD\" from PciRoot(0x0)/Pci(0x1F,0x2)/Sata(0x0,0xFFFF,0x0)\r\n\u001b[2J\u001b[01;01H\u001b[=3h\u001b[2J\u001b[01;01H"
+    },
+    {
+      "seconds": 573,
+      "state": "running",
+      "error": null,
+      "instructions": 61719369,
+      "serialBytes": 622,
+      "canvasWidth": 1280,
+      "canvasHeight": 800,
+      "mediaDisks": [
+        {
+          "name": "nano11-fat.img",
+          "bytes": 757212160,
+          "port": "hda"
+        }
+      ],
+      "persistence": [],
+      "cpus": 1,
+      "uptimeMs": 571454.0049999952,
+      "screenshot": "canvas-000573.png",
+      "canvasLit": 513213,
+      "canvasColours": 473,
+      "serialTail": "\u001b[2J\u001b[01;01H\u001b[=3h\u001b[2J\u001b[01;01H\u001b[2J\u001b[01;01H\u001b[=3h\u001b[2J\u001b[01;01H\u001b[2J\u001b[01;01H\u001b[=3h\u001b[2J\u001b[01;01HBdsDxe: loading Boot0001 \"UEFI v86 ATA HD\" from PciRoot(0x0)/Pci(0x1F,0x2)/Sata(0x0,0xFFFF,0x0)\r\nBdsDxe: starting Boot0001 \"UEFI v86 ATA HD\" from PciRoot(0x0)/Pci(0x1F,0x2)/Sata(0x0,0xFFFF,0x0)\r\n\u001b[2J\u001b[01;01H\u001b[=3h\u001b[2J\u001b[01;01H\u001b[2J\u001b[01;01H\u001b[=3h\u001b[2J\u001b[01;01H\u001b[2J\u001b[01;01H\u001b[=3h\u001b[2J\u001b[01;01H\u001b[2J\u001b[01;01H\u001b[=3h\u001b[2J\u001b[01;01HBdsDxe: loading Boot0001 \"UEFI v86 ATA HD\" from PciRoot(0x0)/Pci(0x1F,0x2)/Sata(0x0,0xFFFF,0x0)\r\nBdsDxe: starting Boot0001 \"UEFI v86 ATA HD\" from PciRoot(0x0)/Pci(0x1F,0x2)/Sata(0x0,0xFFFF,0x0)\r\n\u001b[2J\u001b[01;01H\u001b[=3h\u001b[2J\u001b[01;01H"
+    },
+    {
+      "seconds": 604,
+      "state": "running",
+      "error": null,
+      "instructions": 2293074718,
+      "serialBytes": 622,
+      "canvasWidth": 1280,
+      "canvasHeight": 800,
+      "mediaDisks": [
+        {
+          "name": "nano11-fat.img",
+          "bytes": 757212160,
+          "port": "hda"
+        }
+      ],
+      "persistence": [],
+      "cpus": 1,
+      "uptimeMs": 601474.1099999547,
+      "screenshot": "canvas-000604.png",
+      "canvasLit": 1021862,
+      "canvasColours": 475,
+      "serialTail": "\u001b[2J\u001b[01;01H\u001b[=3h\u001b[2J\u001b[01;01H\u001b[2J\u001b[01;01H\u001b[=3h\u001b[2J\u001b[01;01H\u001b[2J\u001b[01;01H\u001b[=3h\u001b[2J\u001b[01;01HBdsDxe: loading Boot0001 \"UEFI v86 ATA HD\" from PciRoot(0x0)/Pci(0x1F,0x2)/Sata(0x0,0xFFFF,0x0)\r\nBdsDxe: starting Boot0001 \"UEFI v86 ATA HD\" from PciRoot(0x0)/Pci(0x1F,0x2)/Sata(0x0,0xFFFF,0x0)\r\n\u001b[2J\u001b[01;01H\u001b[=3h\u001b[2J\u001b[01;01H\u001b[2J\u001b[01;01H\u001b[=3h\u001b[2J\u001b[01;01H\u001b[2J\u001b[01;01H\u001b[=3h\u001b[2J\u001b[01;01H\u001b[2J\u001b[01;01H\u001b[=3h\u001b[2J\u001b[01;01HBdsDxe: loading Boot0001 \"UEFI v86 ATA HD\" from PciRoot(0x0)/Pci(0x1F,0x2)/Sata(0x0,0xFFFF,0x0)\r\nBdsDxe: starting Boot0001 \"UEFI v86 ATA HD\" from PciRoot(0x0)/Pci(0x1F,0x2)/Sata(0x0,0xFFFF,0x0)\r\n\u001b[2J\u001b[01;01H\u001b[=3h\u001b[2J\u001b[01;01H"
+    },
+    {
+      "seconds": 634,
+      "state": "running",
+      "error": null,
+      "instructions": 912521363,
+      "serialBytes": 622,
+      "canvasWidth": 1280,
+      "canvasHeight": 800,
+      "mediaDisks": [
+        {
+          "name": "nano11-fat.img",
+          "bytes": 757212160,
+          "port": "hda"
+        }
+      ],
+      "persistence": [],
+      "cpus": 1,
+      "uptimeMs": 631500.4499999881,
+      "screenshot": "canvas-000634.png",
+      "canvasLit": 1021862,
+      "canvasColours": 528,
+      "serialTail": "\u001b[2J\u001b[01;01H\u001b[=3h\u001b[2J\u001b[01;01H\u001b[2J\u001b[01;01H\u001b[=3h\u001b[2J\u001b[01;01H\u001b[2J\u001b[01;01H\u001b[=3h\u001b[2J\u001b[01;01HBdsDxe: loading Boot0001 \"UEFI v86 ATA HD\" from PciRoot(0x0)/Pci(0x1F,0x2)/Sata(0x0,0xFFFF,0x0)\r\nBdsDxe: starting Boot0001 \"UEFI v86 ATA HD\" from PciRoot(0x0)/Pci(0x1F,0x2)/Sata(0x0,0xFFFF,0x0)\r\n\u001b[2J\u001b[01;01H\u001b[=3h\u001b[2J\u001b[01;01H\u001b[2J\u001b[01;01H\u001b[=3h\u001b[2J\u001b[01;01H\u001b[2J\u001b[01;01H\u001b[=3h\u001b[2J\u001b[01;01H\u001b[2J\u001b[01;01H\u001b[=3h\u001b[2J\u001b[01;01HBdsDxe: loading Boot0001 \"UEFI v86 ATA HD\" from PciRoot(0x0)/Pci(0x1F,0x2)/Sata(0x0,0xFFFF,0x0)\r\nBdsDxe: starting Boot0001 \"UEFI v86 ATA HD\" from PciRoot(0x0)/Pci(0x1F,0x2)/Sata(0x0,0xFFFF,0x0)\r\n\u001b[2J\u001b[01;01H\u001b[=3h\u001b[2J\u001b[01;01H"
+    }
+  ]
+}
