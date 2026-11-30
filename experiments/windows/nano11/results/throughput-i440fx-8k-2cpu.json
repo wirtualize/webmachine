@@ -1,0 +1,673 @@
+{
+  "schema": 1,
+  "kind": "nano11-throughput-probe",
+  "startedAt": "2026-11-30T10:04:16.196Z",
+  "config": {
+    "media": "/home/agent/.cache/wm-nano11/nano11-loadprobe.img",
+    "mediaBytes": 657229824,
+    "machine": "i440fx",
+    "cpus": 2,
+    "smpJit": true,
+    "memoryMiB": 2048,
+    "url": "http://127.0.0.1:44959/windows.html?iso=none&media=%2Fnano11-fat.img&uefi=1&machine=i440fx&cpus=2&smpjit=1&mem=2048&disk=0&backend=idb&boot=cd"
+  },
+  "timeline": {
+    "runningAtSeconds": 3,
+    "bdsStartingAtSeconds": 11,
+    "uiAtSeconds": 91,
+    "recoveryAtSeconds": 91,
+    "bdsToUiSeconds": 80
+  },
+  "checkpoints": [
+    {
+      "seconds": 3,
+      "state": "running",
+      "mean": {
+        "r": 0,
+        "g": 0,
+        "b": 0
+      },
+      "lit": 0,
+      "colours": 0,
+      "readBytes": 0,
+      "instructions": 196992008,
+      "jitEnabled": 1
+    },
+    {
+      "seconds": 5,
+      "state": "running",
+      "mean": {
+        "r": 0,
+        "g": 0,
+        "b": 0
+      },
+      "lit": 0,
+      "colours": 0,
+      "readBytes": 0,
+      "instructions": 580689594,
+      "jitEnabled": 1
+    },
+    {
+      "seconds": 7,
+      "state": "running",
+      "mean": {
+        "r": 0,
+        "g": 0,
+        "b": 0
+      },
+      "lit": 0,
+      "colours": 0,
+      "readBytes": 0,
+      "instructions": 717539564,
+      "jitEnabled": 1
+    },
+    {
+      "seconds": 9,
+      "state": "running",
+      "mean": {
+        "r": 2,
+        "g": 2,
+        "b": 2
+      },
+      "lit": 11,
+      "colours": 57,
+      "readBytes": 0,
+      "instructions": 890340674,
+      "jitEnabled": 1
+    },
+    {
+      "seconds": 11,
+      "state": "running",
+      "mean": {
+        "r": 3,
+        "g": 3,
+        "b": 3
+      },
+      "lit": 18,
+      "colours": 58,
+      "readBytes": 0,
+      "instructions": 943602126,
+      "jitEnabled": 1
+    },
+    {
+      "seconds": 13,
+      "state": "running",
+      "mean": {
+        "r": 3,
+        "g": 3,
+        "b": 3
+      },
+      "lit": 18,
+      "colours": 58,
+      "readBytes": 0,
+      "instructions": 1106550736,
+      "jitEnabled": 1
+    },
+    {
+      "seconds": 15,
+      "state": "running",
+      "mean": {
+        "r": 3,
+        "g": 3,
+        "b": 3
+      },
+      "lit": 18,
+      "colours": 58,
+      "readBytes": 0,
+      "instructions": 1141900932,
+      "jitEnabled": 1
+    },
+    {
+      "seconds": 17,
+      "state": "running",
+      "mean": {
+        "r": 3,
+        "g": 3,
+        "b": 3
+      },
+      "lit": 18,
+      "colours": 58,
+      "readBytes": 0,
+      "instructions": 1176682424,
+      "jitEnabled": 1
+    },
+    {
+      "seconds": 19,
+      "state": "running",
+      "mean": {
+        "r": 3,
+        "g": 3,
+        "b": 3
+      },
+      "lit": 18,
+      "colours": 58,
+      "readBytes": 0,
+      "instructions": 1211343632,
+      "jitEnabled": 1
+    },
+    {
+      "seconds": 21,
+      "state": "running",
+      "mean": {
+        "r": 3,
+        "g": 3,
+        "b": 3
+      },
+      "lit": 18,
+      "colours": 58,
+      "readBytes": 0,
+      "instructions": 1246032576,
+      "jitEnabled": 1
+    },
+    {
+      "seconds": 23,
+      "state": "running",
+      "mean": {
+        "r": 3,
+        "g": 3,
+        "b": 3
+      },
+      "lit": 18,
+      "colours": 58,
+      "readBytes": 0,
+      "instructions": 1280470690,
+      "jitEnabled": 1
+    },
+    {
+      "seconds": 25,
+      "state": "running",
+      "mean": {
+        "r": 3,
+        "g": 3,
+        "b": 3
+      },
+      "lit": 18,
+      "colours": 58,
+      "readBytes": 0,
+      "instructions": 1315352680,
+      "jitEnabled": 1
+    },
+    {
+      "seconds": 27,
+      "state": "running",
+      "mean": {
+        "r": 3,
+        "g": 3,
+        "b": 3
+      },
+      "lit": 18,
+      "colours": 58,
+      "readBytes": 0,
+      "instructions": 1349885937,
+      "jitEnabled": 1
+    },
+    {
+      "seconds": 29,
+      "state": "running",
+      "mean": {
+        "r": 3,
+        "g": 3,
+        "b": 3
+      },
+      "lit": 18,
+      "colours": 58,
+      "readBytes": 0,
+      "instructions": 1384742423,
+      "jitEnabled": 1
+    },
+    {
+      "seconds": 31,
+      "state": "running",
+      "mean": {
+        "r": 3,
+        "g": 3,
+        "b": 3
+      },
+      "lit": 18,
+      "colours": 58,
+      "readBytes": 0,
+      "instructions": 1419205610,
+      "jitEnabled": 1
+    },
+    {
+      "seconds": 33,
+      "state": "running",
+      "mean": {
+        "r": 3,
+        "g": 3,
+        "b": 3
+      },
+      "lit": 18,
+      "colours": 58,
+      "readBytes": 0,
+      "instructions": 1453575211,
+      "jitEnabled": 1
+    },
+    {
+      "seconds": 35,
+      "state": "running",
+      "mean": {
+        "r": 3,
+        "g": 3,
+        "b": 3
+      },
+      "lit": 18,
+      "colours": 58,
+      "readBytes": 0,
+      "instructions": 1488694202,
+      "jitEnabled": 1
+    },
+    {
+      "seconds": 37,
+      "state": "running",
+      "mean": {
+        "r": 3,
+        "g": 3,
+        "b": 3
+      },
+      "lit": 18,
+      "colours": 58,
+      "readBytes": 0,
+      "instructions": 1523118912,
+      "jitEnabled": 1
+    },
+    {
+      "seconds": 39,
+      "state": "running",
+      "mean": {
+        "r": 3,
+        "g": 3,
+        "b": 3
+      },
+      "lit": 18,
+      "colours": 58,
+      "readBytes": 0,
+      "instructions": 1557891952,
+      "jitEnabled": 1
+    },
+    {
+      "seconds": 41,
+      "state": "running",
+      "mean": {
+        "r": 3,
+        "g": 3,
+        "b": 3
+      },
+      "lit": 18,
+      "colours": 58,
+      "readBytes": 0,
+      "instructions": 1593008672,
+      "jitEnabled": 1
+    },
+    {
+      "seconds": 43,
+      "state": "running",
+      "mean": {
+        "r": 3,
+        "g": 3,
+        "b": 3
+      },
+      "lit": 18,
+      "colours": 58,
+      "readBytes": 0,
+      "instructions": 1627930984,
+      "jitEnabled": 1
+    },
+    {
+      "seconds": 45,
+      "state": "running",
+      "mean": {
+        "r": 3,
+        "g": 3,
+        "b": 3
+      },
+      "lit": 18,
+      "colours": 58,
+      "readBytes": 0,
+      "instructions": 1662788370,
+      "jitEnabled": 1
+    },
+    {
+      "seconds": 47,
+      "state": "running",
+      "mean": {
+        "r": 3,
+        "g": 3,
+        "b": 3
+      },
+      "lit": 18,
+      "colours": 58,
+      "readBytes": 0,
+      "instructions": 1697021641,
+      "jitEnabled": 1
+    },
+    {
+      "seconds": 49,
+      "state": "running",
+      "mean": {
+        "r": 3,
+        "g": 3,
+        "b": 3
+      },
+      "lit": 18,
+      "colours": 58,
+      "readBytes": 0,
+      "instructions": 1732250594,
+      "jitEnabled": 1
+    },
+    {
+      "seconds": 51,
+      "state": "running",
+      "mean": {
+        "r": 3,
+        "g": 3,
+        "b": 3
+      },
+      "lit": 18,
+      "colours": 58,
+      "readBytes": 0,
+      "instructions": 1767602631,
+      "jitEnabled": 1
+    },
+    {
+      "seconds": 53,
+      "state": "running",
+      "mean": {
+        "r": 3,
+        "g": 3,
+        "b": 3
+      },
+      "lit": 18,
+      "colours": 58,
+      "readBytes": 0,
+      "instructions": 1802680394,
+      "jitEnabled": 1
+    },
+    {
+      "seconds": 55,
+      "state": "running",
+      "mean": {
+        "r": 3,
+        "g": 3,
+        "b": 3
+      },
+      "lit": 18,
+      "colours": 58,
+      "readBytes": 0,
+      "instructions": 1837738985,
+      "jitEnabled": 1
+    },
+    {
+      "seconds": 57,
+      "state": "running",
+      "mean": {
+        "r": 3,
+        "g": 3,
+        "b": 3
+      },
+      "lit": 18,
+      "colours": 58,
+      "readBytes": 0,
+      "instructions": 1872566482,
+      "jitEnabled": 1
+    },
+    {
+      "seconds": 59,
+      "state": "running",
+      "mean": {
+        "r": 3,
+        "g": 3,
+        "b": 3
+      },
+      "lit": 18,
+      "colours": 58,
+      "readBytes": 0,
+      "instructions": 1908108182,
+      "jitEnabled": 1
+    },
+    {
+      "seconds": 61,
+      "state": "running",
+      "mean": {
+        "r": 3,
+        "g": 3,
+        "b": 3
+      },
+      "lit": 18,
+      "colours": 58,
+      "readBytes": 0,
+      "instructions": 1943394793,
+      "jitEnabled": 1
+    },
+    {
+      "seconds": 63,
+      "state": "running",
+      "mean": {
+        "r": 3,
+        "g": 3,
+        "b": 3
+      },
+      "lit": 18,
+      "colours": 58,
+      "readBytes": 0,
+      "instructions": 1978486619,
+      "jitEnabled": 1
+    },
+    {
+      "seconds": 65,
+      "state": "running",
+      "mean": {
+        "r": 3,
+        "g": 3,
+        "b": 3
+      },
+      "lit": 18,
+      "colours": 58,
+      "readBytes": 0,
+      "instructions": 2283215199,
+      "jitEnabled": 1
+    },
+    {
+      "seconds": 67,
+      "state": "running",
+      "mean": {
+        "r": 3,
+        "g": 3,
+        "b": 3
+      },
+      "lit": 18,
+      "colours": 58,
+      "readBytes": 0,
+      "instructions": 2621748525,
+      "jitEnabled": 1
+    },
+    {
+      "seconds": 69,
+      "state": "running",
+      "mean": {
+        "r": 3,
+        "g": 3,
+        "b": 3
+      },
+      "lit": 18,
+      "colours": 58,
+      "readBytes": 0,
+      "instructions": 3146448907,
+      "jitEnabled": 1
+    },
+    {
+      "seconds": 71,
+      "state": "running",
+      "mean": {
+        "r": 3,
+        "g": 3,
+        "b": 3
+      },
+      "lit": 18,
+      "colours": 58,
+      "readBytes": 0,
+      "instructions": 4125615991,
+      "jitEnabled": 1
+    },
+    {
+      "seconds": 73,
+      "state": "running",
+      "mean": {
+        "r": 3,
+        "g": 3,
+        "b": 3
+      },
+      "lit": 18,
+      "colours": 58,
+      "readBytes": 0,
+      "instructions": 706349516,
+      "jitEnabled": 1
+    },
+    {
+      "seconds": 75,
+      "state": "running",
+      "mean": {
+        "r": 3,
+        "g": 3,
+        "b": 3
+      },
+      "lit": 18,
+      "colours": 58,
+      "readBytes": 0,
+      "instructions": 1575304799,
+      "jitEnabled": 1
+    },
+    {
+      "seconds": 77,
+      "state": "running",
+      "mean": {
+        "r": 3,
+        "g": 3,
+        "b": 3
+      },
+      "lit": 18,
+      "colours": 58,
+      "readBytes": 0,
+      "instructions": 2503975207,
+      "jitEnabled": 1
+    },
+    {
+      "seconds": 79,
+      "state": "running",
+      "mean": {
+        "r": 3,
+        "g": 3,
+        "b": 3
+      },
+      "lit": 18,
+      "colours": 58,
+      "readBytes": 0,
+      "instructions": 3498062607,
+      "jitEnabled": 1
+    },
+    {
+      "seconds": 81,
+      "state": "running",
+      "mean": {
+        "r": 3,
+        "g": 3,
+        "b": 3
+      },
+      "lit": 18,
+      "colours": 58,
+      "readBytes": 0,
+      "instructions": 57444984,
+      "jitEnabled": 1
+    },
+    {
+      "seconds": 83,
+      "state": "running",
+      "mean": {
+        "r": 3,
+        "g": 3,
+        "b": 3
+      },
+      "lit": 18,
+      "colours": 58,
+      "readBytes": 0,
+      "instructions": 872989436,
+      "jitEnabled": 1
+    },
+    {
+      "seconds": 85,
+      "state": "running",
+      "mean": {
+        "r": 3,
+        "g": 3,
+        "b": 3
+      },
+      "lit": 18,
+      "colours": 58,
+      "readBytes": 0,
+      "instructions": 1719794282,
+      "jitEnabled": 1
+    },
+    {
+      "seconds": 87,
+      "state": "running",
+      "mean": {
+        "r": 3,
+        "g": 3,
+        "b": 3
+      },
+      "lit": 18,
+      "colours": 58,
+      "readBytes": 0,
+      "instructions": 2591837791,
+      "jitEnabled": 1
+    },
+    {
+      "seconds": 89,
+      "state": "running",
+      "mean": {
+        "r": 3,
+        "g": 3,
+        "b": 3
+      },
+      "lit": 18,
+      "colours": 58,
+      "readBytes": 0,
+      "instructions": 3567622317,
+      "jitEnabled": 1
+    },
+    {
+      "seconds": 91,
+      "state": "running",
+      "mean": {
+        "r": 34,
+        "g": 104,
+        "b": 179
+      },
+      "lit": 1000,
+      "colours": 17,
+      "readBytes": 0,
+      "instructions": 3887278642,
+      "jitEnabled": 1
+    },
+    {
+      "seconds": 93,
+      "state": "running",
+      "mean": {
+        "r": 34,
+        "g": 104,
+        "b": 179
+      },
+      "lit": 1000,
+      "colours": 17,
+      "readBytes": 0,
+      "instructions": 4087821595,
+      "jitEnabled": 1
+    }
+  ],
+  "finishedAt": "2026-11-30T10:05:49.503Z",
+  "elapsedSeconds": 93,
+  "final": {
+    "state": "running",
+    "serialTail": "\u001b[2J\u001b[01;01H\u001b[=3h\u001b[2J\u001b[01;01H\u001b[2J\u001b[01;01H\u001b[=3h\u001b[2J\u001b[01;01H\u001b[2J\u001b[01;01H\u001b[=3h\u001b[2J\u001b[01;01HBdsDxe: loading Boot0001 \"UEFI QEMU HARDDISK QM00001 \" from PciRoot(0x0)/Pci(0x1,0x1)/Ata(Primary,Master,0x0)\r\nBdsDxe: starting Boot0001 \"UEFI QEMU HARDDISK QM00001 \" from PciRoot(0x0)/Pci(0x1,0x1)/Ata(Primary,Master,0x0)\r\n"
+  }
+}

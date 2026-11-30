@@ -45,6 +45,8 @@ export interface WindowsLabOptions {
 	backend: DiskBackend;
 	diskName: string;
 	machine: MachineType;
+	/** Pin v64's CPU feature preset (`?cpufeatures=x86-64-v2`). */
+	cpuFeatures?: "x86-64-v1" | "x86-64-v2" | "x86-64-v3";
 	network: NetworkMode;
 	wispUrl: string;
 	/** Firmware boot order; "hd" boots the installed disk with the ISO attached. */
@@ -233,6 +235,10 @@ function readOptions(): WindowsLabOptions {
 		backend,
 		diskName: (params.get("diskname") ?? DEFAULT_DISK_NAME).trim() || DEFAULT_DISK_NAME,
 		machine,
+		cpuFeatures: (() => {
+			const value = params.get("cpufeatures");
+			return value === "x86-64-v1" || value === "x86-64-v2" || value === "x86-64-v3" ? value : undefined;
+		})(),
 		network: params.get("net") === "wisp" ? "wisp" : "none",
 		wispUrl: (params.get("wisp") ?? "").trim(),
 		bootOrder: params.get("boot") === "hd" ? "hd" : "cd",
@@ -790,6 +796,7 @@ function startBoot(): void {
 				...(options.smpJit && options.cpus > 1 ? { smpJit: true } : {}),
 				acpi,
 				machineType,
+				...(options.cpuFeatures ? { cpuFeatures: options.cpuFeatures } : {}),
 				...(options.firmware === "uefi" ? { firmware: "uefi" as const } : {}),
 				...(options.diskMiB > 0
 					? {

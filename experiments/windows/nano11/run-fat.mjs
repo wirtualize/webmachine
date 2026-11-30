@@ -59,6 +59,8 @@ function parseArgs(argv) {
 			case "--minutes": out.minutes = Number(next()); break;
 			case "--interval": out.interval = Number(next()); break;
 			case "--port": out.port = Number(next()); break;
+			case "--machine": out.machine = next(); break;
+			case "--cpufeatures": out.cpuFeatures = next(); break;
 			case "--out": out.out = next(); break;
 			case "--type": (out.type ??= []).push(next()); break;
 			case "--scancodes": (out.scancodes ??= []).push(next()); break;
@@ -71,6 +73,7 @@ function parseArgs(argv) {
 }
 
 async function startServer(port) {
+	if (!port) port = await freePort();
 	const mediaFile = process.env.WM_NANO11_FAT_IMG ?? "/home/agent/.cache/wm-nano11/nano11-fat.img";
 	const bootFile = process.env.WM_NANO11_BOOT_IMG ?? "/home/agent/.cache/wm-nano11/nano11-boot-probe.img";
 	const occupied = await fetch(`http://127.0.0.1:${port}/windows.html`, { method: "HEAD" })
@@ -100,14 +103,26 @@ async function startServer(port) {
 
 const { chromium } = await import("playwright").catch(() => import("@playwright/test"));
 
+async function freePort() {
+	const { createServer } = await import("node:net");
+	return await new Promise((resolve, reject) => {
+		const server = createServer();
+		server.on("error", reject);
+		server.listen(0, "127.0.0.1", () => {
+			const { port } = server.address();
+			server.close(() => resolve(port));
+		});
+	});
+}
+
 const started = Date.now();
-const server = await startServer(flags.port ?? 4199);
+const server = await startServer(flags.port ?? 0);
 
 const params = new URLSearchParams({
 	iso: "none",
 	media: flags.media ?? "/nano11-fat.img",
 	uefi: "1",
-	machine: "q35",
+	machine: flags.machine ?? "q35",
 	cpus: String(flags.cpus ?? 2),
 	smpjit: flags.noSmpJit || (flags.cpus ?? 2) < 2 ? "0" : "1",
 	mem: String(flags.mem ?? 2048),
@@ -116,6 +131,7 @@ const params = new URLSearchParams({
 	backend: "idb",
 	boot: "hd",
 });
+if (flags.cpuFeatures) params.set("cpufeatures", flags.cpuFeatures);
 const url = `${server.base}/windows.html?${params}`;
 logLine(`page: ${url}`);
 
@@ -171,6 +187,14 @@ const summary = {
 		url: flags.media ?? "/nano11-fat.img",
 		path: existsSync(mediaPath) ? mediaPath : null,
 		bytes: existsSync(mediaPath) ? statSync(mediaPath).size : null,
+	},
+	configuration: {
+		machine: flags.machine ?? "q35",
+		cpus: flags.cpus ?? 2,
+		smpJit: !flags.noSmpJit && (flags.cpus ?? 2) > 1,
+		memoryMiB: flags.mem ?? 2048,
+		diskMiB: flags.disk ?? 40960,
+		diskName: flags.diskname ?? "nano11-hdb",
 	},
 	checkpoints: [],
 };
@@ -262,7 +286,7 @@ while (Date.now() - started < limitMs) {
 	summary.checkpoints.push(checkpoint);
 	if (checkpoint.canvasLit !== null && checkpoint.canvasLit > 1000 && checkpoint.screenshot) {
 		logLine(
-			`[+${elapsed}s] state=${checkpoint.state} canvas=${checkpoint.canvasWidth}x${checkpoint.canvasHeight} lit=${checkpoint.canvasLit} colours=${checkpoint.canvasColours} serial=${checkpoint.serialBytes}B`,
+			`[+${elapsed}s] state=${checkpoint.state} canvas=${checkpoint.canvasWidth}x${checkpoint.canvasHeight} lit=${checkpoint.canvasLit} colours=${checkpoint.canvasColours} serial=${checkpoint.serialBytes}B instr=${checkpoint.instructions}`,
 		);
 	}
 	if (checkpoint.state === "failed") {
@@ -292,10 +316,19 @@ async function snapshot(page, elapsed) {
 			const serial = document.querySelector("#win-serial");
 			const state = machine?.state ?? null;
 			const stats = machine ? machine.stats() : null;
+			let instructions = null;
+			try {
+				const wrapper = machine?.emulator;
+				const v86 = wrapper?.v86 ?? wrapper;
+				instructions = v86?.cpu?.instruction_counter?.[0] ?? null;
+			} catch {
+				// best effort
+			}
 			return {
 				state,
 				error: machine?.error ?? null,
 				stats,
+				instructions,
 				serialBytes: stats?.serial.bytes ?? 0,
 				serialText: serial?.textContent ?? "",
 				canvasWidth: canvas?.width ?? 0,
@@ -306,6 +339,7 @@ async function snapshot(page, elapsed) {
 		Object.assign(checkpoint, {
 			state: diagnostics.state,
 			error: diagnostics.error,
+			instructions: diagnostics.instructions ?? null,
 			serialBytes: diagnostics.serialBytes,
 			canvasWidth: diagnostics.canvasWidth,
 			canvasHeight: diagnostics.canvasHeight,

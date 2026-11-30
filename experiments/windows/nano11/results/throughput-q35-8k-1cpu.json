@@ -1,0 +1,225 @@
+{
+  "schema": 1,
+  "kind": "nano11-throughput-probe",
+  "startedAt": "2026-11-30T10:05:49.887Z",
+  "config": {
+    "media": "/home/agent/.cache/wm-nano11/nano11-loadprobe.img",
+    "mediaBytes": 657229824,
+    "machine": "q35",
+    "cpus": 1,
+    "smpJit": false,
+    "memoryMiB": 2048,
+    "url": "http://127.0.0.1:40505/windows.html?iso=none&media=%2Fnano11-fat.img&uefi=1&machine=q35&cpus=1&smpjit=0&mem=2048&disk=0&backend=idb&boot=cd"
+  },
+  "timeline": {
+    "runningAtSeconds": 3,
+    "bdsStartingAtSeconds": 9,
+    "uiAtSeconds": 27,
+    "recoveryAtSeconds": 27,
+    "bdsToUiSeconds": 18
+  },
+  "checkpoints": [
+    {
+      "seconds": 3,
+      "state": "running",
+      "mean": {
+        "r": 0,
+        "g": 0,
+        "b": 0
+      },
+      "lit": 0,
+      "colours": 0,
+      "readBytes": 0,
+      "instructions": 294669535,
+      "jitEnabled": 1
+    },
+    {
+      "seconds": 5,
+      "state": "running",
+      "mean": {
+        "r": 0,
+        "g": 0,
+        "b": 0
+      },
+      "lit": 0,
+      "colours": 0,
+      "readBytes": 0,
+      "instructions": 632837500,
+      "jitEnabled": 1
+    },
+    {
+      "seconds": 7,
+      "state": "running",
+      "mean": {
+        "r": 0,
+        "g": 0,
+        "b": 0
+      },
+      "lit": 0,
+      "colours": 0,
+      "readBytes": 0,
+      "instructions": 772043655,
+      "jitEnabled": 1
+    },
+    {
+      "seconds": 9,
+      "state": "running",
+      "mean": {
+        "r": 3,
+        "g": 3,
+        "b": 3
+      },
+      "lit": 17,
+      "colours": 58,
+      "readBytes": 0,
+      "instructions": 982507694,
+      "jitEnabled": 1
+    },
+    {
+      "seconds": 11,
+      "state": "running",
+      "mean": {
+        "r": 3,
+        "g": 3,
+        "b": 3
+      },
+      "lit": 17,
+      "colours": 58,
+      "readBytes": 0,
+      "instructions": 1377645028,
+      "jitEnabled": 1
+    },
+    {
+      "seconds": 13,
+      "state": "running",
+      "mean": {
+        "r": 3,
+        "g": 3,
+        "b": 3
+      },
+      "lit": 17,
+      "colours": 58,
+      "readBytes": 0,
+      "instructions": 1755025969,
+      "jitEnabled": 1
+    },
+    {
+      "seconds": 15,
+      "state": "running",
+      "mean": {
+        "r": 3,
+        "g": 3,
+        "b": 3
+      },
+      "lit": 17,
+      "colours": 58,
+      "readBytes": 0,
+      "instructions": 2645252280,
+      "jitEnabled": 1
+    },
+    {
+      "seconds": 17,
+      "state": "running",
+      "mean": {
+        "r": 3,
+        "g": 3,
+        "b": 3
+      },
+      "lit": 17,
+      "colours": 58,
+      "readBytes": 0,
+      "instructions": 13737610,
+      "jitEnabled": 1
+    },
+    {
+      "seconds": 19,
+      "state": "running",
+      "mean": {
+        "r": 3,
+        "g": 3,
+        "b": 3
+      },
+      "lit": 17,
+      "colours": 58,
+      "readBytes": 0,
+      "instructions": 1577375244,
+      "jitEnabled": 1
+    },
+    {
+      "seconds": 21,
+      "state": "running",
+      "mean": {
+        "r": 3,
+        "g": 3,
+        "b": 3
+      },
+      "lit": 17,
+      "colours": 58,
+      "readBytes": 0,
+      "instructions": 3344337748,
+      "jitEnabled": 1
+    },
+    {
+      "seconds": 23,
+      "state": "running",
+      "mean": {
+        "r": 3,
+        "g": 3,
+        "b": 3
+      },
+      "lit": 17,
+      "colours": 58,
+      "readBytes": 0,
+      "instructions": 401382982,
+      "jitEnabled": 1
+    },
+    {
+      "seconds": 25,
+      "state": "running",
+      "mean": {
+        "r": 3,
+        "g": 3,
+        "b": 3
+      },
+      "lit": 17,
+      "colours": 58,
+      "readBytes": 0,
+      "instructions": 1953253954,
+      "jitEnabled": 1
+    },
+    {
+      "seconds": 27,
+      "state": "running",
+      "mean": {
+        "r": 34,
+        "g": 104,
+        "b": 179
+      },
+      "lit": 1000,
+      "colours": 17,
+      "readBytes": 0,
+      "instructions": 2948490443,
+      "jitEnabled": 1
+    },
+    {
+      "seconds": 29,
+      "state": "running",
+      "mean": {
+        "r": 34,
+        "g": 104,
+        "b": 179
+      },
+      "lit": 1000,
+      "colours": 17,
+      "readBytes": 0,
+      "instructions": 3179402278,
+      "jitEnabled": 1
+    }
+  ],
+  "finishedAt": "2026-11-30T10:06:18.846Z",
+  "elapsedSeconds": 29,
+  "final": {
+    "state": "running",
+    "serialTail": "\u001b[2J\u001b[01;01H\u001b[=3h\u001b[2J\u001b[01;01H\u001b[2J\u001b[01;01H\u001b[=3h\u001b[2J\u001b[01;01H\u001b[2J\u001b[01;01H\u001b[=3h\u001b[2J\u001b[01;01HBdsDxe: loading Boot0001 \"UEFI v86 ATA HD\" from PciRoot(0x0)/Pci(0x1F,0x2)/Sata(0x0,0xFFFF,0x0)\r\nBdsDxe: starting Boot0001 \"UEFI v86 ATA HD\" from PciRoot(0x0)/Pci(0x1F,0x2)/Sata(0x0,0xFFFF,0x0)\r\n"
+  }
+}

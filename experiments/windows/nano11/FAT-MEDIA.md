@@ -113,15 +113,96 @@ Run: `results/2026-11-30T09-00Z-nano11-fat-media.json`; screenshots
 Do not read "BDS started the disk" or the recovery screen as "Windows Setup
 ran": the boot stack is proved, the WinPE/Setup phase was not observed.
 
+## Throughput and the minimal boot.wim (2026-11-30)
+
+The earlier 25-minute logo stall was **not** the FAT/AHCI read. Two independent
+measurements separate the phases:
+
+- A **valid** WIM whose `winload.efi` is empty makes bootmgr read the WIM, start
+  winload and then draw its `0xc00000bb` recovery screen. Time from the serial
+  `BdsDxe: starting Boot0001` line to that screen is the read of that WIM.
+  A 300 MiB (314,229,843 B) probe WIM took **28 s on q35/AHCI, 2 vCPU + smpJit**
+  (~11 MB/s), **18 s with 1 vCPU** (~17.5 MB/s) and **80 s on i440fx/IDE**
+  (~3.9 MB/s). Reading the original 579 MB `boot.wim` at 11–17 MB/s is therefore
+  **34–52 s**, not tens of minutes.
+- A zero-filled or truncated WIM is not a valid probe: bootmgr rejects it in
+  about two seconds without reading the data (measured with a 32 MiB zero stub
+  and a 64 MiB truncation of the real WIM).
+- **Cluster size**: 8 KiB FAT32 clusters boot (and halve the cluster chain versus
+  4 KiB). **16 and 32 KiB clusters make OVMF's FAT driver report
+  `failed to load Boot0001 … Not Found`** and fall through to the UEFI shell, so
+  8 KiB is the largest usable cluster size on this firmware.
+- **512 MiB guest RAM** fails before the read finishes; 2048 MiB is used.
+
+`experiments/windows/nano11/probe-throughput.mjs`,
+`results/2026-11-30-throughput-and-minimal-wim.json` and the per-run JSONs
+record the timings. One run per configuration on a shared host.
+
+### Trimming `sources/boot.wim`
+
+`minimize-bootwim.py` applies the WIM to a directory, deletes a documented set
+and re-captures it with wimlib-imagex (no Python WIM writer). Results:
+
+| Level | Contents removed | WIM bytes |
+| --- | --- | ---: |
+| original | — | 579,145,089 |
+| aggressive | WinSxS, SysWOW64, spare boot sets, DriverStore, wbem, Dism, servicing, Speech, Recovery, non-en-US locales, bitmap fonts, NIC/HBA drivers | 284,006,545 |
+| aggressive, drivers restored | same without the driver/DLL deletions | 315,076,729 |
+| "minimal" (keep WinSxS/DriverStore/wbem/Dism/servicing) | SysWOW64, spare boot sets, bitmap fonts, logs | 572,302,187 |
+
+Two findings matter:
+
+1. Only WinSxS removal shrinks the image. SysWOW64, `Windows/Boot/PXE*` and most
+   bitmap fonts are hardlinked into WinSxS, so deleting those paths removes the
+   link, not the payload (the "minimal" capture is 7 MB smaller than the
+   original).
+2. The first aggressive capture removed `ndis.sys`; WinPE loads ndis **even with
+   no NIC attached** and stopped at `0xc000000f` on
+   `\windows\system32\drivers\ndis.sys`. Restoring `System32/drivers/*` produced
+   the 315 MB image. A trimmed WIM must keep the whole inbox driver shelf until
+   the boot is known good.
+
+The trimmed images boot the Windows boot manager and start winload; the
+remainder of the boot is covered below.
+
+## Install attempts (2026-11-30)
+
+Media: the **original** `sources/boot.wim` (579,145,089 B) and
+`sources/install.esd` (1,624,865,266 B), 8 KiB FAT clusters, `Autounattend.xml`
+at the root, no CD, no TPM, 2048 MiB, 40 GiB `IdbDisk` target. Four runs:
+
+| Machine | vCPU | CPU preset | Window | Canvas | Target writes |
+| --- | --- | --- | ---: | --- | --- |
+| q35/AHCI, smpJit | 2 | default | 15.2 min | TianoCore logo only | none |
+| q35/AHCI | 1 | default | 10.2 min | TianoCore logo only | none |
+| q35/AHCI | 1 | x86-64-v2 | 15.2 min | TianoCore logo only | none |
+| q35/AHCI, smpJit | 2 | default, 4096 MiB | 22.2 min | TianoCore logo only | none |
+| i440fx/IDE | 1 | default | **35.2 min** | TianoCore logo only | none |
+
+"None" is checked, not assumed: every IndexedDB origin under the browser
+profile stayed at 72 KiB, so the guest never wrote a partition or a file to the
+40 GiB target. The emulated CPU keeps retiring instructions in every run (the
+32-bit counter advances every checkpoint), and the final canvas is
+byte-identical to the committed post-BDS TianoCore screenshot. The same media
+with the 300 MiB probe WIM reaches winload in 18–28 s, and a probe with
+`ndis.sys` removed reaches winload's own error screen in 28 s — so the read,
+bootmgfw, BCD and winload all run; the stall is **after** the winload handoff,
+in the Windows 11 25H2 WinPE kernel/display path under v64's UEFI machines.
+The 315 MB trimmed WIM behaved identically. Windows Setup UI was not reached
+and no install is claimed.
+
+Evidence: `results/2026-11-30-install-attempts.json`, the four
+`2026-11-30-install-*.log` checkpoint logs and two logo screenshots.
+
 ## Limits
 
 - The media image is held in guest memory; with 2048 MiB of guest RAM the
   browser process needs roughly 6 GB. Host free space must cover the 40 GiB
   sparse IdbDisk (written chunks only, ~8–9 GB for nano11).
-- **Throughput is the current blocker.** bootmgr reads the WIM through the
-  emulated AHCI/FAT path at a rate that puts WinPE beyond a 20–30 min window,
-  and Setup would then read another 1.6 GB. A faster medium or a smaller
-  boot.wim is needed for a full install inside a bounded run.
+- **The post-handoff boot is the current blocker.** Bootmgr reads the whole WIM
+  in under a minute (see above), winload starts (the driver-error probe proves
+  it), but the real WinPE has not painted a frame or written to the target
+  IdbDisk inside 15 minutes on q35 (1 and 2 vCPU) — see the install section.
 - No TPM 2.0 and no Secure Boot in this run. The answer file sets
   `BypassTPMCheck`, `BypassSecureBootCheck`, `BypassRAMCheck` and
   `BypassCPUCheck`; a Secure Boot/TPM proof is separate work.

@@ -211,8 +211,8 @@ def directory_entries(name, short, attr, cluster, size, lfn):
     return entries
 
 
-def plan_image(files, dirs, label, slack_bytes=0):
-    cluster_sectors = 8
+def plan_image(files, dirs, label, slack_bytes=0, cluster_kib=4):
+    cluster_sectors = cluster_kib * 1024 // SECTOR
     cluster_bytes = cluster_sectors * SECTOR
 
     # Directory entry bytes, including "." and ".." for every non-root dir.
@@ -377,7 +377,18 @@ def write_fat(image, layout, fat_base, fat_sectors, chains):
     image[second : second + len(fat)] = fat
 
 
-def build(iso_path, output, excludes, puts, label, slack_bytes=64 * 1024 * 1024, stubs=()):
+def put_replace(spec):
+    """LOCAL:GUEST — use LOCAL's bytes for the tree file GUEST (e.g. a trimmed boot.wim)."""
+    source, _, guest = spec.partition(":")
+    guest = guest.lstrip("/").replace("\\", "/")
+    if not guest:
+        raise SystemExit(f"--replace wants LOCAL:DEST, got {spec!r}")
+    if not os.path.isfile(source):
+        raise SystemExit(f"--replace source does not exist: {source}")
+    return (guest, os.path.abspath(source), "local", os.path.getsize(source))
+
+
+def build(iso_path, output, excludes, puts, label, slack_bytes=64 * 1024 * 1024, stubs=(), replaces=(), cluster_kib=4):
     started = time.time()
     iso = pycdlib.PyCdlib()
     iso.open(iso_path)
@@ -392,11 +403,21 @@ def build(iso_path, output, excludes, puts, label, slack_bytes=64 * 1024 * 1024,
                 dirs.add(parent)
                 parent = os.path.dirname(parent)
             files.append(put)
+    replace_paths = set()
+    for spec in replaces:
+        replacement = put_replace(spec)
+        guest = replacement[0]
+        parent = os.path.dirname(guest)
+        while parent:
+            dirs.add(parent)
+            parent = os.path.dirname(parent)
+        replace_paths.add(guest)
     stub_paths = {stub[0] for stub in stubs if stub}
-    files = [entry for entry in files if entry[0] not in stub_paths] + [stub for stub in stubs if stub]
+    files = [entry for entry in files if entry[0] not in stub_paths | replace_paths] + [stub for stub in stubs if stub]
+    files += [put_replace(spec) for spec in replaces]
     print(f"tree: {len(files)} files, {len(dirs)} directories, {sum(f[3] for f in files)} bytes")
 
-    layout = plan_image(files, dirs, label[:11], slack_bytes)
+    layout = plan_image(files, dirs, label[:11], slack_bytes, cluster_kib)
     total = layout["total_sectors"] * SECTOR
     print(
         f"image: {total} bytes, {layout['total_clusters']} clusters of "
@@ -554,10 +575,22 @@ def main():
     parser.add_argument("--label", default="NANO11BOOT", help="FAT volume label (11 chars)")
     parser.add_argument("--slack-mb", type=int, default=64, help="free space left on the FAT (MiB, default 64)")
     parser.add_argument("--stub", action="append", default=[], help="GUEST:SIZE replace a file with zeroes (diagnostic)")
+    parser.add_argument("--replace", action="append", default=[], help="LOCAL:GUEST replace a tree file with LOCAL (e.g. a trimmed boot.wim)")
+    parser.add_argument("--cluster-kib", type=int, default=4, help="FAT32 cluster size in KiB (1-32, default 4)")
     parser.add_argument("--no-verify", action="store_true", help="skip the pyfatfs read-back")
     args = parser.parse_args()
     excludes = {path.lstrip("/") for path in args.exclude}
-    files, _, _ = build(args.source, args.output, excludes, args.put, args.label[:11], args.slack_mb * 1024 * 1024, args.stub)
+    files, _, _ = build(
+        args.source,
+        args.output,
+        excludes,
+        args.put,
+        args.label[:11],
+        args.slack_mb * 1024 * 1024,
+        args.stub,
+        args.replace,
+        args.cluster_kib,
+    )
     if not args.no_verify:
         verify(args.output, files)
 

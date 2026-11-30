@@ -1,0 +1,111 @@
+{
+  "schema": 1,
+  "kind": "nano11-install-attempts",
+  "date": "2026-11-30",
+  "goal": "Reach Windows Setup UI and start an install of nano11 (Windows 11 25H2 Pro) from the proven FAT ESP media disk.",
+  "media": {
+    "builder": "experiments/windows/media/build-fat-media.py",
+    "bytes": 2548862976,
+    "format": "MBR, one type-0xEF partition at LBA 2048, FAT32 8 KiB clusters, 64 MiB free",
+    "bootWim": {
+      "path": "sources/boot.wim",
+      "bytes": 579145089,
+      "sha256Prefix": "original from nano11-25h2.iso (UDF tree)"
+    },
+    "installEsd": {
+      "path": "sources/install.esd",
+      "bytes": 1624865266,
+      "image": "Windows 11 Pro, index 1, build 26200.5074, LZMS"
+    },
+    "autounattend": "experiments/windows/nano11/Autounattend.xml at the FAT root (DiskID 1, 40 GiB target, Pro generic key, LabConfig bypasses)"
+  },
+  "machine": {
+    "firmware": "OVMF UEFI",
+    "cd": "none",
+    "target": "hdb, 40 GiB IdbDisk named nano11-hdb",
+    "mediaDisk": "hda (2.55 GB FAT image, held in guest memory, host copy deleted after load)",
+    "memoryMiB": 2048,
+    "tpm": false,
+    "secureBoot": false
+  },
+  "attempts": [
+    {
+      "id": "q35-8k-2cpu-smpjit",
+      "machine": "q35 AHCI",
+      "cpus": 2,
+      "smpJit": true,
+      "cpuFeatures": "default (v3-class)",
+      "bdsSerial": "BdsDxe: starting Boot0001 \"UEFI v86 ATA HD\"",
+      "observedSeconds": 910,
+      "canvas": "TianoCore logo, 1280x800, lit 17280 permille, 65 colours for the whole window",
+      "colouredUi": false,
+      "targetWrites": "none (every IndexedDB origin under the profile stayed 72 KiB)",
+      "outcome": "stopped by the operator after 15.2 min",
+      "evidence": "2026-11-30-install-q35-2cpu.log"
+    },
+    {
+      "id": "q35-8k-1cpu",
+      "machine": "q35 AHCI",
+      "cpus": 1,
+      "smpJit": false,
+      "cpuFeatures": "default",
+      "observedSeconds": 611,
+      "canvas": "TianoCore logo; no coloured UI",
+      "colouredUi": false,
+      "targetWrites": "none",
+      "outcome": "last clean checkpoint at 10.2 min; a source edit triggered a dev-server reload that then 404'd the deleted media, so the run was discarded",
+      "evidence": "2026-11-30-install-q35-1cpu.log"
+    },
+    {
+      "id": "q35-8k-1cpu-v2",
+      "machine": "q35 AHCI",
+      "cpus": 1,
+      "smpJit": false,
+      "cpuFeatures": "x86-64-v2 (?cpufeatures=x86-64-v2)",
+      "bdsSerial": "BdsDxe: starting Boot0001 \"UEFI v86 ATA HD\"",
+      "observedSeconds": 911,
+      "canvas": "TianoCore logo, lit 17280, 65 colours; no coloured UI",
+      "colouredUi": false,
+      "targetWrites": "none",
+      "outcome": "stopped after 15.2 min; pinning the CPU preset did not change the stall",
+      "evidence": "2026-11-30-install-q35-1cpu-v2.log, 2026-11-30-install-q35-v2-logo.png"
+    },
+    {
+      "id": "i440fx-8k-1cpu",
+      "machine": "i440fx + qemu_compatible, IDE media",
+      "cpus": 1,
+      "smpJit": false,
+      "cpuFeatures": "default",
+      "bdsSerial": "BdsDxe: starting Boot0001 \"UEFI QEMU HARDDISK QM00001 \" from PciRoot(0x0)/Pci(0x1,0x1)/Ata(Primary,Master,0x0)",
+      "observedSeconds": 2111,
+      "canvas": "TianoCore logo, lit 18424, 65 colours for the whole 35.2 min",
+      "colouredUi": false,
+      "targetWrites": "none",
+      "outcome": "full 35-minute window; no Setup UI and no target-disk write",
+      "evidence": "2026-11-30-install-i440fx-1cpu.log, 2026-11-30-install-i440fx-logo.png"
+    },
+    {
+      "id": "q35-8k-2cpu-4096mib",
+      "machine": "q35 AHCI, smpJit",
+      "cpus": 2,
+      "smpJit": true,
+      "cpuFeatures": "default",
+      "memoryMiB": 4096,
+      "bdsSerial": "BdsDxe: starting Boot0001 \"UEFI v86 ATA HD\"",
+      "observedSeconds": 1329,
+      "canvas": "TianoCore logo, lit 17280, 65 colours for the whole 22.2 min",
+      "colouredUi": false,
+      "targetWrites": "none",
+      "outcome": "more guest RAM does not change the stall (Windows 11's 4 GiB requirement was a candidate)",
+      "evidence": "2026-11-30-install-q35-2cpu-4096mib.log"
+    }
+  ],
+  "facts": {
+    "wimRead": "The same media with a valid 300 MiB probe WIM reaches winload in 18–28 s on q35 (see 2026-11-30-throughput-and-minimal-wim.json), so the 579 MB read is 34–52 s.",
+    "winloadRuns": "A probe WIM with ndis.sys removed reaches winload's 0xc000000f screen in 28 s on the same media, proving winload starts.",
+    "guestProgresses": "The emulated CPU keeps retiring instructions (the 32-bit instruction counter advances every 30 s in every attempt), so the guest is not suspended; it simply never paints a frame or writes the target.",
+    "identicalScreen": "The final canvas is byte-identical in size/contents to the previously committed post-BDS TianoCore screenshot (39,886 B), i.e. nothing after bootmgr has drawn.",
+    "trimmedWimSame": "A 315,076,729 B winlib-trimmed boot.wim (WinSxS etc. removed) behaved the same: TianoCore logo, no coloured UI in 12 min (experiments/windows/nano11/probe-real-internals), so the stall is not the WIM payload."
+  },
+  "conclusion": "The FAT/AHCI read and bootmgr/winload handoff are measured and fast. The open blocker is the phase after winload hands off to the Windows 11 25H2 WinPE kernel under v64's OVMF machines: no frame is painted and no target write occurs within 15–35 min on q35 (1 and 2 vCPU, default and x86-64-v2) or i440fx/IDE. Windows Setup UI was not reached and no install is claimed."
+}
