@@ -1,0 +1,38 @@
+2026-11-30T10:26:56.367Z [vite] 
+  VITE v7.3.8  ready in 567 ms
+2026-11-30T10:26:56.367Z [vite]   ➜  Local:   http://localhost:34147/
+  ➜  Network: use --host to expose
+2026-11-30T10:26:56.945Z page: http://127.0.0.1:34147/windows.html?iso=none&media=%2Fnano11-fat.img&uefi=1&machine=q35&cpus=1&smpjit=0&mem=2048&disk=40960&diskname=nano11-hdb&backend=idb&boot=hd
+2026-11-30T10:26:58.392Z [fresh] deleted the nano11-hdb IdbDisk if it existed
+2026-11-30T10:27:05.984Z [media] in guest memory; deleted /home/agent/.cache/wm-nano11/nano11-orig8k.img (sha256 fc0bd3583404be57…) to keep disk headroom
+2026-11-30T10:27:36.032Z [console:warning] Canvas2D: Multiple readback operations using getImageData are faster with the willReadFrequently attribute set to true. See: https://html.spec.whatwg.org/multipage/canvas.html#concept-canvas-will-read-frequently
+2026-11-30T10:27:36.039Z [+40s] state=running canvas=1280x800 lit=17280 colours=65 serial=282B instr=964618328
+2026-11-30T10:28:06.058Z [+70s] state=running canvas=1280x800 lit=17280 colours=65 serial=282B instr=2318065530
+2026-11-30T10:28:36.077Z [+100s] state=running canvas=1280x800 lit=17280 colours=65 serial=282B instr=3593208817
+2026-11-30T10:29:06.091Z [+130s] state=running canvas=1280x800 lit=17280 colours=65 serial=282B instr=673089793
+2026-11-30T10:29:36.112Z [+160s] state=running canvas=1280x800 lit=17280 colours=65 serial=282B instr=2274549395
+2026-11-30T10:30:06.129Z [+190s] state=running canvas=1280x800 lit=17280 colours=65 serial=282B instr=3887409567
+2026-11-30T10:30:36.148Z [+220s] state=running canvas=1280x800 lit=17280 colours=65 serial=282B instr=908787618
+2026-11-30T10:31:06.167Z [+250s] state=running canvas=1280x800 lit=17280 colours=65 serial=282B instr=2401741795
+2026-11-30T10:31:36.187Z [+280s] state=running canvas=1280x800 lit=17280 colours=65 serial=282B instr=3931497812
+2026-11-30T10:32:06.208Z [+311s] state=running canvas=1280x800 lit=17280 colours=65 serial=282B instr=885272483
+2026-11-30T10:32:36.227Z [+341s] state=running canvas=1280x800 lit=17280 colours=65 serial=282B instr=2349725235
+2026-11-30T10:33:06.249Z [+371s] state=running canvas=1280x800 lit=17280 colours=65 serial=282B instr=3994186987
+2026-11-30T10:33:36.268Z [+401s] state=running canvas=1280x800 lit=17280 colours=65 serial=282B instr=1077168118
+2026-11-30T10:34:06.288Z [+431s] state=running canvas=1280x800 lit=17280 colours=65 serial=282B instr=2418914735
+2026-11-30T10:34:36.308Z [+461s] state=running canvas=1280x800 lit=17280 colours=65 serial=282B instr=4069076772
+2026-11-30T10:35:06.328Z [+491s] state=running canvas=1280x800 lit=17280 colours=65 serial=282B instr=1401170358
+2026-11-30T10:35:36.348Z [+521s] state=running canvas=1280x800 lit=17280 colours=65 serial=282B instr=2679213790
+2026-11-30T10:36:06.369Z [+551s] state=running canvas=1280x800 lit=17280 colours=65 serial=282B instr=4027060712
+2026-11-30T10:36:36.387Z [+581s] state=running canvas=1280x800 lit=17280 colours=65 serial=282B instr=1086640673
+2026-11-30T10:37:06.405Z [+611s] state=running canvas=1280x800 lit=17280 colours=65 serial=282B instr=2562594000
+2026-11-30T10:37:19.800Z [vite] 10:37:19 AM [vite] (client) page reload src/windows-demo.ts
+2026-11-30T10:37:19.899Z [console:error] Failed to load resource: the server responded with a status of 404 (Not Found)
+2026-11-30T10:37:19.899Z [console:error] [windows-demo] Error: media image /nano11-fat.img: the server answered HTTP 404
+    at loadMediaDisks (http://127.0.0.1:34147/src/windows-demo.ts?t=1796035039788:487:25)
+    at async http://127.0.0.1:34147/src/windows-demo.ts?t=1796035039788:588:22
+2026-11-30T10:37:23.660Z [vite] 10:37:23 AM [vite] (client) page reload src/windows-demo.ts
+2026-11-30T10:37:23.730Z [console:error] Failed to load resource: the server responded with a status of 404 (Not Found)
+2026-11-30T10:37:23.731Z [console:error] [windows-demo] Error: media image /nano11-fat.img: the server answered HTTP 404
+    at loadMediaDisks (http://127.0.0.1:34147/src/windows-demo.ts?t=1796035043658:487:25)
+    at async http://127.0.0.1:34147/src/windows-demo.ts?t=1796035043658:588:22

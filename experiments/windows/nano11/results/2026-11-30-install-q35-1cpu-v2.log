@@ -1,0 +1,38 @@
+2026-11-30T10:37:54.194Z [vite] 
+  VITE v7.3.8  ready in 103 ms
+2026-11-30T10:37:54.195Z [vite]   ➜  Local:   http://localhost:46137/
+  ➜  Network: use --host to expose
+2026-11-30T10:37:54.586Z page: http://127.0.0.1:46137/windows.html?iso=none&media=%2Fnano11-fat.img&uefi=1&machine=q35&cpus=1&smpjit=0&mem=2048&disk=40960&diskname=nano11-hdb&backend=idb&boot=hd&cpufeatures=x86-64-v2
+2026-11-30T10:37:55.236Z [fresh] deleted the nano11-hdb IdbDisk if it existed
+2026-11-30T10:38:03.990Z [media] in guest memory; deleted /home/agent/.cache/wm-nano11/nano11-orig8k.img (sha256 fc0bd3583404be57…) to keep disk headroom
+2026-11-30T10:38:34.052Z [console:warning] Canvas2D: Multiple readback operations using getImageData are faster with the willReadFrequently attribute set to true. See: https://html.spec.whatwg.org/multipage/canvas.html#concept-canvas-will-read-frequently
+2026-11-30T10:38:34.059Z [+40s] state=running canvas=1280x800 lit=17280 colours=65 serial=282B instr=1369902470
+2026-11-30T10:39:04.080Z [+70s] state=running canvas=1280x800 lit=17280 colours=65 serial=282B instr=2574831010
+2026-11-30T10:39:34.096Z [+100s] state=running canvas=1280x800 lit=17280 colours=65 serial=282B instr=3493650967
+2026-11-30T10:40:04.118Z [+130s] state=running canvas=1280x800 lit=17280 colours=65 serial=282B instr=250707624
+2026-11-30T10:40:34.138Z [+160s] state=running canvas=1280x800 lit=17280 colours=65 serial=282B instr=1325032246
+2026-11-30T10:41:04.155Z [+190s] state=running canvas=1280x800 lit=17280 colours=65 serial=282B instr=2589262565
+2026-11-30T10:41:34.172Z [+220s] state=running canvas=1280x800 lit=17280 colours=65 serial=282B instr=3760490094
+2026-11-30T10:42:04.193Z [+250s] state=running canvas=1280x800 lit=17280 colours=65 serial=282B instr=504946373
+2026-11-30T10:42:34.213Z [+280s] state=running canvas=1280x800 lit=17280 colours=65 serial=282B instr=1552870203
+2026-11-30T10:43:04.233Z [+310s] state=running canvas=1280x800 lit=17280 colours=65 serial=282B instr=2610994339
+2026-11-30T10:43:34.255Z [+340s] state=running canvas=1280x800 lit=17280 colours=65 serial=282B instr=3900025402
+2026-11-30T10:44:04.279Z [+370s] state=running canvas=1280x800 lit=17280 colours=65 serial=282B instr=527278165
+2026-11-30T10:44:34.300Z [+400s] state=running canvas=1280x800 lit=17280 colours=65 serial=282B instr=1603002829
+2026-11-30T10:45:04.315Z [+430s] state=running canvas=1280x800 lit=17280 colours=65 serial=282B instr=2710328441
+2026-11-30T10:45:34.335Z [+460s] state=running canvas=1280x800 lit=17280 colours=65 serial=282B instr=3824854269
+2026-11-30T10:46:04.356Z [+490s] state=running canvas=1280x800 lit=17280 colours=65 serial=282B instr=542009729
+2026-11-30T10:46:34.375Z [+520s] state=running canvas=1280x800 lit=17280 colours=65 serial=282B instr=1709337141
+2026-11-30T10:47:04.397Z [+550s] state=running canvas=1280x800 lit=17280 colours=65 serial=282B instr=2692659033
+2026-11-30T10:47:34.417Z [+580s] state=running canvas=1280x800 lit=17280 colours=65 serial=282B instr=3994490480
+2026-11-30T10:48:04.437Z [+610s] state=running canvas=1280x800 lit=17280 colours=65 serial=282B instr=830749513
+2026-11-30T10:48:34.457Z [+640s] state=running canvas=1280x800 lit=17280 colours=65 serial=282B instr=1789870679
+2026-11-30T10:49:04.471Z [+670s] state=running canvas=1280x800 lit=17280 colours=65 serial=282B instr=2824894122
+2026-11-30T10:49:34.495Z [+700s] state=running canvas=1280x800 lit=17280 colours=65 serial=282B instr=3697012678
+2026-11-30T10:50:04.517Z [+730s] state=running canvas=1280x800 lit=17280 colours=65 serial=282B instr=500870739
+2026-11-30T10:50:34.537Z [+760s] state=running canvas=1280x800 lit=17280 colours=65 serial=282B instr=1581295544
+2026-11-30T10:51:04.557Z [+791s] state=running canvas=1280x800 lit=17280 colours=65 serial=282B instr=2458114241
+2026-11-30T10:51:34.579Z [+821s] state=running canvas=1280x800 lit=17280 colours=65 serial=282B instr=3395234747
+2026-11-30T10:52:04.594Z [+851s] state=running canvas=1280x800 lit=17280 colours=65 serial=282B instr=42788119
+2026-11-30T10:52:34.615Z [+881s] state=running canvas=1280x800 lit=17280 colours=65 serial=282B instr=1041610476
+2026-11-30T10:53:04.635Z [+911s] state=running canvas=1280x800 lit=17280 colours=65 serial=282B instr=2064633559
