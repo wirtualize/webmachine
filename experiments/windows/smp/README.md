@@ -45,7 +45,7 @@ JIT path. Details:
 | Disk | the existing 40 GiB `IdbDisk` `win-final-40g` (5.2 GiB of blobs), HD-first (`bootOrder: "hd"`) |
 | Media | the evidence CD `wm-smp.iso` (`skip.cmd`/`diag.cmd`/`after.cmd`/`smp.cmd`); the driver package was omitted because the e1000 driver store was already on the disk |
 | Network | `e1000` + `wisp://127.0.0.1:6103/` (relay with `allow_private_ips:true` for host evidence uploads) |
-| Storage | `navigator.storage.persisted() == true` for the whole run (`unattended/storage-keeper.mjs`), quota 10 GiB |
+| Storage | `navigator.storage.persisted() == true` for the whole run (`unattended/storage-keeper.mjs` verified every 5 min), quota 10 GiB at start and 16.2 GiB from 5 min on |
 | Browser profile | `/home/agent/wm-profiles/win-final` (its IndexedDB origin is `http://127.0.0.1:4190`, so the dev server listens on 4190; that is the profile's origin, not a fresh port) |
 
 No reinstall: this is the disk that already reached the `wm` Explorer desktop,

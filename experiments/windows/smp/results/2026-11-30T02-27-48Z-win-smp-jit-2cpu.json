@@ -37,7 +37,7 @@
     "disk": "40 GiB IdbDisk, name win-final-40g, bootOrder \"hd\" (v64 boot_order 0x312); no reinstall",
     "media": "apps/web/public/wm-smp.iso 73728 bytes sha256 b3af1080161a7f38fea22be08dfa008c4a80f96a82056cf7c6f01ba3391b87f1 (skip/diag/after/smp scripts; driver package omitted because the e1000 driver store was already on the disk)",
     "network": "e1000 + wisp://127.0.0.1:6103/ with allow_private_ips:true",
-    "storage": "navigator.storage.persisted() == true with quota 10737418240 bytes for the run (unattended/storage-keeper.mjs)",
+    "storage": "navigator.storage.persisted() == true for the whole run (unattended/storage-keeper.mjs verified every 5 min); quota 10737418240 bytes at start and 16189014310-16194672208 bytes from 5 min on",
     "emulator_assets": "apps/web/public/v64 staged from the main project's pinned copy; build/v86-e1000.js was missing there and was rebuilt from v64 bc033e2 with the pinned Closure compiler: 29319 bytes, sha256 50d50c0bd88581b0f5c7d871e35c1703cfb1b18a47759d915c6740565f5bbdc4 (matches the manifest)",
     "host_free_space_gb": "6.3 at start"
   },
