@@ -182,6 +182,8 @@ interface V86Instance {
 	add_listener(event: string, listener: (argument: unknown) => void): void;
 	keyboard_send_scancodes?(codes: number[]): void;
 	keyboard_send_text?(text: string): void;
+	/** v64's hot-plug SATA attach (ports 3-5), used before `run()` here. */
+	attach_sata_drive?(port: number, file: unknown, options?: { cdrom?: boolean }): Promise<void>;
 }
 
 type V86Constructor = new (options: Record<string, unknown>) => V86Instance;
@@ -215,6 +217,7 @@ interface NormalizedSpec {
 	shellTimeoutMs: number;
 	commandTimeoutMs: number;
 	disk?: { sizeMiB: number; backend: "memory" | "idb"; name: string };
+	mediaDisks: Array<{ image: ArrayBuffer; name: string | null }>;
 	network: "none" | "wisp";
 	wispUrl: string | null;
 	onProgress?: (progress: V64BootProgress) => void;
@@ -408,8 +411,38 @@ function normalizeSpec(spec: V64BootSpec): NormalizedSpec {
 	if (bootOrder !== "cd" && bootOrder !== "hd") {
 		throw new RangeError('bootOrder must be "cd" or "hd"');
 	}
-	if (bootOrder === "hd" && !spec.disk) {
-		throw new RangeError('bootOrder: "hd" requires a disk to boot from');
+	const mediaInput = spec.mediaDisks ?? [];
+	if (!Array.isArray(mediaInput)) {
+		throw new RangeError("mediaDisks must be an array");
+	}
+	if (mediaInput.length > 2) {
+		// hda and hdb are the only fixed drive names v64 accepts at start; a
+		// third media image would need a hot-plug SATA port and a q35 machine.
+		throw new RangeError("mediaDisks accepts at most 2 images (hda and hdb)");
+	}
+	const mediaDisks = mediaInput.map((media, index) => {
+		const image = media?.image;
+		if (image === undefined || image === null) {
+			throw new RangeError(`mediaDisks[${index}].image is required`);
+		}
+		const bytes =
+			image instanceof ArrayBuffer
+				? image
+				: image instanceof Uint8Array
+					? image.byteOffset === 0 && image.byteLength === image.buffer.byteLength
+						? (image.buffer as ArrayBuffer)
+						: (image.buffer.slice(image.byteOffset, image.byteOffset + image.byteLength) as ArrayBuffer)
+					: null;
+		if (!bytes || bytes.byteLength === 0) {
+			throw new RangeError(`mediaDisks[${index}].image must be a non-empty ArrayBuffer or Uint8Array`);
+		}
+		return { image: bytes, name: media.name ?? null };
+	});
+	if (mediaDisks.length === 2 && spec.disk && machineType !== "q35") {
+		throw new RangeError('two media disks put the target disk on SATA port 3, which requires machineType: "q35"');
+	}
+	if (bootOrder === "hd" && !spec.disk && mediaDisks.length === 0) {
+		throw new RangeError('bootOrder: "hd" requires a disk or mediaDisks to boot from');
 	}
 
 	return {
@@ -456,6 +489,7 @@ function normalizeSpec(spec: V64BootSpec): NormalizedSpec {
 					return { sizeMiB, backend, name: spec.disk?.name ?? "v64-hda" };
 				})()
 			: undefined,
+		mediaDisks,
 		onProgress: spec.onProgress,
 	};
 }
@@ -634,6 +668,27 @@ export class V64Machine {
 			const tpmWasm = this.spec.tpm ? this.requirePrepared(prepared, "tpmWasm") : null;
 			const netAdapter = this.spec.network === "wisp" ? this.requirePrepared(prepared, "netAdapter") : null;
 
+			// Media disks take the fixed drive names ahead of the target disk:
+			// hda is media 1 (or the target when no media is attached), hdb is
+			// media 2 (or the target with one media disk). With two media disks
+			// the target moves to hot-plug SATA port 3 (q35 only), attached
+			// after `emulator-loaded` and before `run()`.
+			const media = this.spec.mediaDisks;
+			const targetDisk: IdbDisk | { buffer: ArrayBuffer } | null = this.spec.disk
+				? this.spec.disk.backend === "idb"
+					? new IdbDisk(this.spec.disk.sizeMiB * 1024 * 1024, this.spec.disk.name)
+					: { buffer: new ArrayBuffer(this.spec.disk.sizeMiB * 1024 * 1024) }
+				: null;
+			const targetOnSata3 = media.length === 2 && targetDisk !== null;
+			const drives: Record<string, unknown> = {};
+			if (media[0]) drives.hda = { buffer: media[0].image };
+			else if (targetDisk) drives.hda = targetDisk;
+			if (media[1]) drives.hdb = { buffer: media[1].image };
+			else if (media.length === 1 && targetDisk) drives.hdb = targetDisk;
+			if (media.length > 0 || targetDisk) {
+				drives.boot_order = this.spec.bootOrder === "hd" ? BOOT_ORDER_HD_FIRST : BOOT_ORDER_CD_FIRST;
+			}
+
 			const emulator = new V86({
 				// The verified wasm bytes behind a blob: URL. v64's wasm_path
 				// only accepts a URL, so a plain path would be a second fetch.
@@ -684,17 +739,8 @@ export class V64Machine {
 								size: this.isoInfo.size,
 							}
 						: undefined,
-				// Optional in-memory IDE disk. v64 accepts an ArrayBuffer as a
-				// writable SyncBuffer (`{ buffer }`); it is not persisted across stops yet.
-				...(this.spec.disk
-					? {
-							hda:
-								this.spec.disk.backend === "idb"
-									? new IdbDisk(this.spec.disk.sizeMiB * 1024 * 1024, this.spec.disk.name)
-									: { buffer: new ArrayBuffer(this.spec.disk.sizeMiB * 1024 * 1024) },
-							boot_order: this.spec.bootOrder === "hd" ? BOOT_ORDER_HD_FIRST : BOOT_ORDER_CD_FIRST,
-						}
-					: {}),
+				// Media disks take the fixed drive names ahead of the target disk.
+				...drives,
 				// v64 keeps wasm32 memory at <= 2048 MiB and reports more
 				// through extended_memory_size (its own Windows test does this).
 				memory_size: Math.min(this.spec.memoryMiB, 2048) * 1024 * 1024,
@@ -732,6 +778,14 @@ export class V64Machine {
 
 			await loaded;
 			this.loadedAt ??= nowMs();
+			if (targetOnSata3 && targetDisk) {
+				// Port 3 is the first hot-plug AHCI port; attaching before
+				// `run()` means the firmware's first scan already sees it.
+				if (typeof emulator.attach_sata_drive !== "function") {
+					throw new V64Error("this v64 build has no attach_sata_drive; two media disks need it");
+				}
+				await emulator.attach_sata_drive(3, targetDisk);
+			}
 			this.progress(
 				"start",
 				`starting ${this.spec.firmware === "uefi" ? "OVMF" : "SeaBIOS"} and the guest kernel`,
@@ -855,6 +909,11 @@ export class V64Machine {
 			memoryMiB: this.spec.memoryMiB,
 			cpus: this.spec.cpus,
 			smp: this.spec.cpus > 1,
+			mediaDisks: this.spec.mediaDisks.map((media, index) => ({
+				name: media.name,
+				bytes: media.image.byteLength,
+				port: index === 0 ? ("hda" as const) : ("hdb" as const),
+			})),
 			uptimeMs: this.startedAt === null ? null : Math.max(0, end - this.startedAt),
 			boot: this.bootTimings(),
 			serial: {

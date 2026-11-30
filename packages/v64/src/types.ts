@@ -58,6 +58,26 @@ export interface V64IsoSource {
 	name?: string;
 }
 
+/**
+ * A read-only disk image attached to the machine as boot/install media. The
+ * bytes are the whole image (MBR/FAT, ESP, or any raw filesystem v64's block
+ * layer can serve); `name` is only used in progress and stats.
+ */
+export interface V64MediaDisk {
+	/** Whole image bytes, e.g. a FAT32 disk built from an install tree. */
+	image: ArrayBuffer | Uint8Array;
+	/** Display name, e.g. `nano11-fat.img`. */
+	name?: string;
+}
+
+/** What a media disk was attached as, reported by `stats()`. */
+export interface V64MediaDiskInfo {
+	name: string | null;
+	bytes: number;
+	/** v64 drive name: `hda` (port 0) or `hdb` (port 1). */
+	port: "hda" | "hdb";
+}
+
 /** Overrides for the pinned v64 build served beside the page. */
 export interface V64ArtifactUrls {
 	wasmUrl?: string;
@@ -239,6 +259,18 @@ export interface V64BootSpec {
 		/** IndexedDB disk name; defaults to "v64-hda". */
 		name?: string;
 	};
+	/**
+	 * Read-only media disks attached ahead of `disk`, for media Windows Setup
+	 * can read: a fixed FAT/ESP volume rather than the CD path.
+	 *
+	 * The first image is `hda` and the second is `hdb`; with media attached the
+	 * target `disk` moves to the next free port (`hdb` for one media disk, SATA
+	 * port 3 for two, which needs `machineType: "q35"`). The bytes are held in
+	 * memory for the machine's lifetime, so keep each image below the
+	 * browser's ArrayBuffer limit and the host's free RAM. Images are attached
+	 * read-only; writes go to the target `disk`.
+	 */
+	mediaDisks?: V64MediaDisk[];
 	artifacts?: V64Artifacts;
 	/** Guest kernel command line. Defaults to the spike's serial console line. */
 	cmdline?: string;
@@ -435,6 +467,11 @@ export interface V64Stats {
 	memoryMiB: number;
 	cpus: number;
 	smp: boolean;
+	/**
+	 * Read-only media disks in attachment order (`hda`, then `hdb`), or `[]`
+	 * when none are attached. The target `disk` is not listed here.
+	 */
+	mediaDisks: V64MediaDiskInfo[];
 	/** Emulator start to now (or to stop), including boot time; null before start. */
 	uptimeMs: number | null;
 	boot: V64BootTimings;
