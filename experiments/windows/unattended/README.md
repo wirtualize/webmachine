@@ -30,6 +30,16 @@ and the NIC run is
 [`../driver/results/2026-11-29T20-26-00Z-win-e1000-oobe.json`](../driver/results/2026-11-29T20-26-00Z-win-e1000-oobe.json);
 full details are in [`../media/README.md`](../media/README.md#persistent-storage-retry-2026-11-29-1408-1852z-installed-first-boot-no-desktop).
 
+**Follow-up (2026-11-30): the same installed disk reaches a Windows desktop.**
+A tool CD (`../oobe/`) with a local-account/OOBE-skip script plus the pinned
+e1000 driver, booted HD-first, let the OOBE console create administrator `wm`
+and mark OOBE finished. One more OOBE update pass completed, the sign-in screen
+listed `wm`, and the password produced an Explorer desktop. `whoami` in a wm
+console is `desktop-8ao4eh5\wm`, `ver` is `10.0.19044.3324`, `explorer.exe` runs
+in session 1, `ipconfig` shows `192.168.86.100/24` and `curl http://example.com`
+returns the real page. Result:
+[`../oobe/results/2026-11-30T00-08-00Z-win-oobe-desktop.json`](../oobe/results/2026-11-30T00-08-00Z-win-oobe-desktop.json).
+
 ## Run configuration
 
 | Field | Value |

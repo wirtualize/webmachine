@@ -25,6 +25,14 @@ the region page with `LocalUser Plugin`/`appxsvc` errors. Details, timings and
 the persistence mechanism:
 [the persistent-storage retry](#persistent-storage-retry-2026-11-29-1408-1852z-installed-first-boot-no-desktop).
 
+**Follow-up (2026-11-30): OOBE completed and a local-account desktop exists.**
+The same installed disk, booted HD-first with the tool CD in
+[`../oobe/`](../oobe/README.md), got administrator `wm` from the OOBE console
+plus the OOBE-skip registry; one more OOBE pass completed, the sign-in screen
+listed `wm`, and the password reached an Explorer desktop with the e1000 still
+at `192.168.86.100` and real HTTP. Result:
+[`../oobe/results/2026-11-30T00-08-00Z-win-oobe-desktop.json`](../oobe/results/2026-11-30T00-08-00Z-win-oobe-desktop.json).
+
 **Result (2026-11-29): the media defect is fixed.** WinPE lists and opens
 `D:\sources\install.esd` (3,135,611,742 bytes) from the rebuilt ISO. Setup then
 reads the image and reports
