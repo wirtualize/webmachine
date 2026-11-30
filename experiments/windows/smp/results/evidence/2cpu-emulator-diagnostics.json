@@ -1,0 +1,68 @@
+{
+  "at": "2026-11-30T01:21:17.545Z",
+  "caps": {
+    "backend": "v64",
+    "guestArch": "x86_64",
+    "execution": "full-system-emulation",
+    "smp": true,
+    "cpus": 2,
+    "display": [
+      "text-vga"
+    ],
+    "persistence": [
+      "idb-disk"
+    ],
+    "acpi": true,
+    "firmware": "bios",
+    "secureBoot": false,
+    "tpm": false,
+    "network": [
+      "wisp"
+    ],
+    "audio": false,
+    "snapshots": false,
+    "pty": false,
+    "exec": true,
+    "runtimeResize": false
+  },
+  "uptimeMs": 3745784,
+  "active_core": 1,
+  "execution": {
+    "mode": "cooperative",
+    "fallback": "not requested"
+  },
+  "scheduler": {
+    "quantum": 32768,
+    "seed": 0,
+    "round": 588815
+  },
+  "cores": [
+    {
+      "state": "runnable",
+      "slices": 588815,
+      "interpreter_steps": 13335710127,
+      "retired_instructions": 13334879353,
+      "runtime_ms": 2124285,
+      "ipi_sent": 54744,
+      "ipi_received": 30576,
+      "apic_id": 0,
+      "halted": false,
+      "linear_ip": "0x19e33f5a"
+    },
+    {
+      "state": "runnable",
+      "slices": 318477,
+      "interpreter_steps": 8125896365,
+      "retired_instructions": 8125639544,
+      "runtime_ms": 1457424,
+      "ipi_sent": 28139,
+      "ipi_received": 52307,
+      "apic_id": 1,
+      "halted": false,
+      "linear_ip": "0x1a217761"
+    }
+  ],
+  "mem": {
+    "total": null
+  }
+}

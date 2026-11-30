@@ -150,7 +150,7 @@ ADR-0007 records the decision.
 | Option | Behaviour | Label |
 | --- | --- | --- |
 | `firmware: "uefi"` | OVMF (`ovmf-code.fd` + `ovmf-vars.fd`), forces q35 + ACPI; vars are a writable `SyncBuffer` so NVRAM writes work | Used by `/windows.html?uefi=1` (the nano11 crash path); **no working gate** — `/v64.html` ignores `?uefi=1`, so the "OVMF" Alpine test runs SeaBIOS. Open |
-| `cpus: 1–8` | accepted; `> 1` forces ACPI; `capabilities.cpus`/`smp` report it | Verified at 1 CPU (gated); 2+ cores stall the Alpine ISOLINUX ISO and have no Windows result. Open |
+| `cpus: 1–8` | accepted; `> 1` forces ACPI; `capabilities.cpus`/`smp` report it | Verified at 1 CPU (gated). 2 vCPUs on the installed Windows disk start both APs (APIC 0/1, IPIs) but run interpreted and reached no sign-in in 62.6 min (`smp/`); 2+ cores still stall the Alpine ISOLINUX ISO. Open |
 | `acpi: true` | i440fx or q35 ACPI tables | Verified |
 | `disk.backend: "idb"` | sparse IndexedDB write-back `hda`, 1–65536 MiB | Verified (reload) |
 | memoryMiB > 2048 | passed as `extended_memory_size`; wasm32 memory stays ≤2048 MiB | Implemented (`01fa6e7`); a 4 GiB nano11 run still crashed the tab, cause Open |
@@ -263,10 +263,15 @@ text are in [`unattended/`](unattended/README.md).
 
 ## Honest limits
 
-- **One CPU in the gates.** `V64Machine` accepts `cpus: 1–8` and forces ACPI
-  above 1, but 2+ cores still stall the Alpine ISOLINUX ISO path, so the Win10
-  gate stays at `cpus: 1`. Windows Setup therefore runs on a single emulated
-  core and every step is slow. No multi-core Windows result is claimed.
+- **One CPU for the measured desktop.** `V64Machine` accepts `cpus: 1–8` and
+  forces ACPI above 1, but 2+ cores still stall the Alpine ISOLINUX ISO path.
+  The installed Windows disk was booted with `?cpus=2` on 2026-11-30
+  (`smp/`): both APs are live and exchange IPIs, but the SDK's multicore path
+  runs interpreted (multicore JIT is opt-in as `experimental_smp_jit`, and
+  `parallel` is not requested) and no sign-in appeared in 62.6 min; the same
+  disk with 1 CPU (JIT) showed the `wm` desktop in ~12 min. So the Win10 gate
+  stays at `cpus: 1`, the desktop claim is 1-CPU only, and a 2-vCPU desktop is
+  not claimed.
 - **No installation proof.** The gate ends at the Setup language screen.
   Setup never lists the disk; only WinPE's `diskpart` has partitioned,
   formatted and assigned it. We have not copied WIM images, rebooted into
@@ -380,6 +385,13 @@ Ordered by cost and by what each one can actually disprove.
    `V64Capabilities` has no firmware field to assert. The currently green
    "boots Alpine through OVMF UEFI" test therefore proves SeaBIOS + disk + ACPI.
    Until this lands, no UEFI claim beyond "OVMF ran for nano11" is supported.
+7. **Expose v64's multicore execution to the SDK.** `smp/` measured 2 vCPUs on
+   the installed Windows disk as live but interpreted: `src/cpu.js` disables the
+   JIT for multicore unless `experimental_smp_jit` is set, and `V64BootSpec`
+   exposes neither that nor `parallel: true` (vCPU workers, which also need the
+   cross-origin-isolated worker path). Add the option, gate a 2-CPU boot (the
+   `smp/smp.cmd` probe records `NUMBER_OF_PROCESSORS`, `wmic cpu`, `systeminfo`,
+   NIC/HTTP), and only then claim a 2-vCPU Windows desktop.
 
 Not planned here: claiming an install from Setup's UI, TPM/Secure Boot support
 before the in-flight work reports, or any performance number from a single-core
@@ -400,3 +412,5 @@ emulated Windows.
 | `experiments/windows/media/build-readable-iso.py` | UDF → ISO9660+Joliet rebuild with El Torito preservation |
 | `experiments/windows/media/README.md` | Rebuild method, structural verification, WinPE proof, edition blocker |
 | `experiments/windows/media/results/` | Readable-media screenshots and the machine-readable result |
+| `experiments/windows/smp/README.md` | 2-vCPU boot on the installed disk: method, timings, cause, evidence |
+| `experiments/windows/smp/smp.cmd` | guest-side CPU/desktop/NIC probe (run from a `wm` console) |
