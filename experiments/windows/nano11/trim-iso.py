@@ -114,6 +114,11 @@ def main():
     parser.add_argument("source", help="nano11 UDF ISO")
     parser.add_argument("output", help="trimmed ISO to write")
     parser.add_argument("--keep-tree", help="directory to keep the extracted tree in")
+    parser.add_argument(
+        "--startup",
+        action="store_true",
+        help="add startup.nsh that runs fs0:\\efi\\boot\\bootx64.efi (Shell fallback)",
+    )
     args = parser.parse_args()
 
     temporary = None
@@ -126,6 +131,9 @@ def main():
         iso.open(args.source)
         extract_tree(iso, args.source, tree)
         iso.close()
+        if args.startup:
+            with open(os.path.join(tree, "startup.nsh"), "w", encoding="ascii") as handle:
+                handle.write("fs0:\\efi\\boot\\bootx64.efi\n")
         build(tree, args.output)
         print(f"{args.output}: {os.path.getsize(args.output)} bytes")
     finally:

@@ -29,7 +29,11 @@
     "shell_prompt_sec": 316,
     "page_responsive": true,
     "serial_bytes": 2440,
-    "canvas": [1280, 800, 11848],
+    "canvas": [
+      1280,
+      800,
+      11848
+    ],
     "page_errors": [],
     "crash": false
   },
@@ -44,5 +48,10 @@
     "observed_sec": 541,
     "result": "never left 'loading v64 and compiling wasm'; 2.3 GB synchronous load does not fit the path"
   },
-  "conclusion": "The old q35/OVMF BDS freeze was measured with an asynchronous 2.3 GB Range CD. With a synchronous 598 MB CD, q35 reaches BDS and the UEFI Shell and stays responsive; the q35 platform-defect classification is superseded for this configuration. Remaining blockers are the synchronous-load size limit and UDF readability, not q35."
+  "conclusion": "The old q35/OVMF BDS freeze was measured with an asynchronous 2.3 GB Range CD. With a synchronous 598 MB CD, q35 reaches BDS and the UEFI Shell and stays responsive; the q35 platform-defect classification is superseded for this configuration. Remaining blockers are the synchronous-load size limit and UDF readability, not q35.",
+  "startup_nsh": {
+    "command": "fs0:\\efi\\boot\\bootx64.efi",
+    "result": "OVMF fell through to the Shell; bootx64.efi did not start the Windows loader",
+    "note": "Shell fallback does not make the hand-built medium a complete Windows boot image"
+  }
 }
