@@ -14,6 +14,11 @@
  *     --minutes 200 --out /tmp/opencode/nano11-fat-run
  * Flags:
  *   --media URL        media disk URL on the dev server (default /nano11-fat.img)
+ *   --no-media         attach no media disk; boot the existing IdbDisk (installed
+ *                      Windows phase). Uses --disk/--diskname, not --media.
+ *   --profile DIR      Chromium profile directory (default profile-nano11); the
+ *                      IdbDisk lives in the profile's IndexedDB for the port, so
+ *                      reuse the same --profile and --port across runs.
  *   --mem MiB          guest RAM (default 2048)
  *   --cpus N           1 or 2 (default 2, with the SMP JIT)
  *   --disk MiB         target IdbDisk size (default 40960); 0 attaches none
@@ -54,6 +59,8 @@ function parseArgs(argv) {
 		const next = () => argv[++index];
 		switch (flag) {
 			case "--media": out.media = next(); break;
+			case "--no-media": out.noMedia = true; break;
+			case "--profile": out.profile = next(); break;
 			case "--mem": out.mem = Number(next()); break;
 			case "--cpus": out.cpus = Number(next()); break;
 			case "--disk": out.disk = Number(next()); break;
@@ -123,7 +130,6 @@ const server = await startServer(flags.port ?? 0);
 
 const params = new URLSearchParams({
 	iso: "none",
-	media: flags.media ?? "/nano11-fat.img",
 	uefi: "1",
 	machine: flags.machine ?? "q35",
 	cpus: String(flags.cpus ?? 2),
@@ -134,11 +140,12 @@ const params = new URLSearchParams({
 	backend: "idb",
 	boot: "hd",
 });
+if (!flags.noMedia) params.set("media", flags.media ?? "/nano11-fat.img");
 if (flags.cpuFeatures) params.set("cpufeatures", flags.cpuFeatures);
 const url = `${server.base}/windows.html?${params}`;
 logLine(`page: ${url}`);
 
-const context = await chromium.launchPersistentContext(CHROMIUM_PROFILE, {
+const context = await chromium.launchPersistentContext(flags.profile ?? CHROMIUM_PROFILE, {
 	headless: true,
 	viewport: { width: 1440, height: 1000 },
 	args: ["--disable-dev-shm-usage", "--no-sandbox-arg-needed", "--disable-gpu"],
@@ -183,14 +190,16 @@ if (flags.fresh) {
 const mediaPath = process.env.WM_NANO11_FAT_IMG ?? "/home/agent/.cache/wm-nano11/nano11-fat.img";
 const summary = {
 	schema: 1,
-	kind: "nano11-fat-install",
+	kind: flags.noMedia ? "nano11-installed-boot" : "nano11-fat-install",
 	startedAt: new Date(started).toISOString(),
 	url,
-	media: {
-		url: flags.media ?? "/nano11-fat.img",
-		path: existsSync(mediaPath) ? mediaPath : null,
-		bytes: existsSync(mediaPath) ? statSync(mediaPath).size : null,
-	},
+	media: flags.noMedia
+		? { url: null, path: null, bytes: null, deletedAfterLoad: false }
+		: {
+				url: flags.media ?? "/nano11-fat.img",
+				path: existsSync(mediaPath) ? mediaPath : null,
+				bytes: existsSync(mediaPath) ? statSync(mediaPath).size : null,
+			},
 	configuration: {
 		machine: flags.machine ?? "q35",
 		cpus: flags.cpus ?? 2,
@@ -209,7 +218,7 @@ await page.goto(url, { waitUntil: "domcontentloaded" });
 // under its reserve; the bytes are hashed before deletion for the evidence.
 let mediaDeleted = false;
 const mediaPathForDelete = mediaPath;
-if (flags.keepMedia !== true) {
+if (!flags.noMedia && flags.keepMedia !== true) {
 	for (let attempt = 0; attempt < 240; attempt++) {
 		await delay(500);
 		const state = await page.evaluate(() => {

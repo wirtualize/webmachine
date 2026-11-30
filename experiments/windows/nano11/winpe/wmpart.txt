@@ -1,0 +1,16 @@
+rem Partition the 40 GiB install target. Disk 0 is the FAT media disk
+rem (hda, ~2.4 GB); Disk 1 is the IdbDisk target (hdb, 40 GiB).
+list disk
+select disk 1
+detail disk
+clean
+convert gpt
+create partition efi size=100
+format fs=fat32 label=System quick
+assign letter=S
+create partition msr size=16
+create partition primary
+format fs=ntfs label=Windows quick
+assign letter=C
+list volume
+exit
