@@ -251,13 +251,16 @@ separate proprietary/anti-cheat gate).
   - [ ] Official Win10 22H2 media and a full (non-stripped) image: still
     UDF-only locally; a readable rebuild or an image with an inbox e1000 driver
     is open.
-  - [ ] Multi-CPU Windows: `cpus` accepts 1–8 with ACPI forced above 1, but 2+
-    cores still stall the Alpine ISOLINUX path. On the installed disk a 2-vCPU
-    boot runs both APs (APIC 0/1, IPIs) yet is interpreted — multicore JIT is
-    opt-in and reached no sign-in in 62.6 min, versus ~12 min to the `wm`
-    desktop at 1 CPU (`experiments/windows/smp/`). `V64BootSpec.smpJit`
-    (`experimental_smp_jit`) is now exposed; a JIT-enabled desktop is
-    unmeasured.
+  - [x] Multi-CPU Windows with the multicore JIT: `cpus` accepts 1–8 with ACPI
+    forced above 1. The same installed disk that had no sign-in in 62.6 min with
+    2 interpreted vCPUs reached the lock screen at 6.4–7.1 min and the `wm`
+    Explorer desktop at **16.3 min** with `?cpus=2&smpjit=1`
+    (`V64BootSpec.smpJit` → v64 `experimental_smp_jit`); the guest reported
+    `NUMBER_OF_PROCESSORS=2`, `wmic cpu` 2 cores / 2 logical processors, and
+    kept the e1000/Wisp NIC and real HTTP. That is ~1.3× the 1-CPU JIT desktop
+    time. One profile, one run; upstream still calls the multicore JIT
+    experimental, and `parallel: true` vCPU workers, a Task Manager Performance
+    capture and a stability matrix remain open (`experiments/windows/smp/`).
   - [ ] Windows 11 / nano11: 25H2 still hangs at the logo under BIOS and the
     q35+OVMF path stops yielding at BDS (`docs/research/nano11-boot.md`).
     TPM 2.0 is gated on SeaBIOS and OVMF, and Secure Boot is wired but not

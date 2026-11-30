@@ -65,7 +65,7 @@ the tests cover.
 | v64 SDK has a UEFI (OVMF) firmware option | `V64BootSpec.firmware: "uefi"` swaps SeaBIOS for OVMF, defaults to q35+ACPI (i440fx is supported with v64's `qemu_compatible`), loads vars as a writable buffer; `/windows.html?uefi=1` selects it (`apps/web/src/windows-demo.ts:18-19`); `b30f7bf`, `fc32c86` |
 | v64 boots Alpine through OVMF UEFI (gated) | `/v64.html?uefi=1` now sets `firmware: "uefi"`; `capabilities.firmware === "uefi"`, the guest reports `/sys/firmware/efi` (`EFI_OK`) and `/dev/sda`; OVMF is staged by `pnpm setup:v64` and `pnpm setup:v64-demo` with pinned SHA-256; `pnpm test:v64-demo`; evidence `apps/web/v64-results/uefi.json` |
 | v64 boots OVMF on i440fx with `qemu_compatible` | `machineType: "i440fx"` + UEFI enables v64's required QEMU PIIX layout automatically (explicit `false` is rejected); `/v64.html?uefi=1&machine=i440fx` booted Alpine in **130.9 s** with `EFI_OK` and `/dev/sda`; opt-in gate `WM_V64_I440FX=1 pnpm exec playwright test tests/browser/v64-demo.spec.ts -g i440fx` |
-| v64 SDK takes 1–8 CPUs and >2 GiB guest RAM | `V64BootSpec.cpus` forces ACPI above 1 and `memoryMiB > 2048` uses `extended_memory_size`; 1 CPU is gated, 2+ still stall the Alpine ISOLINUX ISO. Windows on the installed disk with `?cpus=2` starts both APs (APIC 0/1 runnable, IPIs exchanged, 13.3 B/8.1 B retired instructions) but is **interpreted** — multicore JIT was not exposed at the time — and reached no sign-in in 62.6 min; `V64BootSpec.smpJit` now maps to `experimental_smp_jit`, while the same disk with 1 CPU (JIT) showed the `wm` desktop in ~12 min (`experiments/windows/smp/`); nano11 crashed at 4 GiB with the cause open; `b30f7bf`, `01fa6e7` |
+| v64 SDK takes 1–8 CPUs and >2 GiB guest RAM | `V64BootSpec.cpus` forces ACPI above 1 and `memoryMiB > 2048` uses `extended_memory_size`; 1 CPU is gated, 2+ still stall the Alpine ISOLINUX ISO. On the installed Windows disk `?cpus=2` without the JIT started both APs (APIC 0/1 runnable, IPIs exchanged) but ran the **interpreter** and reached no sign-in in 62.6 min; the same disk with `?cpus=2&smpjit=1` (`V64BootSpec.smpJit` → v64 `experimental_smp_jit`, verified `ir.enabled=1`) reached the lock screen at 6.4–7.1 min and the `wm` Explorer desktop at **16.3 min**, with `NUMBER_OF_PROCESSORS=2`, `wmic cpu` 2 cores / 2 logical processors and working e1000/Wisp HTTP (1 CPU: ~12 min). One profile, one run; no Task Manager Performance capture; nano11 crashed at 4 GiB with the cause open; `b30f7bf`, `01fa6e7` (`experiments/windows/smp/`) |
 | v64 SDK has a real TPM 2.0 guest device | `V64BootSpec.tpm` + `pnpm test:v64-tpm` (BIOS+ACPI, 992-byte log) and `pnpm test:v64-tpm-uefi` (OVMF+q35, 2837-byte log): Alpine 3.24 standard/LTS, `/dev/tpm0`, `tpm_crb`, version 2, `MSFT0101`, `tpm-rng-0`, GetRandom, SHA-256 PCR 0; `packages/v64/results/tpm.json` |
 | v64 SDK Secure Boot option is wired, not gated | `V64BootSpec.secureBoot` selects OVMF Secure Boot+SMM and Microsoft keys on UEFI/q35; no signed-media boot is committed or measured, so this is not a compatibility claim |
 | v64 boots Debian 13's installer to its language screen (second non-Alpine x86 image) | `pnpm test:v64-debian`: Debian 13.8.0 netinst, SeaBIOS/i440fx/1 CPU/1024 MiB, ISOLINUX edited with Tab to add `console=ttyS0`, debconf "Select a language" screen over serial in **76.6–78.9 s**; installer screen only, no install; `packages/v64/results/debian.json` |
@@ -430,21 +430,37 @@ OOBE update pass finish, and the wm password reached an **Explorer desktop**
 claim for the stripped tiny10 image only: Start/search do not open and no
 activation, update completion or post-logon reboot is claimed.
 
-Windows 2-vCPU probe (2026-11-30, `experiments/windows/smp/`): the same
-installed disk and page were booted with `?cpus=2` (q35 + ACPI, 2048 MiB,
-HD-first, e1000 + Wisp, evidence CD, `persisted()` held true). Both emulated
-CPUs ran — v64 `cpu.get_diagnostics()` at 62.4 min reports APIC ids 0 and 1,
-both `runnable`, 13.33 B / 8.13 B retired instructions and 54,744/30,576 and
-28,139/52,307 IPIs — and the guest moved through logo, spinner and
-black-with-spinner phases with **no BSOD, reset or emulator error**. But no
-sign-in or desktop appeared in **62.6 min**, and the guest was stopped. The
-same disk with `cpus=1` reached the lock screen at 5.5 min and the `wm` Explorer
-desktop at ~12 min. Measured cause: v64 runs 2+ cores cooperatively through the
-interpreter (`multicore JIT` is opt-in as `experimental_smp_jit`; `parallel` is
-not requested), while 1 CPU uses the JIT. So a 2-vCPU Windows desktop is
-**not claimed**; `%NUMBER_OF_PROCESSORS%`/Task Manager were never reachable on
-2 CPUs. Evidence:
-`experiments/windows/smp/results/2026-11-30T01-21-26Z-win-smp-2cpu.json`.
+Windows 2-vCPU probe (2026-11-30, `experiments/windows/smp/`): two runs on the
+same installed disk (q35 + ACPI, 2048 MiB, HD-first, e1000 + Wisp, evidence CD,
+`persisted()` held true, no reinstall).
+
+- **Without the JIT** (`?cpus=2`): both emulated CPUs ran — APIC ids 0 and 1,
+  `runnable`, 13.33 B / 8.13 B retired instructions and tens of thousands of
+  IPIs — and the guest moved through logo, spinner and black-with-spinner
+  phases with **no BSOD, reset or emulator error**, but no sign-in appeared in
+  **62.6 min**. v64 ran 2+ cores cooperatively through the interpreter
+  (`experimental_smp_jit` unset, `parallel` not requested).
+- **With the multicore JIT** (`?cpus=2&smpjit=1`): the page and emulator
+  carried it — `windowsLab.options.smpJit=true` and
+  `get_jit_info().ir.enabled=1` on two cooperative cores — and the lock screen
+  rendered at **6.4–7.1 min**, the `wm` sign-in tile at 8.6 min, *Welcome* at
+  10.9 min and the **Explorer desktop at 16.3 min**, with no BSOD or emulator
+  error. In the `wm` console `echo %NUMBER_OF_PROCESSORS%` printed **2**,
+  `wmic cpu` reported **2 cores / 2 logical processors**, `ipconfig` showed the
+  e1000 at `192.168.86.100/24` with gateway `192.168.86.1`, and
+  `curl http://example.com` returned the real page through Wisp. That is ~1.3×
+  the 1-CPU JIT desktop (~12 min). Task Manager opened only in its “few
+  details” view (“There are no running apps”); its full Performance tab could
+  not be reached through the PS/2 keyboard, so the CPU count rests on the
+  guest's own `echo`/`wmic` output and the emulator diagnostics.
+  `D:\smp.cmd` also cannot write `C:\wm-smp.txt` from the non-elevated `wm`
+  token, so its one-file upload did not run.
+
+So a 2-vCPU Windows desktop **is measured with the opt-in multicore JIT**; it
+is one profile and one run, upstream still calls the JIT experimental, and
+`parallel: true` vCPU workers are not measured. Evidence:
+`experiments/windows/smp/results/2026-11-30T02-27-48Z-win-smp-jit-2cpu.json`
+(JIT) and `.../2026-11-30T01-21-26Z-win-smp-2cpu.json` (interpreted).
 
 Evidence:
 `experiments/windows/media/results/2026-11-29T18-52-00Z-win-final-firstboot.json`,
@@ -1158,13 +1174,16 @@ closed by the browser trust store above.
 - Next implementation (in priority order):
   0. Windows follow-ups: the stripped tiny10 image is installed, first-boots,
      has a working e1000/Wisp NIC and reaches a local-account Explorer desktop
-     (`experiments/windows/oobe/`). 2 vCPUs were measured on that disk
-     (`experiments/windows/smp/`): both APs run and IPIs flow, but the
-     interpreter-only multicore path reached no desktop in 62.6 min. Next is
-     exposing v64's `experimental_smp_jit` (and/or `parallel: true` vCPU
-     workers) in `V64BootSpec`, gating it, and re-measuring; then a non-stripped
-     image with Start/search and activation, Windows Update completion, and
-     official Win10 22H2 media (still UDF-only locally).
+     (`experiments/windows/oobe/`). `V64BootSpec.smpJit`
+     (`experimental_smp_jit`) is exposed and measured: 2 vCPUs reached the `wm`
+     desktop in 16.3 min with `NUMBER_OF_PROCESSORS=2`, `wmic cpu` 2/2 and
+     working NIC/HTTP (`experiments/windows/smp/`); without it the interpreter
+     reached no desktop in 62.6 min. Still open: a repeat run and stability
+     matrix, a Task Manager Performance capture (the stripped image would not
+     leave “few details”), an elevated evidence script, and `parallel: true`
+     vCPU workers; then a non-stripped image with Start/search and activation,
+     Windows Update completion, and official Win10 22H2 media (still UDF-only
+     locally).
   1. `.wmi` trust follow-ups: the CLI keyring (`wm key trust`, `verify
      --trusted`, `--require-trusted`) and the browser's per-origin trust store
      (`?requireTrusted=1`, signer badge/panel) are in place. Revocation, expiry

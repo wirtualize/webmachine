@@ -263,15 +263,21 @@ text are in [`unattended/`](unattended/README.md).
 
 ## Honest limits
 
-- **One CPU for the measured desktop.** `V64Machine` accepts `cpus: 1–8` and
-  forces ACPI above 1, but 2+ cores still stall the Alpine ISOLINUX ISO path.
-  The installed Windows disk was booted with `?cpus=2` on 2026-11-30
-  (`smp/`): both APs are live and exchange IPIs, but the SDK's multicore path
-  runs interpreted (multicore JIT is opt-in as `experimental_smp_jit`, and
-  `parallel` is not requested) and no sign-in appeared in 62.6 min; the same
-  disk with 1 CPU (JIT) showed the `wm` desktop in ~12 min. So the Win10 gate
-  stays at `cpus: 1`, the desktop claim is 1-CPU only, and a 2-vCPU desktop is
-  not claimed.
+- **Two vCPUs work with the opt-in multicore JIT, one run measured.**
+  `V64Machine` accepts `cpus: 1–8` and forces ACPI above 1. On 2026-11-30 the
+  installed disk was first booted with `?cpus=2` without the JIT (`smp/`): both
+  APs were live and exchanging IPIs but v64 ran the cooperative interpreter,
+  and no sign-in appeared in 62.6 min. `V64BootSpec.smpJit` (v64's
+  `experimental_smp_jit`) is now exposed and `?smpjit=1` selects it; the same
+  disk then reached the lock screen at 6.4–7.1 min, the `wm` desktop at
+  **16.3 min**, reported `NUMBER_OF_PROCESSORS=2` and `wmic cpu` 2 cores /
+  2 logical processors, and kept the e1000/Wisp NIC and real HTTP
+  (`smp/results/2026-11-30T02-27-48Z-win-smp-jit-2cpu.json`). So a 2-vCPU
+  Windows desktop is measured with the JIT, about 1.3× the 1-CPU time. This is
+  one profile and one run; upstream still calls the multicore JIT experimental,
+  and `parallel: true` vCPU workers are not measured. The committed Win10 gate
+  still uses `cpus: 1`; the 2-vCPU path needs the staged profile and is not in
+  CI.
 - **No installation proof.** The gate ends at the Setup language screen.
   Setup never lists the disk; only WinPE's `diskpart` has partitioned,
   formatted and assigned it. We have not copied WIM images, rebooted into
@@ -385,13 +391,14 @@ Ordered by cost and by what each one can actually disprove.
    `V64Capabilities` has no firmware field to assert. The currently green
    "boots Alpine through OVMF UEFI" test therefore proves SeaBIOS + disk + ACPI.
    Until this lands, no UEFI claim beyond "OVMF ran for nano11" is supported.
-7. **Expose v64's multicore execution to the SDK.** `smp/` measured 2 vCPUs on
-   the installed Windows disk as live but interpreted: `src/cpu.js` disables the
-   JIT for multicore unless `experimental_smp_jit` is set, and `V64BootSpec`
-   exposes neither that nor `parallel: true` (vCPU workers, which also need the
-   cross-origin-isolated worker path). Add the option, gate a 2-CPU boot (the
-   `smp/smp.cmd` probe records `NUMBER_OF_PROCESSORS`, `wmic cpu`, `systeminfo`,
-   NIC/HTTP), and only then claim a 2-vCPU Windows desktop.
+7. **Repeat the 2-vCPU JIT boot and cover the gaps.** `V64BootSpec.smpJit`
+   (`experimental_smp_jit`) is exposed and a 2-vCPU `wm` desktop is measured at
+   16.3 min with 2 cores / 2 logical processors and working NIC/HTTP (`smp/`).
+   Still open: a second run for stability, the Task Manager Performance view
+   (the stripped image's Task Manager would not leave “few details”), an
+   elevated evidence script (`smp.cmd` cannot write `C:\wm-smp.txt` as `wm`),
+   and `parallel: true` vCPU workers, which also need the cross-origin-isolated
+   worker path. No automated gate boots this profile, so none of it is in CI.
 
 Not planned here: claiming an install from Setup's UI, TPM/Secure Boot support
 before the in-flight work reports, or any performance number from a single-core
