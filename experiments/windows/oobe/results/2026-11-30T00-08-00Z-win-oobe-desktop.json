@@ -1,0 +1,153 @@
+{
+  "schema": 1,
+  "gate": "measured-positive-windows-logon",
+  "ran_at": "2026-11-29T22:13:00.000Z",
+  "finished_at": "2026-11-30T00:08:00.000Z",
+  "summary": "The installed Windows 10 Enterprise LTSC 2021 disk (the same 5.1 GB profile that looped OOBE) booted HD-first with the tool CD attached, an OOBE console created the local administrator wm and wrote the OOBE-skip registry, and after one more OOBE update pass the machine presented a sign-in screen with wm. Signing in with the wm password reached a real Explorer desktop: taskbar, Start, search, wallpaper and the wm user folder. In a wm console, whoami = desktop-8ao4eh5\\wm, ver = 10.0.19044.3324, explorer.exe runs in the wm session, ipconfig shows the Intel PRO/1000 with 192.168.86.100/24 and gateway 192.168.86.1, and curl fetched http://example.com (title 'Example Domain') through the Wisp relay. No activation is claimed.",
+  "result": {
+    "desktop": true,
+    "explorer_running": true,
+    "interactive_logon": true,
+    "local_account": "wm",
+    "account_is_admin": true,
+    "account_password_set_from_oobe_console": true,
+    "network": "e1000 192.168.86.100/24 via Wisp; real HTTP",
+    "activation": "not checked, not claimed"
+  },
+  "probe": {
+    "worktree": "/home/agent/.t3/worktrees/webmachine/windows-oobe",
+    "branch": "feat/windows-oobe",
+    "base": "bedd152 (origin/main)",
+    "profile": "/home/agent/wm-profiles/win-final",
+    "origin": "http://127.0.0.1:4190",
+    "page": "http://127.0.0.1:4190/windows.html?machine=q35&disk=40960&mem=2048&iso=/wm-oobe.iso&diskname=win-final-40g&net=wisp&wisp=wisp%3A%2F%2F127.0.0.1%3A6102%2F&boot=hd",
+    "browser": "HeadlessChrome/159.0.8154.6 (Playwright 1.65 headless shell)",
+    "boot_order": "bootOrder \"hd\" -> v64 boot_order 0x312; the tool CD stayed attached as D: (volume WMOOBE)",
+    "machine": "v64 pinned build bc033e2, q35 + AHCI, 1 CPU, 2048 MiB, 1024x768 bochs VGA",
+    "disk": "40 GiB IdbDisk, name win-final-40g, 5.1 GiB blobs (outside git)",
+    "relay": "wisp-js-server 0.5.3 on 127.0.0.1:6102 with -O {\"allow_private_ips\":true} (needed only for host evidence uploads; example.com works without it)",
+    "storage": "navigator.storage.persisted() == true for the whole run; CDP durableStorage grant held by unattended/storage-keeper.mjs (grants refreshed; quota 10.7-16.1 GB)",
+    "host_free_space_gb": "6.3 at start, >= 6.2 throughout"
+  },
+  "timeline": [
+    { "at": "22:13:10Z", "event": "page opened; SeaBIOS boots the hard disk; Windows logo" },
+    { "at": "22:30Z", "event": "OOBE 'Hi there' region page (17 min after page open)" },
+    { "at": "22:30Z", "event": "Shift+F10 needed a click on the guest screen first; Administrator cmd.exe opened; dir D: lists the WMOOBE tool CD (11 files)" },
+    { "at": "22:31Z", "event": "D:\\diag.cmd: ver 10.0.19044.3324, whoami nt authority\\system, no wm account, Setup CmdLine=oobe\\windeploy.exe, OOBEInProgress=1, SetupType=2, SetupPhase=4, ChildCompletion\\setup.exe absent; setuperr LocalUser/appxsvc errors" },
+    { "at": "22:33Z", "event": "relay restarted with allow_private_ips:true so the guest can POST logs to the host collector; guest HTTP to example.com still worked after the adapter reconnected" },
+    { "at": "22:36Z", "event": "D:\\skip.cmd: net user wm Wm2026Lab# /add, admin group, net user wm verified, 12 registry writes 'The operation completed successfully'" },
+    { "at": "22:38Z", "event": "D:\\diag.cmd (second run, uploaded 7659 bytes): wm active and in Administrators; SetupType=0, OOBEInProgress=0, SystemSetupInProgress=0, ChildCompletion\\setup.exe=3, GeneralizationState=7, SkipMachineOOBE=1, SkipUserOOBE=1; NIC 192.168.86.100" },
+    { "at": "22:39:20Z", "event": "shutdown /r /t 0 /f from the OOBE console" },
+    { "at": "22:47Z", "event": "after reboot: OOBE still ran its update phase ('Just a moment...')" },
+    { "at": "22:58Z", "event": "'Windows stays up to date...' update page, then 'Making sure everything is ready to go'" },
+    { "at": "23:09Z", "event": "OOBE 'Almost there' — the pass that previously returned to the region page now completed" },
+    { "at": "23:12Z", "event": "a console window on a bare desktop (defaultuser0 session); Ctrl+Alt+Del opened the security screen" },
+    { "at": "23:23Z", "event": "Explorer desktop appeared for the OOBE account (wallpaper, taskbar, This PC, Recycle Bin, Control Panel)" },
+    { "at": "23:27Z", "event": "Sign out via the security screen" },
+    { "at": "23:31Z", "event": "Windows lock screen, then the sign-in tile list: wm and Administrator" },
+    { "at": "23:34Z", "event": "wm password typed at the sign-in screen; 'Welcome' under wm" },
+    { "at": "23:46Z", "event": "Explorer desktop for wm (wallpaper, taskbar, Start, search, wm user folder, This PC, Recycle Bin, Control Panel)" },
+    { "at": "00:02Z", "event": "Task Manager -> File -> Run new task -> cmd; whoami = desktop-8ao4eh5\\wm" },
+    { "at": "00:04Z", "event": "ver = Microsoft Windows [Version 10.0.19044.3324]; hostname = DESKTOP-8AO4EH5; ipconfig Ethernet IPv4 192.168.86.100, gateway 192.168.86.1" },
+    { "at": "00:05Z", "event": "D:\\after.cmd (elevated via HKLM RunOnce) uploaded an 11094-byte session report: query session console wm 1 Active; tasklist shows explorer.exe, dwm.exe, sihost.exe, ctfmon.exe under DESKTOP-8AO4EH5\\wm" },
+    { "at": "00:07Z", "event": "wm console: dir C:\\Users lists the wm profile; tasklist shows explorer.exe; curl http://example.com returns <title>Example Domain</title>" },
+    { "at": "00:08Z", "event": "clean wm desktop captured (oobe-97-desktop.png); machine left running" }
+  ],
+  "oobe_console": {
+    "version": "Microsoft Windows [Version 10.0.19044.3324]",
+    "whoami": "nt authority\\system",
+    "account_created": "net user wm Wm2026Lab# /add -> The command completed successfully",
+    "admin_group": "Local Group Memberships *Administrators *Users",
+    "registry_before": {
+      "CmdLine": "oobe\\windeploy.exe",
+      "OOBEInProgress": 1,
+      "SetupType": 2,
+      "SetupPhase": 4,
+      "SystemSetupInProgress": 0
+    },
+    "registry_after": {
+      "SetupType": 0,
+      "SystemSetupInProgress": 0,
+      "OOBEInProgress": 0,
+      "CmdLine": "(deleted)",
+      "Status_ChildCompletion_setup.exe": 3,
+      "Status_SysprepStatus_GeneralizationState": 7,
+      "SkipMachineOOBE": 1,
+      "SkipUserOOBE": 1,
+      "Winlogon_AutoAdminLogon": 1,
+      "Winlogon_DefaultUserName": "wm",
+      "RunOnce_WmAfter": "cmd /c D:\\after.cmd"
+    },
+    "nic": "Intel(R) PRO/1000 MT Desktop Adapter, 00-22-15-66-A4-6C, DHCP 192.168.86.100/24, gateway/DNS 192.168.86.1 (driver store persisted; pnputil re-install not needed)",
+    "setuperr_before": [
+      "[msoobe.exe] COMMIT: failed for plugin LocalUser Plugin with hr=0x800700490",
+      "[msoobe.exe] StartService for appxsvc failed [0x8007042C]"
+    ]
+  },
+  "wm_session": {
+    "whoami": "desktop-8ao4eh5\\wm",
+    "hostname": "DESKTOP-8AO4EH5",
+    "version": "Microsoft Windows [Version 10.0.19044.3324]",
+    "query_session": ">console wm 1 Active",
+    "explorer": "explorer.exe 3872 Console 105,908 K, user DESKTOP-8AO4EH5\\wm",
+    "shell_processes": ["dwm.exe", "sihost.exe", "ctfmon.exe", "explorer.exe", "taskhostw.exe"],
+    "ipconfig": "Ethernet adapter Ethernet: IPv4 192.168.86.100, default gateway 192.168.86.1",
+    "http": "curl -s -m 20 http://example.com | findstr /i title -> <title>Example Domain</title> (through the Wisp relay)",
+    "users_dir": "C:\\Users: Default, defaultuser0, defaultuser0.DESKTOP-ADFVQAR, defaultuser0.DESKTOP-GSB8PHJ, Public, wm"
+  },
+  "tool_cd": {
+    "path": "experiments/windows/oobe/wm-oobe.iso (gitignored)",
+    "bytes": 661504,
+    "sha256": "0a736aa081741bbe70edb109da7751c9b0596d19abaced79567f3a19b3e07677",
+    "volume_label": "WMOOBE",
+    "files": ["skip.cmd", "diag.cmd", "after.cmd", "oobe.xml", "e1g6032e.inf", "e1g6032e.sys", "e1g6032e.cat", "e1000msg.dll", "nicinstg.dll", "nicco26.dll", "e1g6032e.din"],
+    "builder": "experiments/windows/oobe/build-oobe-iso.py (pycdlib, ISO9660 level 2 + Joliet 3; CRLF staging for the .cmd files)",
+    "driver": "the pinned Microsoft Update Catalog Intel PRO/1000 package from ../driver/ (8.3.15.0); present on the CD but already in the driver store"
+  },
+  "evidence": {
+    "screenshots": {
+      "oobe-03-17min.png": "OOBE region page before the console",
+      "oobe-05-console.png": "Administrator cmd at OOBE",
+      "oobe-06-dir-d.png": "D: WMOOBE tool CD with the scripts",
+      "oobe-13-skip.png": "skip.cmd: wm created, admin group, registry writes",
+      "oobe-14-before-reboot.png": "skip.cmd output end and shutdown command",
+      "oobe-20-reboot-19min.png": "post-reboot OOBE update page (still ran once)",
+      "oobe-24-almost.png": "OOBE 'Almost there'",
+      "oobe-31-wait.png": "security screen on the OOBE account session",
+      "oobe-43-3min.png": "Explorer desktop for the OOBE account (before sign-out)",
+      "oobe-56-cad4.png": "sign-in screen with wm and Administrator tiles",
+      "oobe-57-welcome.png": "Welcome under wm after the password",
+      "oobe-61-desktop2.png": "Explorer desktop for wm",
+      "oobe-89-whoami.png": "whoami = desktop-8ao4eh5\\wm",
+      "oobe-91-ip.png": "ver, hostname and ipconfig in the wm session",
+      "oobe-95-http.png": "dir C:\\Users, explorer.exe in tasklist, curl example.com title",
+      "oobe-97-desktop.png": "clean wm desktop after closing the windows"
+    },
+    "text": {
+      "evidence/2026-11-29T22-38-14Z-oobe-console-diag.txt": "full pre-reboot diag.cmd upload (7659 bytes)",
+      "evidence/2026-11-30T00-05-28Z-wm-session.txt": "elevated after.cmd upload (11094 bytes; tasklist output is cut at 57 lines by a race with a second, non-elevated run of the same script — the process/session facts above are from this file and the screenshots)"
+    }
+  },
+  "commands": [
+    "pnpm setup:v64",
+    "pnpm setup:v64-demo",
+    "/tmp/opencode/isoenv/bin/python experiments/windows/oobe/build-oobe-iso.py experiments/windows/driver/.cache/e1000-vista-x64 experiments/windows/oobe/wm-oobe.iso",
+    "pnpm --filter @wirtualize/webmachine-web dev --host 127.0.0.1 --port 4190 (vite from apps/web; port 4190 is the profile's IndexedDB origin)",
+    "./node_modules/.bin/wisp-js-server -P 6102 -L NONE -O '{\"allow_private_ips\":true}'",
+    "node experiments/windows/oobe/collect.mjs 8099 /tmp/opencode/wm-uploads",
+    "WM_CDP_PORT=9334 WM_PROFILE=/home/agent/wm-profiles/win-final agent-run node experiments/windows/unattended/browser.mjs",
+    "WM_CDP_PORT=9334 WM_ORIGIN=http://127.0.0.1:4190 node experiments/windows/unattended/storage-keeper.mjs",
+    "WM_CDP_PORT=9334 node experiments/windows/unattended/ctl.mjs open '<page>'",
+    "guest (OOBE console): D:\\diag.cmd, D:\\skip.cmd, shutdown /r /t 0 /f",
+    "guest (wm): D:\\after.cmd, whoami, ver, hostname, ipconfig, dir C:\\Users, tasklist | findstr explorer.exe, curl http://example.com"
+  ],
+  "blockers": [],
+  "limits": [
+    "The OOBE-skip registry did not stop the post-reboot OOBE update pass; the pass ran again ('Just a moment', updates, 'Almost there') and completed after about 30 minutes. The completed pass, not the registry alone, is what left a desktop session. Whether the pre-created wm account changed the LocalUser plugin outcome is not established.",
+    "The first desktop was the OOBE account's (defaultuser0) session; it was signed out and wm was logged in at the sign-in screen to prove an interactive wm logon.",
+    "The guest ran at 100% CPU with near-continuous sparse-disk writes for most of the run; input latency reached minutes during the OOBE update phase. Two screenshots taken minutes apart can look stale for that reason.",
+    "The tiny10 image is stripped: the Start button/taskbar search do not open a menu (no ShellExperienceHost/Cortana), so wm apps were started from Task Manager -> File -> Run new task. Explorer, the taskbar clock and the desktop work.",
+    "No activation, Windows Update completion, reboot-after-logon or shutdown test is claimed.",
+    "The Wisp relay had to allow private IPs for the guest to POST evidence to the host collector; that is a lab-only setting and does not affect example.com traffic."
+  ]
+}

@@ -1,0 +1,58 @@
+=== whoami === 
+desktop-8ao4eh5\wm
+=== version === 
+
+Microsoft Windows [Version 10.0.19044.3324]
+=== session === 
+ SESSIONNAME       USERNAME                 ID  STATE   TYPE        DEVICE 
+ services                                    0  Disc                        
+>console           wm                        1  Active                      
+=== explorer / shell processes === 
+
+Image Name                     PID Session Name        Session#    Mem Usage Status          User Name                                              CPU Time Window Title                                                            
+========================= ======== ================ =========== ============ =============== ================================================== ============ ========================================================================
+System Idle Process              0 Services                   0          8 K Unknown         NT AUTHORITY\SYSTEM                                     0:00:10 N/A                                                                     
+System                           4 Services                   0        152 K Unknown         N/A                                                     0:02:31 N/A                                                                     
+Registry                        72 Services                   0     65,524 K Unknown         NT AUTHORITY\SYSTEM                                     0:00:09 N/A                                                                     
+smss.exe                       320 Services                   0      1,200 K Unknown         NT AUTHORITY\SYSTEM                                     0:00:05 N/A                                                                     
+csrss.exe                      428 Services                   0      5,260 K Unknown         NT AUTHORITY\SYSTEM                                     0:00:11 N/A                                                                     
+wininit.exe                    500 Services                   0      7,392 K Unknown         NT AUTHORITY\SYSTEM                                     0:00:03 N/A                                                                     
+csrss.exe                      508 Console                    1      5,228 K Running         NT AUTHORITY\SYSTEM                                     0:00:09 N/A                                                                     
+winlogon.exe                   556 Console                    1     12,268 K Unknown         NT AUTHORITY\SYSTEM                                     0:00:08 N/A                                                                     
+services.exe                   632 Services                   0     12,504 K Unknown         NT AUTHORITY\SYSTEM                                     0:00:31 N/A                                                                     
+lsass.exe                      640 Services                   0     19,148 K Unknown         NT AUTHORITY\SYSTEM                                     0:00:24 N/A                                                                     
+fontdrvhost.exe                736 Console                    1      4,188 K Unknown         Font Driver Host\UMFD-1                                 0:00:02 N/A                                                                     
+fontdrvhost.exe                744 Services                   0      3,440 K Unknown         Font Driver Host\UMFD-0                                 0:00:00 N/A                                                                     
+svchost.exe                    812 Services                   0     22,148 K Unknown         NT AUTHORITY\SYSTEM                                     0:00:39 N/A                                                                     
+svchost.exe                    860 Services                   0     11,760 K Unknown         NT AUTHORITY\NETWORK SERVICE                            0:00:15 N/A                                                                     
+dwm.exe                        940 Console                    1     48,980 K Running         Window Manager\DWM-1                                    0:09:50 DWM Notification Window                                                 
+svchost.exe                    376 Services                   0     56,684 K Unknown         NT AUTHORITY\SYSTEM                                     0:01:40 N/A                                                                     
+svchost.exe                    384 Services                   0     11,948 K Unknown         NT AUTHORITY\LOCAL SERVICE                              0:00:17 N/A                                                                     
+svchost.exe                    496 Services                   0     21,100 K Unknown         NT AUTHORITY\LOCAL SERVICE                              0:00:25 N/A                                                                     
+svchost.exe                    720 Services                   0     36,288 K Unknown         NT AUTHORITY\SYSTEM                                     0:01:06 N/A                                                                     
+svchost.exe                   1032 Services                   0     22,620 K Unknown         NT AUTHORITY\LOCAL SERVICE                              0:00:13 N/A                                                                     
+Memory Compression            1312 Services                   0          N/A Unknown         NT AUTHORITY\SYSTEM                                     0:00:00 N/A                                                                     
+svchost.exe                   1428 Services                   0      8,936 K Unknown         NT AUTHORITY\LOCAL SERVICE                              0:00:02 N/A                                                                     
+svchost.exe                   1452 Services                   0     19,096 K Unknown         NT AUTHORITY\NETWORK SERVICE                            0:00:11 N/A                                                                     
+svchost.exe                   1512 Services                   0      6,584 K Unknown         NT AUTHORITY\LOCAL SERVICE                              0:00:01 N/A                                                                     
+svchost.exe                   1540 Services                   0      9,744 K Unknown         NT AUTHORITY\LOCAL SERVICE                              0:00:04 N/A                                                                     
+spoolsv.exe                   1720 Services                   0     15,328 K Unknown         NT AUTHORITY\SYSTEM                                     0:00:07 N/A                                                                     
+svchost.exe                   1780 Services                   0     16,836 K Unknown         NT AUTHORITY\LOCAL SERVICE                              0:00:26 N/A                                                                     
+wermgr.exe                    1948 Services                   0      8,792 K Unknown         NT AUTHORITY\SYSTEM                                     0:00:08 N/A                                                                     
+svchost.exe                   2044 Services                   0     27,892 K Unknown         NT AUTHORITY\SYSTEM                                     0:01:17 N/A                                                                     
+MsMpEng.exe                   1248 Services                   0     67,132 K Unknown         NT AUTHORITY\SYSTEM                                     0:01:05 N/A                                                                     
+sihost.exe                     724 Console                    1     22,244 K Running         DESKTOP-8AO4EH5\wm                                      0:00:08 OleMainThreadWndName                                                    
+svchost.exe                   1800 Console                    1     38,068 K Running         DESKTOP-8AO4EH5\wm                                      0:00:32 Windows Push Notifications Platform                                     
+SearchIndexer.exe             2024 Services                   0     17,108 K Unknown         NT AUTHORITY\SYSTEM                                     0:00:24 N/A                                                                     
+ctfmon.exe                    2124 Console                    1     15,084 K Running         DESKTOP-8AO4EH5\wm                                      0:00:11 N/A                                                                     
+explorer.exe                  2216 Console                    1     38,704 K Running         DESKTOP-8AO4EH5\wm                                      0:01:39 N/A                                                                     
+svchost.exe                   2372 Services                   0     11,868 K Unknown         NT AUTHORITY\SYSTEM                                     0:00:20 N/A                                                                     
+svchost.exe                   2784 Services                   0     17,760 K Unknown         NT AUTHORITY\SYSTEM                                     0:00:03 N/A                                                                     
+taskhostw.exe                 2156 Console                    1     18,108 K Running         DESKTOP-8AO4EH5\wm                                      0:00:06 Task Host Window                                                        
+taskhostw.exe                 2268 Console                    1     13,252 K Running         DESKTOP-8AO4EH5\wm                                      0:00:01 Task Host Window                                                        
+taskhostw.exe                 2420 Console                    1      9,488 K Running         DESKTOP-8AO4EH5\wm                                      0:00:01 Task Host Window                                                        
+MoUsoCoreWorker.exe           2748 Services                   0     16,720 K Unknown         NT AUTHORITY\SYSTEM                                     0:00:05 N/A                                                                     
+TrustedInstaller.exe          2300 Services                   0      7,312 K Unknown         NT AUTHORITY\SYSTEM                                     0:00:01 N/A                                                                     
+TiWorker.exe                  2320 Services                   0     29,368 K Unknown         NT AUTHORITY\SYSTEM                                     0:00:23 N/A                                                                     
+SearchProtocolHost.exe         228 Services                   0     12,496 K Unknown         NT AUTHORITY\SYSTEM                                     0:00:01 N/A                                                                     
+runonce.exe                   3052 Console                    1     15,052 K

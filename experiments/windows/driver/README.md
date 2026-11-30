@@ -150,9 +150,14 @@ the region page and a second pass repeated the same flow.
 [msoobe.exe] StartService for appsvc failed [0x8007042C]
 ```
 
-**No desktop, user account or completed OOBE is claimed.** The NIC blocker is
-solved; the open one is OOBE's local-account/update loop in this sysprepped
-tiny10 image.
+**No desktop, user account or completed OOBE is claimed in this run.** The NIC
+blocker is solved; the open one was OOBE's local-account/update loop in this
+sysprepped tiny10 image. **Follow-up 2026-11-30:** OOBE was completed and a
+local-account desktop reached on the same disk — see
+[`../oobe/`](../oobe/README.md) and
+[`../oobe/results/2026-11-30T00-08-00Z-win-oobe-desktop.json`](../oobe/results/2026-11-30T00-08-00Z-win-oobe-desktop.json).
+The driver CD from this directory was also carried on the OOBE tool CD, but the
+driver store had persisted, so it was not re-installed.
 
 Full timings, the exact SDK run and 13 reduced screenshots:
 [`results/2026-11-29T20-26-00Z-win-e1000-oobe.json`](results/2026-11-29T20-26-00Z-win-e1000-oobe.json)
