@@ -14,6 +14,7 @@ the tests cover.
 | Capability | Evidence |
 | --- | --- |
 | Linux 7.3 kernel boots in Node and Chromium | `packages/core/test/machine.test.ts`, `tests/browser/boot.spec.ts` |
+| Android kernel surface in the wasm kernel | `docs/research/android-wasm-kernel.md`; `scripts/build-android-kernel.sh` builds Linux 7.3.4 + arch/wasm with `scripts/android/kw_android.config` and boots `scripts/android/android-probe.c`: binderfs mount + `BINDER_VERSION` 8 + 128 KiB mmap + `BINDER_WRITE_READ` + `BINDER_CTL_ADD`, `selinuxfs` `enforce=0`, `DM_LIST_VERSIONS` verity 1.13.0, ext4/overlay mounts, 0.36–0.38 s boot; kernel-only, no Android userspace |
 | Alpine 3.24 distro boots; `id -u` = 1000 | Playwright “boots a distribution and runs its userspace” |
 | Interactive terminal (xterm, input, resize) | Playwright “accepts interactive terminal input” |
 | Programmatic `exec`, console replay, stats | Node + browser tests |
@@ -1435,6 +1436,7 @@ pnpm typecheck
 pnpm test
 pnpm exec playwright install chromium   # once
 pnpm setup                              # optional Alpine image
+JOBS=4 scripts/build-android-kernel.sh  # Android-feature wasm kernel + probe (kernel-only)
 pnpm setup:debian                       # optional Debian image (GL/Wine gates)
 pnpm test:browser
 pnpm test:firefox                       # optional: Firefox boot/input/snapshot gate

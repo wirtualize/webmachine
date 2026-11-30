@@ -143,8 +143,8 @@ check_fragment "$here/android/kw_android.config" "$kout/.config" ||
 {
 	echo
 	echo "not available in Linux v7.3.4 (arch/wasm tree):"
-	grep -rqs 'config ASHMEM' "$ksrc" || echo "  CONFIG_ASHMEM   removed upstream (drivers/staging/android gone since v5.18); memfd replaces it"
-	grep -rqs 'config ION' "$ksrc" || echo "  CONFIG_ION      removed upstream; dma-buf heaps replace it"
+	grep -rqsE '^config ASHMEM$' "$ksrc" || echo "  CONFIG_ASHMEM   removed upstream (drivers/staging/android gone since v5.18); memfd replaces it"
+	grep -rqsE '^config ION$' "$ksrc" || echo "  CONFIG_ION      removed upstream; dma-buf heaps replace it"
 	grep -rqsE '^config ANDROID$' "$ksrc" || echo "  CONFIG_ANDROID  no such symbol; Android is a Kconfig menu (drivers/android/Kconfig)"
 } | tee -a "$logs/config-check.txt"
 

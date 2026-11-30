@@ -24,12 +24,15 @@ echo "--- /proc/filesystems"
 cat /proc/filesystems
 echo "--- /proc/devices (misc, block)"
 grep -iE 'binder|device-mapper|misc|kwblk' /proc/devices
-echo "--- binder device nodes"
+echo "--- legacy /dev/binder misc nodes (expected absent when BINDERFS=y)"
 ls -l /dev/binder /dev/hwbinder /dev/vndbinder 2>&1
 echo "--- module/builtin sysfs entries"
 for m in binder_linux dm_verity dm_bufio fuse overlay ext4; do
 	if [ -d "/sys/module/$m" ]; then echo "sys/module/$m: present"; else echo "sys/module/$m: absent"; fi
 done
+
+echo "--- /dev/mapper/control and /dev/fuse"
+ls -l /dev/mapper/control /dev/fuse 2>&1
 
 echo "--- binderfs"
 if mount -t binder binder /dev/binderfs; then
