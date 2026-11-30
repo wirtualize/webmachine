@@ -89,18 +89,39 @@ image once it is in guest memory, and checkpoints canvas PNGs, serial text and
 
 ## Measured results
 
-- 2.48 GB image in guest memory and deleted from the host in **~7 s**; OVMF
-  reaches its 1280×800 console at **+38 s**.
-- See `results/` for the run JSON and screenshots; timings to BDS, WinPE,
-  Setup and apply are recorded there. Do not read "Setup UI" as "installed".
+Run: `results/2026-11-30T09-00Z-nano11-fat-media.json`; screenshots
+`results/2026-11-30-fat-full-bds.png` and
+`results/2026-11-30-fat-stub-winrecovery.png`.
+
+- 2.48→2.55 GB image in guest memory and deleted from the host in **~7 s**;
+  OVMF reaches its 1280×800 console at **+38 s**.
+- **BDS enumerates and starts the disk**: at **218 s** OVMF prints
+  `BdsDxe: loading Boot0001 "UEFI v86 ATA HD" from PciRoot(0x0)/Pci(0x1F,0x2)/Sata(0x0,0xFFFF,0x0)`
+  and `BdsDxe: starting Boot0001 …`. No ATAPI/CD timeout, no shell fallback.
+- **The Windows boot manager runs**: a probe image with `boot.wim` replaced by
+  4 MiB of zeroes (344,073,216 B) reaches the Windows Recovery UI
+  (`File: \windows\system32\boot\winload.efi`, `Error code: 0xc00000bb`)
+  at 1280×800. That error is the expected result of a WIM that has no loader:
+  `bootmgfw.efi`, the BCD and the ramdisk handoff all executed under v64.
+- **Full media does not reach WinPE inside the run window.** After
+  `BdsDxe: starting`, the canvas stays on the TianoCore logo while bootmgr
+  reads the 579 MB `boot.wim` into the ramdisk. Observed 25 min (2 vCPU), 11.5
+  min (2 vCPU, second run) and 7.6 min (1 vCPU) with no UI change; the stub
+  proves this is load time, not a loader hang. Reading `install.esd`
+  (1.62 GB) would follow before apply. Setup UI / install is **not** claimed.
+
+Do not read "BDS started the disk" or the recovery screen as "Windows Setup
+ran": the boot stack is proved, the WinPE/Setup phase was not observed.
 
 ## Limits
 
 - The media image is held in guest memory; with 2048 MiB of guest RAM the
   browser process needs roughly 6 GB. Host free space must cover the 40 GiB
   sparse IdbDisk (written chunks only, ~8–9 GB for nano11).
+- **Throughput is the current blocker.** bootmgr reads the WIM through the
+  emulated AHCI/FAT path at a rate that puts WinPE beyond a 20–30 min window,
+  and Setup would then read another 1.6 GB. A faster medium or a smaller
+  boot.wim is needed for a full install inside a bounded run.
 - No TPM 2.0 and no Secure Boot in this run. The answer file sets
   `BypassTPMCheck`, `BypassSecureBootCheck`, `BypassRAMCheck` and
   `BypassCPUCheck`; a Secure Boot/TPM proof is separate work.
-- Boot is OVMF→ESP→bootmgfw; whether Windows 11 25H2 completes first boot is
-  what the run measures, not something this document assumes.
