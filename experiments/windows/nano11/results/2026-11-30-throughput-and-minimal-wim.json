@@ -1,0 +1,85 @@
+{
+  "schema": 1,
+  "kind": "nano11-throughput-and-minimal-wim",
+  "date": "2026-11-30",
+  "host": "shared Ubuntu 26.04 VM, Chromium 159 headless (one instance at a time)",
+  "question": "How fast does OVMF/Windows bootmgr read sources/boot.wim from the FAT ESP media disk under v64, and how small can that WIM be made?",
+  "method": {
+    "media": "experiments/windows/media/build-fat-media.py (MBR/ESP, FAT32, synthetic cluster size)",
+    "probeWim": "boot.wim image 1 re-captured with wimlib-imagex and winload.efi replaced by a zero-length file, so bootmgr reads the WIM, starts winload and then draws its 0xc00000bb recovery screen. Time from the serial 'BdsDxe: starting Boot0001' line to the first saturated-blue canvas is the read of that WIM plus a couple of seconds of winload init.",
+    "probeDriver": "experiments/windows/nano11/probe-throughput.mjs",
+    "caveat": "One run per configuration on a shared host; the figures are read-throughput for a 314,229,843-byte (300 MiB) valid WIM, not a benchmark of v64's disk layer in isolation. A zero/truncated WIM is NOT a valid probe: bootmgr rejects it in about two seconds without reading the data (measured; see fatTruncation)."
+  },
+  "fatClusterSize": {
+    "4KiB": "boots (used by the committed 2026-11-30 FAT run)",
+    "8KiB": "boots; the smallest cluster count that still works",
+    "16KiB": "OVMF BDS prints 'failed to load Boot0001 ... Not Found' and falls through to the UEFI shell",
+    "32KiB": "same OVMF failure",
+    "meaning": "EDK2's FAT driver in this OVMF build will not open \\EFI\\BOOT\\BOOTX64.EFI on a 16 or 32 KiB-cluster FAT32 ESP, so 8 KiB is the largest usable cluster size."
+  },
+  "matrix": {
+    "probeWimBytes": 314229843,
+    "rows": [
+      {
+        "config": "q35 / OVMF, AHCI media, 8 KiB clusters, 2 vCPU + smpJit, 2048 MiB",
+        "bdsStartingSeconds": 11,
+        "recoverySeconds": 39,
+        "bdsToRecoverySeconds": 28,
+        "readMBps": 11.2,
+        "evidence": "results/throughput-q35-8k-2cpu.json"
+      },
+      {
+        "config": "q35 / OVMF, AHCI media, 8 KiB clusters, 1 vCPU, 2048 MiB",
+        "bdsStartingSeconds": 9,
+        "recoverySeconds": 27,
+        "bdsToRecoverySeconds": 18,
+        "readMBps": 17.5,
+        "evidence": "results/throughput-q35-8k-1cpu.json"
+      },
+      {
+        "config": "i440fx / OVMF + qemu_compatible, IDE media, 8 KiB clusters, 2 vCPU + smpJit, 2048 MiB",
+        "bdsStartingSeconds": 11,
+        "recoverySeconds": 91,
+        "bdsToRecoverySeconds": 80,
+        "readMBps": 3.9,
+        "evidence": "results/throughput-i440fx-8k-2cpu.json"
+      },
+      {
+        "config": "q35 / OVMF, AHCI media, 8 KiB clusters, 2 vCPU + smpJit, 512 MiB",
+        "bdsStartingSeconds": 11,
+        "recoverySeconds": 11,
+        "bdsToRecoverySeconds": 0,
+        "readMBps": null,
+        "meaning": "Invalid: 512 MiB is too small for this 300 MiB ramdisk plus WinPE; bootmgr/boot draws an error before the read finishes. 1024 MiB was not measured separately."
+      }
+    ]
+  },
+  "fatTruncation": {
+    "zeroStub32MiB": "recovery screen 2 s after BDS",
+    "truncated64MiBRealWim": "recovery screen 2 s after BDS",
+    "meaning": "bootmgr validates the WIM header's total size against the file, so a truncated or zero-filled WIM fails before the data is read and cannot be used to infer throughput."
+  },
+  "minimalWim": {
+    "original": {
+      "bytes": 579145089,
+      "image": "Microsoft Windows Setup (amd64), 1 image, LZX 32 KiB chunks",
+      "files": 21039,
+      "payloadMiB": 1311
+    },
+    "aggressive": {
+      "bytesBeforeRestoringDrivers": 284006545,
+      "bytesAfterRestoringDrivers": 315076729,
+      "payloadMiB": 732,
+      "removed": "Windows/WinSxS (unshared bytes), SysWOW64, PXE/DVD_EX/EFI_EX/Fonts_EX/PCAT boot sets, DriverStore, wbem, Dism, servicing, Recovery, Speech, Globalization except en-US, bitmap fonts, NIC/HBA drivers",
+      "driverRestoreReason": "the first capture deleted ndis.sys; WinPE loads ndis even without a NIC and stopped at 0xc000000f ('\\windows\\system32\\drivers\\ndis.sys'). Restoring System32/drivers/* (and a few System32 DLLs) produced the 315,076,729-byte image.",
+      "evidence": "results/minimal-wim-report.json"
+    },
+    "minimal": {
+      "bytes": 572302187,
+      "removed": "SysWOW64, spare boot file sets, DiagTrack/logs/security/schemas, bitmap fonts (kept WinSxS, DriverStore, wbem, Dism, servicing)",
+      "meaning": "Only 7 MB smaller than the original: SysWOW64, the spare boot sets and most bitmap fonts are hardlinked into WinSxS, so deleting those paths does not delete the WIM payload. WinSxS removal is what actually shrinks the image."
+    },
+    "verification": "wimlib-imagex verify: boot-min.wim verified successfully; both captures boot Windows' boot manager past BDS."
+  },
+  "implication": "Reading the original 579 MB boot.wim at the measured 11-17 MB/s is 34-52 s, not the 25-minute figure the earlier run's logo screen implied. The long stall after 'BdsDxe: starting' is therefore post-handoff (winload/WinPE init), not the FAT/AHCI read. The follow-up install run tests that phase separately."
+}

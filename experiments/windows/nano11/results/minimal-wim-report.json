@@ -1,0 +1,934 @@
+{
+  "schema": 1,
+  "root": "/home/agent/.cache/wm-nano11/wim/root",
+  "level": "aggressive",
+  "removed": [
+    {
+      "path": "/home/agent/.cache/wm-nano11/wim/root/Windows/Boot/PXE",
+      "bytes": 9186766,
+      "note": "dir"
+    },
+    {
+      "path": "/home/agent/.cache/wm-nano11/wim/root/Windows/Boot/PXE_EX",
+      "bytes": 4955904,
+      "note": "dir"
+    },
+    {
+      "path": "/home/agent/.cache/wm-nano11/wim/root/Windows/Boot/DVD_EX",
+      "bytes": 2949120,
+      "note": "dir"
+    },
+    {
+      "path": "/home/agent/.cache/wm-nano11/wim/root/Windows/Boot/EFI_EX",
+      "bytes": 12069224,
+      "note": "dir"
+    },
+    {
+      "path": "/home/agent/.cache/wm-nano11/wim/root/Windows/Boot/Fonts_EX",
+      "bytes": 13768616,
+      "note": "dir"
+    },
+    {
+      "path": "/home/agent/.cache/wm-nano11/wim/root/Windows/Boot/PCAT",
+      "bytes": 3044305,
+      "note": "dir"
+    },
+    {
+      "path": "/home/agent/.cache/wm-nano11/wim/root/Windows/Boot/Misc",
+      "bytes": 241536,
+      "note": "dir"
+    },
+    {
+      "path": "/home/agent/.cache/wm-nano11/wim/root/Windows/SysWOW64",
+      "bytes": 72565387,
+      "note": "dir"
+    },
+    {
+      "path": "/home/agent/.cache/wm-nano11/wim/root/Windows/System32/DriverStore",
+      "bytes": 94636458,
+      "note": "dir"
+    },
+    {
+      "path": "/home/agent/.cache/wm-nano11/wim/root/Windows/System32/wbem",
+      "bytes": 39795139,
+      "note": "dir"
+    },
+    {
+      "path": "/home/agent/.cache/wm-nano11/wim/root/Windows/System32/Speech",
+      "bytes": 3134848,
+      "note": "dir"
+    },
+    {
+      "path": "/home/agent/.cache/wm-nano11/wim/root/Windows/System32/Dism",
+      "bytes": 8783504,
+      "note": "dir"
+    },
+    {
+      "path": "/home/agent/.cache/wm-nano11/wim/root/Windows/System32/Recovery",
+      "bytes": 175687,
+      "note": "dir"
+    },
+    {
+      "path": "/home/agent/.cache/wm-nano11/wim/root/Windows/Speech",
+      "bytes": 15501561,
+      "note": "dir"
+    },
+    {
+      "path": "/home/agent/.cache/wm-nano11/wim/root/Windows/servicing",
+      "bytes": 19679786,
+      "note": "dir"
+    },
+    {
+      "path": "/home/agent/.cache/wm-nano11/wim/root/Windows/DiagTrack",
+      "bytes": 2059700,
+      "note": "dir"
+    },
+    {
+      "path": "/home/agent/.cache/wm-nano11/wim/root/Windows/Logs",
+      "bytes": 0,
+      "note": "dir"
+    },
+    {
+      "path": "/home/agent/.cache/wm-nano11/wim/root/Windows/Vss",
+      "bytes": 9232,
+      "note": "dir"
+    },
+    {
+      "path": "/home/agent/.cache/wm-nano11/wim/root/Windows/security",
+      "bytes": 0,
+      "note": "dir"
+    },
+    {
+      "path": "/home/agent/.cache/wm-nano11/wim/root/Windows/schemas",
+      "bytes": 29556,
+      "note": "dir"
+    },
+    {
+      "path": "/home/agent/.cache/wm-nano11/wim/root/Windows/apppatch",
+      "bytes": 331984,
+      "note": "dir"
+    },
+    {
+      "path": "/home/agent/.cache/wm-nano11/wim/root/Windows/Microsoft.NET",
+      "bytes": 0,
+      "note": "dir"
+    },
+    {
+      "path": "/home/agent/.cache/wm-nano11/wim/root/Windows/System32/ntkrla57.exe",
+      "bytes": 11748792,
+      "note": "file"
+    },
+    {
+      "path": "/home/agent/.cache/wm-nano11/wim/root/Windows/System32/jscript9.dll",
+      "bytes": 4845568,
+      "note": "file"
+    },
+    {
+      "path": "/home/agent/.cache/wm-nano11/wim/root/Windows/System32/jscript9Legacy.dll",
+      "bytes": 4317184,
+      "note": "file"
+    },
+    {
+      "path": "/home/agent/.cache/wm-nano11/wim/root/Windows/System32/Chakra.dll",
+      "bytes": 8028160,
+      "note": "file"
+    },
+    {
+      "path": "/home/agent/.cache/wm-nano11/wim/root/Windows/System32/diagtrack.dll",
+      "bytes": 4829184,
+      "note": "file"
+    },
+    {
+      "path": "/home/agent/.cache/wm-nano11/wim/root/Windows/System32/SRH.dll",
+      "bytes": 5799936,
+      "note": "file"
+    },
+    {
+      "path": "/home/agent/.cache/wm-nano11/wim/root/Windows/System32/esent.dll",
+      "bytes": 4313088,
+      "note": "file"
+    },
+    {
+      "path": "/home/agent/.cache/wm-nano11/wim/root/Windows/System32/drivers/bfadfcoei.sys",
+      "bytes": 2280368,
+      "note": "driver"
+    },
+    {
+      "path": "/home/agent/.cache/wm-nano11/wim/root/Windows/System32/drivers/bfadi.sys",
+      "bytes": 2280368,
+      "note": "driver"
+    },
+    {
+      "path": "/home/agent/.cache/wm-nano11/wim/root/Windows/System32/drivers/cht4vx64.sys",
+      "bytes": 1854880,
+      "note": "driver"
+    },
+    {
+      "path": "/home/agent/.cache/wm-nano11/wim/root/Windows/System32/drivers/evbd0a.sys",
+      "bytes": 3424160,
+      "note": "driver"
+    },
+    {
+      "path": "/home/agent/.cache/wm-nano11/wim/root/Windows/System32/drivers/evbda.sys",
+      "bytes": 3441568,
+      "note": "driver"
+    },
+    {
+      "path": "/home/agent/.cache/wm-nano11/wim/root/Windows/System32/drivers/http.sys",
+      "bytes": 1992080,
+      "note": "driver"
+    },
+    {
+      "path": "/home/agent/.cache/wm-nano11/wim/root/Windows/System32/drivers/mlx4_bus.sys",
+      "bytes": 1132336,
+      "note": "driver"
+    },
+    {
+      "path": "/home/agent/.cache/wm-nano11/wim/root/Windows/System32/drivers/mrxsmb.sys",
+      "bytes": 931224,
+      "note": "driver"
+    },
+    {
+      "path": "/home/agent/.cache/wm-nano11/wim/root/Windows/System32/drivers/mrxsmb20.sys",
+      "bytes": 390576,
+      "note": "driver"
+    },
+    {
+      "path": "/home/agent/.cache/wm-nano11/wim/root/Windows/System32/drivers/ndis.sys",
+      "bytes": 1873280,
+      "note": "driver"
+    },
+    {
+      "path": "/home/agent/.cache/wm-nano11/wim/root/Windows/System32/drivers/ndistapi.sys",
+      "bytes": 65536,
+      "note": "driver"
+    },
+    {
+      "path": "/home/agent/.cache/wm-nano11/wim/root/Windows/System32/drivers/ndisuio.sys",
+      "bytes": 102400,
+      "note": "driver"
+    },
+    {
+      "path": "/home/agent/.cache/wm-nano11/wim/root/Windows/System32/drivers/ndiswan.sys",
+      "bytes": 253952,
+      "note": "driver"
+    },
+    {
+      "path": "/home/agent/.cache/wm-nano11/wim/root/Windows/System32/drivers/netbios.sys",
+      "bytes": 99632,
+      "note": "driver"
+    },
+    {
+      "path": "/home/agent/.cache/wm-nano11/wim/root/Windows/System32/drivers/qevbda.sys",
+      "bytes": 2232112,
+      "note": "driver"
+    },
+    {
+      "path": "/home/agent/.cache/wm-nano11/wim/root/Windows/System32/drivers/ql2300i.sys",
+      "bytes": 1704880,
+      "note": "driver"
+    },
+    {
+      "path": "/home/agent/.cache/wm-nano11/wim/root/Windows/System32/drivers/ql40xx2i.sys",
+      "bytes": 476576,
+      "note": "driver"
+    },
+    {
+      "path": "/home/agent/.cache/wm-nano11/wim/root/Windows/System32/drivers/qlfcoei.sys",
+      "bytes": 1301424,
+      "note": "driver"
+    },
+    {
+      "path": "/home/agent/.cache/wm-nano11/wim/root/Windows/System32/drivers/rdbss.sys",
+      "bytes": 570776,
+      "note": "driver"
+    },
+    {
+      "path": "/home/agent/.cache/wm-nano11/wim/root/Windows/System32/drivers/tcpip.sys",
+      "bytes": 3499416,
+      "note": "driver"
+    },
+    {
+      "path": "/home/agent/.cache/wm-nano11/wim/root/Windows/System32/drivers/tcpipreg.sys",
+      "bytes": 86016,
+      "note": "driver"
+    },
+    {
+      "path": "/home/agent/.cache/wm-nano11/wim/root/Windows/Fonts/8514fix.fon",
+      "bytes": 10976,
+      "note": "font"
+    },
+    {
+      "path": "/home/agent/.cache/wm-nano11/wim/root/Windows/Fonts/8514fixe.fon",
+      "bytes": 10976,
+      "note": "font"
+    },
+    {
+      "path": "/home/agent/.cache/wm-nano11/wim/root/Windows/Fonts/8514fixg.fon",
+      "bytes": 11520,
+      "note": "font"
+    },
+    {
+      "path": "/home/agent/.cache/wm-nano11/wim/root/Windows/Fonts/8514fixr.fon",
+      "bytes": 10976,
+      "note": "font"
+    },
+    {
+      "path": "/home/agent/.cache/wm-nano11/wim/root/Windows/Fonts/8514fixt.fon",
+      "bytes": 11488,
+      "note": "font"
+    },
+    {
+      "path": "/home/agent/.cache/wm-nano11/wim/root/Windows/Fonts/8514oem.fon",
+      "bytes": 12288,
+      "note": "font"
+    },
+    {
+      "path": "/home/agent/.cache/wm-nano11/wim/root/Windows/Fonts/8514oeme.fon",
+      "bytes": 13248,
+      "note": "font"
+    },
+    {
+      "path": "/home/agent/.cache/wm-nano11/wim/root/Windows/Fonts/8514oemg.fon",
+      "bytes": 12800,
+      "note": "font"
+    },
+    {
+      "path": "/home/agent/.cache/wm-nano11/wim/root/Windows/Fonts/8514oemr.fon",
+      "bytes": 13200,
+      "note": "font"
+    },
+    {
+      "path": "/home/agent/.cache/wm-nano11/wim/root/Windows/Fonts/8514oemt.fon",
+      "bytes": 12720,
+      "note": "font"
+    },
+    {
+      "path": "/home/agent/.cache/wm-nano11/wim/root/Windows/Fonts/8514sys.fon",
+      "bytes": 9280,
+      "note": "font"
+    },
+    {
+      "path": "/home/agent/.cache/wm-nano11/wim/root/Windows/Fonts/8514syse.fon",
+      "bytes": 9504,
+      "note": "font"
+    },
+    {
+      "path": "/home/agent/.cache/wm-nano11/wim/root/Windows/Fonts/8514sysg.fon",
+      "bytes": 9856,
+      "note": "font"
+    },
+    {
+      "path": "/home/agent/.cache/wm-nano11/wim/root/Windows/Fonts/8514sysr.fon",
+      "bytes": 10064,
+      "note": "font"
+    },
+    {
+      "path": "/home/agent/.cache/wm-nano11/wim/root/Windows/Fonts/8514syst.fon",
+      "bytes": 9792,
+      "note": "font"
+    },
+    {
+      "path": "/home/agent/.cache/wm-nano11/wim/root/Windows/Fonts/85775.fon",
+      "bytes": 12304,
+      "note": "font"
+    },
+    {
+      "path": "/home/agent/.cache/wm-nano11/wim/root/Windows/Fonts/85855.fon",
+      "bytes": 12256,
+      "note": "font"
+    },
+    {
+      "path": "/home/agent/.cache/wm-nano11/wim/root/Windows/Fonts/85f1255.fon",
+      "bytes": 12336,
+      "note": "font"
+    },
+    {
+      "path": "/home/agent/.cache/wm-nano11/wim/root/Windows/Fonts/85f1256.fon",
+      "bytes": 12384,
+      "note": "font"
+    },
+    {
+      "path": "/home/agent/.cache/wm-nano11/wim/root/Windows/Fonts/85f1257.fon",
+      "bytes": 10976,
+      "note": "font"
+    },
+    {
+      "path": "/home/agent/.cache/wm-nano11/wim/root/Windows/Fonts/85f874.fon",
+      "bytes": 12288,
+      "note": "font"
+    },
+    {
+      "path": "/home/agent/.cache/wm-nano11/wim/root/Windows/Fonts/85s1255.fon",
+      "bytes": 10224,
+      "note": "font"
+    },
+    {
+      "path": "/home/agent/.cache/wm-nano11/wim/root/Windows/Fonts/85s1256.fon",
+      "bytes": 10608,
+      "note": "font"
+    },
+    {
+      "path": "/home/agent/.cache/wm-nano11/wim/root/Windows/Fonts/85s1257.fon",
+      "bytes": 9472,
+      "note": "font"
+    },
+    {
+      "path": "/home/agent/.cache/wm-nano11/wim/root/Windows/Fonts/85s874.fon",
+      "bytes": 10240,
+      "note": "font"
+    },
+    {
+      "path": "/home/agent/.cache/wm-nano11/wim/root/Windows/Fonts/app775.fon",
+      "bytes": 35808,
+      "note": "font"
+    },
+    {
+      "path": "/home/agent/.cache/wm-nano11/wim/root/Windows/Fonts/app850.fon",
+      "bytes": 36672,
+      "note": "font"
+    },
+    {
+      "path": "/home/agent/.cache/wm-nano11/wim/root/Windows/Fonts/app852.fon",
+      "bytes": 36656,
+      "note": "font"
+    },
+    {
+      "path": "/home/agent/.cache/wm-nano11/wim/root/Windows/Fonts/app855.fon",
+      "bytes": 37296,
+      "note": "font"
+    },
+    {
+      "path": "/home/agent/.cache/wm-nano11/wim/root/Windows/Fonts/app857.fon",
+      "bytes": 36672,
+      "note": "font"
+    },
+    {
+      "path": "/home/agent/.cache/wm-nano11/wim/root/Windows/Fonts/app866.fon",
+      "bytes": 37472,
+      "note": "font"
+    },
+    {
+      "path": "/home/agent/.cache/wm-nano11/wim/root/Windows/Fonts/app932.fon",
+      "bytes": 80896,
+      "note": "font"
+    },
+    {
+      "path": "/home/agent/.cache/wm-nano11/wim/root/Windows/Fonts/app936.fon",
+      "bytes": 70000,
+      "note": "font"
+    },
+    {
+      "path": "/home/agent/.cache/wm-nano11/wim/root/Windows/Fonts/app949.fon",
+      "bytes": 80896,
+      "note": "font"
+    },
+    {
+      "path": "/home/agent/.cache/wm-nano11/wim/root/Windows/Fonts/app950.fon",
+      "bytes": 70000,
+      "note": "font"
+    },
+    {
+      "path": "/home/agent/.cache/wm-nano11/wim/root/Windows/Fonts/c8514fix.fon",
+      "bytes": 10992,
+      "note": "font"
+    },
+    {
+      "path": "/home/agent/.cache/wm-nano11/wim/root/Windows/Fonts/c8514oem.fon",
+      "bytes": 13552,
+      "note": "font"
+    },
+    {
+      "path": "/home/agent/.cache/wm-nano11/wim/root/Windows/Fonts/c8514sys.fon",
+      "bytes": 17760,
+      "note": "font"
+    },
+    {
+      "path": "/home/agent/.cache/wm-nano11/wim/root/Windows/Fonts/cga40737.fon",
+      "bytes": 7216,
+      "note": "font"
+    },
+    {
+      "path": "/home/agent/.cache/wm-nano11/wim/root/Windows/Fonts/cga40850.fon",
+      "bytes": 6352,
+      "note": "font"
+    },
+    {
+      "path": "/home/agent/.cache/wm-nano11/wim/root/Windows/Fonts/cga40852.fon",
+      "bytes": 6672,
+      "note": "font"
+    },
+    {
+      "path": "/home/agent/.cache/wm-nano11/wim/root/Windows/Fonts/cga40857.fon",
+      "bytes": 6672,
+      "note": "font"
+    },
+    {
+      "path": "/home/agent/.cache/wm-nano11/wim/root/Windows/Fonts/cga40866.fon",
+      "bytes": 7232,
+      "note": "font"
+    },
+    {
+      "path": "/home/agent/.cache/wm-nano11/wim/root/Windows/Fonts/cga40869.fon",
+      "bytes": 7216,
+      "note": "font"
+    },
+    {
+      "path": "/home/agent/.cache/wm-nano11/wim/root/Windows/Fonts/cga40woa.fon",
+      "bytes": 6336,
+      "note": "font"
+    },
+    {
+      "path": "/home/agent/.cache/wm-nano11/wim/root/Windows/Fonts/cga80737.fon",
+      "bytes": 5168,
+      "note": "font"
+    },
+    {
+      "path": "/home/agent/.cache/wm-nano11/wim/root/Windows/Fonts/cga80850.fon",
+      "bytes": 4320,
+      "note": "font"
+    },
+    {
+      "path": "/home/agent/.cache/wm-nano11/wim/root/Windows/Fonts/cga80852.fon",
+      "bytes": 5200,
+      "note": "font"
+    },
+    {
+      "path": "/home/agent/.cache/wm-nano11/wim/root/Windows/Fonts/cga80857.fon",
+      "bytes": 4640,
+      "note": "font"
+    },
+    {
+      "path": "/home/agent/.cache/wm-nano11/wim/root/Windows/Fonts/cga80866.fon",
+      "bytes": 5168,
+      "note": "font"
+    },
+    {
+      "path": "/home/agent/.cache/wm-nano11/wim/root/Windows/Fonts/cga80869.fon",
+      "bytes": 5168,
+      "note": "font"
+    },
+    {
+      "path": "/home/agent/.cache/wm-nano11/wim/root/Windows/Fonts/cga80woa.fon",
+      "bytes": 4304,
+      "note": "font"
+    },
+    {
+      "path": "/home/agent/.cache/wm-nano11/wim/root/Windows/Fonts/consola.ttf",
+      "bytes": 459180,
+      "note": "font"
+    },
+    {
+      "path": "/home/agent/.cache/wm-nano11/wim/root/Windows/Fonts/consolab.ttf",
+      "bytes": 397896,
+      "note": "font"
+    },
+    {
+      "path": "/home/agent/.cache/wm-nano11/wim/root/Windows/Fonts/consolai.ttf",
+      "bytes": 467584,
+      "note": "font"
+    },
+    {
+      "path": "/home/agent/.cache/wm-nano11/wim/root/Windows/Fonts/consolaz.ttf",
+      "bytes": 407956,
+      "note": "font"
+    },
+    {
+      "path": "/home/agent/.cache/wm-nano11/wim/root/Windows/Fonts/cvgafix.fon",
+      "bytes": 5600,
+      "note": "font"
+    },
+    {
+      "path": "/home/agent/.cache/wm-nano11/wim/root/Windows/Fonts/cvgasys.fon",
+      "bytes": 12896,
+      "note": "font"
+    },
+    {
+      "path": "/home/agent/.cache/wm-nano11/wim/root/Windows/Fonts/dos737.fon",
+      "bytes": 36336,
+      "note": "font"
+    },
+    {
+      "path": "/home/agent/.cache/wm-nano11/wim/root/Windows/Fonts/dos869.fon",
+      "bytes": 36816,
+      "note": "font"
+    },
+    {
+      "path": "/home/agent/.cache/wm-nano11/wim/root/Windows/Fonts/dosapp.fon",
+      "bytes": 36656,
+      "note": "font"
+    },
+    {
+      "path": "/home/agent/.cache/wm-nano11/wim/root/Windows/Fonts/ega40737.fon",
+      "bytes": 9248,
+      "note": "font"
+    },
+    {
+      "path": "/home/agent/.cache/wm-nano11/wim/root/Windows/Fonts/ega40850.fon",
+      "bytes": 8384,
+      "note": "font"
+    },
+    {
+      "path": "/home/agent/.cache/wm-nano11/wim/root/Windows/Fonts/ega40852.fon",
+      "bytes": 8368,
+      "note": "font"
+    },
+    {
+      "path": "/home/agent/.cache/wm-nano11/wim/root/Windows/Fonts/ega40857.fon",
+      "bytes": 8704,
+      "note": "font"
+    },
+    {
+      "path": "/home/agent/.cache/wm-nano11/wim/root/Windows/Fonts/ega40866.fon",
+      "bytes": 9232,
+      "note": "font"
+    },
+    {
+      "path": "/home/agent/.cache/wm-nano11/wim/root/Windows/Fonts/ega40869.fon",
+      "bytes": 9248,
+      "note": "font"
+    },
+    {
+      "path": "/home/agent/.cache/wm-nano11/wim/root/Windows/Fonts/ega40woa.fon",
+      "bytes": 8368,
+      "note": "font"
+    },
+    {
+      "path": "/home/agent/.cache/wm-nano11/wim/root/Windows/Fonts/ega80737.fon",
+      "bytes": 6192,
+      "note": "font"
+    },
+    {
+      "path": "/home/agent/.cache/wm-nano11/wim/root/Windows/Fonts/ega80850.fon",
+      "bytes": 5328,
+      "note": "font"
+    },
+    {
+      "path": "/home/agent/.cache/wm-nano11/wim/root/Windows/Fonts/ega80852.fon",
+      "bytes": 5344,
+      "note": "font"
+    },
+    {
+      "path": "/home/agent/.cache/wm-nano11/wim/root/Windows/Fonts/ega80857.fon",
+      "bytes": 5648,
+      "note": "font"
+    },
+    {
+      "path": "/home/agent/.cache/wm-nano11/wim/root/Windows/Fonts/ega80866.fon",
+      "bytes": 5280,
+      "note": "font"
+    },
+    {
+      "path": "/home/agent/.cache/wm-nano11/wim/root/Windows/Fonts/ega80869.fon",
+      "bytes": 6192,
+      "note": "font"
+    },
+    {
+      "path": "/home/agent/.cache/wm-nano11/wim/root/Windows/Fonts/ega80woa.fon",
+      "bytes": 5312,
+      "note": "font"
+    },
+    {
+      "path": "/home/agent/.cache/wm-nano11/wim/root/Windows/Fonts/fms_metadata.xml",
+      "bytes": 84241,
+      "note": "font"
+    },
+    {
+      "path": "/home/agent/.cache/wm-nano11/wim/root/Windows/Fonts/h8514fix.fon",
+      "bytes": 11056,
+      "note": "font"
+    },
+    {
+      "path": "/home/agent/.cache/wm-nano11/wim/root/Windows/Fonts/h8514oem.fon",
+      "bytes": 12400,
+      "note": "font"
+    },
+    {
+      "path": "/home/agent/.cache/wm-nano11/wim/root/Windows/Fonts/h8514sys.fon",
+      "bytes": 10032,
+      "note": "font"
+    },
+    {
+      "path": "/home/agent/.cache/wm-nano11/wim/root/Windows/Fonts/hvgafix.fon",
+      "bytes": 5680,
+      "note": "font"
+    },
+    {
+      "path": "/home/agent/.cache/wm-nano11/wim/root/Windows/Fonts/hvgasys.fon",
+      "bytes": 6512,
+      "note": "font"
+    },
+    {
+      "path": "/home/agent/.cache/wm-nano11/wim/root/Windows/Fonts/j8514fix.fon",
+      "bytes": 12896,
+      "note": "font"
+    },
+    {
+      "path": "/home/agent/.cache/wm-nano11/wim/root/Windows/Fonts/j8514oem.fon",
+      "bytes": 14432,
+      "note": "font"
+    },
+    {
+      "path": "/home/agent/.cache/wm-nano11/wim/root/Windows/Fonts/j8514sys.fon",
+      "bytes": 10656,
+      "note": "font"
+    },
+    {
+      "path": "/home/agent/.cache/wm-nano11/wim/root/Windows/Fonts/jvgafix.fon",
+      "bytes": 6528,
+      "note": "font"
+    },
+    {
+      "path": "/home/agent/.cache/wm-nano11/wim/root/Windows/Fonts/jvgasys.fon",
+      "bytes": 7728,
+      "note": "font"
+    },
+    {
+      "path": "/home/agent/.cache/wm-nano11/wim/root/Windows/Fonts/lucon.ttf",
+      "bytes": 111108,
+      "note": "font"
+    },
+    {
+      "path": "/home/agent/.cache/wm-nano11/wim/root/Windows/Fonts/marlett.ttf",
+      "bytes": 27724,
+      "note": "font"
+    },
+    {
+      "path": "/home/agent/.cache/wm-nano11/wim/root/Windows/Fonts/micross.ttf",
+      "bytes": 888228,
+      "note": "font"
+    },
+    {
+      "path": "/home/agent/.cache/wm-nano11/wim/root/Windows/Fonts/s8514fix.fon",
+      "bytes": 11056,
+      "note": "font"
+    },
+    {
+      "path": "/home/agent/.cache/wm-nano11/wim/root/Windows/Fonts/s8514oem.fon",
+      "bytes": 12384,
+      "note": "font"
+    },
+    {
+      "path": "/home/agent/.cache/wm-nano11/wim/root/Windows/Fonts/s8514sys.fon",
+      "bytes": 17760,
+      "note": "font"
+    },
+    {
+      "path": "/home/agent/.cache/wm-nano11/wim/root/Windows/Fonts/segmdl2.ttf",
+      "bytes": 283820,
+      "note": "font"
+    },
+    {
+      "path": "/home/agent/.cache/wm-nano11/wim/root/Windows/Fonts/svgafix.fon",
+      "bytes": 5680,
+      "note": "font"
+    },
+    {
+      "path": "/home/agent/.cache/wm-nano11/wim/root/Windows/Fonts/svgasys.fon",
+      "bytes": 12896,
+      "note": "font"
+    },
+    {
+      "path": "/home/agent/.cache/wm-nano11/wim/root/Windows/Fonts/sylfaen.ttf",
+      "bytes": 260108,
+      "note": "font"
+    },
+    {
+      "path": "/home/agent/.cache/wm-nano11/wim/root/Windows/Fonts/vga737.fon",
+      "bytes": 5168,
+      "note": "font"
+    },
+    {
+      "path": "/home/agent/.cache/wm-nano11/wim/root/Windows/Fonts/vga775.fon",
+      "bytes": 5168,
+      "note": "font"
+    },
+    {
+      "path": "/home/agent/.cache/wm-nano11/wim/root/Windows/Fonts/vga850.fon",
+      "bytes": 5232,
+      "note": "font"
+    },
+    {
+      "path": "/home/agent/.cache/wm-nano11/wim/root/Windows/Fonts/vga852.fon",
+      "bytes": 6160,
+      "note": "font"
+    },
+    {
+      "path": "/home/agent/.cache/wm-nano11/wim/root/Windows/Fonts/vga855.fon",
+      "bytes": 5120,
+      "note": "font"
+    },
+    {
+      "path": "/home/agent/.cache/wm-nano11/wim/root/Windows/Fonts/vga857.fon",
+      "bytes": 5552,
+      "note": "font"
+    },
+    {
+      "path": "/home/agent/.cache/wm-nano11/wim/root/Windows/Fonts/vga860.fon",
+      "bytes": 5184,
+      "note": "font"
+    },
+    {
+      "path": "/home/agent/.cache/wm-nano11/wim/root/Windows/Fonts/vga861.fon",
+      "bytes": 5184,
+      "note": "font"
+    },
+    {
+      "path": "/home/agent/.cache/wm-nano11/wim/root/Windows/Fonts/vga863.fon",
+      "bytes": 5200,
+      "note": "font"
+    },
+    {
+      "path": "/home/agent/.cache/wm-nano11/wim/root/Windows/Fonts/vga865.fon",
+      "bytes": 5184,
+      "note": "font"
+    },
+    {
+      "path": "/home/agent/.cache/wm-nano11/wim/root/Windows/Fonts/vga866.fon",
+      "bytes": 6128,
+      "note": "font"
+    },
+    {
+      "path": "/home/agent/.cache/wm-nano11/wim/root/Windows/Fonts/vga869.fon",
+      "bytes": 5184,
+      "note": "font"
+    },
+    {
+      "path": "/home/agent/.cache/wm-nano11/wim/root/Windows/Fonts/vga932.fon",
+      "bytes": 7232,
+      "note": "font"
+    },
+    {
+      "path": "/home/agent/.cache/wm-nano11/wim/root/Windows/Fonts/vga936.fon",
+      "bytes": 6272,
+      "note": "font"
+    },
+    {
+      "path": "/home/agent/.cache/wm-nano11/wim/root/Windows/Fonts/vga949.fon",
+      "bytes": 6304,
+      "note": "font"
+    },
+    {
+      "path": "/home/agent/.cache/wm-nano11/wim/root/Windows/Fonts/vga950.fon",
+      "bytes": 6272,
+      "note": "font"
+    },
+    {
+      "path": "/home/agent/.cache/wm-nano11/wim/root/Windows/Fonts/vgaf1255.fon",
+      "bytes": 5952,
+      "note": "font"
+    },
+    {
+      "path": "/home/agent/.cache/wm-nano11/wim/root/Windows/Fonts/vgaf1256.fon",
+      "bytes": 6528,
+      "note": "font"
+    },
+    {
+      "path": "/home/agent/.cache/wm-nano11/wim/root/Windows/Fonts/vgaf1257.fon",
+      "bytes": 5376,
+      "note": "font"
+    },
+    {
+      "path": "/home/agent/.cache/wm-nano11/wim/root/Windows/Fonts/vgaf874.fon",
+      "bytes": 7168,
+      "note": "font"
+    },
+    {
+      "path": "/home/agent/.cache/wm-nano11/wim/root/Windows/Fonts/vgafix.fon",
+      "bytes": 5360,
+      "note": "font"
+    },
+    {
+      "path": "/home/agent/.cache/wm-nano11/wim/root/Windows/Fonts/vgafixe.fon",
+      "bytes": 5376,
+      "note": "font"
+    },
+    {
+      "path": "/home/agent/.cache/wm-nano11/wim/root/Windows/Fonts/vgafixg.fon",
+      "bytes": 6112,
+      "note": "font"
+    },
+    {
+      "path": "/home/agent/.cache/wm-nano11/wim/root/Windows/Fonts/vgafixr.fon",
+      "bytes": 5600,
+      "note": "font"
+    },
+    {
+      "path": "/home/agent/.cache/wm-nano11/wim/root/Windows/Fonts/vgafixt.fon",
+      "bytes": 6112,
+      "note": "font"
+    },
+    {
+      "path": "/home/agent/.cache/wm-nano11/wim/root/Windows/Fonts/vgaoem.fon",
+      "bytes": 5168,
+      "note": "font"
+    },
+    {
+      "path": "/home/agent/.cache/wm-nano11/wim/root/Windows/Fonts/vgas1255.fon",
+      "bytes": 7104,
+      "note": "font"
+    },
+    {
+      "path": "/home/agent/.cache/wm-nano11/wim/root/Windows/Fonts/vgas1256.fon",
+      "bytes": 7648,
+      "note": "font"
+    },
+    {
+      "path": "/home/agent/.cache/wm-nano11/wim/root/Windows/Fonts/vgas1257.fon",
+      "bytes": 6656,
+      "note": "font"
+    },
+    {
+      "path": "/home/agent/.cache/wm-nano11/wim/root/Windows/Fonts/vgas874.fon",
+      "bytes": 8704,
+      "note": "font"
+    },
+    {
+      "path": "/home/agent/.cache/wm-nano11/wim/root/Windows/Fonts/vgasys.fon",
+      "bytes": 7280,
+      "note": "font"
+    },
+    {
+      "path": "/home/agent/.cache/wm-nano11/wim/root/Windows/Fonts/vgasyse.fon",
+      "bytes": 6608,
+      "note": "font"
+    },
+    {
+      "path": "/home/agent/.cache/wm-nano11/wim/root/Windows/Fonts/vgasysg.fon",
+      "bytes": 7008,
+      "note": "font"
+    },
+    {
+      "path": "/home/agent/.cache/wm-nano11/wim/root/Windows/Fonts/vgasysr.fon",
+      "bytes": 6912,
+      "note": "font"
+    },
+    {
+      "path": "/home/agent/.cache/wm-nano11/wim/root/Windows/Fonts/vgasyst.fon",
+      "bytes": 6912,
+      "note": "font"
+    },
+    {
+      "path": "/home/agent/.cache/wm-nano11/wim/root/Windows/Globalization/ICU",
+      "bytes": 31392384,
+      "note": "locale"
+    },
+    {
+      "path": "/home/agent/.cache/wm-nano11/wim/root/Windows/Globalization/Sorting",
+      "bytes": 3385740,
+      "note": "locale"
+    },
+    {
+      "path": "/home/agent/.cache/wm-nano11/wim/root/Windows/WinSxS",
+      "bytes": 1296549215,
+      "note": "aggressive dir"
+    }
+  ],
+  "missing": [],
+  "bytesBefore": 2500836096,
+  "bytesAfter": 787798039,
+  "bytesRemoved": 1713038057,
+  "seconds": 0.4,
+  "capturedWim": "/home/agent/.cache/wm-nano11/wim/boot-min.wim",
+  "capturedWimBytes": 284006545
+}
