@@ -1,4 +1,4 @@
-# STATUS — 2026-11-29
+# STATUS — 2026-11-30
 
 ## Where the project stands
 
@@ -105,10 +105,10 @@ fresh pages (`tests/bench/boot.mjs`, 20 000-iteration shell loop):
 | v64 SDK: `exec("uname", ["-m"])` | 0.41–0.86 s | — |
 | v64 x86_64 SDK: boot → serial shell | 69.1–77.0 s (shared host, four runs) | — |
 | v64 x86_64 SDK: `exec(uname -m)` / arithmetic | 0.43–0.86 s / 0.10–0.26 s | — |
-| v64 demo page `/v64.html`: boot → running | 90.2 s SDK / 90.8 s page (2026-11-29 full-suite gate; 82.8/83.3 s isolated run; 70.7 s earlier gate, 77.6–89.2 s range) | — |
+| v64 demo page `/v64.html`: boot → running | 64.1 s SDK / 64.5 s page (latest committed gate, 2026-11-29T20:16Z, refreshed at `10c309c`; earlier 70.7 s and 77.6–90.8 s gates) | — |
 | v64 demo page: whole-ISO verification boot (`?verifyiso=1`) | 95.1 s page → running; 0.62 s ISO fetch+hash; 0.13 s small artifacts | — |
-| v64 demo page: small-artifact verification (BIOS path / UEFI path) | 76.6–94.9 ms / 133.9 ms (wasm + plugin + 2 firmware files; includes fetch) | — |
-| v64 demo page: `exec(uname -m)` / arithmetic / UI serial form | 0.54 s / 0.13 s / 0.13 s | — |
+| v64 demo page: small-artifact verification (BIOS path / UEFI path) | 67.2–94.9 ms / 133.9–151.3 ms (wasm + plugin + 2 firmware files; includes fetch) | — |
+| v64 demo page: `exec(uname -m)` / arithmetic / UI serial form | 0.37 s / 0.13 s / 0.12 s | — |
 | v64 demo page: ISO Range stream (default) | 656 `206`, 0 `200`, 51.6 MiB | — |
 | v64 networked boot (e1000 + Wisp, Alpine): boot → serial shell | 54.6–54.7 s SDK / 54.7–54.8 s page → running (2026-11-29, two runs) | — |
 | v64 guest DHCP / route / DNS | lease `192.168.86.100` from `192.168.86.1`; default route `0156A8C0`; `nameserver 192.168.86.1` | — |
@@ -560,10 +560,10 @@ verified to answer `Range: bytes=0-4095` with `206 Partial Content` and exactly
 4096 bytes, so no custom Range middleware was needed. The gate recorded 656
 `206` responses, 0 whole-file `200` body responses and 51 628 032 bytes streamed.
 
-Latest `pnpm test:v64-demo` gate (Chromium, shared host, 2026-11-29): five
-passing browser gates and two opt-in skips in 5.1 min. The main boot reached
-`running` in 90.8 s (SDK 90.2 s; an isolated run of the same test was 83.3 s),
-`uname -m` = `x86_64`,
+Latest `pnpm test:v64-demo` evidence (`apps/web/v64-results/demo.json`,
+2026-11-29T20:16Z, refreshed at `10c309c`): the main boot reached `running` in
+64.5 s (SDK 64.1 s); earlier passing gates measured 70.7–90.8 s on the same
+shared host, so treat this as load-dependent. `uname -m` = `x86_64`,
 `echo X86-$((6*7))` = `X86-42`, serial-form `echo UI-$((6*7))` = `UI-42`, a live
 1024×768 canvas with lit pixels, and PS/2 keyboard forwarding proven against
 the guest’s `/dev/input/event0` for A, 1, Enter, Backspace, Left and Escape
@@ -576,16 +576,18 @@ BIOS, 133.9 ms for wasm + plugin + OVMF code/vars. A corrupted `seabios.bin`
 fixture fails in 0.4 s with `SeaBIOS: SHA-256 mismatch`, before any guest code
 runs. The default ISO path is still streamed with Range requests and is reported
 as `recordedOnly`; `?verifyiso=1` downloads and hashes all 69 206 016 bytes in
-0.62 s and boots the verified buffer (95.1 s page → running in that run, versus
-83.3–90.8 s on the default streaming path; shared-host boot variance dominates
-the 0.62 s hash).
+0.62 s and boots the verified buffer (95.1 s page → running in that run; the
+committed default-streaming gate at `10c309c` is 64.5 s, and older runs were
+83.3–90.8 s; shared-host boot variance dominates the 0.62 s hash).
 
 The page is not a desktop. Its default boot is one CPU, text VGA and a read-only
 live ISO with no disk; additional query options exist for the lab experiments
 (`?disk=<MiB>&backend=idb|memory`, `?machine=q35`, `?acpi=1`, `?uefi=1`,
-`?cpus=<1-8>`), and only the 64 MiB disk + ACPI Alpine test is gated (its name
-mentions OVMF, but see the limitation below). There is still no network, audio,
-USB, TPM, snapshot, PTY, GUI or Windows/DOS claim. The keyboard map is physical
+`?cpus=<1-8>`, `?net=wisp&wisp=<relay>`), and only the 64 MiB disk + ACPI
+Alpine test is gated (its name mentions OVMF, but see the limitation below).
+There is no network by default (the opt-in e1000 + Wisp path is gated) and no
+audio, USB, TPM control, snapshot, PTY, GUI or Windows/DOS claim on this page;
+the Windows lab is `/windows.html`. The keyboard map is physical
 PS/2 set-1 for the emulated US layout; the gate proves delivery to the guest
 kernel, not VGA text readback without OCR.
 
@@ -825,7 +827,8 @@ Remaining cross-browser gaps:
   temporary extraction for `wm boot --image`.
 - Browser image loading: the demo verifies an uploaded container and boots its
   distro through a read-only in-memory BlockDevice; invalid uploads are
-  rejected without touching the running machine. 26 browser tests pass.
+  rejected without touching the running machine. `tests/browser/` covers the
+  valid, invalid and trust-required upload paths.
 - Demo suspend/resume: snapshot to memory, verified state transition, resuming
   the same guest with its files intact. Snapshots are also encoded and stored
   in IndexedDB, so a machine can be resumed after a page reload. Durable
@@ -968,10 +971,10 @@ Fixed on `fix/security-findings`:
   (“CLI errors never echo raw control characters…”).
 
 Remaining/open from the audit (not implemented here): F12 (attacker-controlled
-distro/ISO/Wisp URLs), F13 (`?diskname=` namespacing/quota), F14 (unknown
-`machine.display` field canonicalization), F15 (fail-closed keyring policy),
-F16 (release provenance/npm signatures) and F17 (guest-boundary notes). F6 is
-closed by the browser trust store above.
+distro/ISO/Wisp URLs), F13 (`?diskname=` namespacing/quota), F15 (fail-closed
+keyring policy), F16 (release provenance/npm signatures) and F17 (guest-boundary
+notes). F6 is closed by the browser trust store and F14 by the
+`machine.display` canonicalization fix above.
 
 ## Known limitations
 
@@ -992,8 +995,8 @@ closed by the browser trust store above.
   `NUMBER_OF_PROCESSORS=2`, NIC/HTTP working; the interpreted path reached no
   sign-in in 62.6 min (`experiments/windows/smp/`). Guest networking is opt-in
   (`network: "wisp"`),
-  and the backend has no audio, USB, snapshots or graphical desktop;
-  `capabilities.display` says `text-vga`
+  and the backend has no audio, USB or snapshots, and no Linux graphical
+  desktop; `capabilities.display` says `text-vga`
   even when a guest draws graphics. No general Windows, gaming or DOS support
   is claimed beyond the measured stripped tiny10 desktop. The
   `/v64.html` and `/windows.html` lab pages need locally staged assets
@@ -1009,7 +1012,7 @@ closed by the browser trust store above.
   `iso.verifyMaxMiB` (128 MiB default). `libv86.js` runs before the SDK and is
   not runtime-verified. `/windows.html` is a second front end for Windows
   installer and installed-system media; the measured LTSC run installs,
-  first-boots and has a working e1000 NIC, but OOBE does not complete. Only two
+  first-boots, binds the e1000 NIC and reaches a local-account desktop. Only two
   x86 guests are gated: Alpine (serial shell) and Debian 13's netinst
   **installer language screen** (`pnpm test:v64-debian`, no installation).
 - Networking requires an external Wisp relay and has Wisp's limits: no
@@ -1261,8 +1264,8 @@ closed by the browser trust store above.
   tests, a byte-exact WebGPU gate and a moving-block benchmark.
 - `research/security-audit`: merged; `docs/research/security-audit.md` is the
   read-only audit (F1–F17).
-- `fix/security-findings`: merged into `main`; F1/F2/F3/F5/F7–F11 closed,
-  F12–F17 remain open apart from F14 and F16 notes below.
+- `fix/security-findings`: merged into `main`; F1/F2/F3/F5/F7–F11/F14 closed,
+  F12/F13/F15/F16/F17 remain open.
 - `feat/browser-trust`: merged into `main`; per-origin IndexedDB keyring,
   signer badge/panel, `?requireTrusted=1` and an image-UI checkbox (F6).
 - `feat/multi-machine`: merged into `main`; 2–4 isolated machines with a
@@ -1389,6 +1392,36 @@ closed by the browser trust store above.
 - Architectural constraints remain: no native virtualization extensions, no
   unrestricted TCP, no arbitrary host code generation.
 
+## Documentation pass — 2026-11-30
+
+Docs-only sweep (no product code, tests or package manifests changed), branch
+`docs/truth-pass` based on `10c309c`:
+
+- `docs/architecture.html` now covers the v64 1–8 CPU option and the measured
+  2-vCPU Windows desktop (`smpJit`), OVMF/TPM/Secure Boot status, opt-in
+  e1000+Wisp networking, the Windows 10 LTSC install/first boot/NIC/desktop
+  (stripped, no activation), compressed and chunked snapshots, both trust
+  stores, diagnostics, `/multi.html`, shared-folder trees/OPFS/Web Locks, and
+  packaging/embedding. Stale “no network / one CPU / no Windows / browser
+  keyring planned / OPFS planned” claims were removed or relabelled, and the
+  v64 timing row was updated to the committed `demo.json` at `10c309c`.
+- README, ARCHITECTURE, ROADMAP, `docs/windows-install.md`,
+  `docs/decisions/0011-v64-wisp-networking.md`, `packages/runtime/README.md`
+  and `packages/v64/README.md` had the same stale claims corrected; the
+  `windows-install.md` “no 2-vCPU desktop” paragraph contradicted the measured
+  result and was rewritten.
+- Fixed three broken anchors in
+  `experiments/windows/{media,unattended}/README.md` and checked every relative
+  link and heading anchor.
+
+Not verified, left open rather than guessed: the Playwright browser chunk
+timings (10.35 MB / 113.8 ms) come from a test run that writes no JSON report,
+so the architecture page cites the committed `bench/results` snapshot reports
+instead; the refreshed `/v64.html` boot is one committed JSON, not a
+distribution; Safari, a 2-vCPU stability matrix, Windows activation/update
+completion, `parallel: true` vCPU workers and registry publication remain
+unmeasured.
+
 ## How to resume
 
 ```bash
@@ -1404,6 +1437,10 @@ pnpm test:firefox                       # optional: Firefox boot/input/snapshot 
 pnpm test:webkit                        # optional: WebKit/WPE gate
 pnpm test:cross-browser                 # both engines (32 tests, ~1.3 min;
                                         # 4 skips need the Alpine image)
+pnpm test:v64-network                   # v64 e1000 + Wisp: DHCP/DNS/HTTP
+pnpm test:v64-debian                    # Debian 13 installer screen (optional ISO)
+pnpm test:v64-tpm                       # TPM 2.0 on SeaBIOS (optional -- --tpm assets)
+pnpm check:syntax                       # parse-check scripts and experiments
 pnpm test:gl                            # optional browser GL/virgl gate
 # hardware GPU: set WM_WEBGPU_ARGS=--enable-unsafe-webgpu,--enable-features=Vulkan,--use-angle=vulkan
 # (plus the host's Vulkan ICD) and rerun test:webgpu, test:gl or bench:display

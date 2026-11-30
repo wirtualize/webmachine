@@ -6,7 +6,7 @@
 		<meta name="color-scheme" content="dark" />
 		<meta
 			name="description"
-			content="How Wirtualize WebMachine is put together: two execution backends, one runtime contract, portable .wmi images, IndexedDB storage and the browser capability boundary."
+			content="How Wirtualize WebMachine is put together: two execution backends, one runtime contract, portable .wmi images, IndexedDB/OPFS storage, the browser trust stores and the browser capability boundary."
 		/>
 		<title>WebMachine architecture — two backends, one lifecycle</title>
 		<style>
@@ -1241,6 +1241,7 @@
 				</a>
 				<nav aria-label="Page sections">
 					<a href="#map">map</a>
+					<a href="#surfaces">surfaces</a>
 					<a href="#backends">backends</a>
 					<a href="#lifecycle">lifecycle</a>
 					<a href="#images">images</a>
@@ -1255,12 +1256,13 @@
 		<main id="main">
 			<header class="intro">
 				<div>
-					<p class="kicker">Architecture · 2026-11-29</p>
+					<p class="kicker">Architecture · 2026-11-30</p>
 					<h1>Two execution engines,<br />one lifecycle, no server.</h1>
 					<p class="lede">
 						WebMachine runs a real Linux machine inside a web page. The kernel is compiled to
 						WebAssembly and only guest userspace instructions are translated; a second,
-						experimental backend emulates a whole x86-64 PC. <strong>This page maps what is
+						experimental backend emulates a whole x86-64 PC — enough to install, first-boot
+						and sign in to a stripped Windows 10 LTSC lab guest. <strong>This page maps what is
 						implemented, what is gated by a test and what is only wired.</strong> It describes no
 						planned feature as working.
 					</p>
@@ -1270,11 +1272,12 @@
 					<p>
 						Claims come from the committed docs and evidence. <a href="../ARCHITECTURE.md">ARCHITECTURE.md</a>
 						is the implemented design; <a href="../STATUS.md">STATUS.md</a> carries the measurements
-						and gates. Numbers are copied from files under <code>bench/results/</code>,
-						<code>apps/web/v64-results/</code> and <code>packages/v64/results/</code>.
+						and gates. Numbers are copied from committed files under <code>bench/results/</code>,
+						<code>apps/web/v64-results/</code>, <code>packages/v64/results/</code> and
+						<code>experiments/windows/</code> (pack sizes from <a href="embedding.md">docs/embedding.md</a>).
 					</p>
 					<ul class="legend">
-						<li><span class="chip" data-state="gated">gated</span> a test exercises it</li>
+						<li><span class="chip" data-state="gated">verified</span> a test exercises it</li>
 						<li><span class="chip" data-state="wired">wired</span> path exists, not gated</li>
 						<li><span class="chip" data-state="experimental">experimental</span> real, separate SDK</li>
 						<li><span class="chip" data-state="planned">planned</span> not implemented</li>
@@ -1309,14 +1312,15 @@
 							<div class="node app">
 								<div class="node-head">
 									<h3>Browser application</h3>
-									<span class="chip" data-state="gated">gated</span>
+									<span class="chip" data-state="gated">verified</span>
 									<span class="path">apps/web</span>
 								</div>
 								<p>
 									<b>Terminal</b> (xterm) · <b>framebuffer canvas</b> with evdev keyboard, pointer and
 									wheel forwarding · <b>Web Audio</b> sink for guest ALSA · <b>2D or WebGPU</b>
-									presenter · <b>9p shared folder</b> at <code>/mnt/work</code> · opt-in <b>Wisp</b>
-									networking.
+									presenter · <b>9p shared folder</b> at <code>/mnt/work</code> (OPFS or IndexedDB,
+									cross-tab locks) · opt-in <b>Wisp</b> networking · <b>diagnostics</b> drawer and a
+									2–4 machine <code>/multi.html</code> lab.
 								</p>
 								<p class="sub">
 									Boots the base shell without any optional asset; an Alpine or Debian
@@ -1331,7 +1335,7 @@
 							<div class="node">
 								<div class="node-head">
 									<h3>Lifecycle contract</h3>
-									<span class="chip" data-state="gated">gated</span>
+									<span class="chip" data-state="gated">verified</span>
 									<span class="path">@wirtualize/webmachine · -runtime</span>
 								</div>
 								<p>
@@ -1377,8 +1381,9 @@
 										q35 or i440fx, optional <b>TPM 2.0</b>.
 									</p>
 									<p class="sub">
-										Serial console, text VGA, PS/2 keyboard. Text-mode display only; the
-										Windows path is a lab with <b>no install claim</b>.
+										Serial console, text VGA, PS/2 keyboard. Text VGA only; the Windows lab
+										installs LTSC, first-boots it, binds an e1000 and reaches a stripped
+										local-account desktop.
 									</p>
 								</div>
 							</div>
@@ -1401,9 +1406,10 @@
 										<h3>Guest</h3>
 									</div>
 									<p>
-										Alpine x86_64 live ISO, streamed read-only with HTTP Range. A writable
-										<code>hda</code> is available as memory or sparse IndexedDB; Linux gates
-										stay at one CPU.
+										Alpine x86_64 live ISO, streamed read-only with HTTP Range. Debian 13
+										reaches its installer screen. A writable <code>hda</code> is available as
+										memory or sparse IndexedDB; the installed Windows 10 LTSC disk is the lab
+										case. Linux gates stay at one CPU.
 									</p>
 								</div>
 							</div>
@@ -1417,8 +1423,9 @@
 								</div>
 								<p>
 									JSPI (<code>WebAssembly.Suspending</code>) · Web Workers + SharedArrayBuffer
-									(COOP/COEP) · <b>IndexedDB</b> · <b>Web Locks</b> · WebGPU / WebGL2 · Web
-									Audio + AudioWorklet · WebSocket for Wisp.
+									(COOP/COEP) · <b>IndexedDB</b> · <b>OPFS</b> · <b>Web Locks</b> ·
+									BroadcastChannel · WebCrypto · WebGPU / WebGL2 · Web Audio + AudioWorklet ·
+									WebSocket for Wisp.
 								</p>
 							</div>
 						</div>
@@ -1429,7 +1436,7 @@
 							<div class="node">
 								<div class="node-head">
 									<h3><code>.wmi</code> machine image</h3>
-									<span class="chip" data-state="gated">gated</span>
+									<span class="chip" data-state="gated">verified</span>
 								</div>
 								<p>
 									Canonical <b>manifest</b> + size/SHA-256-checked <b>layers</b> + optional
@@ -1443,7 +1450,7 @@
 							<div class="node">
 								<div class="node-head">
 									<h3>Node CLI <code>wm</code></h3>
-									<span class="chip" data-state="gated">gated</span>
+									<span class="chip" data-state="gated">verified</span>
 									<span class="path">packages/cli</span>
 								</div>
 								<p>
@@ -1458,20 +1465,23 @@
 
 							<div class="node">
 								<div class="node-head">
-									<h3>Trust store</h3>
-									<span class="chip" data-state="gated">CLI</span>
+									<h3>Trust stores</h3>
+									<span class="chip" data-state="gated">verified</span>
 								</div>
 								<p>
-									Named Ed25519 public keys in <code>$WM_KEYRING</code> or
-									<code>$XDG_CONFIG_HOME/webmachine/trust</code>. Trust-on-first-use; no
-									revocation, expiry or remote lookup.
+									<b>CLI:</b> named Ed25519 public keys in <code>$WM_KEYRING</code> or
+									<code>$XDG_CONFIG_HOME/webmachine/trust</code>. <b>Browser:</b> a per-origin
+									IndexedDB store (<code>webmachine-trust</code>) keyed by SHA-256 SPKI, with a
+									signer badge and <code>?requireTrusted=1</code>. Both are TOFU; they are not
+									synced and have no revocation, expiry or remote lookup.
 								</p>
 							</div>
 
 							<p class="aside">
-								<b>Browser gap:</b> the loader verifies the container, layer hashes and the
-								<em>embedded</em> signature, so it proves integrity — not authorship. A browser
-								keyring is planned; see <a href="decisions/0008-wmi-author-trust.md">ADR-0008</a>.
+								<b>What a signature proves:</b> the container, layer hashes and embedded key agree, so
+								the image is intact. <em>Authorship</em> needs a pinned key in either store. A
+								valid-but-untrusted signature is labelled, not silently accepted as trusted; see
+								<a href="decisions/0008-wmi-author-trust.md">ADR-0008</a>.
 							</p>
 
 							<div class="flow" aria-hidden="true"><em>runs under</em></div>
@@ -1495,9 +1505,77 @@
 						or v64 (full-system x86-64, experimental). Unkernel runs Alpine, Debian or the base
 						shell; v64 runs an x86-64 live ISO. The browser path executes on JSPI, workers,
 						IndexedDB, Web Locks, WebGPU/WebGL2 and Web Audio; the CLI path runs on Node. Portable
-						<code>.wmi</code> images feed both, with author trust pinned only in the CLI keyring.
+						<code>.wmi</code> images feed both, with author trust pinned in the CLI keyring or the
+						per-origin browser trust store.
 					</figcaption>
 				</figure>
+			</section>
+
+			<!-- ============================== SURFACES ============================== -->
+			<section id="surfaces" class="section" aria-labelledby="surfaces-title">
+				<div class="section-head">
+					<h2 id="surfaces-title">Browser app surfaces</h2>
+					<p>
+						Four user-visible additions around the one-machine demo. Each has a browser gate or a
+						committed report; none is a mock.
+					</p>
+					<div class="links">
+						<a href="../apps/web/src/diagnostics.ts">apps/web/src/diagnostics.ts</a>
+						<a href="../tests/browser/multi-machine.spec.ts">tests/browser/multi-machine.spec.ts</a>
+						<a href="decisions/0010-shared-folder-storage.md">ADR-0010 shared folder</a>
+						<a href="embedding.md">docs/embedding.md</a>
+					</div>
+				</div>
+
+				<div class="section-body">
+					<div class="snapshot-paths" style="margin-top: 0">
+						<div class="path-card">
+							<h3>Diagnostics <span class="chip" data-state="gated">verified</span></h3>
+							<p>
+								A user-triggered drawer assembles version, backend, boot stages, <code>stats()</code>,
+								console/exec counters, disk identity and generation, saved snapshot format,
+								presenter state, shared-folder backend, trust-store key count, image
+								signer/integrity, browser facts and a classified last failure. Copy or download
+								<code>webmachine-diagnostics.json</code>; nothing is uploaded. Gated by
+								<code>diagnostics.spec.ts</code> in Chromium, Firefox and WebKit.
+							</p>
+						</div>
+						<div class="path-card">
+							<h3>Multi-machine lab <span class="chip" data-state="experimental">experimental</span></h3>
+							<p>
+								<code>/multi.html</code> boots 2–4 independent Unkernel machines in one page, each
+								with its own terminal and lifecycle. Guest RAM is reserved before boot against a
+								page budget; an over-budget card is refused and never created. “Run in all” passes
+								only when each guest returns its own marker. Four cases in
+								<code>multi-machine.spec.ts</code>. Not a scheduler: no placement, migration or
+								cross-machine snapshot.
+							</p>
+						</div>
+						<div class="path-card">
+							<h3>Shared folder <span class="chip" data-state="gated">verified</span></h3>
+							<p>
+								An <code>/mnt/work</code> tree over 9p with nested directory upload, breadcrumb,
+								create-folder, download and live guest writes. Persisted in <b>OPFS</b> when
+								writable, else the <code>webmachine-workspace</code> IndexedDB store, else memory.
+								Two tabs serialise host mutations with <b>Web Locks</b> (15 s wait), reload storage
+								before writing and announce presence over BroadcastChannel; without Web Locks it
+								warns once and reports <code>coordination: none</code>
+								(<a href="decisions/0010-shared-folder-storage.md">ADR-0010 §8</a>).
+							</p>
+						</div>
+						<div class="path-card">
+							<h3>Packaging and embedding <span class="chip" data-state="gated">verified</span></h3>
+							<p>
+								Four ESM/MIT tarballs (<code>webmachine</code>, <code>-runtime</code>,
+								<code>-v64</code>, <code>-cli</code>): <b>116.9 KiB</b> packed / <b>448.6 KiB</b>
+								unpacked across 92 files, measured by <code>pnpm pack:check</code> and extracted
+								offline by <code>pnpm check:install</code>. Hosting headers, MIME types, Range,
+								caching, CSP and the Node-vs-browser split are in
+								<a href="embedding.md">docs/embedding.md</a>. Not published to a registry.
+							</p>
+						</div>
+					</div>
+				</div>
 			</section>
 
 			<!-- ============================== BACKENDS ============================== -->
@@ -1549,21 +1627,23 @@
 								<dt>Model</dt>
 								<dd><b>Full-system PC emulation</b> (v86 fork with long mode). Firmware, chipset, devices and CPU are emulated.</dd>
 								<dt>Firmware</dt>
-								<dd><b>SeaBIOS</b> or <b>OVMF UEFI</b> (q35 + ACPI; i440fx with v64's <code>qemu_compatible</code>). <b>Secure Boot is wired, not gated.</b></dd>
+								<dd><b>SeaBIOS</b> or <b>OVMF UEFI</b> (q35 + ACPI; i440fx with v64's <code>qemu_compatible</code>). <b>TPM 2.0</b> is gated on both; <b>Secure Boot is wired, not gated.</b></dd>
 								<dt>Devices</dt>
-								<dd>Serial console, 1024×768 text VGA, PS/2 keyboard. <b>TPM 2.0</b> on CRB, gated on BIOS and UEFI. No network, audio, USB or PTY.</dd>
+								<dd>Serial console, 1024×768 VGA, PS/2 keyboard. Opt-in <b>e1000 + Wisp</b> networking (public TCP only); no audio, USB or PTY.</dd>
 								<dt>Disk</dt>
-								<dd>In-memory <code>hda</code> or sparse <b>IndexedDB</b> write-back disk (<code>IdbDisk</code>, 1 MiB chunks). No snapshot contract yet.</dd>
+								<dd>In-memory <code>hda</code> or sparse <b>IndexedDB</b> write-back disk (<code>IdbDisk</code>, 1 MiB chunks); the Windows lab uses a 40 GiB disk. No snapshot contract yet.</dd>
 								<dt>CPUs / RAM</dt>
-								<dd>1–8 CPUs and &gt;2 GiB RAM are wired; Linux ISO gates stay at <b>1 CPU</b> because 2+ stall the Alpine ISOLINUX path.</dd>
+								<dd>1–8 CPUs and &gt;2 GiB RAM are wired; Linux ISO gates stay at <b>1 CPU</b> because 2+ stall the Alpine ISOLINUX path. The installed Windows disk reached a <b>2-vCPU desktop</b> with <code>smpJit</code>.</dd>
 								<dt>Measured</dt>
-								<dd><b>70.7 s</b> SDK boot (emulator → serial shell), <b>0.40 s</b> for <code>exec(uname -m)</code>.</dd>
+								<dd><b>64.1 s</b> SDK boot (emulator → serial shell), <b>0.37 s</b> for <code>exec(uname -m)</code>; the Windows 10 LTSC install applied in <b>2 h 06 min</b>, and a later boot of that disk reached the desktop in <b>16.3 min</b> on 2 JIT vCPUs.</dd>
 								<dt>Claim</dt>
-								<dd>Alpine x86_64 boots and executes. Windows media reaches Setup; <b>no Windows install or gaming claim</b>.</dd>
+								<dd>Alpine x86_64 boots and executes; Debian 13 reaches its installer screen. The stripped Windows 10 LTSC lab installs, first-boots, binds an e1000 and reaches a local-account Explorer desktop — <b>no activation, update completion, Start/search or gaming claim</b>.</dd>
 							</dl>
 							<p class="foot">
 								Evidence: <a href="../apps/web/v64-results/demo.json">apps/web/v64-results/demo.json</a>,
-								<a href="../packages/v64/results/tpm.json">packages/v64/results/tpm.json</a>. Limits:
+								<a href="../packages/v64/results/tpm.json">packages/v64/results/tpm.json</a>,
+								<a href="../experiments/windows/media/results/2026-11-29T18-52-00Z-win-final-firstboot.json">experiments/windows/media</a>,
+								<a href="../experiments/windows/smp/results/2026-11-30T02-27-48Z-win-smp-jit-2cpu.json">experiments/windows/smp</a>. Limits:
 								<a href="../STATUS.md#known-limitations">STATUS § Known limitations</a>.
 							</p>
 						</article>
@@ -1625,7 +1705,10 @@
 							<h3>Snapshot — across a reload</h3>
 							<p>
 								<code>snapshotBytes()</code> encodes zero pages away (<b>~16 MB</b> for a 128 MiB
-								guest) and the demo stores it in IndexedDB. The disk is sealed and its
+								guest). <code>snapshotCompressedBytes()</code> wraps that exact encoding in a
+								<code>KWZIP01</code> gzip container — <b>18.3–20.8%</b> of raw here — and the demo
+								stores it in IndexedDB as a JSON <b>chunk manifest</b> plus 4 MiB records with a
+								SHA-256 per chunk (ADR-0009). The disk is sealed and its
 								<b>store identity and write generation</b> are recorded; a later boot or second
 								writer advances the generation and the resume is refused, never bypassed.
 							</p>
@@ -1652,6 +1735,7 @@
 					<div class="links">
 						<a href="wmi.md">docs/wmi.md</a>
 						<a href="decisions/0008-wmi-author-trust.md">ADR-0008 author trust</a>
+						<a href="../apps/web/src/trust-store.ts">apps/web/src/trust-store.ts</a>
 						<a href="../STATUS.md#implemented">STATUS § Implemented</a>
 					</div>
 				</div>
@@ -1695,20 +1779,21 @@
 							</ul>
 						</div>
 						<div class="consumer">
-							<h3>Browser loader — integrity only</h3>
+							<h3>Browser loader — integrity + local author trust</h3>
 							<ul>
 								<li>Validates the single-file container (gzip/ustar bounds, archive checksums) and layer SHA-256 with WebCrypto.</li>
 								<li>Verifies the signature against the key <em>embedded in the manifest</em>; boots the distro from an in-memory read-only block device.</li>
-								<li class="gap">No browser keyring yet: a post-signing edit fails, but a fully re-signed image is not attributable to an author.</li>
+								<li>A per-origin IndexedDB trust store (<code>webmachine-trust</code>, keyed by SHA-256 SPKI) labels a signer <code>unsigned</code>, <code>signed · untrusted</code> or <code>signed · trusted (name)</code>; a panel pins or removes keys.</li>
+								<li><code>?requireTrusted=1</code> or the image-UI checkbox refuses unsigned/untrusted uploads before the running machine is touched. Trust is TOFU, public-keys-only and separate from the CLI keyring.</li>
 								<li>An invalid upload is rejected without disturbing the running machine.</li>
 							</ul>
 						</div>
 					</div>
 
 					<p class="callout">
-						<b>Trust-on-first-use.</b> The keyring stores public keys only. There is no revocation
-						list, expiry, transparency log or remote lookup; rotation is manual. A local attacker
-						who can rewrite the keyring can also rewrite the images.
+						<b>Trust-on-first-use, twice.</b> Both stores hold public keys only and are not synced.
+						There is no revocation list, expiry, transparency log or remote lookup; rotation is
+						manual. A local attacker who can rewrite a store can also rewrite the images.
 					</p>
 				</div>
 			</section>
@@ -1743,8 +1828,30 @@
 							<p>
 								Sparse write-back disk: 1 MiB chunks, one database per disk name, only written
 								chunks stored, unwritten ranges read as zero. The Windows lab configures a
-								24 GiB <code>hda</code> without allocating it up front. No snapshot generation
-								contract yet.
+								<b>40 GiB</b> <code>hda</code> without allocating it up front and held
+								<code>persisted()</code> true for the install. No snapshot generation contract yet.
+							</p>
+						</div>
+						<div class="path-card">
+							<h3>Unkernel · shared folder</h3>
+							<p>
+								<code>/mnt/work</code> is a 9p tree mirrored to <b>OPFS</b> when
+								<code>getDirectory()</code> is writable, else to the
+								<code>webmachine-workspace</code> IndexedDB store, else kept in memory with an
+								explicit badge. Nested uploads, renames and removals update both sides; paths are
+								validated in the folder API (ADR-0010).
+							</p>
+						</div>
+						<div class="path-card">
+							<h3>Unkernel · durable snapshot</h3>
+							<p>
+								The raw encoding is gzipped into a <code>KWZIP01</code> container (128 MiB
+								Alpine: <b>18.94 MB → 3.95 MB</b>) and split into a manifest plus 4 MiB records,
+								each with a SHA-256. A join reproduces the container byte for byte; a missing
+								chunk is refused by index (ADR-0009,
+								<a href="../bench/results/2026-11-29T10-21-11-892Z-snapshot-compression.json">snapshot-compression.json</a>,
+								<a href="../bench/results/2026-11-29T12-31-38-341Z-snapshot-chunks.json">snapshot-chunks.json</a>;
+								<code>pnpm bench:snapshot</code>, <code>pnpm bench:chunks</code>).
 							</p>
 						</div>
 					</div>
@@ -1783,6 +1890,25 @@
 									</td>
 								</tr>
 								<tr>
+									<th scope="row">Durable snapshot in IndexedDB</th>
+									<td>
+										The <code>KWZIP01</code> gzip container is split into a manifest plus 4 MiB
+										records with a SHA-256 per chunk. A missing, reordered or damaged chunk is
+										refused by index; legacy single-record snapshots still load
+										(<a href="decisions/0009-compressed-snapshots.md">ADR-0009</a>).
+									</td>
+								</tr>
+								<tr>
+									<th scope="row">Two tabs share the durable folder</th>
+									<td>
+										Mutations run under <code>navigator.locks.request("webmachine-shared-folder")</code>
+										(15 s wait, then a documented failure with nothing written), and a host write
+										reloads storage first. BroadcastChannel reports <code>tabs</code>,
+										<code>otherTabs</code> and <code>peerBusy</code>. Without Web Locks it still
+										writes and warns once (<code>coordination: none</code>).
+									</td>
+								</tr>
+								<tr>
 									<th scope="row">Worker/SMP machine with a persistent disk</th>
 									<td>
 										Uses a spec-built disk; <b>no snapshot</b>, and suspend is hidden. 9p mounts
@@ -1799,7 +1925,11 @@
 								</tr>
 								<tr>
 									<th scope="row">Storage quota or eviction</th>
-									<td>Reported by the backend, <b>not stress-tested</b>. Persistence is IndexedDB only; OPFS is planned.</td>
+									<td>
+										Data disks and snapshots are <b>IndexedDB</b>; the shared folder prefers
+										<b>OPFS</b> with an IndexedDB fallback (ADR-0010). Quota/eviction is reported
+										by the backend but <b>not stress-tested</b>.
+									</td>
 								</tr>
 							</tbody>
 						</table>
@@ -1955,8 +2085,16 @@
 								<tr>
 									<th scope="row">v64 SDK boot, Alpine x86_64</th>
 									<td>
-										<span class="num">70.7 s</span> emulator start → serial shell · <code>uname -m</code> <span class="num">0.40 s</span>
-										<span class="src"><a href="../apps/web/v64-results/demo.json">apps/web/v64-results/demo.json</a> — 512 MiB, 1 CPU, shared host; earlier gates 77.6–89.2 s</span>
+										<span class="num">64.1 s</span> SDK / <span class="num">64.5 s</span> page start → running · <code>uname -m</code> <span class="num">0.37 s</span>
+										<span class="src"><a href="../apps/web/v64-results/demo.json">apps/web/v64-results/demo.json</a> — 512 MiB, 1 CPU, shared host; earlier gates 70.7–90.8 s, so treat it as load-dependent</span>
+									</td>
+								</tr>
+								<tr>
+									<th scope="row">Windows 10 LTSC 2021 on v64 (stripped tiny10)</th>
+									<td>
+										install <span class="num">2 h 06 min</span> · first boot · desktop <span class="num">16.3 min</span> on 2 JIT vCPUs (1 CPU <span class="num">~12–12.5 min</span>)
+										<span class="src"><a href="../experiments/windows/media/results/2026-11-29T18-52-00Z-win-final-firstboot.json">experiments/windows/media</a>,
+										<a href="../experiments/windows/smp/results/2026-11-30T02-27-48Z-win-smp-jit-2cpu.json">experiments/windows/smp</a> — one profile, one run; no activation</span>
 									</td>
 								</tr>
 								<tr>
@@ -1971,6 +2109,14 @@
 									<td>
 										<span class="num">134 MB</span> in <span class="num">~13 ms</span>; restore <span class="num">~52 ms</span>; encoded <span class="num">~16 MB</span>
 										<span class="src"><a href="../STATUS.md#verified-functionality">STATUS.md § Verified functionality</a> — Node integration test</span>
+									</td>
+								</tr>
+								<tr>
+									<th scope="row">Compressed + chunked durable snapshot, 128 MiB Alpine</th>
+									<td>
+										raw <span class="num">18.94 MB</span> → gzip <span class="num">3.95 MB</span> (20.9%) in <span class="num">0.30 s</span>; +6 MiB incompressible fill → <span class="num">10.20 MB</span>, <span class="num">3</span> chunks at 4 MiB (split/join 21 ms)
+										<span class="src"><a href="../bench/results/2026-11-29T10-21-11-892Z-snapshot-compression.json">bench/results …snapshot-compression.json</a>,
+										<a href="../bench/results/2026-11-29T12-31-38-341Z-snapshot-chunks.json">…snapshot-chunks.json</a> — restores byte-exact; storage chunking, not a streaming encoder</span>
 									</td>
 								</tr>
 							</tbody>
@@ -1999,9 +2145,11 @@
 						<li>
 							<b>Windows / Steam</b>
 							<span>
-								v64 renders Windows Setup and WinPE can partition its disk, but Setup cannot
-								read the staged media. <b>No installation, GPU or gaming claim.</b>
-								<a href="../STATUS.md#blockers">Blockers</a>.
+								The stripped tiny10 Windows 10 LTSC lab installs, first-boots, binds an e1000 and
+								reaches a local-account Explorer desktop. It is not a general Windows claim:
+								Start/search do not open, no activation or update completion is measured, official
+								22H2 media is still UDF-only locally, and there is no GPU, D3D11/DXVK or gaming
+								claim. <a href="../STATUS.md#blockers">Blockers</a>.
 							</span>
 						</li>
 						<li>
@@ -2009,21 +2157,23 @@
 							<span>
 								The OVMF Secure Boot+SMM firmware and Microsoft keys are staged and
 								hash-checked, but no signed ESP or Windows image is committed. Wired, not gated;
-								never a root of trust here.
+								never a root of trust here. TPM 2.0 state is in memory.
 							</span>
 						</li>
 						<li>
-							<b>Browser author trust</b>
+							<b>Author trust</b>
 							<span>
-								The browser keyring does not exist. The loader proves the manifest, layers and
-								embedded key agree; it does not prove who produced them.
+								The CLI keyring and the per-origin browser trust store are TOFU, public-keys-only
+								and not synced. No revocation, expiry, transparency log or remote lookup; the
+								keys prove an author only when the user pinned them.
 							</span>
 						</li>
 						<li>
 							<b>v64 feature surface</b>
 							<span>
-								One CPU for Linux gates, text VGA only, no guest network, audio, USB, PTY,
-								snapshot or graphical desktop. The SDK is not in <code>packages/core</code>.
+								Linux ISO gates use one CPU and text VGA only; guest networking is opt-in
+								(e1000 + Wisp, public TCP only). No audio, USB, PTY, snapshot or headless guest
+								GUI. The SDK is not in <code>packages/core</code>.
 							</span>
 						</li>
 						<li>
@@ -2036,22 +2186,32 @@
 						<li>
 							<b>Persistence</b>
 							<span>
-								IndexedDB only, quota and eviction untested. Shared-folder subdirectories,
-								symlinks and worker/SMP mounts are not supported.
+								Data disks and snapshots are IndexedDB; the shared folder prefers OPFS with an
+								IndexedDB fallback. OPFS is still origin storage and may be evicted. Symlinks and
+								worker/SMP mounts are not persisted.
+							</span>
+						</li>
+						<li>
+							<b>Multi-machine</b>
+							<span>
+								<code>/multi.html</code> runs separate machines under a page memory budget. There
+								is no scheduling, time-sharing, migration or cross-machine snapshot.
 							</span>
 						</li>
 						<li>
 							<b>Networking</b>
 							<span>
-								Wisp has no half-close, IPv6, UDP or inbound connections. The bundled relay is
-								development-only and must not be exposed publicly.
+								Wisp has no half-close, IPv6, UDP or inbound connections; v64's guest address is
+								fixed and its DNS is the browser's DoH. The bundled relay is development-only and
+								must not be exposed publicly.
 							</span>
 						</li>
 						<li>
 							<b>Packaging</b>
 							<span>
-								The four npm tarballs are packed and installed offline locally, but not
-								published to a registry. No CDN or transfer-size claim.
+								The four npm tarballs are packed and installed offline locally (<b>116.9 KiB</b>
+								packed / <b>448.6 KiB</b> unpacked, 92 files), but not published to a registry. No
+								CDN or transfer-size claim.
 							</span>
 						</li>
 					</ul>
@@ -2063,7 +2223,7 @@
 			<span>
 				Source of truth: <a href="../ARCHITECTURE.md">ARCHITECTURE.md</a> (implemented design),
 				<a href="../STATUS.md">STATUS.md</a> (evidence), <a href="../ROADMAP.md">ROADMAP.md</a>
-				(intent). Updated 2026-11-29.
+				(intent). Updated 2026-11-30.
 			</span>
 			<span>WebMachine is MIT; Unkernel's kernel bundle is GPL-2.0. See <a href="../THIRD_PARTY_NOTICES.md">THIRD_PARTY_NOTICES.md</a>.</span>
 		</footer>

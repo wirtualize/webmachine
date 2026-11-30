@@ -39,9 +39,12 @@ and callers need one lifecycle; it does not hide their differences.
 
 The v64 path is a Stage 1 MVP: it needs a browser, a pinned
 `build/libv86.js` loaded before the SDK, and a staged x86-64 ISO plus BIOS
-files. It is one CPU, text-mode VGA, serial-shell `exec` (stderr merged), and
-has no persistence, network, snapshot or PTY. It is **not** a Windows, DOS or
-gaming claim. See
+files. It is text-mode VGA with serial-shell `exec` (stderr merged) and no
+snapshot or PTY. The SDK itself takes 1–8 CPUs, SeaBIOS or OVMF UEFI, a TPM 2.0
+device, a memory or sparse IndexedDB disk and an opt-in e1000 + Wisp NIC. It is
+not a general Windows or gaming claim: the measured Windows 10 LTSC lab
+(install, first boot, NIC, local-account desktop on a stripped image) lives in
+[`docs/windows-install.md`](https://github.com/wirtualize/webmachine/blob/main/docs/windows-install.md). See
 [`packages/v64/README.md`](https://github.com/wirtualize/webmachine/blob/main/packages/v64/README.md).
 
 The Unkernel path is the production backend and runs in Node 24+ and browsers

@@ -1,6 +1,6 @@
 # Architecture
 
-Status: 2026-11-28. This document describes what is implemented, not an
+Status: 2026-11-30. This document describes what is implemented, not an
 aspiration. Future work is marked **planned**.
 
 ## 1. Execution model
@@ -23,7 +23,7 @@ The first backend, `unkernel`, is deliberately not a full-system PC emulator:
  WebMachine SDK (TypeScript)        ── lifecycle, console, disks, events
         │
         ▼
- Browser: Workers, IndexedDB, xterm, (future) WebGPU, WebAudio
+ Browser: Workers, IndexedDB/OPFS, xterm, WebGPU, WebAudio
 ```
 
 Key property: the kernel is compiled code. Syscalls, page faults, `fork`,
@@ -155,9 +155,14 @@ when a second backend or a Rust/WASM device implementation requires it.
   configuration and size/SHA-256-checked sidecar layers; `wm image` creates and
   inspects them, `wm boot --image` verifies and boots, and the browser loader
   verifies a single-file container and boots its distro from an in-memory
-  read-only BlockDevice.
-- **Planned**: OPFS-backed images, single-file `.wmi` packaging, signatures,
-  browser-side image loading, snapshot/restore in the UI, disk size management.
+  read-only BlockDevice. Ed25519 signatures and both trust stores (CLI keyring,
+  per-origin browser store) are implemented (ADR-0008).
+- Demo suspend/resume: in-memory, durable after reload, compressed into a gzip
+  `KWZIP01` container and stored as a chunk manifest with per-chunk SHA-256
+  (ADR-0009). The shared folder is OPFS-first with an IndexedDB fallback and
+  cross-tab Web Locks (ADR-0010).
+- **Planned**: OPFS-backed distro images, streaming snapshots, disk size
+  management.
 
 ## 5. Browser constraints and how they shape the design
 
@@ -184,16 +189,21 @@ when a second backend or a Rust/WASM device implementation requires it.
   end-to-end.
 - COOP/COEP increases isolation but can break embeds; it is a deployment
   requirement, not a security guarantee by itself.
-- **Planned**: image signature/checksum policy, explicit capability grants,
-  fuzzing of disk/network parsers, CSP guidance.
+- **Planned**: explicit capability grants and fuzzing of the disk/network
+  parsers. Image signatures, the CLI keyring and the browser trust store are
+  implemented (ADR-0008); CSP guidance is in
+  `docs/embedding.md#content-security-policy`.
 
 ## 7. Roadmap-level architecture
 
-- **Full-system x86**: v64 (a v86 fork with long mode, BSD-2-Clause) as the
-  planned second backend behind the same SDK, with v86_64 as fallback and
-  upstream v86 for 32-bit images. A pinned-release spike now boots Alpine
-  x86_64 in this repository (`experiments/v64/`, 52 s login, 1.84 s 20k shell
-  loop, serial + VGA proof); SDK integration remains. See
+- **Full-system x86**: v64 (a v86 fork with long mode, BSD-2-Clause) is the
+  second backend, as a separate Stage 1 SDK (`packages/v64`, experimental,
+  behind the runtime adapter rather than `packages/core`). It boots a real
+  Alpine x86_64 ISO (64–77 s in committed gates), Debian 13's installer screen,
+  and — as a lab, on a stripped image — Windows 10 LTSC: install, first boot,
+  e1000/Wisp NIC and a local-account desktop (see `STATUS.md` and
+  `experiments/windows/`). SeaBIOS or OVMF UEFI, 1–8 CPUs, TPM 2.0, an opt-in
+  network and a sparse IndexedDB disk; Secure Boot is wired but not gated. See
   `docs/research/x86-strategy.md` and ADR-0002.
 - **Binaries**: FEX/Box64 are host-native translators; compiling them to wasm
   is constrained by signals, JIT and address space. Direct x86→wasm translation
@@ -219,7 +229,7 @@ when a second backend or a Rust/WASM device implementation requires it.
 ## 8. Decisions
 
 - ADR-0001: Unkernel as the initial execution backend.
-- ADR-0002: v64 as the planned x86/x86-64 full-system backend.
+- ADR-0002: v64 as the x86/x86-64 full-system backend.
 - ADR-0003: SDK-owned persistent data disks and identity-checked snapshots;
   restore requires a matching store identity and write generation.
 - ADR-0004: guest OpenGL is opt-in (`gl`, `?gl=1`) through Unkernel's

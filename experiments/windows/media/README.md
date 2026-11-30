@@ -23,7 +23,7 @@ system a working e1000 (`192.168.86.100`, real HTTP through Wisp), so the
 network blocker is gone; OOBE now advances past the update page and returns to
 the region page with `LocalUser Plugin`/`appxsvc` errors. Details, timings and
 the persistence mechanism:
-[the persistent-storage retry](#persistent-storage-retry-2026-11-29-1408-1852z-installed-first-boot-no-desktop).
+[the persistent-storage retry](#persistent-storage-retry-2026-11-29-14081852z-installed-first-boot-no-desktop).
 
 **Follow-up (2026-11-30): OOBE completed and a local-account desktop exists.**
 The same installed disk, booted HD-first with the tool CD in

@@ -147,14 +147,18 @@ a disk-backend change.
 
 ## Consequences and limits
 
-- The Windows 10 lab uses one emulated CPU (`cpus: 1`, `smp: false`). The spec
+*State update 2026-11-30:* the lab configuration in this ADR is the original
+2026-11-28 wiring (24 GiB `win10-hda`, Win10 22H2 media). The measured install
+now uses `disk=40960` (40 GiB `IdbDisk`), the readable tiny10 ISO, HD-first boot
+and driver/tool CDs; see `docs/windows-install.md` and `experiments/windows/`.
+
+- The Windows 10 lab originally used one emulated CPU (`cpus: 1`, `smp: false`). The spec
   accepts 1–8, but two or more cores still stall the Alpine ISOLINUX ISO path,
   so every Linux/ISO gate stays single-core. A 2026-11-30 2-vCPU boot of the
   installed disk (`experiments/windows/smp/`) started both APs and exchanged
   IPIs, but v64 runs multicore cooperatively through the interpreter unless
-  `experimental_smp_jit` is set, and `V64BootSpec` does not expose that option
-  or `parallel`; no sign-in appeared in 62.6 min, so no multi-core Windows
-  desktop is claimed.
+  `experimental_smp_jit` is set, and `V64BootSpec` did not expose that option
+  or `parallel`; the first attempt reached no sign-in in 62.6 min.
 
   *Update 2026-11-30:* `V64BootSpec.smpJit` now maps to
   `experimental_smp_jit`. On the same disk `?cpus=2&smpjit=1` reached the `wm`
@@ -163,18 +167,23 @@ a disk-backend change.
   measurement, not to this ADR's disk-backend decision; the multicore JIT is
   still upstream-experimental, and `parallel: true` vCPU workers remain
   unmeasured.
-- No guest network (`net_device: none`, `network: []`), no audio, no USB, no
-  GPU, and input only as PS/2 scancodes. `exec` and serial login do not apply
-  to the installer.
+- No guest network by default (`net_device: none`, `network: []`), no audio, no
+  USB, no GPU, and input only as PS/2 scancodes. `exec` and serial login do not
+  apply to the installer. *Update 2026-11-29:* opt-in `network: "wisp"` attaches
+  an e1000 over a Wisp relay (ADR-0011); the default is still no NIC.
 - No snapshots of the IDB disk: `capabilities.snapshots` is false and
   `get_buffer` is limited to 256 MiB.
 - 1 MiB chunk granularity means a real installation writes many chunks;
   IndexedDB quota, eviction and "clear site data" can destroy the disk.
 - Writes commit per transaction and `flush` does nothing; there is no batching,
   so a crash inside a multi-chunk `set()` can leave it partially applied.
-- No installation, reboot-to-desktop or performance claim. The gate ends at the
-  Setup language screen; partitioning/formatting is verified only from WinPE's
-  `diskpart`, never from Setup itself.
+- No installation, reboot-to-desktop or performance claim at the time of this
+  ADR. The gate then ended at the Setup language screen; partitioning/formatting
+  was verified only from WinPE's `diskpart`, never from Setup itself.
+  *Update 2026-11-30:* the readable-media + answer-file lab now installs,
+  first-boots, binds an e1000 through driver media and reaches a local-account
+  Explorer desktop on the stripped tiny10 image; activation and Windows Update
+  completion remain open (`experiments/windows/`).
 - ISO streaming needs HTTP Range; a server that ignores `Range` is unsupported.
 
 ## References

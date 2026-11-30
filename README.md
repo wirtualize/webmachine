@@ -116,9 +116,10 @@ await machine.stop();
 An experimental full-system x86-64 backend lives in
 `packages/v64` (`@wirtualize/webmachine-v64`). It boots a real Alpine x86_64
 live ISO through v64 and exposes lifecycle, serial console/`exec`, stats and VGA
-canvas access. It takes 1–8 CPUs, BIOS or OVMF UEFI, text-mode VGA and an
-optional memory/IndexedDB disk; it has no network, audio or snapshots and is
-not yet integrated into `packages/core` (the runtime package adapts it):
+canvas access. It takes 1–8 CPUs, BIOS or OVMF UEFI, a TPM 2.0 device, text-mode
+VGA, an optional memory/IndexedDB disk and an opt-in e1000 NIC over a Wisp
+relay; it has no audio or snapshots and is not yet integrated into
+`packages/core` (the runtime package adapts it):
 
 ```sh
 pnpm setup:v64 -- --no-iso   # reuse the verified spike cache
@@ -156,10 +157,10 @@ behind the same contract.
 | --- | --- | --- |
 | CPU | wasm kernel + aarch64 JIT | x86-64 via v64 (SDK MVP) / direct translation |
 | Memory | wasm linear memory + SAB | snapshots, shared arenas |
-| Storage | IndexedDB data disk | OPFS-backed images, `.wmi` |
+| Storage | IndexedDB data disks, OPFS/IndexedDB shared folder, `.wmi` images | OPFS-backed images, streaming snapshots |
 | Display | ANSI terminal + `/dev/fb0` canvas; optional WebGPU presenter | virgl/guest 3D, headed GPU validation |
-| Network | — | Wisp / WebTransport |
-| Runtime | TypeScript SDK | Rust/WASM devices, CLI |
+| Network | opt-in Wisp relay (e1000 on v64); no inbound/UDP/IPv6 | WebTransport |
+| Runtime | TypeScript SDK, runtime package and `wm` CLI | Rust/WASM devices |
 
 ### x86-64 experimental backend
 
@@ -173,9 +174,10 @@ pnpm test:v64-sdk       # boot, uname -m, X86-42, exit codes, canvas proof
 ```
 
 Measured here: 63–77 s boot, 1024×768 VGA text output, `exec` 0.1–0.9 s. The
-gated Linux lab boots one CPU in text mode with no network or snapshots; the
-SDK also takes 1–8 CPUs, OVMF UEFI, a TPM 2.0 device, an optional disk and an
-opt-in e1000 NIC over a Wisp relay.
+default gated Linux lab boots one CPU in text mode with no NIC or snapshots;
+the SDK also takes 1–8 CPUs, OVMF UEFI, a TPM 2.0 device, an optional disk and
+an opt-in e1000 NIC over a Wisp relay (gated separately by
+`pnpm test:v64-network`).
 This is not a Windows gaming claim: the SDK installs Windows 10 LTSC on a
 40 GiB persistent disk, binds an e1000 through a Wisp relay, and reaches a
 local-account Explorer desktop. The tiny10 image is stripped (Start/search do
@@ -214,7 +216,8 @@ for it.
 pnpm setup:v64          # once: pinned v64 build, BIOS and verified ISO
 pnpm setup:v64-demo     # stage them in apps/web/public/v64 (gitignored)
 pnpm dev                # open http://localhost:5173/v64.html
-pnpm test:v64-demo      # deterministic Playwright proof (four gates)
+pnpm test:v64-demo      # deterministic Playwright proof (boot, exec, canvas, Range,
+                        # keyboard, UEFI, and opt-in network/i440fx/ISO-verify cases)
 WM_V64_I440FX=1 pnpm exec playwright test tests/browser/v64-demo.spec.ts -g i440fx
                         # opt-in OVMF-on-i440fx gate (~2-5 min)
 ```
@@ -238,24 +241,24 @@ text VGA canvas. Latest run (`apps/web/v64-results/demo.json`, Chromium
 
 | Metric | Result |
 | --- | ---: |
-| SDK boot (emulator start → serial shell) | 70.7 s |
-| Page start → `window.machine.state === "running"` | 71.0 s |
-| v64 load (construct → `emulator-loaded`) | 0.12 s |
+| SDK boot (emulator start → serial shell) | 64.1 s |
+| Page start → `window.machine.state === "running"` | 64.5 s |
+| v64 load (construct → `emulator-loaded`) | 0.10 s |
 | Login prompt → shell prompt | 0.42 s |
-| `exec("uname", ["-m"])` | 0.54 s, `x86_64`, exit 0 |
+| `exec("uname", ["-m"])` | 0.37 s, `x86_64`, exit 0 |
 | `exec("sh", ["-c", "echo X86-$((6*7))"])` | 0.13 s, `X86-42` |
-| Serial form command `echo UI-$((6*7))` | 0.13 s, `UI-42` |
+| Serial form command `echo UI-$((6*7))` | 0.12 s, `UI-42` |
 | VGA canvas | 1024×768, 29 199 lit pixels, 4 colours |
 | ISO serving | 656 HTTP `206`, 0 whole-file `200` responses, 51.6 MiB |
 | Keyboard forwarding | `/dev/input/event0`: A, 1, Enter, Backspace, Left, Esc all delivered |
 
-Boot was 70.7 s in the latest gate, 70.6 s in the gate before it and 77.6–89.2 s
-in earlier passing gates on the same shared host; treat the number as host- and
-load-dependent.
+Boot was 64.1 s in the latest committed gate (2026-11-29 20:16Z, refreshed at
+`10c309c`) and 70.7–90.8 s in earlier passing gates on the same shared host;
+treat the number as host- and load-dependent.
 
-`pnpm test:v64-demo` runs two Playwright cases: one intercepts the manifest and
-asserts the clear `pnpm setup:v64` / `pnpm setup:v64-demo` error, and the gate
-above boots the real machine.
+`pnpm test:v64-demo` covers the manifest-missing error, a corrupted-SeaBIOS
+refusal, the main boot gate above, and the opt-in network, disk/ACPI, UEFI,
+i440fx-UEFI and `?verifyiso=1` cases.
 
 Vite's dev server (sirv) serves the ISO with HTTP Range in this setup; the test
 asserts at least one `206` and no `200` body response. Production hosts must
@@ -266,8 +269,10 @@ console can be read back without OCR.
 
 Honest limits of this page: one guest CPU (the SDK takes 1–8), 512 MiB, fixed
 text-mode VGA, a read-only live ISO, an optional memory/IndexedDB disk, and no
-network, audio, snapshot, PTY or GUI. It is **not** a desktop and does not claim
-Windows, DOS, 32-bit guests, GPU or gaming support. Boot is tens of seconds
+audio, snapshot, PTY or GUI; its default network is off, with an opt-in e1000 +
+Wisp path (`?net=wisp&wisp=<relay>`). It is **not** a desktop and does not claim
+Windows, DOS, 32-bit guests, GPU or gaming support; the measured Windows lab
+lives in `/windows.html`. Boot is tens of seconds
 because it is full-system emulation, not a Unkernel-style boot.
 
 #### Multi-machine lab: `/multi.html`
@@ -368,14 +373,19 @@ details and limits are in [docs/demo/README.md](docs/demo/README.md).
 ```bash
 pnpm test           # SDK integration: boot, exec, console, frameView (Node)
 pnpm pack:check     # npm tarball report + clean-room offline install proof
+pnpm check:syntax   # parse-check scripts, benchmarks and experiments
 pnpm test:browser   # Playwright: Chromium boot, Alpine, persistence, display
-pnpm test:firefox   # Playwright: Firefox boot, input, snapshots, persistence
+pnpm test:firefox   # Playwright: Firefox boot, diagnostics, multi, shared folder
 pnpm test:webkit    # Playwright: WebKit/WPE, same cross-browser checks
-pnpm test:cross-browser  # Firefox + WebKit (6 tests, ~12 s)
+pnpm test:cross-browser  # Firefox + WebKit: boot, diagnostics, multi, shared folder
+                         # (32 tests, ~1.3 min; 4 skips need the Alpine image)
 pnpm test:webgpu    # Playwright: WebGPU presenter, readback, fallback (SwiftShader)
 pnpm test:gl        # optional: Debian guest GL on virglrenderer, ~1.3 min
 pnpm test:v64-sdk   # experimental x86-64 backend proof (Alpine, serial exec, VGA)
 pnpm test:v64-demo  # /v64.html browser lab: boot, exec, canvas, Range, keyboard
+pnpm test:v64-network  # opt-in e1000 + Wisp: DHCP, route, DNS, HTTP from the guest
+pnpm test:v64-debian  # optional: Debian 13 installer language screen (needs the ISO)
+pnpm test:v64-tpm   # optional: TPM 2.0 proof on SeaBIOS (needs --tpm assets)
 pnpm test:multi     # /multi.html: two machines, isolation, stop/restart, budget
 pnpm bench          # fresh-page boot and CPU benchmark
 pnpm bench:smp      # parallel speedup on one vs two guest CPUs

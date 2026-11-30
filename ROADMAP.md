@@ -54,11 +54,11 @@ interactive, persistent and programmable.
   and hosting headers (`docs/embedding.md`, `pnpm pack:check`).
 - [x] SMP machine with 2 CPUs (SMP kernel bundle + workers); measured
   1.35× parallel speedup on two shell loops.
-- [x] Firefox 159 boots the guest, terminal input, snapshots and IndexedDB
-  persistence (`pnpm test:firefox`, 3/3).
+- [x] Firefox 159 passes the boot gate, diagnostics, multi-machine and
+  shared-folder specs (`pnpm test:firefox`: 14 passed, 2 Alpine skips).
 - [x] WebKit 27.2 (WPE/WebKitGTK, the closest engine to Safari on Linux)
-  passes the same boot/input/snapshot/persistence checks (`pnpm test:webkit`,
-  3/3). Safari itself remains unavailable on a Linux host.
+  passes the same four page specs (`pnpm test:webkit`: 14 passed, 2 Alpine
+  skips). Safari itself remains unavailable on a Linux host.
 - [x] Publish an architecture page (`docs/architecture.html`) with the two
   backends, runtime contract, `.wmi` trust path, storage and capability
   boundary, citing committed evidence and labelling wired-only paths.
@@ -67,8 +67,8 @@ interactive, persistent and programmable.
   (boot, commands, file I/O, suspend/resume); a longer walkthrough waits on
   recordable UI flows.
 
-Next immediate work: the Windows answer-file product key, streaming snapshot
-chunks, browser-side trust, and a longer demo recording.
+Next immediate work: streaming snapshots, a longer demo recording, and the
+remaining Windows/v64 follow-ups (non-stripped media, stability matrix).
 
 ## Phase 2 — Runtime infrastructure
 
@@ -90,15 +90,17 @@ chunks, browser-side trust, and a longer demo recording.
   layers).
 - [x] Single-file `.wmi` container: deterministic gzip+ustar, `wm image
   pack|inspect|unpack`, verified layer hashes, and boot from a container with
-  temporary extraction (unsigned).
+  temporary extraction.
 - [x] Browser-side single-file `.wmi` loading (gzip/tar validation, WebCrypto
   layer checks, in-memory read-only distro device).
 - [x] Ed25519 image signatures: CLI sign/verify plus browser-loader
   verification of the embedded signature.
 - [x] A user trust store for signing keys: `wm key trust|untrust|list`,
   `image verify --trusted`, and `--require-trusted` on `unpack`/`boot`.
-- [ ] A self-contained kernel layer in the browser and browser-side trust
-  (the loader still checks only the embedded key).
+- [x] Browser-side author trust: a per-origin IndexedDB trust store, signer
+  badge/panel and `?requireTrusted=1` against the same Ed25519 keys (F6).
+- [ ] A self-contained kernel layer in the browser (the loader still needs the
+  SDK/kernel asset next to the image).
 - Snapshots, restore and migration between tabs/devices.
 - Observability: structured logs, counters, profile export, error taxonomy.
 - SDK stability: semver, API docs, typed events, cancellation everywhere.
@@ -106,8 +108,9 @@ chunks, browser-side trust, and a longer demo recording.
 ## Phase 3 — Hardware acceleration
 
 - [x] WebGPU capability, presentation-cost and guest-graphics research
-  (`docs/research/webgpu.md`): no hardware adapter on this host; 2D path
-  1.24 ms/frame vs 0.63 ms direct upload in a measured prototype.
+  (`docs/research/webgpu.md`): the original host had no hardware adapter; the
+  presenter was later measured on SwiftShader and on hardware (Intel UHD 620,
+  RX 9070 XT).
 - [x] `frameView()` + `WebGpuPresenter` with 2D fallback, byte-exact readback
   test and 600-frame benchmark; deterministic SwiftShader CI path
   (`docs/webgpu-display.md`; median 0.81 ms/frame vs 1.19 ms allocating 2D at
@@ -146,7 +149,9 @@ Research complete; decision in ADR-0002.
     installer language screen over serial (SeaBIOS/i440fx, 1 CPU, 1024 MiB,
     76.6–78.9 s) via `pnpm setup:v64-debian` + `pnpm test:v64-debian`;
     installer-screen compatibility only, no installation.
-  - [ ] Snapshot/restore and a declared boot budget for the v64 SDK.
+  - [x] Declared boot budget: `V64_BOOT_BUDGET_MS` (180 s) is asserted by the
+    SDK proof and documented in `packages/v64/README.md`.
+  - [ ] Snapshot/restore for the v64 SDK.
 - [ ] Stage 2: legacy 32-bit Windows/DOS images with documented recipes.
 - [ ] box64 inside Unkernel for x86-64 Linux user binaries, measured against
   the v64 path before investing further.
@@ -222,10 +227,11 @@ separate proprietary/anti-cheat gate).
   `experiments/d3d9-virgl/README.md`, `docs/d3d9.md`. D3D11/DXVK only after a
   real Vulkan 1.3 capability check; the current guest exposes GL 2.1 / GLES
   3.0 class and a Vulkan 1.2-reporting subset.
-- [ ] v64 full-system Windows x64 gate. The SDK prerequisites are now in
-  place — a writable `hda` (memory or sparse IndexedDB), q35/AHCI, ACPI, OVMF
-  UEFI, 1–8 CPUs and >2 GiB guest RAM — and Setup's own UI renders on the VGA
-  canvas, so the remaining blocker is Setup's disk enumeration.
+- [ ] v64 full-system Windows x64 gate. The measured lab (stripped tiny10)
+  now installs, first-boots, binds an e1000 and reaches a local-account
+  Explorer desktop — see the checked items below. The remaining open items are
+  a non-stripped image with activation, Windows Update completion, official
+  Win10 22H2 media and a multi-CPU stability matrix.
   - [x] Writable disk backend exposed as `hda`: in-memory `SyncBuffer` and a
     sparse IndexedDB write-back disk (ADR-0007, `b30f7bf`).
   - [x] q35/AHCI (`8086:2922`) and ACPI; a UEFI option through OVMF with

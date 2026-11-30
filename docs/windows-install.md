@@ -88,8 +88,11 @@ local-account Explorer desktop.** Evidence: `experiments/windows/media/`
   gated separately (`pnpm test:v64-tpm`, `test:v64-tpm-uefi`).
 - Official Windows 10 22H2 media is still UDF-only locally; the tested install
   is the rebuilt tiny10 LTSC image. A non-stripped image remains open.
-- 2 vCPUs: the same disk booted with `?cpus=2` runs both APs (APIC 0/1, IPIs)
-  but v64's multicore path is interpreted (multicore JIT is opt-in and not
-  exposed by `V64BootSpec`), and it reached no sign-in in 62.6 min while 1 CPU
-  reached the `wm` desktop in ~12 min. No 2-vCPU desktop is claimed; see
-  `experiments/windows/smp/`.
+- 2 vCPUs: the same disk boots with `?cpus=2&smpjit=1`
+  (`V64BootSpec.smpJit` → v64 `experimental_smp_jit`). Both APs run, the lock
+  screen renders at 6.4–7.1 min, the guest reports `NUMBER_OF_PROCESSORS=2` and
+  `wmic cpu` 2 cores / 2 logical processors, and the `wm` desktop is reached at
+  **16.3 min** (about 1.3× the ~12–12.5 min 1-CPU JIT boot). Without the JIT,
+  2 interpreted vCPUs reached no sign-in in 62.6 min. One profile, one run;
+  upstream still calls the multicore JIT experimental and `parallel: true`
+  vCPU workers are not measured. See `experiments/windows/smp/`.
