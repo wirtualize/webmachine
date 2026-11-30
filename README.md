@@ -317,9 +317,11 @@ enough for the gate; the optional Alpine case skips when the image is absent.
 
 Unmodified **Android aarch64 command-line binaries built against bionic** run in
 the same Unkernel Linux guest when their loader and libraries are staged. This
-is not an Android OS: the guest kernel is not an Android kernel, and there is
-no init/property service, SELinux, binder, zygote/ART, SurfaceFlinger, APK
-installer or Android GPU/audio stack.
+is not an Android OS: the default Unkernel kernel is not Android-enabled, but a
+custom wasm kernel with **binder/binderfs, SELinux, ext4/FUSE/overlayfs and
+dm-verity** has been built and probed ([`docs/research/android-wasm-kernel.md`](docs/research/android-wasm-kernel.md)).
+There is still no Android init/property service, zygote/ART, SurfaceFlinger,
+APK installer or Android GPU/audio stack.
 
 The optional gate stages the official Termux bootstrap plus Termux's
 `aosp-libs` (Android 9 bionic `linker64`/`libc`) and `aosp-utils` (AOSP
@@ -347,7 +349,7 @@ are in [docs/research/android-arm64.md](docs/research/android-arm64.md).
 | Capability | State |
 | --- | --- |
 | aarch64 Linux (Alpine, base shell) | working; terminal, files, persistence, snapshots, Wisp networking, SMP, audio |
-| Android aarch64 userspace (bionic) | experimental userspace-only: Termux `bash`/`coreutils`/`dpkg` and AOSP `toybox`/`mksh` run via their bionic `linker64`; no Android OS, binder, property service, zygote/ART, APK or GUI |
+| Android aarch64 userspace (bionic) | experimental userspace-only: Termux `bash`/`coreutils`/`dpkg` and AOSP `toybox`/`mksh` run via their bionic `linker64`; a custom wasm kernel with binderfs/SELinux/ext4/dm-verity is built and probed (`docs/research/android-wasm-kernel.md`); no Android init/property service, zygote/ART, APK or GUI |
 | Framebuffer guest game | working (`glimmer`, 60 fps) |
 | WebGPU frame presentation | working, byte-exact; SwiftShader here, hardware Intel UHD 620 measured on `shard` |
 | Guest OpenGL | opt-in `gl: true`; virgl→WebGL2, GLES 3.0 readback; no page presentation |
