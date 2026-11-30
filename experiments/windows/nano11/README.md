@@ -13,15 +13,17 @@ El Torito entries and booted it on q35 + OVMF.
 
 ## Result
 
-- **q35 + OVMF + synchronous 598 MB CD reached BDS and the UEFI Shell in
-  ~4.5–5.3 minutes**, page responsive, serial active, canvas 1280×800.
-  No TianoCore-logo freeze, no blocked `page.evaluate`, no crash.
+- **q35 + OVMF + synchronous 598 MB CD reached BDS in ~4.5 minutes**, page
+  responsive, serial active, canvas 1280×800. No TianoCore-logo freeze, no
+  blocked `page.evaluate`, no crash. BDS tried `Boot0001` (the CD), OVMF's
+  ATAPI start **timed out**, and it fell through to the UEFI Shell.
 - The original 2.3 GB ISO loaded synchronously never left “loading v64 and
   compiling wasm” in 9 minutes even with a 512 MiB guest.
 - Running `fs0:\efi\boot\bootx64.efi` by hand returned to the Shell without a
   Windows loader: this hand-built trimmed medium is incomplete (the boot
   manager expects the full BCD/media tree). It is a BDS/CD experiment, not a
-  bootable installer.
+  bootable installer; the correct El Torito catalog (BIOS 8 sectors, UEFI
+  platform 0xEF) still times out on the CD start.
 
 Conclusion: for this configuration the **q35 platform-defect classification is
 superseded**; the stall was tied to the streaming CD. The remaining nano11

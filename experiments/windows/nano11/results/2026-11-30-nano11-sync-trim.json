@@ -23,7 +23,8 @@
     "cd": "synchronous (SDK UEFI path)"
   },
   "result": {
-    "bds": "reached the UEFI Shell",
+    "bds": "reached BDS; Boot0001 CD start timed out, then the UEFI Shell",
+    "cd_start": "BdsDxe: starting Boot0001 UEFI v86 ATAPI CD-ROM ... Time out",
     "first_fs_mapping_sec": 271,
     "shell_prompt_sec": 316,
     "page_responsive": true,
@@ -32,6 +33,7 @@
     "page_errors": [],
     "crash": false
   },
+  "trimmed_boot": "not bootable: OVMF timed out starting the CD EFI image",
   "manual_boot": {
     "command": "fs0:\\efi\\boot\\bootx64.efi",
     "result": "returned to the Shell; no Windows loader",

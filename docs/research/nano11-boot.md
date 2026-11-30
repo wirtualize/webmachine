@@ -467,10 +467,11 @@ The q35/OVMF freeze in §1 was measured with the full 2.3 GB ISO as an
 **asynchronous HTTP Range CD**. The UEFI path later changed to load the CD
 synchronously (OVMF's ATAPI driver deadlocks on the lazy Range CD). A retest
 with a 598 MB boot-only ISO9660+Joliet rebuild (`experiments/windows/nano11/`)
-on **q35 + OVMF, 2 vCPU, 1536 MiB, no disk** reached **BDS and the UEFI Shell
-in 271–316 s**, with the page responsive and no crash. The hand-built trimmed
-medium did not start the Windows loader (the boot manager returned to the
-Shell), and the full 2.3 GB ISO never loaded synchronously even at 512 MiB.
+on **q35 + OVMF, 2 vCPU, 1536 MiB, no disk** reached **BDS in ~4.5 minutes**
+and then the UEFI Shell, with the page responsive and no crash. BDS attempted
+`Boot0001` (the CD), OVMF's ATAPI start **timed out**, and it fell through to
+the Shell; the hand-built trimmed medium is not a bootable Windows image. The
+full 2.3 GB ISO never loaded synchronously even at 512 MiB.
 
 So the **q35 platform-defect classification is superseded for this
 configuration**: the BDS stall was tied to the streaming CD. Remaining nano11

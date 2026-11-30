@@ -37,6 +37,7 @@ def extract_tree(iso, source, destination):
     os.makedirs(destination, exist_ok=True)
 
     def walk(path):
+        os.makedirs(os.path.join(destination, path.lstrip("/")), exist_ok=True)
         for entry in iso.list_children(udf_path=path):
             if entry is None:
                 continue
@@ -47,6 +48,7 @@ def extract_tree(iso, source, destination):
                 os.makedirs(target, exist_ok=True)
                 walk(child)
             else:
+                os.makedirs(os.path.dirname(target), exist_ok=True)
                 with open(target, "wb") as handle:
                     iso.get_file_from_iso_fp(handle, udf_path=child)
 
@@ -94,12 +96,14 @@ def build(tree, output):
                 "/" + sanitize(path),
                 joliet_path="/" + path,
             )
-    iso.add_eltorito("/" + sanitize("boot/etfsboot.com"), boot_load_size=4, media_name="noemul")
+    iso.add_eltorito("/" + sanitize("boot/etfsboot.com"), boot_load_size=None, media_name="noemul")
+    # `efi=True` sets the section's platform ID to 0xEF; passing platform_id
+    # only affects the initial (BIOS) catalog entry in pycdlib.
     iso.add_eltorito(
         "/" + sanitize("efi/microsoft/boot/efisys.bin"),
-        boot_load_size=0,
+        boot_load_size=None,
         media_name="noemul",
-        platform_id=0xEF,
+        efi=True,
     )
     iso.write(output)
     iso.close()
