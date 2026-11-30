@@ -672,6 +672,13 @@ ACPI; with 2 cores the Alpine ISOLINUX path stalls after Enter, so the lab
 boots Alpine with one CPU. Windows 11 expects at least 2 cores; the Windows
 lab passes `?cpus=2`.
 
+`smpJit: true` opts into v64's `experimental_smp_jit` for `cpus > 1`. Without
+it v64 runs multicore through the cooperative interpreter (v64's documented
+default); a 2-vCPU Windows boot executed both cores and exchanged IPIs but did
+not reach a desktop in 63 minutes, so the JIT option is the path to a usable
+multi-CPU guest. Upstream calls it experimental; the SDK exposes it, not a
+stability claim.
+
 `cpuFeatures: "x86-64-v1" | "x86-64-v2" | "x86-64-v3"` pins v64's CPU feature
 preset. Omitted means v64's `x86_64` default, which already has every released
 extension (v3-class). Use it to pin the documented Windows 11 baseline

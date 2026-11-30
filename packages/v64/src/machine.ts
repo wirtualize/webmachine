@@ -189,6 +189,7 @@ type V86Constructor = new (options: Record<string, unknown>) => V86Instance;
 interface NormalizedSpec {
 	memoryMiB: number;
 	cpus: number;
+	smpJit: boolean;
 	acpi: boolean;
 	machineType: "i440fx" | "q35";
 	qemuCompatible: boolean;
@@ -321,6 +322,10 @@ function normalizeSpec(spec: V64BootSpec): NormalizedSpec {
 	if (!Number.isSafeInteger(cpus) || cpus < 1 || cpus > 8) {
 		throw new RangeError("cpus must be an integer between 1 and 8");
 	}
+	const smpJit = Boolean(spec.smpJit);
+	if (smpJit && cpus < 2) {
+		throw new RangeError('smpJit only applies to cpus greater than 1');
+	}
 	const acpi = Boolean(spec.acpi) || cpus > 1;
 	const firmware = spec.firmware ?? "bios";
 	if (firmware !== "bios" && firmware !== "uefi") {
@@ -410,6 +415,7 @@ function normalizeSpec(spec: V64BootSpec): NormalizedSpec {
 	return {
 		memoryMiB,
 		cpus,
+		smpJit,
 		acpi,
 		machineType,
 		qemuCompatible,
@@ -700,6 +706,7 @@ export class V64Machine {
 				machine_type: this.spec.machineType,
 				...(this.spec.qemuCompatible ? { qemu_compatible: true } : {}),
 				cpu_cores: this.spec.cpus,
+				...(this.spec.smpJit ? { experimental_smp_jit: true } : {}),
 				...(this.spec.acpi ? { acpi: true } : {}),
 				// The release bundle lazily fetches device plugins. This MVP
 				// has no sound card; the NIC is attached only on request.

@@ -137,6 +137,13 @@ export interface V64BootSpec {
 	memoryMiB?: number;
 	/** Guest CPUs (1-8 with ACPI). One core is the default Linux lab; Windows 11 needs at least 2. */
 	cpus?: number;
+	/**
+	 * Opt into v64's JIT for multicore (`experimental_smp_jit`). v64 keeps the
+	 * multicore JIT off by default, so `cpus > 1` otherwise runs the
+	 * cooperative interpreter, which was too slow for a 2-vCPU Windows boot.
+	 * Requires `cpus > 1`; experimental upstream. Default false.
+	 */
+	smpJit?: boolean;
 	/** Enable ACPI (required by Windows and by more than one CPU). Default false. */
 	acpi?: boolean;
 	/**

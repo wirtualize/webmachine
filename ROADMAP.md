@@ -254,8 +254,10 @@ separate proprietary/anti-cheat gate).
   - [ ] Multi-CPU Windows: `cpus` accepts 1–8 with ACPI forced above 1, but 2+
     cores still stall the Alpine ISOLINUX path. On the installed disk a 2-vCPU
     boot runs both APs (APIC 0/1, IPIs) yet is interpreted — multicore JIT is
-    opt-in and not exposed — and reached no sign-in in 62.6 min, versus ~12 min
-    to the `wm` desktop at 1 CPU (`experiments/windows/smp/`).
+    opt-in and reached no sign-in in 62.6 min, versus ~12 min to the `wm`
+    desktop at 1 CPU (`experiments/windows/smp/`). `V64BootSpec.smpJit`
+    (`experimental_smp_jit`) is now exposed; a JIT-enabled desktop is
+    unmeasured.
   - [ ] Windows 11 / nano11: 25H2 still hangs at the logo under BIOS and the
     q35+OVMF path stops yielding at BDS (`docs/research/nano11-boot.md`).
     TPM 2.0 is gated on SeaBIOS and OVMF, and Secure Boot is wired but not

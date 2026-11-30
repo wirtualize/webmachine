@@ -38,6 +38,8 @@ export interface WindowsLabOptions {
 	iso: string;
 	firmware: Firmware;
 	cpus: number;
+	/** Opt into v64's multicore JIT (`?smpjit=1`); requires 2 CPUs. */
+	smpJit: boolean;
 	memMiB: number;
 	diskMiB: number;
 	backend: DiskBackend;
@@ -164,6 +166,7 @@ const diagnostics: WindowsLabDiagnostics = {
 		iso: DEFAULT_ISO,
 		firmware: "bios",
 		cpus: 1,
+		smpJit: false,
 		memMiB: DEFAULT_MEMORY_MIB,
 		diskMiB: DEFAULT_DISK_MIB,
 		backend: "idb",
@@ -220,6 +223,7 @@ function readOptions(): WindowsLabOptions {
 		iso: (params.get("iso") ?? DEFAULT_ISO).trim() || DEFAULT_ISO,
 		firmware,
 		cpus: Number(params.get("cpus") ?? 1) >= 2 ? 2 : 1,
+		smpJit: params.get("smpjit") === "1",
 		memMiB: clampInteger(params.get("mem"), 512, MAX_MEMORY_MIB, DEFAULT_MEMORY_MIB),
 		diskMiB: clampInteger(params.get("disk"), 0, diskLimit, DEFAULT_DISK_MIB),
 		backend,
@@ -247,6 +251,7 @@ function readForm(): WindowsLabOptions {
 		iso: isoInput.value.trim() || DEFAULT_ISO,
 		firmware,
 		cpus: cpusSelect.value === "2" ? 2 : 1,
+		smpJit: new URLSearchParams(location.search).get("smpjit") === "1",
 		memMiB,
 		diskMiB,
 		backend,
@@ -279,6 +284,8 @@ function writeOptionsToUrl(options: WindowsLabOptions): void {
 	const params = new URLSearchParams(location.search);
 	params.set("iso", options.iso);
 	params.set("cpus", String(options.cpus));
+	if (options.smpJit) params.set("smpjit", "1");
+	else params.delete("smpjit");
 	params.set("mem", String(options.memMiB));
 	params.set("disk", String(options.diskMiB));
 	params.set("backend", options.backend);
@@ -687,6 +694,7 @@ function startBoot(): void {
 				bootOrder: options.bootOrder,
 				memoryMiB: options.memMiB,
 				cpus: options.cpus,
+				...(options.smpJit && options.cpus > 1 ? { smpJit: true } : {}),
 				acpi,
 				machineType,
 				...(options.firmware === "uefi" ? { firmware: "uefi" as const } : {}),

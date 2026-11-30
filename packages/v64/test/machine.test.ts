@@ -167,6 +167,14 @@ test("network defaults to none and wisp requires a wisp relay URL", () => {
 	assert.throws(() => new V64Machine({ network: "tap" as never }), /network must be/);
 });
 
+test("smpJit is opt-in and requires more than one CPU", () => {
+	// v64 keeps multicore JIT off by default; the SDK must not imply it is on.
+	assert.throws(() => new V64Machine({ cpus: 1, smpJit: true }), /smpJit only applies/);
+	const smp = new V64Machine({ cpus: 2, smpJit: true });
+	assert.equal(smp.capabilities.smp, true);
+	assert.equal(smp.capabilities.cpus, 2);
+});
+
 test("exec rejects before a machine is booted", async () => {
 	const machine = new V64Machine();
 	await assert.rejects(() => machine.exec("uname", ["-m"]), /running machine with a ready serial shell/);
