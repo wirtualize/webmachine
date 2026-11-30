@@ -1,0 +1,72 @@
+{
+  "schema": 1,
+  "kind": "tiny10-fat-media-control",
+  "date": "2026-11-30",
+  "question": "Is the nano11 25H2 post-winload stall caused by the Windows 11 25H2 WinPE kernel, or by v64's OVMF/display handoff on the same FAT ESP path?",
+  "method": "Boot a proven older WinPE (tiny10 23H2 / Windows 10 19044) from the same MBR/FAT32 EFI System Partition, same OVMF q35/AHCI machine, same target disk, no CD. If Windows Setup draws, the firmware/handoff is fine and the 25H2 WinPE is the blocker.",
+  "source": {
+    "path": "/home/agent/assets/tiny10-x64-23h2.iso",
+    "bytes": 3839819776,
+    "note": "the same tiny10 media that installs Windows 10 LTSC 2021 from the readable ISO"
+  },
+  "media": {
+    "builder": "experiments/windows/media/build-fat-media.py",
+    "path": "/home/agent/.cache/wm-nano11/tiny10-fat.img (deleted after the run; rebuild in ~5 s)",
+    "bytes": 772365312,
+    "sha256": "fe8c15dd2025279152fcd59588cfa8632caad24f41782204bf66a76a343b06bb",
+    "format": "MBR, one type-0xEF partition at LBA 2048, FAT32 8 KiB clusters, 64 MiB free",
+    "files": 880,
+    "directories": 82,
+    "contents": [
+      "EFI/BOOT/BOOTX64.EFI",
+      "EFI/Microsoft/Boot/BCD",
+      "boot/BCD, boot/boot.sdi, boot/fonts",
+      "bootmgr, bootmgr.efi, setup.exe",
+      "sources/boot.wim 421782351 B (sha256 cbcca3c293b2dd3ceaf33dc83bde3071fe30cc51ea988bb07efe0dcb98085d68)",
+      "no sources/install.esd (boot-only control; Setup's language page does not read it)",
+      "no Autounattend.xml (language page is the goal)"
+    ],
+    "verification": "pyfatfs reopened the partition and compared size + SHA-256 of all 880 files"
+  },
+  "configuration": {
+    "page": "/windows.html?iso=none&media=/nano11-fat.img&uefi=1&machine=q35&cpus=1&smpjit=0&mem=2048&disk=40960&diskname=tiny10-fat-hdb&backend=idb&boot=hd",
+    "firmware": "OVMF UEFI",
+    "machine": "q35 + AHCI (media on hda, target on hdb)",
+    "cpus": 1,
+    "smpJit": false,
+    "memoryMiB": 2048,
+    "cd": "none",
+    "mediaDisk": "hda (772 MB FAT image in guest memory)",
+    "target": "hdb, 40 GiB IdbDisk named tiny10-fat-hdb",
+    "tpm": false,
+    "secureBoot": false,
+    "browser": "headless Chromium 159, profile /home/agent/.cache/wm-nano11/profile-nano11"
+  },
+  "timingsSeconds": {
+    "pageOpenToMachineRunning": 31,
+    "pageOpenToSolidSetupBackground": 151,
+    "pageOpenToSetupLanguagePage": 181,
+    "pageOpenToOperatorStop": 541
+  },
+  "result": {
+    "bds": "BdsDxe: loading/starting Boot0001 \"UEFI v86 ATA HD\" from PciRoot(0x0)/Pci(0x1F,0x2)/Sata(0x0,0xFFFF,0x0)",
+    "winloadHandoff": "bootmgr read sources/boot.wim, started winload.efi and the WinPE kernel painted a full 1280x800 background (1 colour at +151 s) and the Windows Setup language dialog (852 colours, lit 1022051 at +181 s)",
+    "setupLanguagePage": "reached; stable through +541 s (Language to install / Time and currency format / Keyboard or input method, Next)",
+    "serial": "311 B, only the two BdsDxe lines (WinPE has no serial debug enabled, as expected); results/2026-11-30-tiny10-fat-serial.txt",
+    "pageErrors": [],
+    "crash": false,
+    "targetWrites": "not measured for the control (the language page precedes any disk action)"
+  },
+  "evidence": [
+    "results/2026-11-30-tiny10-fat-boot-screen.png (+151 s, full-screen Setup background)",
+    "results/2026-11-30-tiny10-fat-setup-language.png (+181 s, Windows Setup language page)",
+    "results/2026-11-30-tiny10-fat-control.log (30 s checkpoints, lit pixels and colours)",
+    "results/2026-11-30-tiny10-fat-serial.txt"
+  ],
+  "conclusion": "A Windows 10 19044 WinPE boots from this MBR/FAT32 ESP under v64's OVMF q35/AHCI machine and draws Windows Setup in 3.0 minutes with no CD, from the same media-disk path and a 40 GiB IdbDisk target. v64's UEFI boot/display handoff is therefore not the nano11 blocker: the Windows 11 25H2 WinPE (build 26200) is. In the identical configuration the 25H2 WinPE painted only the TianoCore logo and wrote nothing for 15-35 minutes.",
+  "caveats": [
+    "One run; host shared with other agent sessions (two unrelated Chromium runs were active during the window), so the absolute seconds are load-dependent.",
+    "Language page only: this control does not install anything and does not exercise install.esd.",
+    "The WinPE is Windows 10 19044 from tiny10, not Microsoft original media; boot.wim bytes are recorded."
+  ]
+}

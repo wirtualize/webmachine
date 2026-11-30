@@ -47,6 +47,19 @@ now the post-handoff winload/WinPE phase, not the FAT/AHCI read. Setup UI and
 install remain unclaimed. See `FAT-MEDIA.md` and
 `results/2026-11-30-throughput-and-minimal-wim.json`.
 
+## Update 2026-11-30: 25H2 WinPE is the blocker, not v64's UEFI handoff
+
+The discriminator is measured (`FAT-MEDIA.md`, "Discriminator 2026-11-30"): a
+**tiny10 (Windows 10 19044) WinPE booted from the same FAT ESP under OVMF
+q35/AHCI, 1 vCPU, 2048 MiB, no CD, and painted the Windows Setup language
+page at +181 s** — full-screen background at +151 s, machine running at +31 s.
+The identical medium with the 25H2 `boot.wim` stayed on the TianoCore logo for
+15–35 minutes and wrote nothing. Feeding nano11's `install.esd` + source tree
+to the tiny10 WinPE reached "Setup is starting" (+188 s) and then Windows 10
+Setup's *Load driver / media driver missing* page (+489 s) without touching
+the target disk, i.e. the old Setup rejects the 25H2 source tree. So the
+remaining blocker is the **Windows 11 25H2 WinPE kernel itself**.
+
 ## Reproduce
 
 ```bash

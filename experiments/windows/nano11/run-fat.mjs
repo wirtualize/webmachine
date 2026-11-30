@@ -24,6 +24,8 @@
  *   --type AT=TEXT     after AT seconds, type TEXT and press Enter (repeatable;
  *                      use \n for a newline inside TEXT)
  *   --scancodes AT=C1,C2  after AT seconds, send raw scancodes (repeatable)
+ *   --keep-media       keep the server-side media image after it is loaded
+ *                      (the default deletes it once it is in guest memory)
  *   --fresh            delete the target IdbDisk before booting
  */
 
@@ -65,6 +67,7 @@ function parseArgs(argv) {
 			case "--type": (out.type ??= []).push(next()); break;
 			case "--scancodes": (out.scancodes ??= []).push(next()); break;
 			case "--fresh": out.fresh = true; break;
+			case "--keep-media": out.keepMedia = true; break;
 			case "--no-smpjit": out.noSmpJit = true; break;
 			default: throw new Error(`unknown flag: ${flag}`);
 		}
@@ -284,6 +287,8 @@ while (Date.now() - started < limitMs) {
 
 	const checkpoint = await snapshot(page, elapsed);
 	summary.checkpoints.push(checkpoint);
+	// Write after every checkpoint so an operator stop or a crash keeps the run.
+	writeFileSync(path.join(OUT, "result.json"), JSON.stringify(summary, null, 2) + "\n");
 	if (checkpoint.canvasLit !== null && checkpoint.canvasLit > 1000 && checkpoint.screenshot) {
 		logLine(
 			`[+${elapsed}s] state=${checkpoint.state} canvas=${checkpoint.canvasWidth}x${checkpoint.canvasHeight} lit=${checkpoint.canvasLit} colours=${checkpoint.canvasColours} serial=${checkpoint.serialBytes}B instr=${checkpoint.instructions}`,
