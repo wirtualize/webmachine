@@ -267,8 +267,12 @@ separate proprietary/anti-cheat gate).
     time. One profile, one run; upstream still calls the multicore JIT
     experimental, and `parallel: true` vCPU workers, a Task Manager Performance
     capture and a stability matrix remain open (`experiments/windows/smp/`).
-  - [ ] Windows 11 / nano11: 25H2 still hangs at the logo under BIOS and the
-    q35+OVMF path stops yielding at BDS (`docs/research/nano11-boot.md`).
+  - [ ] Windows 11 / nano11: 25H2 still hangs at the logo under BIOS. On
+    q35+OVMF a synchronous 598 MB trimmed CD reaches BDS and the UEFI Shell in
+    ~4.5 min (the old BDS stall was measured with the asynchronous 2.3 GB CD);
+    the full ISO does not fit the synchronous load and the trimmed medium is
+    not a complete boot image. UDF readability remains
+    (`docs/research/nano11-boot.md`, `experiments/windows/nano11/`).
     TPM 2.0 is gated on SeaBIOS and OVMF, and Secure Boot is wired but not
     gated (no signed media).
   - [x] Reproducible UEFI/TPM assets: OVMF, Secure Boot and libtpms files are

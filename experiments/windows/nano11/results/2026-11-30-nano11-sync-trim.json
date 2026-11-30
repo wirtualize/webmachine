@@ -1,0 +1,46 @@
+{
+  "schema": 1,
+  "kind": "nano11-synchronous-cd-retest",
+  "date": "2026-11-30",
+  "source": {
+    "path": "/home/agent/assets/nano11-25h2.iso",
+    "bytes": 2463565824,
+    "sha256": "a1e0614372768cbe2d24de74b78a4a97bc1017ea5080dfed1d2125e4a527eb1a"
+  },
+  "trimmed": {
+    "path": "/tmp/opencode/nano11-trim/nano11-trim.iso",
+    "bytes": 626694144,
+    "sha256": "8e1bc2d23ab41ad4f7f8d8a9f35c2ad5113c024b5ab7e3aaafafc90f440ff82b",
+    "format": "ISO9660 level 2 + Joliet, BIOS and UEFI El Torito, cipolicies omitted"
+  },
+  "configuration": {
+    "page": "/windows.html?uefi=1&machine=q35&cpus=2&mem=1536&disk=0&iso=/nano11-trim.iso",
+    "firmware": "OVMF UEFI",
+    "machine": "q35",
+    "cpus": 2,
+    "memoryMiB": 1536,
+    "disk": "none",
+    "cd": "synchronous (SDK UEFI path)"
+  },
+  "result": {
+    "bds": "reached the UEFI Shell",
+    "first_fs_mapping_sec": 271,
+    "shell_prompt_sec": 316,
+    "page_responsive": true,
+    "serial_bytes": 2440,
+    "canvas": [1280, 800, 11848],
+    "page_errors": [],
+    "crash": false
+  },
+  "manual_boot": {
+    "command": "fs0:\\efi\\boot\\bootx64.efi",
+    "result": "returned to the Shell; no Windows loader",
+    "interpretation": "hand-built trimmed ISO is not a complete boot medium"
+  },
+  "full_iso_sync": {
+    "memoryMiB": 512,
+    "observed_sec": 541,
+    "result": "never left 'loading v64 and compiling wasm'; 2.3 GB synchronous load does not fit the path"
+  },
+  "conclusion": "The old q35/OVMF BDS freeze was measured with an asynchronous 2.3 GB Range CD. With a synchronous 598 MB CD, q35 reaches BDS and the UEFI Shell and stays responsive; the q35 platform-defect classification is superseded for this configuration. Remaining blockers are the synchronous-load size limit and UDF readability, not q35."
+}

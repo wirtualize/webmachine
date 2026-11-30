@@ -70,6 +70,7 @@ the tests cover.
 | v64 SDK Secure Boot option is wired, not gated | `V64BootSpec.secureBoot` selects OVMF Secure Boot+SMM and Microsoft keys on UEFI/q35; no signed-media boot is committed or measured, so this is not a compatibility claim |
 | v64 boots Debian 13's installer to its language screen (second non-Alpine x86 image) | `pnpm test:v64-debian`: Debian 13.8.0 netinst, SeaBIOS/i440fx/1 CPU/1024 MiB, ISOLINUX edited with Tab to add `console=ttyS0`, debconf "Select a language" screen over serial in **76.6–78.9 s**; installer screen only, no install; `packages/v64/results/debian.json` |
 | Windows guest: installed, NIC bound, local-account desktop | With the EnterpriseS KMS key the rebuilt ISO9660+Joliet tiny10 media installs: Setup partitions/formats the 40 GiB `IdbDisk`, completes **Copying Windows files** and **Getting files ready for installation 100%** in **2 h 6 min**, reboots and boots the installed **Windows 10 Enterprise LTSC 2021** `10.0.19044.3324`: **Getting devices ready 14% → Getting ready → OOBE “Just a moment…” → “Why did my PC restart?”**. The 5.1 GB IndexedDB store survived because `persisted()` was held true; a CDP `durableStorage` grant was held by `unattended/storage-keeper.mjs`. Follow-up 2026-11-29: `bootOrder: "hd"` + an e1000 driver CD binds the NIC. `pnputil /add-driver D:\e1g6032e.inf /install` (Microsoft Update Catalog `058ba7a4-…`, Intel PRO/1000 8.3.15.0, CAB sha256 `8b3756d5…`) publishes `oem2.inf`, `ipconfig` shows **Intel(R) PRO/1000 MT Desktop Adapter**, `192.168.86.100/24`, gateway/DNS `192.168.86.1`, and `curl http://example.com` returns the real page through the Wisp relay. OOBE then enters its update/account phase and returns to the region page; `C:\Windows\Panther\UnattendGC\setuperr.log` records `[msoobe.exe] COMMIT: failed for plugin LocalUser Plugin with hr=0x800700490` and `StartService for appsvc failed [0x8007042C]`. Follow-up 2026-11-30 (`experiments/windows/oobe/`): the same disk booted HD-first with a tool CD; the OOBE `Shift+F10` console created local administrator `wm` (`net user`/`net localgroup administrators`) and wrote `SetupType=0`, `OOBEInProgress=0`, `SystemSetupInProgress=0`, `ChildCompletion\setup.exe=3`, `SkipMachineOOBE`/`SkipUserOOBE=1` and autologon, then rebooted. One further OOBE update pass ran and completed (“Almost there”); the lock screen listed **wm** and **Administrator**, the wm password produced *Welcome* and an **Explorer desktop**. In a wm console `whoami` = `desktop-8ao4eh5\wm`, `ver` = `10.0.19044.3324`, `query session` = `console wm 1 Active`, `tasklist` shows `explorer.exe`/`dwm.exe`/`sihost.exe` as wm, `ipconfig` still shows `192.168.86.100/24` and gateway `192.168.86.1`, and `curl http://example.com` returns `<title>Example Domain</title>` through the relay. No activation is claimed. Evidence: `experiments/windows/media/results/2026-11-29T18-52-00Z-win-final-firstboot.json`, `experiments/windows/driver/results/2026-11-29T20-26-00Z-win-e1000-oobe.json`, `experiments/windows/oobe/results/2026-11-30T00-08-00Z-win-oobe-desktop.json` |
+| nano11 q35/OVMF BDS retest | A synchronous 598 MB boot-only ISO9660+Joliet rebuild reaches BDS and the UEFI Shell on q35/OVMF (2 vCPU, 1536 MiB) in 271–316 s, page responsive. The old BDS freeze used the async 2.3 GB Range CD; the full ISO does not fit a synchronous load, and the trimmed medium is not a complete boot image. `experiments/windows/nano11/` |
 | Native aarch64 Wine 10.0 in the Debian guest | `pnpm test:wine`; `experiments/wine/results/2026-11-28T14-09-17Z-wine-smoke.json`: `ARM-42` 5/5, median 506 ms |
 | x86-64 Wine 10.0 under Box64 in the same guest | same report: `X64-42` 5/5, median 42.3 s (first 6.7 s), 83.7× native |
 | Wine packages and the x64 prefix survive a guest reboot | same report: data-disk overlay, `dpkg-query` after reboot, `X64-42` in 39.0 s |
@@ -532,8 +533,9 @@ and a SHA-256 PCR 0. Evidence: `packages/v64/results/tpm.json`.
 ISO). After `feat/v64-uefi` removed the async-CD deadlock it passes: shell in
 **102.6 s**, driver `tpm_crb`, version 2, `MSFT0101`, `tpm-rng-0`, a valid
 GetRandom and a **2837-byte** firmware event log (PCR 0 recorded in the same
-JSON). The q35 hang described in `docs/research/nano11-boot.md` is about
-Windows media, not this Alpine boot.
+JSON). The q35 stall described in `docs/research/nano11-boot.md` is about
+Windows media (and was later tied to the asynchronous CD, not q35), not this
+Alpine boot.
 
 Limits: the TPM's permanent state is in memory (no state image, persistence,
 PPI or attestation). `V64BootSpec.secureBoot: true` selects
@@ -1154,8 +1156,10 @@ notes). F6 is closed by the browser trust store and F14 by the
 - Windows-on-v64 track: the SDK gained OVMF UEFI, 1–8 CPUs, `extended_memory_size`
   above 2 GiB and the sparse IDB disk (ADR-0007). Win10 22H2, Win8.1 eval and
   tiny10 Setup render but list no disks, while WinPE's `diskpart` partitions and
-  formats the same disk; nano11 25H2 does not reach Setup (logo hang under BIOS,
-  tab crash under OVMF). Analysis: `docs/research/windows-disk-enumeration.md`.
+  formats the same disk. nano11 25H2 hangs at the logo under BIOS; on
+  q35+OVMF a synchronous 598 MB trimmed CD reaches BDS/UEFI Shell (the old BDS
+  stall used the async 2.3 GB CD). Analysis:
+  `docs/research/nano11-boot.md`, `experiments/windows/nano11/`.
   `feat/windows-readable-media` rebuilt tiny10 with ISO9660+Joliet
   (`experiments/windows/media/`): WinPE reads `install.esd` and Setup reads its
   metadata, then stops on the answer file's Home key vs the ESD's
@@ -1373,9 +1377,9 @@ notes). F6 is closed by the browser trust store and F14 by the
   engine both see Disk 0 (AHCI `Started` on `mshdc.inf`, `v86 ATA HD` on
   `disk.inf`, `storahci` not bound). Method, screenshots and timings:
   `experiments/windows/media/`, `experiments/windows/driver/` and
-  `experiments/windows/unattended/`. nano11
-  25H2 and the q35+OVMF stall are documented in
-  `docs/research/nano11-boot.md`.
+  `experiments/windows/unattended/`. nano11 25H2 and the q35/async-CD retest
+  are documented in `docs/research/nano11-boot.md` and
+  `experiments/windows/nano11/`.
 - **neurovoid GPU evidence**: host access is now verified from a local test
   worktree on `feat/gpu-neurovoid`. RX 9070 XT / RADV GFX1201, Mesa 26.3.1,
   Chromium 159: WebGPU adapter `amd/rdna-4`, page and offscreen canvases,
