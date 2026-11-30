@@ -1,0 +1,138 @@
+{
+  "schema": 1,
+  "gate": "measured-windows-two-vcpu-smp-jit-boot",
+  "ran_at": "2026-11-30T01:45:23.000Z",
+  "finished_at": "2026-11-30T02:27:59.000Z",
+  "result": {
+    "two_cpu_jit_desktop": true,
+    "two_cpu_jit_reached_signin": true,
+    "two_cpu_jit_interactive_logon": true,
+    "two_cpu_jit_guest_processor_count": 2,
+    "two_cpu_jit_guest_cores": 2,
+    "two_cpu_jit_guest_logical_processors": 2,
+    "two_cpu_jit_crashed": false,
+    "two_cpu_jit_bsod": false,
+    "two_cpu_jit_emulator_error": false,
+    "two_cpu_jit_jit_enabled": true,
+    "two_cpu_jit_experimental_smp_jit_reached_v64": true,
+    "two_cpu_jit_lock_screen_min": 6.4,
+    "two_cpu_jit_signin_min": 8.6,
+    "two_cpu_jit_welcome_min": 10.9,
+    "two_cpu_jit_desktop_min": 16.3,
+    "two_cpu_jit_task_manager_performance_screenshot": false,
+    "one_cpu_control_desktop_min": 12.5,
+    "two_cpu_interpreted_signin_min": null
+  },
+  "summary": "The installed Windows 10 Enterprise LTSC 2021 disk was booted HD-first on the existing profile with ?cpus=2&smpjit=1 (q35 + ACPI, 2048 MiB, e1000 + Wisp, evidence CD, persisted() true). The page and the emulator carried the JIT: window.windowsLab.options.smpJit=true and cpu.get_jit_info().ir.enabled=1 with 2 cooperative cores, so this is the real experimental_smp_jit path, not the interpreter. The lock screen rendered at 6.4-7.1 min, the wm sign-in tile at 8.6 min, the password produced Welcome at 10.9 min, and the Explorer desktop appeared at 16.1-16.3 min. Both emulated cores were runnable and exchanging IPIs throughout, with no BSOD, reset or emulator error. In a wm cmd console, echo %NUMBER_OF_PROCESSORS% printed 2, wmic cpu get NumberOfCores,NumberOfLogicalProcessors printed 2 and 2, ipconfig showed the Intel e1000 at 192.168.86.100/24 with gateway 192.168.86.1, and curl http://example.com returned the real page through the Wisp relay. A 2-vCPU Windows desktop is therefore measured with the multicore JIT. Task Manager opened in its 'few details' view and reported 'There are no running apps'; its full Performance tab could not be reached through the emulated PS/2 keyboard, so the CPU-count evidence is the guest's own echo/wmic output and the emulator diagnostics, not a Task Manager screenshot.",
+  "probe": {
+    "worktree": "/home/agent/.t3/worktrees/webmachine/windows-smp-jit",
+    "branch": "feat/windows-smp-jit",
+    "base": "51477ef (origin/main)",
+    "profile": "/home/agent/wm-profiles/win-final (5.2 GiB; outside git)",
+    "origin": "http://127.0.0.1:4190 (the profile's existing IndexedDB origin; a fresh port would create an empty disk)",
+    "page": "http://127.0.0.1:4190/windows.html?machine=q35&disk=40960&mem=2048&iso=/wm-smp.iso&diskname=win-final-40g&net=wisp&wisp=wisp%3A%2F%2F127.0.0.1%3A6103%2F&boot=hd&cpus=2&smpjit=1",
+    "browser": "HeadlessChrome/159.0.8154.6 (Playwright 1.65 headless shell), persistent profile, --unlimited-storage, CDP 9454",
+    "machine": "v64 pinned build bc033e2, q35 + AHCI, 2 CPUs, 2048 MiB, 1024x768 bochs VGA, SeaBIOS; ACPI derived (cpus > 1 forces it; q35 requires it)",
+    "execution": "v64 experimental_smp_jit: cpu.get_jit_info().ir.enabled = 1; 2 cooperative cores; parallel null (vCPU workers not requested)",
+    "disk": "40 GiB IdbDisk, name win-final-40g, bootOrder \"hd\" (v64 boot_order 0x312); no reinstall",
+    "media": "apps/web/public/wm-smp.iso 73728 bytes sha256 b3af1080161a7f38fea22be08dfa008c4a80f96a82056cf7c6f01ba3391b87f1 (skip/diag/after/smp scripts; driver package omitted because the e1000 driver store was already on the disk)",
+    "network": "e1000 + wisp://127.0.0.1:6103/ with allow_private_ips:true",
+    "storage": "navigator.storage.persisted() == true with quota 10737418240 bytes for the run (unattended/storage-keeper.mjs)",
+    "emulator_assets": "apps/web/public/v64 staged from the main project's pinned copy; build/v86-e1000.js was missing there and was rebuilt from v64 bc033e2 with the pinned Closure compiler: 29319 bytes, sha256 50d50c0bd88581b0f5c7d871e35c1703cfb1b18a47759d915c6740565f5bbdc4 (matches the manifest)",
+    "host_free_space_gb": "6.3 at start"
+  },
+  "timeline": [
+    { "at": "01:45:23Z", "event": "page opened; machine running; options cpus=2 smpJit=true q35, boot=hd, e1000+wisp; capabilities cpus=2 smp=true" },
+    { "at": "01:45:45Z", "event": "Windows logo (0.4 min); JIT already reported ir.enabled=1, page tier 404 functions, 4.06 B native instructions" },
+    { "at": "01:49:30Z", "event": "spinner on black (4.1 min); both cores runnable, 11.8 B / 6.9 B retired, 31k/24k IPIs" },
+    { "at": "01:51:45Z", "event": "lock-screen image fully painted (6.4 min); canvas 786432 lit pixels, 51 colours" },
+    { "at": "01:52:30Z", "event": "lock screen with clock/date (7.1 min), 81778 colours" },
+    { "at": "01:53:58Z", "event": "wm sign-in screen after Enter dismissed the lock overlay (8.6 min)" },
+    { "at": "01:56:20Z", "event": "correct 10-character password accepted; 'Welcome' under wm (10.9 min)" },
+    { "at": "01:59:00Z", "event": "display reset to black during first-logon profile work" },
+    { "at": "02:01:31Z", "event": "Explorer desktop painted: wallpaper, taskbar, wm/This PC/Recycle Bin/Control Panel icons (16.1 min); captured at 02:01:38" },
+    { "at": "02:06:41Z", "event": "Task Manager (few details) and the Run dialog visible; Task Manager reports 'There are no running apps'" },
+    { "at": "02:11:05Z", "event": "cmd.exe at C:\\Users\\wm>; first-logon input latency was ~4 min per action" },
+    { "at": "02:12:27Z", "event": "D:\\smp.cmd run as non-elevated wm: 12 'Access is denied' lines writing C:\\wm-smp.txt (C:\\ root is not writable without elevation); the rest of the script's commands are usable directly" },
+    { "at": "02:14:02Z", "event": "echo %number_of_processors% -> 2 (a first attempt was mangled by leftover typed characters; the clean repeat printed 2)" },
+    { "at": "02:19:02Z", "event": "wmic cpu get numberofcores,numberoflogicalprocessors -> NumberOfCores 2, NumberOfLogicalProcessors 2 (WMIC took about 4 min to start)" },
+    { "at": "02:21:43Z", "event": "ipconfig -> Ethernet adapter Ethernet: IPv4 192.168.86.100, mask 255.255.255.0, gateway 192.168.86.1" },
+    { "at": "02:22:26Z", "event": "curl -s http://example.com|findstr /i title -> real HTML including <title>Example Domain</title> through the Wisp relay" },
+    { "at": "02:23:00Z", "event": "Task Manager 'More details' button could not be activated after repeated Tab/Space/Enter attempts; full Performance tab not reached" },
+    { "at": "02:27:59Z", "event": "machine.stop() after 42.6 min; state stopped, error null" }
+  ],
+  "jit_evidence": {
+    "page_options": { "cpus": 2, "smpJit": true, "machine": "q35", "bootOrder": "hd", "network": "wisp" },
+    "page_to_sdk": "apps/web/src/windows-demo.ts passes { smpJit: true } to V64Machine when smpJit && cpus > 1 (line ~697)",
+    "sdk_to_v64": "packages/v64/src/machine.ts adds experimental_smp_jit: true next to cpu_cores: 2 (line ~709)",
+    "emulator": "cpu.get_jit_info() = { backend: 'ir', ir_available: true, ir: { enabled: 1, page_tier: { functions: 8798, native_instructions: 3148108213 } } } at 7 min",
+    "scheduler": "execution 'cooperative', parallel null, quantum 32768",
+    "cores_at_7min": [
+      { "apic_id": 0, "state": "runnable", "retired_instructions": 16888117413, "ipi_sent": 51872 },
+      { "apic_id": 1, "state": "runnable", "retired_instructions": 12107888029, "ipi_sent": 33330 }
+    ],
+    "acpi": "XSDT/FACP/FACS/DSDT/APIC/MCFG present, every checksum_ok true"
+  },
+  "guest_evidence": {
+    "processor_count": "echo %number_of_processors% -> 2",
+    "wmic_cpu": "wmic cpu get numberofcores,numberoflogicalprocessors -> NumberOfCores 2 / NumberOfLogicalProcessors 2",
+    "ipconfig": "Ethernet adapter Ethernet: Link-local IPv6 fe80::..., IPv4 192.168.86.100, Subnet 255.255.255.0, Default Gateway 192.168.86.1",
+    "http": "curl -s http://example.com|findstr /i title -> HTML containing <title>Example Domain</title>",
+    "desktop": "wm wallpaper, taskbar with search field and clock, wm/This PC/Recycle Bin/Control Panel icons",
+    "task_manager": "opened in 'few details' mode and displayed 'There are no running apps'; 'More details' did not activate; no Performance-tab screenshot"
+  },
+  "comparison": {
+    "one_cpu_jit": "lock screen 5.5 min, sign-in 6.1 min, Welcome 6.8 min, wm desktop ~12-12.5 min",
+    "two_cpu_interpreted": "both APs runnable and exchanging IPIs, but no sign-in in 62.6 min",
+    "two_cpu_smp_jit": "lock screen 6.4-7.1 min, sign-in 8.6 min, Welcome 10.9 min, wm desktop ~16.3 min",
+    "desktop_delta_vs_one_cpu": "about 1.3x the 1-CPU JIT time, versus not reached at all on the interpreted path within 62.6 min",
+    "input_delta": "the 2-vCPU desktop's first-logon input latency was minutes (a Win+R chord took ~4 min to show); the 1-CPU control logged in with the same password but was measured separately"
+  },
+  "input_method": {
+    "failure": "machine.typeText() sends all characters at once; at the 2-vCPU sign-in screen only 4-5 of 10 characters landed and Windows reported 'The password is incorrect. Try again.'",
+    "success": "explicit PS/2 set-1 make/break scancodes, one key at a time (about 350 ms make, 300 ms break, 250 ms between keys; Shift make/break around uppercase and ':'), delivered 10/10 characters and the wm password sign-in succeeded",
+    "note": "the same paced scancode helper typed the post-logon commands; the first echo line was mangled by characters left from an aborted unpaced attempt and was re-run cleanly"
+  },
+  "evidence": {
+    "screenshots": {
+      "results/evidence/2cpu-jit-logo-0.4min.png": "Windows logo at 0.4 min",
+      "results/evidence/2cpu-jit-spinner-4.1min.png": "spinner on black at 4.1 min",
+      "results/evidence/2cpu-jit-lockscreen-7.1min.png": "Windows lock screen with clock/date at 7.1 min",
+      "results/evidence/2cpu-jit-signin-8.6min.png": "wm sign-in tile and password box at 8.6 min",
+      "results/evidence/2cpu-jit-welcome-11min.png": "'Welcome' under wm after the password at 10.9 min",
+      "results/evidence/2cpu-jit-desktop-16.3min.png": "wm Explorer desktop at 16.3 min",
+      "results/evidence/2cpu-jit-processor-count.png": "echo %number_of_processors% -> 2 in cmd",
+      "results/evidence/2cpu-jit-wmic-cpu.png": "wmic cpu -> NumberOfCores 2, NumberOfLogicalProcessors 2",
+      "results/evidence/2cpu-jit-ipconfig-curl.png": "ipconfig 192.168.86.100 and curl example.com HTML",
+      "results/evidence/2cpu-jit-taskmgr-few-details.png": "Task Manager few-details view; Performance tab not reached"
+    },
+    "data": {
+      "results/evidence/2cpu-jit-monitor.jsonl": "45 s samples: state, canvas lit/colours, JIT counters, per-core state",
+      "results/evidence/2cpu-jit-final-diagnostics.json": "options, stats, get_jit_info, get_diagnostics, persisted, quota at 42.5 min"
+    }
+  },
+  "commands": [
+    "pnpm install --frozen-lockfile",
+    "cp -a /home/agent/.t3/projects/webmachine/apps/web/public/v64/. apps/web/public/v64/",
+    "git clone/fetch v64 bc033e2 into /tmp/opencode/v64-src; download the pinned Closure compiler; make build/v86-e1000.js (29319 bytes, sha256 50d50c0b...)",
+    "/tmp/opencode/isoenv/bin/python experiments/windows/smp/build-smp-iso.py /tmp/opencode/empty-driver apps/web/public/wm-smp.iso",
+    "pnpm --filter @wirtualize/webmachine-web dev --host 127.0.0.1 --port 4190 --strictPort",
+    "./node_modules/.bin/wisp-js-server -P 6103 -L NONE -O '{\"allow_private_ips\":true}'",
+    "node experiments/windows/oobe/collect.mjs 8099 /tmp/opencode/smpjit-uploads",
+    "WM_CDP_PORT=9454 WM_PROFILE=/home/agent/wm-profiles/win-final agent-run node experiments/windows/unattended/browser.mjs",
+    "WM_CDP_PORT=9454 WM_ORIGIN=http://127.0.0.1:4190 agent-run node experiments/windows/unattended/storage-keeper.mjs",
+    "WM_CDP_PORT=9454 node experiments/windows/unattended/ctl.mjs open '<page with cpus=2&smpjit=1>'",
+    "WM_CDP_PORT=9454 node experiments/windows/unattended/ctl.mjs eval 'window.machine.emulator.v86.cpu.get_jit_info()'"
+  ],
+  "blockers": [
+    "Task Manager's full view could not be opened through the emulated PS/2 keyboard on this stripped image: the 'few details' window reports no running apps and Tab/Space/Enter on 'More details' had no visible effect. The 2-CPU facts therefore come from the guest's echo/wmic output and the emulator diagnostics, not a Task Manager Performance screenshot.",
+    "D:\\smp.cmd cannot write C:\\wm-smp.txt from the non-elevated wm token (12 'Access is denied' lines), so its single-file upload did not run; the same facts were measured by running the individual commands in the wm console."
+  ],
+  "limits": [
+    "One profile, one 2-vCPU JIT run, one host; first-logon state, not a benchmark.",
+    "Screenshots are the emulator's VGA canvas, not host-window captures.",
+    "Input through the emulated PS/2 keyboard is lossy at the sign-in screen unless characters are sent as paced make/break scancodes; the recorded timings include that input latency for the post-login steps.",
+    "No activation, Windows Update, gaming, AppCompat or performance claim follows. Start/search were not exercised; the desktop shows the search field but opening it was not tested.",
+    "The disk was stopped with machine.stop() from a running guest (hard power-off); the profile is reusable, but no filesystem-integrity audit was performed."
+  ]
+}

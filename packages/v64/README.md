@@ -675,9 +675,12 @@ lab passes `?cpus=2`.
 `smpJit: true` opts into v64's `experimental_smp_jit` for `cpus > 1`. Without
 it v64 runs multicore through the cooperative interpreter (v64's documented
 default); a 2-vCPU Windows boot executed both cores and exchanged IPIs but did
-not reach a desktop in 63 minutes, so the JIT option is the path to a usable
-multi-CPU guest. Upstream calls it experimental; the SDK exposes it, not a
-stability claim.
+not reach a desktop in 63 minutes. With it the same installed Windows 10 disk
+reached the `wm` desktop in 16.3 minutes, reported 2 processors in the guest
+and kept its e1000/Wisp network (`experiments/windows/smp/`). `get_jit_info()`
+reports `ir.enabled = 1`, so the SDK passes the option through. Upstream still
+calls the multicore JIT experimental; this is one measured desktop, not a
+stability matrix.
 
 `cpuFeatures: "x86-64-v1" | "x86-64-v2" | "x86-64-v3"` pins v64's CPU feature
 preset. Omitted means v64's `x86_64` default, which already has every released

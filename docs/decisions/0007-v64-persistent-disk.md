@@ -155,6 +155,14 @@ a disk-backend change.
   `experimental_smp_jit` is set, and `V64BootSpec` does not expose that option
   or `parallel`; no sign-in appeared in 62.6 min, so no multi-core Windows
   desktop is claimed.
+
+  *Update 2026-11-30:* `V64BootSpec.smpJit` now maps to
+  `experimental_smp_jit`. On the same disk `?cpus=2&smpjit=1` reached the `wm`
+  desktop in 16.3 min with two guest-visible processors and working
+  e1000/Wisp HTTP (`experiments/windows/smp/`). This is an update to the
+  measurement, not to this ADR's disk-backend decision; the multicore JIT is
+  still upstream-experimental, and `parallel: true` vCPU workers remain
+  unmeasured.
 - No guest network (`net_device: none`, `network: []`), no audio, no USB, no
   GPU, and input only as PS/2 scancodes. `exec` and serial login do not apply
   to the installer.
