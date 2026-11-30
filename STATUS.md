@@ -557,6 +557,9 @@ kernel, not VGA text readback without OCR.
 
 ### Windows ISO lab `/windows.html` (installed image, NIC and desktop measured)
 
+End-to-end recipe (media rebuild, EnterpriseS answer file, persistent disk, NIC
+driver CD, local account/OOBE): [`docs/windows-install.md`](docs/windows-install.md).
+
 `apps/web/windows.html` is now a real lab page alongside `/v64.html`, not a
 bare debug view. It boots installer media staged by the user through
 `V64Machine`, with the same topbar, state pill, boot strip, VGA canvas, serial

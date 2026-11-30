@@ -325,6 +325,12 @@ enough for the gate; the optional Alpine case skips when the image is absent.
 | Direct3D 9 | byte-checked clear+triangle frame on x86-64/llvmpipe, x86-64 over guest virgl, 32-bit i386/Box64, and 32-bit over guest virgl (same hash `7a1f26c5`) |
 | Steam / DXVK / 3D games | experimental Wine/ARM64EC only; 64-bit GUI apps can crash; Vulkan 1.3 and assets are blockers |
 
+The Windows 10 install recipe (readable media, EnterpriseS key, persistent disk,
+e1000 driver CD, local account/OOBE) is in
+[`docs/windows-install.md`](docs/windows-install.md); evidence is under
+`experiments/windows/`. `/windows.html` exposes the boot-order, disk, network
+and Wisp controls.
+
 Read the [architecture page](docs/architecture.html),
 [ARCHITECTURE.md](ARCHITECTURE.md), [ROADMAP.md](ROADMAP.md) and
 [STATUS.md](STATUS.md). Current measurements are in `bench/results/`.
