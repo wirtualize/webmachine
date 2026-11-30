@@ -1259,6 +1259,10 @@ closed by the browser trust store above.
   OOBE-skip registry completed OOBE on the installed disk and the wm account
   reached an **Explorer desktop** with the NIC/HTTP still working (measured
   2026-11-30; `experiments/windows/oobe/`).
+- `feat/windows-smp` (worktree, **in flight**): boots the installed LTSC
+  desktop with two vCPUs and checks the processor count. No result yet.
+
+The 2-CPU Windows run is not evidence until it reports.
 
 
 ## Blockers
