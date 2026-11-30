@@ -1,5 +1,8 @@
 rem Partition the 40 GiB install target. Disk 0 is the FAT media disk
-rem (hda, ~2.4 GB); Disk 1 is the IdbDisk target (hdb, 40 GiB).
+rem (hda, 2.28 GB, already mounted as C: by WinPE); Disk 1 is the IdbDisk
+rem target (hdb, 40 GiB). Automount is disabled before this runs (mountvol /N),
+rem so the new NTFS volume gets no letter until "assign letter=W".
+rem Letters here are WinPE-only: the installed Windows letters the OS volume C:.
 list disk
 select disk 1
 detail disk
@@ -11,6 +14,6 @@ assign letter=S
 create partition msr size=16
 create partition primary
 format fs=ntfs label=Windows quick
-assign letter=C
+assign letter=W
 list volume
 exit
