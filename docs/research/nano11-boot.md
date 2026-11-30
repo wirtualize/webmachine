@@ -461,6 +461,24 @@ Secure Boot, TPM (not attached), page tier. Machine type **is** a factor
   `/tmp/opencode/runs/h-i440fx-long/`, `/tmp/opencode/runs-win81-i440fx/`.
 - Extra firmware (not staged, not committed): `/tmp/opencode/assets/bios/`.
 
+## Update 2026-11-30: the q35 stall was the streaming CD
+
+The q35/OVMF freeze in §1 was measured with the full 2.3 GB ISO as an
+**asynchronous HTTP Range CD**. The UEFI path later changed to load the CD
+synchronously (OVMF's ATAPI driver deadlocks on the lazy Range CD). A retest
+with a 598 MB boot-only ISO9660+Joliet rebuild (`experiments/windows/nano11/`)
+on **q35 + OVMF, 2 vCPU, 1536 MiB, no disk** reached **BDS and the UEFI Shell
+in 271–316 s**, with the page responsive and no crash. The hand-built trimmed
+medium did not start the Windows loader (the boot manager returned to the
+Shell), and the full 2.3 GB ISO never loaded synchronously even at 512 MiB.
+
+So the **q35 platform-defect classification is superseded for this
+configuration**: the BDS stall was tied to the streaming CD. Remaining nano11
+blockers are the synchronous-load size limit (a complete trimmed medium or a
+streaming OVMF CD) and WinPE's UDF readability, not q35. Evidence:
+`experiments/windows/nano11/results/2026-11-30-nano11-sync-trim.json`.
+The original async measurements above remain valid for what they tested.
+
 ## Sources
 
 - Pinned v64 tree `bc033e209fe7add85f6f66a0b29d8c23ea896eeb`
