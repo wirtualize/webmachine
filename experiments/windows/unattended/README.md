@@ -28,7 +28,7 @@ page with `LocalUser Plugin`/`appxsvc` errors. The measured result JSON is
 [`../media/results/2026-11-29T18-52-00Z-win-final-firstboot.json`](../media/results/2026-11-29T18-52-00Z-win-final-firstboot.json)
 and the NIC run is
 [`../driver/results/2026-11-29T20-26-00Z-win-e1000-oobe.json`](../driver/results/2026-11-29T20-26-00Z-win-e1000-oobe.json);
-full details are in [`../media/README.md`](../media/README.md#persistent-storage-retry-2026-11-29-1408-1852z-installed-first-boot-no-desktop).
+full details are in [`../media/README.md`](../media/README.md#persistent-storage-retry-2026-11-29-14081852z-installed-first-boot-no-desktop).
 
 **Follow-up (2026-11-30): the same installed disk reaches a Windows desktop.**
 A tool CD (`../oobe/`) with a local-account/OOBE-skip script plus the pinned
@@ -130,7 +130,7 @@ Result: apply **100%**, "Installing updates", reboot, first boot to OOBE
 "Why did my PC restart?" update page, which cannot pass because `ipconfig` in
 the installed system lists no adapter. Ctrl+Shift+F3 audit mode reached the
 logon screen (`Administrator — Welcome`) but not a desktop. Measured details:
-[`../media/README.md`](../media/README.md#persistent-storage-retry-2026-11-29-1408-1852z-installed-first-boot-no-desktop).
+[`../media/README.md`](../media/README.md#persistent-storage-retry-2026-11-29-14081852z-installed-first-boot-no-desktop).
 
 ```sh
 # the storage mechanism used by the run

@@ -59,8 +59,11 @@ DHCP server and NAT for a fixed `192.168.86.100/24` guest address.
 - The lab pages gain `?net=wisp&wisp=<relay>` and form controls; `none` remains
   the default. A fresh Windows OOBE sees the e1000 hardware, but this rebuilt
   LTSC image has no e1000 driver: `ipconfig` still showed no adapter and the
-  OOBE update step stalled. Driver media remains future work; no Windows TCP
-  claim is made.
+  OOBE update step stalled. Follow-up (2026-11-29/30): the pinned Intel
+  PRO/1000 driver CD (`experiments/windows/driver/`) binds `oem2.inf` to
+  `8086:100E`, DHCPs `192.168.86.100/24` and `curl http://example.com` returns
+  the real page through the relay; Windows TCP is now measured, gated by
+  driver media the SDK itself does not ship.
 
 ## Evidence
 

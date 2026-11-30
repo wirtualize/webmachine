@@ -13,9 +13,10 @@ A second, non-Alpine x86 image is gated at the installer screen:
 and reaches the installer's language screen over serial. That is
 installer-screen compatibility, **not** a Debian installation (see below).
 
-Status: Stage 1 SDK MVP, 2026-11-29. It is not integrated into
+Status: Stage 1 SDK MVP, 2026-11-30. It is not integrated into
 `@wirtualize/webmachine` or the shared `Machine` contract. A separate browser
-lab page, `/v64.html`, uses the package directly.
+lab page, `/v64.html`, uses the package directly; `/windows.html` and the
+measured Windows lab sit beside it.
 
 ## Install
 
@@ -228,7 +229,9 @@ is not in-box for the images this lab targets. **A driver still has to exist in
 the guest image.** The measured Windows 10 LTSC image in
 `experiments/windows/media/results/2026-11-29T20-05-00Z-win-net-oobe.json`
 enumerated the card as `PCI\VEN_8086&DEV_100E` but had no e1000 driver package,
-so `ipconfig` showed no adapter; see the Windows note below.
+so `ipconfig` showed no adapter; a pinned Intel PRO/1000 driver CD
+(`experiments/windows/driver/`) later closed that gap and is the measured
+Windows path; see the Windows note below.
 
 What the guest gets (v64's Wisp adapter defaults, not SDK inventions):
 
@@ -257,7 +260,7 @@ Evidence: `packages/v64/results/network.json`, `network-serial.txt`,
 `network-canvas.png`, `network-page.png`; the lab page writes
 `apps/web/v64-results/network.json`.
 
-### Windows OOBE measurement (negative: NIC present, driver missing)
+### Windows OOBE measurement (NIC present; the driver gap was later closed)
 
 The installed Windows 10 Enterprise LTSC 2021 `IdbDisk` was booted with
 `network: "wisp"` (2 GiB, 1 CPU, q35, SeaBIOS; the probe used a temporary
@@ -272,11 +275,18 @@ HD-first boot order and did not reinstall). It reached OOBE and the
 - selecting Next advanced to "Just a moment..." (the update/download step),
   which cannot complete without a usable adapter; the probe stopped there.
 
-So the NIC is no longer the blocker; that image's missing driver is. Supplying
-driver media (a floppy/ISO with the Intel PRO/1000 driver, or a Windows image
-that carries it) is future work this SDK does not implement. Evidence:
+So the NIC was not the blocker; that image's missing driver was. A follow-up
+attached a pinned Intel PRO/1000 driver CD (`experiments/windows/driver/`) and
+installed `oem2.inf`: `ipconfig` then showed the adapter at
+`192.168.86.100/24` with gateway/DNS `192.168.86.1`, and `curl
+http://example.com` returned the real page through the relay. OOBE itself was
+completed with a local account (`experiments/windows/oobe/`), reaching an
+Explorer desktop on the stripped tiny10 image; 2 vCPUs reached it in 16.3 min
+with `smpJit` (`experiments/windows/smp/`). The driver media is a lab asset the
+SDK does not ship. Evidence for the original driver-missing probe:
 `experiments/windows/media/results/2026-11-29T20-05-00Z-win-net-oobe.json` and
-its six PNGs. The Alpine gate above is the proof that v64+Wisp itself works.
+its six PNGs. The Alpine gate above remains the proof that v64+Wisp itself
+works.
 
 Honest limits:
 
@@ -354,10 +364,11 @@ route table has no default route through that gateway, if
 | page timeout | budget + 60 000 | Playwright wait for `window.machine.state === "running"` |
 
 The spike measured 52.2–52.4 s from emulator start to login on an idle host.
-The SDK proof measured **69.1–77.0 s across four runs** on the same shared
-development host (Chromium 159.0.8154.6), so the 180 s budget is deliberately
-generous rather than a claim that boot is always sub-minute. CI needs a declared
-machine class and this budget; do not read the 52 s spike as a guarantee.
+The SDK proof's latest committed run was 65.9 s; earlier runs measured
+**69.1–77.0 s** across four runs on the same shared development host (Chromium
+159.0.8154.6), so the 180 s budget is deliberately generous rather than a claim
+that boot is always sub-minute. CI needs a declared machine class and this
+budget; do not read the 52 s spike as a guarantee.
 
 ### Manual harness
 
@@ -373,27 +384,28 @@ The package server reuses `experiments/v64/server.mjs`, which serves the pinned
 build, BIOS, `/meta.json` and the ISO with HTTP Range support. `pnpm build` must
 have produced `packages/v64/dist/` first.
 
-## Measured run (2026-11-28)
+## Measured run (committed `latest.json`, 2026-11-29)
 
 Committed evidence: `packages/v64/results/latest.json`.
 
 | Metric | Result |
 | --- | ---: |
-| SDK boot (emulator start → serial shell ready) | **69.1–77.0 s** (four runs) |
-| Page load → running | 69.3–77.2 s |
-| v64 load (construct → `emulator-loaded`) | 0.12–0.25 s |
-| Start → login prompt | 68.6–76.6 s |
-| Login prompt → shell prompt | 0.38–0.83 s |
-| `exec("uname", ["-m"])` | 0.43–0.86 s, exit 0, `x86_64` |
-| `exec("sh", ["-c", "echo X86-$((6*7))"])` | 0.10–0.26 s, exit 0, `X86-42` |
-| `exec("sh", ["-c", "exit 7"])` | 0.07–0.12 s, exit 7 |
+| SDK boot (emulator start → serial shell ready) | **65.9 s** |
+| Page load → running | 66.0 s |
+| v64 load (construct → `emulator-loaded`) | 0.08 s |
+| Start → login prompt | 65.5 s |
+| Login prompt → shell prompt | 0.40 s |
+| `exec("uname", ["-m"])` | 0.48 s, exit 0, `x86_64` |
+| `exec("sh", ["-c", "echo X86-$((6*7))"])` | 0.10 s, exit 0, `X86-42` |
+| `exec("sh", ["-c", "exit 7"])` | 0.07 s, exit 7 |
 | VGA canvas | 1024×768, 29 199 lit pixels, 4 colours |
 | ISO streaming | 656 HTTP `206` responses, 51 628 032 bytes, 0 whole-file fetches |
 | Networked boot (e1000 + Wisp, 2026-11-29) | **54.6–54.7 s** SDK boot; DHCP, route, DNS and HTTP proven (see above) |
 
-Boot is SeaBIOS + the Alpine kernel + initramfs + userspace. It is not
-comparable to Unkernel's ~0.13 s unikernel boot. Host load changes the number;
-the proof asserts the declared budget, not a fixed duration.
+Earlier four-run measurements gave 69.1–77.0 s; treat boot time as host-load
+dependent. Boot is SeaBIOS + the Alpine kernel + initramfs + userspace. It is
+not comparable to Unkernel's ~0.13 s unikernel boot. The proof asserts the
+declared budget, not a fixed duration.
 
 ## Debian 13 installer screen (optional gate, not an installation)
 
@@ -740,20 +752,22 @@ page exposes it as `?disk=<MiB>` (1–4096). Capabilities report
   v64's PS/2 controller. The SDK gate does not prove guest keyboard input; the
   `/v64.html` demo gate additionally proves delivery to the guest's
   `/dev/input/event0` for six mapped keys.
-- **No Windows, DOS, 32-bit guest or graphical-desktop test.** The Alpine gate
-  is x86_64 long mode, text VGA and a serial shell; the Debian gate reaches the
-  netinst installer's language screen over serial. Neither is an OS
-  installation, desktop or application claim.
+- **No Windows, DOS or 32-bit guest gate in this package.** The Alpine gate is
+  x86_64 long mode, text VGA and a serial shell; the Debian gate reaches the
+  netinst installer's language screen over serial. The separate Windows lab
+  (`docs/windows-install.md`, `experiments/windows/`) installs and first-boots
+  a stripped Windows 10 LTSC image and reaches a local-account Explorer desktop;
+  it is not a general Windows, DOS, 32-bit or application claim.
 - **Not integrated** into `packages/core` or the shared `Machine` contract. The
   separate `/v64.html` lab page uses this package directly.
 - **Not a security review.** v64 is a young fork with one visible maintainer;
   one commit and one ISO are pinned. Untrusted images are a large device-model
   attack surface. Artifact hashes catch asset-only tampering, not a
   same-origin attacker who can rewrite the JavaScript that already executes.
-- Boot cost is 69–76 s on the shared development host in this run. That is
-  full-system emulation, not a Unkernel-style boot. Fetching and hashing the
-  small artifacts adds tens of milliseconds locally; opt-in ISO verification
-  adds the 66 MiB download and hash.
+- Boot cost is 54–77 s on the shared development host across the committed
+  runs. That is full-system emulation, not a Unkernel-style boot. Fetching and
+  hashing the small artifacts adds tens of milliseconds locally; opt-in ISO
+  verification adds the 66 MiB download and hash.
 - Blob URLs are used for URL-only options (wasm and JS plugins). A page with a
   strict CSP must allow `blob:` in `script-src`/`worker-src` and `connect-src`;
   the default lab has no CSP.
