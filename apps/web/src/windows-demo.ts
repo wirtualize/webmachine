@@ -1,4 +1,4 @@
-import { V64Machine, type V64BootProgress, type V64State } from "@wirtualize/webmachine-v64";
+import { deleteIdbDisk, V64Machine, type V64BootProgress, type V64State } from "@wirtualize/webmachine-v64";
 import { attachPs2Keyboard, type Ps2ForwardedKey, Ps2Keyboard } from "./ps2-keyboard.js";
 import {
 	persistentStorageLabel,
@@ -49,6 +49,8 @@ export interface WindowsLabOptions {
 	wispUrl: string;
 	/** Firmware boot order; "hd" boots the installed disk with the ISO attached. */
 	bootOrder: BootOrder;
+	/** Read-only media disk images (URLs) attached as hda/hdb before the target disk. */
+	media: string[];
 }
 
 export interface WindowsLabDiagnostics {
@@ -176,6 +178,7 @@ const diagnostics: WindowsLabDiagnostics = {
 		network: "none",
 		wispUrl: "",
 		bootOrder: "cd",
+		media: [],
 	},
 	lastForward: null,
 	error: null,
@@ -233,7 +236,21 @@ function readOptions(): WindowsLabOptions {
 		network: params.get("net") === "wisp" ? "wisp" : "none",
 		wispUrl: (params.get("wisp") ?? "").trim(),
 		bootOrder: params.get("boot") === "hd" ? "hd" : "cd",
+		media: parseMedia(params.get("media")),
 	};
+}
+
+/** `?media=/a.img,/b.img` — at most the SDK's two fixed media disks. */
+function parseMedia(value: string | null): string[] {
+	if (!value) return [];
+	const urls = value
+		.split(",")
+		.map((entry) => entry.trim())
+		.filter(Boolean);
+	if (urls.length > 2) {
+		throw new Error("media= accepts at most 2 images (hda and hdb)");
+	}
+	return urls;
 }
 
 function readForm(): WindowsLabOptions {
@@ -261,6 +278,7 @@ function readForm(): WindowsLabOptions {
 		network: networkSelect.value === "wisp" ? "wisp" : "none",
 		wispUrl: wispInput.value.trim(),
 		bootOrder: bootSelect.value === "hd" ? "hd" : "cd",
+		media: parseMedia(new URLSearchParams(location.search).get("media")),
 	};
 }
 
@@ -295,6 +313,8 @@ function writeOptionsToUrl(options: WindowsLabOptions): void {
 	params.set("machine", options.machine);
 	if (options.bootOrder === "hd") params.set("boot", "hd");
 	else params.delete("boot");
+	if (options.media.length) params.set("media", options.media.join(","));
+	else params.delete("media");
 	if (options.network === "wisp" && options.wispUrl) {
 		params.set("net", "wisp");
 		params.set("wisp", options.wispUrl);
@@ -586,6 +606,68 @@ async function probeIso(url: string): Promise<IsoProbe> {
 	}
 }
 
+/**
+ * Read a whole media image into one ArrayBuffer using ranged requests.
+ *
+ * Chromium refuses a single fetch whose response body is larger than 2 GiB
+ * (measured: 1.8 GB succeeds, 2.48 GB throws "Failed to fetch"), while an
+ * ArrayBuffer of that size is fine. The dev server supports Range, so fetch
+ * <1 GiB windows and stream each into the final buffer: peak memory stays one
+ * image, not two.
+ */
+async function loadMediaDisks(
+	urls: string[],
+	onProgress: (message: string) => void,
+): Promise<Array<{ image: ArrayBuffer; name: string }>> {
+	const disks: Array<{ image: ArrayBuffer; name: string }> = [];
+	const CHUNK = 1024 * 1024 * 1024;
+	for (const [index, url] of urls.entries()) {
+		const absolute = new URL(url, location.href).href;
+		onProgress(`probing media ${index + 1}/${urls.length}: ${isoFileName(url)}`);
+		const head = await fetch(absolute, { method: "HEAD", cache: "no-store" });
+		if (!head.ok) throw new Error(`media image ${url}: the server answered HTTP ${head.status}`);
+		const size = Number(head.headers.get("content-length") ?? "");
+		if (!Number.isSafeInteger(size) || size <= 0) {
+			throw new Error(`media image ${url}: no usable Content-Length`);
+		}
+		const bytes = new Uint8Array(size);
+		for (let offset = 0; offset < size; offset += CHUNK) {
+			const end = Math.min(size, offset + CHUNK) - 1;
+			onProgress(
+				`loading ${isoFileName(url)}: ${formatBytes(offset)} / ${formatBytes(size)}`,
+			);
+			const response = await fetch(absolute, {
+				headers: { Range: `bytes=${offset}-${end}` },
+				cache: "no-store",
+			});
+			if (response.status !== 206 || !response.body) {
+				throw new Error(
+					`media image ${url}: range ${offset}-${end} answered HTTP ${response.status} (206 with a body is required)`,
+				);
+			}
+			const reader = response.body.getReader();
+			let written = offset;
+			for (;;) {
+				const { done, value } = await reader.read();
+				if (done) break;
+				if (written + value.byteLength > end + 1) {
+					await reader.cancel();
+					throw new Error(`media image ${url}: range ${offset}-${end} returned too many bytes`);
+				}
+				bytes.set(value, written);
+				written += value.byteLength;
+			}
+			if (written !== end + 1) {
+				throw new Error(`media image ${url}: range ${offset}-${end} ended at ${written}`);
+			}
+		}
+		if (bytes.byteLength === 0) throw new Error(`media image ${url} is empty`);
+		onProgress(`${isoFileName(url)}: ${formatBytes(bytes.byteLength)} in guest memory`);
+		disks.push({ image: bytes.buffer, name: isoFileName(url) });
+	}
+	return disks;
+}
+
 function startBoot(): void {
 	if (booting) return;
 	const early = readOptions();
@@ -650,6 +732,15 @@ function startBoot(): void {
 			}
 			updateStatus(options, probe ?? undefined);
 
+			let mediaDisks: Array<{ image: ArrayBuffer; name: string }> = [];
+			if (options.media.length) {
+				stageLabel.textContent = "loading media disks";
+				mediaDisks = await loadMediaDisks(options.media, (message) => {
+					if (run === generation) bootMessage.textContent = message;
+				});
+				if (run !== generation) return;
+			}
+
 			const support = V64Machine.checkSupport();
 			if (!support.supported) {
 				throw new Error(
@@ -709,6 +800,7 @@ function startBoot(): void {
 							},
 						}
 					: {}),
+				...(mediaDisks.length ? { mediaDisks } : {}),
 				waitForLogin: false,
 				autoLogin: false,
 				cmdline: "",
@@ -844,6 +936,7 @@ window.addEventListener("pagehide", () => {
 
 window.windowsLab = diagnostics;
 window.windowsLab.machine = null;
+window.deleteIdbDisk = deleteIdbDisk;
 
 const initialOptions = readOptions();
 syncFormFromOptions(initialOptions);

@@ -74,6 +74,8 @@ declare global {
 		sendKeys?(codes: number[]): void;
 		/** Type text through the emulated PS/2 keyboard (US layout). */
 		typeText?(text: string): void;
+		/** Delete a persistent v64 IdbDisk by name (lab page helper). */
+		deleteIdbDisk?(name: string): Promise<void>;
 		__wmSuspend?: {
 			/** Snapshot size stored (compressed container when supported). */
 			bytes: number;
