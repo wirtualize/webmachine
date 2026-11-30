@@ -102,6 +102,7 @@ const keyboardLabel = $<HTMLSpanElement>("#win-keyboard-label");
 const isoInput = $<HTMLInputElement>("#win-opt-iso");
 const firmwareSelect = $<HTMLSelectElement>("#win-opt-firmware");
 const cpusSelect = $<HTMLSelectElement>("#win-opt-cpus");
+const smpJitInput = $<HTMLInputElement>("#win-opt-smpjit");
 const memInput = $<HTMLInputElement>("#win-opt-mem");
 const diskInput = $<HTMLInputElement>("#win-opt-disk");
 const backendSelect = $<HTMLSelectElement>("#win-opt-backend");
@@ -251,7 +252,7 @@ function readForm(): WindowsLabOptions {
 		iso: isoInput.value.trim() || DEFAULT_ISO,
 		firmware,
 		cpus: cpusSelect.value === "2" ? 2 : 1,
-		smpJit: new URLSearchParams(location.search).get("smpjit") === "1",
+		smpJit: smpJitInput.checked,
 		memMiB,
 		diskMiB,
 		backend,
@@ -267,6 +268,7 @@ function syncFormFromOptions(options: WindowsLabOptions): void {
 	isoInput.value = options.iso;
 	firmwareSelect.value = options.firmware;
 	cpusSelect.value = String(options.cpus);
+	smpJitInput.checked = options.smpJit;
 	memInput.value = String(options.memMiB);
 	memInput.max = String(MAX_MEMORY_MIB);
 	diskInput.value = String(options.diskMiB);
