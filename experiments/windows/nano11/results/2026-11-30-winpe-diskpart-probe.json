@@ -1,0 +1,48 @@
+{
+  "schema": 1,
+  "kind": "winpe-diskpart-probe",
+  "date": "2026-11-30",
+  "question": "Does nano11's Windows 11 25H2 WinPE kernel reach user mode under v64's OVMF q35/AHCI, or does it stop before WinPE user mode (as opposed to only failing to draw Setup)?",
+  "method": "Modified boot.wim whose winpeshl.ini runs cmd.exe /c wmprobe.cmd: `wpeinit`, then `diskpart /s` (select disk 1 / clean / create partition primary / format fs=ntfs quick / assign C) and `echo WMPROBE-DONE > C:\\WMPROBE.TXT`. A WinPE that reaches user mode writes the target IdbDisk on hdb; the media disk (hda) is in guest memory and not observable. To be a valid probe the WIM must be captured with a boot index: an earlier capture without `--boot` produced a Windows Recovery screen `\\windows\\system32\\boot\\winload.efi` 0xc0000487 at +67 s, so that run is discarded. Builder: experiments/windows/nano11/probe-winpe-diskpart.py (wimlib-imagex 1.14.5).",
+  "machine": {
+    "firmware": "OVMF UEFI",
+    "machine": "q35 + AHCI (media hda, target hdb)",
+    "cpus": 1,
+    "memoryMiB": 2048,
+    "cd": "none",
+    "target": "40 GiB IdbDisk",
+    "media": "MBR type 0xEF / FAT32 8 KiB boot-only nano11 or tiny10 tree with sources/boot.wim replaced by the probe WIM"
+  },
+  "runs": [
+    {
+      "id": "nano11-25h2-probe",
+      "bootWim": "nano11-25h2 sources/boot.wim image 1 (Microsoft Windows Setup (amd64), 579,145,089 B) applied + winpeshl probe, captured 572,336,394 B, Boot Index 1",
+      "mediaImageBytes": 915628032,
+      "timingsSeconds": { "tianoCoreLogoAndAfter": 36, "operatorStop": 306 },
+      "observed": "serial shows `BdsDxe: starting Boot0001`; the canvas is the TianoCore logo (lit 17280, 65 colours) from +36 s through +306 s; no cmd/diskpart window; the fresh target origin's IndexedDB store stayed at 72 KiB (no write)",
+      "interpretation": "The 25H2 WinPE does not reach winpeshl/user mode within 5 minutes after bootmgr/winload, on the identical machine that boots a 19044 WinPE in under 2 minutes."
+    },
+    {
+      "id": "tiny10-19044-probe-control",
+      "bootWim": "tiny10 boot.wim image 2 (Microsoft Windows Setup (x64), the bootable image) applied + winpeshl probe, captured 389,240,387 B, Boot Index 1",
+      "mediaImageBytes": 757212160,
+      "timingsSeconds": { "diskpartWindow": 153, "targetWriteSeen": 543, "operatorStop": 634 },
+      "observed": "cmd.exe window running `Microsoft DiskPart version 10.0.19041.964` (On computer: MININT-2S9KVG) at +153 s; the target origin's IndexedDB store grew 72 KiB -> 4.3 MB by +634 s, so diskpart cleaned/created/formatted the hdb IdbDisk",
+      "interpretation": "The probe mechanism itself is valid: the same winpeshl.ini, cmd, wpeinit and diskpart run in a WinPE of this family and write the target. The 25H2 no-write result is therefore about the 25H2 WinPE, not the probe."
+    }
+  ],
+  "conclusion": "The Windows 11 25H2 WinPE does not reach WinPE user mode under v64's OVMF q35/AHCI machine: with a boot-index-correct, winpeshl-instrumented 25H2 boot.wim it never starts cmd/diskpart and never writes the target disk within 5 minutes, while the same instrumentation in tiny10's 19044 WinPE writes 4.3 MB to the same target at +543 s. The stall is before user mode in the 25H2 kernel/handoff path, not a Setup UI or display-only failure and not a missing-disk problem.",
+  "evidence": [
+    "results/2026-11-30-winpe-probe-25h2.png (+306 s, TianoCore logo, no user mode)",
+    "results/2026-11-30-winpe-probe-tiny10.png (+634 s, DiskPart banner in the 19044 control)",
+    "results/2026-11-30-winpe-probe-25h2.log / -result.json",
+    "results/2026-11-30-winpe-probe-tiny10.log / -result.json",
+    "experiments/windows/nano11/probe-winpe-diskpart.py"
+  ],
+  "caveats": [
+    "One run per WinPE; the host is shared with other agent sessions.",
+    "One Chromium at a time; the 25H2 probe window was 5 minutes after BDS, not the 15-35 minutes of the earlier install attempts (those also produced no write).",
+    "The probe WIMs are modified (winpeshl.ini + wmprobe files) and their writes are not a shipping install.",
+    "A 0xc0000487 recovery screen from a capture without --boot is recorded and excluded, not a WinPE result."
+  ]
+}

@@ -1,0 +1,19 @@
+2026-11-30T21:47:03.112Z [vite] 
+  VITE v7.3.8  ready in 257 ms
+2026-11-30T21:47:03.122Z [vite]   ➜  Local:   http://localhost:4486/
+  ➜  Network: use --host to expose
+2026-11-30T21:47:03.177Z page: http://127.0.0.1:4486/windows.html?iso=none&media=%2Fnano11-fat.img&uefi=1&machine=q35&cpus=1&smpjit=0&mem=2048&disk=40960&diskname=nano11-probe2-hdb&backend=idb&boot=hd
+2026-11-30T21:47:04.315Z [fresh] deleted the nano11-probe2-hdb IdbDisk if it existed
+2026-11-30T21:47:07.837Z [media] in guest memory; deleted /home/agent/.cache/wm-nano11/nano11-probe-diskpart.img (sha256 78e000b75ff9f2ca…) to keep disk headroom
+2026-11-30T21:47:37.874Z [console:warning] Canvas2D: Multiple readback operations using getImageData are faster with the willReadFrequently attribute set to true. See: https://html.spec.whatwg.org/multipage/canvas.html#concept-canvas-will-read-frequently
+2026-11-30T21:47:37.881Z [+36s] state=running canvas=1280x800 lit=17280 colours=65 serial=282B instr=2832248934
+2026-11-30T21:48:07.897Z [+66s] state=running canvas=1280x800 lit=17280 colours=65 serial=282B instr=4232498476
+2026-11-30T21:48:37.911Z [+96s] state=running canvas=1280x800 lit=17280 colours=65 serial=282B instr=1196173642
+2026-11-30T21:49:07.926Z [+126s] state=running canvas=1280x800 lit=17280 colours=65 serial=282B instr=2365611644
+2026-11-30T21:49:37.942Z [+156s] state=running canvas=1280x800 lit=17280 colours=65 serial=282B instr=3622154001
+2026-11-30T21:50:07.958Z [+186s] state=running canvas=1280x800 lit=17280 colours=65 serial=282B instr=655732662
+2026-11-30T21:50:37.974Z [+216s] state=running canvas=1280x800 lit=17280 colours=65 serial=282B instr=2077883299
+2026-11-30T21:51:07.991Z [+246s] state=running canvas=1280x800 lit=17280 colours=65 serial=282B instr=3593538611
+2026-11-30T21:51:38.009Z [+276s] state=running canvas=1280x800 lit=17280 colours=65 serial=282B instr=1110841457
+2026-11-30T21:52:08.026Z [+306s] state=running canvas=1280x800 lit=17280 colours=65 serial=282B instr=2664698679
+2026-11-30T21:52:38.042Z [+336s] state=running canvas=1280x800 lit=17280 colours=65 serial=282B instr=4081849066

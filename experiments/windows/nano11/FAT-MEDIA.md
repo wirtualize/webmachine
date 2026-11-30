@@ -194,6 +194,110 @@ and no install is claimed.
 Evidence: `results/2026-11-30-install-attempts.json`, the four
 `2026-11-30-install-*.log` checkpoint logs and two logo screenshots.
 
+## Discriminator 2026-11-30: tiny10's WinPE on the same FAT ESP
+
+The boot stack and the read were ruled out above, so the open question was
+whether **v64's OVMF/display handoff** or the **Windows 11 25H2 WinPE kernel**
+was at fault. The control swaps only the WinPE: tiny10 23H2's
+`sources/boot.wim` (Windows 10 19044, 421,782,351 B, sha256
+`cbcca3c2…0d68`) into a FAT ESP built from the tiny10 tree (boot-only,
+`install.esd` excluded, no answer file), attached exactly like the nano11
+media: MBR type 0xEF, FAT32 8 KiB clusters, OVMF q35/AHCI, 1 vCPU,
+2048 MiB, HD boot, 40 GiB `IdbDisk` on `hdb`, no CD.
+
+Result (**passed**): the machine was `running` at **+31 s**, a solid
+full-screen Setup background appeared at **+151 s**, and the **Windows Setup
+language page** (Language / Time and currency / Keyboard, "Next") was on the
+canvas at **+181 s** — 3.0 minutes after page open, from the same medium the
+25H2 WinPE never leaves. Serial had only the two `BdsDxe` lines (WinPE runs
+without serial debug). Setup stayed on that page until the operator stopped at
++541 s. Build + verify: 772,365,312 B, sha256 `fe8c15dd…06bb`, 880 files, all
+re-read and compared. Evidence:
+`results/2026-11-30-tiny10-fat-control.json`,
+`results/2026-11-30-tiny10-fat-setup-language.png`,
+`results/2026-11-30-tiny10-fat-control.log`.
+
+So the FAT ESP, OVMF's FAT driver, bootmgr/BCD, winload, the ramdisk handoff
+and v64's display path all run a real WinPE to a real Setup UI in this
+configuration. **The blocker is the 25H2 WinPE itself**, not the firmware or
+display handoff.
+
+## nano11's source tree with tiny10's WinPE
+
+To see whether the 25H2 source tree is usable by an older WinPE, a second FAT
+image carried the **whole nano11 tree** (953 files, 2,391,349,248 B) with only
+`sources/boot.wim` replaced by tiny10's, plus the nano11 `Autounattend.xml`
+(DiskID 1, Pro key, LabConfig bypasses). Same machine (1 vCPU, 2048 MiB,
+no CD).
+
+Result: the tiny10 WinPE painted "Setup is starting" at **+188 s** (the
+answer file suppressed the language page), then at **+489 s** showed Setup's
+**"Select the driver to install"** page with a modal *Load driver* box:
+
+> A media driver your computer needs is missing. This could be a DVD, USB or
+> hard disk driver. If you have a CD, DVD, or USB flash drive with the driver
+> on it, please insert it now.
+
+The driver list was empty and nothing was written to the target `IdbDisk`
+(the fresh origin's store stayed at 72 KiB), so `DiskConfiguration` never
+ran. That is Windows 10 19044's Setup refusing the 25H2 (26200) source tree —
+a Setup-version/source mismatch, exactly the behaviour the earlier
+unattended work tied to an unreadable installation source, not to the disk
+(`../unattended/README.md`: WinPE's `msahci`/`v86 ATA HD` are Started and
+`diskpart` works; the driver page meant the source was unreadable). It does
+not contradict the control: the same WinPE booted normally. A WinPE-only
+`diskpart` probe that would have printed `list disk`/`list volume` was
+launched but interrupted before its scheduled keys; it is not evidence.
+Evidence: `results/2026-11-30-nano11-esd-tiny10-winpe.json` and its three
+screenshots/log.
+
+Remaining blocker, precisely: **the Windows 11 25H2 WinPE kernel
+(build 26200) does not reach a frame after winload under v64's UEFI machines**,
+while a 19044 WinPE reaches Setup on identical media in 3 minutes. The next
+probe is a serial/EMS or boot-log channel for the 25H2 WinPE (its BCD loader
+object is `{7619dcc9-fafe-11d9-b411-000476eba25f}` in
+`EFI/Microsoft/Boot/BCD`), or a different Windows 11 WinPE (22H2/23H2) to
+separate "25H2" from "any Win11 WinPE".
+
+## The 25H2 WinPE never reaches user mode (2026-11-30)
+
+To separate "the kernel stops" from "only Setup/display fails", both boot WIMs
+were instrumented identically with `probe-winpe-diskpart.py`: `winpeshl.ini`
+runs `cmd.exe /c wmprobe.cmd`, which does `wpeinit`, then `diskpart`
+(`select disk 1 / clean / create partition primary / format fs=ntfs quick /
+assign C`) and writes `C:\WMPROBE.TXT`. The WIM is re-captured with
+`wimlib-imagex capture --boot`, because a capture **without** `--boot`
+(Boot Index 0) is rejected by bootmgr with a Recovery screen
+`\windows\system32\boot\winload.efi  0xc0000487` at +67 s (measured, discarded).
+
+| Probe WIM | Boot Index | After BDS | Target `IdbDisk` |
+| --- | --- | --- | --- |
+| nano11 25H2 `boot.wim` image 1 | 1 | TianoCore logo from +36 s through +306 s; no cmd/diskpart window | **no write** (store 72 KiB) |
+| tiny10 19044 `boot.wim` image 2 | 1 | `Microsoft DiskPart version 10.0.19041.964` console at +153 s | **4.3 MB by +634 s** (clean/create/format ran) |
+
+The control proves the instrumentation works: the same `winpeshl.ini`, cmd,
+`wpeinit` and `diskpart` run and write the target. The 25H2 WinPE never starts
+user mode within 5 minutes on the same machine, so the failure is **before
+WinPE user mode in the 25H2 kernel/handoff path** — not a Setup UI or display
+defect, and not a missing disk. Evidence:
+`results/2026-11-30-winpe-diskpart-probe.json`,
+`results/2026-11-30-winpe-probe-25h2.png`,
+`results/2026-11-30-winpe-probe-tiny10.png`.
+
+## UEFI FAT ESP install control (2026-11-30)
+
+The same medium with tiny10's full tree (both `boot.wim` and `install.esd`) and
+an EnterpriseS answer file (`Autounattend-tiny10-uEFI-FAT.xml`, `/IMAGE/INDEX 1`,
+DiskID 1) proves the path end to end: at +200 s Setup is starting, at +440 s the
+answer file's `reg.exe` RunSynchronous commands run, at +620 s the
+"Installing Windows" page appears and at +740 s **"Copying Windows files (0%)"**
+while the target IdbDisk store grows 72 KiB → 1.4 MB (1.5 MB by +951 s). Stopped
+at 16.4 min to free the Chromium slot; the full apply/first boot was not
+repeated here (the readable-ISO run measured 2 h 06 min for this image under
+1 vCPU). So the UEFI FAT-ESP path boots, configures the disk and starts apply;
+only the 25H2 WinPE stops it for nano11.
+`results/2026-11-30-tiny10-uefi-fat-install.json`.
+
 ## Limits
 
 - The media image is held in guest memory; with 2048 MiB of guest RAM the

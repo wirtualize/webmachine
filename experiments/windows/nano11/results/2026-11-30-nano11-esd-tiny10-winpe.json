@@ -1,0 +1,61 @@
+{
+  "schema": 1,
+  "kind": "nano11-esd-with-tiny10-winpe",
+  "date": "2026-11-30",
+  "goal": "Feed nano11 25H2's sources (install.esd + setup tree) to a WinPE that is known to boot on this FAT ESP under v64 (tiny10, Windows 10 19044), and record exactly what Windows Setup says.",
+  "media": {
+    "builder": "experiments/windows/media/build-fat-media.py",
+    "path": "/home/agent/.cache/wm-nano11/nano11-tiny10pe.img (deleted after load)",
+    "bytes": 2391349248,
+    "format": "MBR, one type-0xEF partition at LBA 2048, FAT32 8 KiB clusters, 64 MiB free",
+    "files": 953,
+    "contents": [
+      "EFI/BOOT/BOOTX64.EFI",
+      "EFI/Microsoft/Boot/BCD",
+      "boot/BCD, boot/boot.sdi, boot/fonts",
+      "bootmgr, bootmgr.efi, setup.exe (25H2 tree)",
+      "sources/* from nano11-25h2.iso except the WIM",
+      "sources/install.esd 1624865266 B (nano11 25H2 Pro, build 26200.5074)",
+      "sources/boot.wim REPLACED with tiny10's boot.wim: 421782351 B, sha256 cbcca3c293b2dd3ceaf33dc83bde3071fe30cc51ea988bb07efe0dcb98085d68",
+      "Autounattend.xml (experiments/windows/nano11/Autounattend.xml: DiskID 1, Pro generic key, LabConfig bypasses)"
+    ],
+    "verification": "this build was written with --no-verify (the identical 953-file tree with these two files was pyfatfs-verified earlier: install.esd sha256 d74af156…, boot.wim sha256 cbcca3c2…)"
+  },
+  "configuration": {
+    "page": "/windows.html?iso=none&media=/nano11-fat.img&uefi=1&machine=q35&cpus=1&smpjit=0&mem=2048&disk=40960&diskname=nano11-t10pe-hdb&backend=idb&boot=hd",
+    "firmware": "OVMF UEFI",
+    "machine": "q35 + AHCI (media hda, target hdb)",
+    "cpus": 1,
+    "memoryMiB": 2048,
+    "cd": "none",
+    "target": "hdb, 40 GiB IdbDisk"
+  },
+  "timingsSeconds": {
+    "pageOpenToSetupStartingBackground": 158,
+    "setupIsStarting": 188,
+    "pageOpenToLoadDriverDialog": 489,
+    "operatorStop": 759
+  },
+  "observed": {
+    "winpe": "tiny10's WinPE kernel booted and painted Windows Setup (full 1280x800 background at +158 s)",
+    "answerFile": "Setup consumed Autounattend.xml and skipped the language page: it went straight to 'Setup is starting' (International-Core-WinPE present)",
+    "dialog": "'Select the driver to install' page with a modal 'Load driver' box: 'A media driver your computer needs is missing. This could be a DVD, USB or hard disk driver. If you have a CD, DVD, or USB flash drive with the driver on it, please insert it now.' Buttons Browse / OK / Cancel, and the page's driver list empty",
+    "targetWrites": "none: the fresh origin's IndexedDB store stayed at 72 KiB, so DiskConfiguration never ran",
+    "serial": "282 B, only the two BdsDxe lines; WinPE has no serial debug enabled",
+    "pageErrors": [],
+    "crash": false
+  },
+  "interpretation": "The tiny10 WinPE boot is unaffected by the 25H2 source tree, so the 25H2 WinPE remains the only variable that never painted a frame. This older (19044) Setup does not accept the 25H2 tree as an installation source: it asks for a 'media driver' and shows no image list, and it never reaches the disk-configuration/apply phase. That is a Setup-version/source mismatch, not a WinPE or v64 failure. The next test is a WinPE-only diskpart probe (see the diagnostic run) to separate 'source volume not found' from 'no disks found'.",
+  "evidence": [
+    "results/2026-11-30-tiny10pe-setup-starting.png (+188 s)",
+    "results/2026-11-30-tiny10pe-nano11-driver-dialog.png (+489 s)",
+    "results/2026-11-30-tiny10pe-nano11-driver-dialog-late.png (+759 s)",
+    "results/2026-11-30-tiny10pe-nano11.log",
+    "results/2026-11-30-tiny10pe-nano11-result.json (per-checkpoint canvas stats)"
+  ],
+  "caveats": [
+    "One run, host shared with other sessions.",
+    "The WinPE is Windows 10 19044 (tiny10), not Microsoft original media.",
+    "No install was attempted: autounattend DiskConfiguration never executed."
+  ]
+}
