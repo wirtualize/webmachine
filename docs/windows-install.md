@@ -87,5 +87,9 @@ local-account Explorer desktop.** Evidence: `experiments/windows/media/`
 - Secure Boot is wired but not gated; this install uses SeaBIOS. TPM 2.0 is
   gated separately (`pnpm test:v64-tpm`, `test:v64-tpm-uefi`).
 - Official Windows 10 22H2 media is still UDF-only locally; the tested install
-  is the rebuilt tiny10 LTSC image. Multi-CPU Windows and a non-stripped image
-  remain open.
+  is the rebuilt tiny10 LTSC image. A non-stripped image remains open.
+- 2 vCPUs: the same disk booted with `?cpus=2` runs both APs (APIC 0/1, IPIs)
+  but v64's multicore path is interpreted (multicore JIT is opt-in and not
+  exposed by `V64BootSpec`), and it reached no sign-in in 62.6 min while 1 CPU
+  reached the `wm` desktop in ~12 min. No 2-vCPU desktop is claimed; see
+  `experiments/windows/smp/`.

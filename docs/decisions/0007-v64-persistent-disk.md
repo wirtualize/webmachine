@@ -149,8 +149,12 @@ a disk-backend change.
 
 - The Windows 10 lab uses one emulated CPU (`cpus: 1`, `smp: false`). The spec
   accepts 1–8, but two or more cores still stall the Alpine ISOLINUX ISO path,
-  so every Linux/ISO gate stays single-core; no multi-core Windows result is
-  claimed.
+  so every Linux/ISO gate stays single-core. A 2026-11-30 2-vCPU boot of the
+  installed disk (`experiments/windows/smp/`) started both APs and exchanged
+  IPIs, but v64 runs multicore cooperatively through the interpreter unless
+  `experimental_smp_jit` is set, and `V64BootSpec` does not expose that option
+  or `parallel`; no sign-in appeared in 62.6 min, so no multi-core Windows
+  desktop is claimed.
 - No guest network (`net_device: none`, `network: []`), no audio, no USB, no
   GPU, and input only as PS/2 scancodes. `exec` and serial login do not apply
   to the installer.

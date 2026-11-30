@@ -65,7 +65,7 @@ the tests cover.
 | v64 SDK has a UEFI (OVMF) firmware option | `V64BootSpec.firmware: "uefi"` swaps SeaBIOS for OVMF, defaults to q35+ACPI (i440fx is supported with v64's `qemu_compatible`), loads vars as a writable buffer; `/windows.html?uefi=1` selects it (`apps/web/src/windows-demo.ts:18-19`); `b30f7bf`, `fc32c86` |
 | v64 boots Alpine through OVMF UEFI (gated) | `/v64.html?uefi=1` now sets `firmware: "uefi"`; `capabilities.firmware === "uefi"`, the guest reports `/sys/firmware/efi` (`EFI_OK`) and `/dev/sda`; OVMF is staged by `pnpm setup:v64` and `pnpm setup:v64-demo` with pinned SHA-256; `pnpm test:v64-demo`; evidence `apps/web/v64-results/uefi.json` |
 | v64 boots OVMF on i440fx with `qemu_compatible` | `machineType: "i440fx"` + UEFI enables v64's required QEMU PIIX layout automatically (explicit `false` is rejected); `/v64.html?uefi=1&machine=i440fx` booted Alpine in **130.9 s** with `EFI_OK` and `/dev/sda`; opt-in gate `WM_V64_I440FX=1 pnpm exec playwright test tests/browser/v64-demo.spec.ts -g i440fx` |
-| v64 SDK takes 1–8 CPUs and >2 GiB guest RAM | `V64BootSpec.cpus` forces ACPI above 1 and `memoryMiB > 2048` uses `extended_memory_size`; 1 CPU is gated, 2+ still stall the Alpine ISOLINUX ISO; nano11 crashed at 4 GiB with the cause open; `b30f7bf`, `01fa6e7` |
+| v64 SDK takes 1–8 CPUs and >2 GiB guest RAM | `V64BootSpec.cpus` forces ACPI above 1 and `memoryMiB > 2048` uses `extended_memory_size`; 1 CPU is gated, 2+ still stall the Alpine ISOLINUX ISO. Windows on the installed disk with `?cpus=2` starts both APs (APIC 0/1 runnable, IPIs exchanged, 13.3 B/8.1 B retired instructions) but is **interpreted** — multicore JIT is not exposed — and reached no sign-in in 62.6 min, while the same disk with 1 CPU (JIT) showed the `wm` desktop in ~12 min (`experiments/windows/smp/`); nano11 crashed at 4 GiB with the cause open; `b30f7bf`, `01fa6e7` |
 | v64 SDK has a real TPM 2.0 guest device | `V64BootSpec.tpm` + `pnpm test:v64-tpm` (BIOS+ACPI, 992-byte log) and `pnpm test:v64-tpm-uefi` (OVMF+q35, 2837-byte log): Alpine 3.24 standard/LTS, `/dev/tpm0`, `tpm_crb`, version 2, `MSFT0101`, `tpm-rng-0`, GetRandom, SHA-256 PCR 0; `packages/v64/results/tpm.json` |
 | v64 SDK Secure Boot option is wired, not gated | `V64BootSpec.secureBoot` selects OVMF Secure Boot+SMM and Microsoft keys on UEFI/q35; no signed-media boot is committed or measured, so this is not a compatibility claim |
 | v64 boots Debian 13's installer to its language screen (second non-Alpine x86 image) | `pnpm test:v64-debian`: Debian 13.8.0 netinst, SeaBIOS/i440fx/1 CPU/1024 MiB, ISOLINUX edited with Tab to add `console=ttyS0`, debconf "Select a language" screen over serial in **76.6–78.9 s**; installer screen only, no install; `packages/v64/results/debian.json` |
@@ -428,7 +428,25 @@ OOBE update pass finish, and the wm password reached an **Explorer desktop**
 (`whoami` = `desktop-8ao4eh5\wm`, `query session` = `console wm 1 Active`,
 `explorer.exe`/`dwm.exe` running, NIC/HTTP still working). This is a desktop
 claim for the stripped tiny10 image only: Start/search do not open and no
-activation, update completion or post-logon reboot is claimed. Evidence:
+activation, update completion or post-logon reboot is claimed.
+
+Windows 2-vCPU probe (2026-11-30, `experiments/windows/smp/`): the same
+installed disk and page were booted with `?cpus=2` (q35 + ACPI, 2048 MiB,
+HD-first, e1000 + Wisp, evidence CD, `persisted()` held true). Both emulated
+CPUs ran — v64 `cpu.get_diagnostics()` at 62.4 min reports APIC ids 0 and 1,
+both `runnable`, 13.33 B / 8.13 B retired instructions and 54,744/30,576 and
+28,139/52,307 IPIs — and the guest moved through logo, spinner and
+black-with-spinner phases with **no BSOD, reset or emulator error**. But no
+sign-in or desktop appeared in **62.6 min**, and the guest was stopped. The
+same disk with `cpus=1` reached the lock screen at 5.5 min and the `wm` Explorer
+desktop at ~12 min. Measured cause: v64 runs 2+ cores cooperatively through the
+interpreter (`multicore JIT` is opt-in as `experimental_smp_jit`; `parallel` is
+not requested), while 1 CPU uses the JIT. So a 2-vCPU Windows desktop is
+**not claimed**; `%NUMBER_OF_PROCESSORS%`/Task Manager were never reachable on
+2 CPUs. Evidence:
+`experiments/windows/smp/results/2026-11-30T01-21-26Z-win-smp-2cpu.json`.
+
+Evidence:
 `experiments/windows/media/results/2026-11-29T18-52-00Z-win-final-firstboot.json`,
 `experiments/windows/driver/results/2026-11-29T20-26-00Z-win-e1000-oobe.json`,
 `experiments/windows/oobe/results/2026-11-30T00-08-00Z-win-oobe-desktop.json`.
@@ -953,7 +971,10 @@ closed by the browser trust store above.
   BIOS or OVMF UEFI on q35 or i440fx (with v64's required `qemu_compatible`),
   a TPM 2.0 device, a memory or sparse IndexedDB disk, and a wired-but-ungated
   Secure Boot option; the Linux/ISO gates stay at one CPU because 2+ cores
-  stall the Alpine ISOLINUX path. Guest networking is opt-in (`network: "wisp"`),
+  stall the Alpine ISOLINUX path, and a 2-vCPU Windows boot is interpreted
+  (multicore JIT is not exposed) and reached no desktop in 62.6 min on the
+  installed disk (`experiments/windows/smp/`). Guest networking is opt-in
+  (`network: "wisp"`),
   and the backend has no audio, USB, snapshots or graphical desktop;
   `capabilities.display` says `text-vga`
   even when a guest draws graphics. No general Windows, gaming or DOS support
@@ -1137,8 +1158,12 @@ closed by the browser trust store above.
 - Next implementation (in priority order):
   0. Windows follow-ups: the stripped tiny10 image is installed, first-boots,
      has a working e1000/Wisp NIC and reaches a local-account Explorer desktop
-     (`experiments/windows/oobe/`). Next is a non-stripped image with Start/
-     search and activation, Windows Update completion, multi-CPU Windows, and
+     (`experiments/windows/oobe/`). 2 vCPUs were measured on that disk
+     (`experiments/windows/smp/`): both APs run and IPIs flow, but the
+     interpreter-only multicore path reached no desktop in 62.6 min. Next is
+     exposing v64's `experimental_smp_jit` (and/or `parallel: true` vCPU
+     workers) in `V64BootSpec`, gating it, and re-measuring; then a non-stripped
+     image with Start/search and activation, Windows Update completion, and
      official Win10 22H2 media (still UDF-only locally).
   1. `.wmi` trust follow-ups: the CLI keyring (`wm key trust`, `verify
      --trusted`, `--require-trusted`) and the browser's per-origin trust store
@@ -1309,8 +1334,14 @@ The 2-CPU Windows run is not evidence until it reports.
   page, with `[msoobe.exe] COMMIT: failed for plugin LocalUser Plugin with
   hr=0x800700490` and `StartService for appsvc failed [0x8007042C]` in
   `C:\Windows\Panther\UnattendGC\setuperr.log`. Ctrl+Shift+F3 audit mode
-  reaches the logon screen but no desktop appears. No desktop, user session or
-  activation is claimed. The earlier "Setup lists no disks" reading
+  reaches the logon screen but no desktop appears; the OOBE-skip registry plus
+  a local `wm` account later produced a real Explorer desktop
+  (`experiments/windows/oobe/`), so the desktop is measured, while activation
+  and update completion are not. The 2-vCPU probe on that same disk
+  (`experiments/windows/smp/`) ran both APs (APIC 0/1, IPIs) but is
+  interpreter-only and reached no sign-in in 62.6 min, versus ~12 min to the
+  `wm` desktop at 1 CPU; a 2-vCPU desktop is not claimed. The earlier "Setup
+  lists no disks" reading
   used unreadable media and is not established: WinPE `diskpart` and Setup's
   engine both see Disk 0 (AHCI `Started` on `mshdc.inf`, `v86 ATA HD` on
   `disk.inf`, `storahci` not bound). Method, screenshots and timings:

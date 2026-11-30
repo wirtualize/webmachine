@@ -38,3 +38,6 @@ experiments/windows/driver/*.cab
 
 # OOBE tool CD (scripts + Intel driver binaries) stays outside git
 experiments/windows/oobe/*.iso
+
+# 2-vCPU evidence CD (same scripts + driver binaries)
+experiments/windows/smp/*.iso

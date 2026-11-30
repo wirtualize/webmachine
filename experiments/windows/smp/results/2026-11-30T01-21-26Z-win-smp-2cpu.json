@@ -1,0 +1,125 @@
+{
+  "schema": 1,
+  "gate": "measured-windows-two-vcpu-boot",
+  "ran_at": "2026-11-30T00:18:51.000Z",
+  "finished_at": "2026-11-30T01:21:26.000Z",
+  "result": {
+    "two_cpu_desktop": false,
+    "two_cpu_reached_signin": false,
+    "two_cpu_guest_processor_count": null,
+    "two_cpu_crashed": false,
+    "two_cpu_bsod": false,
+    "two_cpu_still_executing_at_stop": true,
+    "two_cpu_elapsed_min": 62.6,
+    "one_cpu_control_desktop": true,
+    "one_cpu_control_signin_min": 6.8,
+    "one_cpu_control_desktop_min": 12.5
+  },
+  "summary": "The installed Windows 10 Enterprise LTSC 2021 disk was booted HD-first on the same profile with ?cpus=2 (q35 + ACPI, 2048 MiB, e1000 + Wisp, evidence CD, persisted() held true). SeaBIOS handed off, the Windows logo appeared, and the guest moved through the logo, spinner and black-with-spinner boot phases without a BSOD, reset or emulator error, but no sign-in screen or desktop appeared within 62.6 min. The emulator's per-core diagnostics at 62.4 min show both vCPUs alive: APIC ids 0 and 1, both runnable, 13.33 B and 8.13 B retired instructions, tens of thousands of IPIs exchanged, execution mode \"cooperative\" (parallel not requested). The SDK does not expose v64's experimental multicore JIT, so 2 vCPUs run interpreted: on the same disk the 1-CPU control (same page, cpus=1) reached the lock screen at 5.5 min and the wm Explorer desktop at 12.5 min. The 2-CPU boot is therefore functional at the CPU level but not usable for Windows within the measured window; the desktop was NOT shown with 2 vCPUs and no guest-side processor count was obtained.",
+  "probe": {
+    "worktree": "/home/agent/.t3/worktrees/webmachine/windows-smp",
+    "branch": "feat/windows-smp",
+    "base": "3e1461e (origin/main)",
+    "profile": "/home/agent/wm-profiles/win-final (5.1 GiB at start, 5.2 GiB after; outside git)",
+    "origin": "http://127.0.0.1:4190 (the profile's existing IndexedDB origin; not a fresh port, a fresh origin would create an empty disk)",
+    "two_cpu_page": "http://127.0.0.1:4190/windows.html?machine=q35&disk=40960&mem=2048&iso=/wm-smp.iso&diskname=win-final-40g&net=wisp&wisp=wisp%3A%2F%2F127.0.0.1%3A6102%2F&boot=hd&cpus=2",
+    "one_cpu_control_page": "same URL with cpus=1",
+    "browser": "HeadlessChrome/159.0.8154.6 (Playwright 1.65 headless shell), persistent profile, --unlimited-storage, CDP 9334",
+    "machine": "v64 pinned build bc033e2, q35 + AHCI, 2048 MiB, 1024x768 bochs VGA, SeaBIOS; ACPI derived (cpus > 1 forces it; q35 requires it)",
+    "disk": "40 GiB IdbDisk, name win-final-40g, bootOrder \"hd\" (v64 boot_order 0x312)",
+    "media": "wm-smp.iso 663552 bytes sha256 184934b3991003e1137f1eb5790edbeaa1b555ca160a4f8f5560b4b5a1c164d7 (oobe scripts + smp.cmd + pinned Intel e1000 package); driver store was already on the disk",
+    "network": "e1000 + wisp://127.0.0.1:6102/ with allow_private_ips:true",
+    "storage": "navigator.storage.persisted() == true for the whole run (storage-keeper.mjs), quota 10 GiB",
+    "host_free_space_gb": "6.4 at start, 6.4 at stop",
+    "emulator_assets": "apps/web/public/v64 staged from the pinned build; build/v86-e1000.js was missing from the staged copy and was restored from the same pinned build (sha256 50d50c0b0bd88581b0f5c7d871e35c1703cfb1b18a47759d915c6740565f5bbdc4, matches v86-bochs-vga.js/v86.wasm of that build)"
+  },
+  "two_cpu_timeline": [
+    { "at": "00:18:51Z", "event": "page opened; machine running; capabilities cpus=2 smp=true acpi=true, network [wisp], persistence [idb-disk]" },
+    { "at": "00:19:40Z", "event": "Windows logo on black (canvas 10490 lit / 15 colours); stays static for ~11 min" },
+    { "at": "00:31:05Z", "event": "boot spinner appears (logo + dots) — kernel/device init phase" },
+    { "at": "00:55:10Z", "event": "screen goes fully black (display reset); ~25 s later spinner on black" },
+    { "at": "01:10:00Z", "event": "second fully-black transition, spinner returns at 01:12" },
+    { "at": "01:16:00Z", "event": "smaller spinner on black (36-38 lit / 12-13 colours)" },
+    { "at": "01:21:17Z", "event": "diagnostics captured: 62.4 min uptime, 2 cores runnable (APIC 0/1), 13.33 B / 8.13 B retired instructions, IPIs 54744/30576 and 28139/52307, execution cooperative, active_core 1" },
+    { "at": "01:21:26Z", "event": "machine.stop() after 62.6 min with no sign-in; state stopped, no error" }
+  ],
+  "two_cpu_evidence": {
+    "caps": { "cpus": 2, "smp": true, "acpi": true },
+    "execution": { "mode": "cooperative", "fallback": "not requested" },
+    "scheduler": { "quantum": 32768, "round": 588815 },
+    "cores": [
+      {
+        "apic_id": 0,
+        "state": "runnable",
+        "slices": 588815,
+        "retired_instructions": 13334879353,
+        "runtime_ms": 2124285,
+        "ipi_sent": 54744,
+        "ipi_received": 30576,
+        "linear_ip": "0x19e33f5a"
+      },
+      {
+        "apic_id": 1,
+        "state": "runnable",
+        "slices": 318477,
+        "retired_instructions": 8125639544,
+        "runtime_ms": 1457424,
+        "ipi_sent": 28139,
+        "ipi_received": 52307,
+        "linear_ip": "0x1a217761"
+      }
+    ],
+    "disk_activity": "continuous IndexedDB writes for the whole run (dozens of 1 MiB chunk blobs written per 2 min); profile grew 5.1 -> 5.2 GiB",
+    "serial": "0 bytes (the page opens no serial device; no serial log to quote)",
+    "screen": "no BSOD, no SeaBIOS reset, machine state stayed running"
+  },
+  "one_cpu_control": {
+    "why": "same disk and page, cpus=1, to prove the disk survived the 2-CPU attempt and to time the same boot-to-desktop on the JIT path",
+    "opened_at": "01:21:35Z",
+    "logo_with_spinner": "01:23:10Z (1.6 min)",
+    "small_spinner": "01:25:06Z (3.5 min)",
+    "lock_screen": "01:26:2xZ (about 5 min)",
+    "signin_screen": "01:27:40Z (6.1 min); wm selected, password field focused",
+    "welcome_after_password": "01:28:22Z (6.8 min)",
+    "explorer_desktop": "01:32:5xZ (about 11-12 min), wallpaper + taskbar + wm/This PC/Recycle Bin/Control Panel icons",
+    "disk": "booted normally after the 2-CPU stop; no repair prompt",
+    "guest_text_evidence": "not captured in this control (Task Manager did not open before the run was stopped; the wm desktop sat at 100% guest CPU on first-logon work). The 1-CPU guest-side facts (whoami, explorer, ipconfig 192.168.86.100, curl example.com) are already measured in experiments/windows/oobe/results/"
+  },
+  "comparison": {
+    "same_boot_stage": "Windows boot spinner without the logo",
+    "one_cpu_jit": "3.5 min after page open",
+    "two_cpu_cooperative_interpreter": "36 min after page open (small spinner), still there at 62.6 min",
+    "to_desktop": "1 CPU ~12 min; 2 CPUs not reached within 62.6 min",
+    "ratio": ">5x slower to the same stage, >5x the 1-CPU desktop time without reaching it"
+  },
+  "cause": {
+    "measured": "v64 execution mode is \"cooperative\" with parallel \"not requested\", and 2-core Windows runs through the interpreter, not the JIT",
+    "source": "v64 src/cpu.js: `interpreted = deterministic || multicore && !settings.experimental_smp_jit`; the comment reads \"Multicore JIT remains opt-in until the complete cross-core stress matrix passes\"",
+    "sdk": "V64BootSpec passes cpu_cores/acpi but no parallel or experimental_smp_jit option (packages/v64/src/machine.ts), so ?cpus=2 selects the only multicore path the SDK can reach",
+    "not_the_cause": "the guest CPU count (both APIC ids run, IPIs flow), the disk (1-CPU control boots), ACPI (acpi true, memory/device init proceeds), or the NIC (not reached in either path during this measurement)"
+  },
+  "commands": [
+    "pnpm install --frozen-lockfile",
+    "cp -a /home/agent/.t3/projects/webmachine/apps/web/public/v64/. apps/web/public/v64/ (pinned assets; v86-e1000.js restored from the same build)",
+    "PATH=/tmp/opencode:$PATH node experiments/windows/driver/fetch-driver.mjs",
+    "/tmp/opencode/isoenv/bin/python experiments/windows/smp/build-smp-iso.py experiments/windows/driver/.cache/e1000-vista-x64 experiments/windows/smp/wm-smp.iso",
+    "pnpm --filter @wirtualize/webmachine-web dev --host 127.0.0.1 --port 4190 --strictPort",
+    "./node_modules/.bin/wisp-js-server -P 6102 -L NONE -O '{\"allow_private_ips\":true}'",
+    "node experiments/windows/oobe/collect.mjs 8099 /tmp/opencode/smp-uploads",
+    "WM_CDP_PORT=9334 WM_PROFILE=/home/agent/wm-profiles/win-final agent-run node experiments/windows/unattended/browser.mjs",
+    "WM_CDP_PORT=9334 WM_ORIGIN=http://127.0.0.1:4190 agent-run node experiments/windows/unattended/storage-keeper.mjs",
+    "WM_CDP_PORT=9334 node experiments/windows/unattended/ctl.mjs open '<page with cpus=2>'",
+    "WM_CDP_PORT=9334 node experiments/windows/unattended/ctl.mjs eval 'window.machine.emulator.v86.cpu.get_diagnostics()'"
+  ],
+  "blockers": [
+    "2-vCPU Windows did not reach sign-in or a desktop within 62.6 min; the guest processor count could not be read with 2 CPUs because no console was reachable.",
+    "The SDK exposes no parallel/SMP-JIT setting, so a 2-vCPU Windows run is interpreted and impractically slow. A 2+ CPU desktop cannot be claimed until v64's multicore JIT (experimental_smp_jit) or vCPU workers (parallel: true) are exposed and gated."
+  ],
+  "limits": [
+    "One profile, one 2-CPU attempt, one host. The disk was stopped with machine.stop() from a booting guest (a hard power-off to Windows); the 1-CPU control then booted the same disk to the wm desktop, which shows the store stayed usable but is not a filesystem-integrity audit.",
+    "No guest-side 2-CPU evidence (%NUMBER_OF_PROCESSORS%, wmic, Task Manager) exists; the CPU facts are the emulator's per-core diagnostics (APIC ids, retired instructions, IPIs) plus capabilities cpus=2/smp=true.",
+    "The 1-CPU control has screenshot timing but no guest text upload; the earlier oobe run remains the guest-text evidence for 1 CPU.",
+    "The staged v64 build copied from the main project's apps/web/public/v64 lacked build/v86-e1000.js; it was restored from the same pinned build (hashes of v86.wasm and v86-bochs-vga.js match). prepare-v64-demo.mjs does list the plugin, so a fresh pnpm setup:v64-demo stages it; the stale copy was the only gap.",
+    "No activation, Windows Update, gaming or general performance claim follows from this run."
+  ]
+}
