@@ -33,7 +33,7 @@ def udf_name(entry):
     return entry.file_identifier().decode("utf-16-be", "ignore").replace("\x00", "")
 
 
-def extract_tree(iso, source, destination):
+def extract_tree(iso, source, destination, include_wim=True):
     os.makedirs(destination, exist_ok=True)
 
     def walk(path):
@@ -54,7 +54,10 @@ def extract_tree(iso, source, destination):
 
     for directory in ("/boot", "/efi"):
         walk(directory)
-    for path in ("/bootmgr", "/bootmgr.efi", "/setup.exe", "/sources/boot.wim"):
+    paths = ["/bootmgr", "/bootmgr.efi", "/setup.exe"]
+    if include_wim:
+        paths.append("/sources/boot.wim")
+    for path in paths:
         target = os.path.join(destination, path.lstrip("/"))
         os.makedirs(os.path.dirname(target), exist_ok=True)
         with open(target, "wb") as handle:
@@ -114,6 +117,7 @@ def main():
     parser.add_argument("source", help="nano11 UDF ISO")
     parser.add_argument("output", help="trimmed ISO to write")
     parser.add_argument("--keep-tree", help="directory to keep the extracted tree in")
+    parser.add_argument("--no-wim", action="store_true", help="omit sources/boot.wim (CD-start probe only)")
     parser.add_argument(
         "--startup",
         action="store_true",
@@ -129,7 +133,7 @@ def main():
     try:
         iso = pycdlib.PyCdlib()
         iso.open(args.source)
-        extract_tree(iso, args.source, tree)
+        extract_tree(iso, args.source, tree, include_wim=not args.no_wim)
         iso.close()
         if args.startup:
             with open(os.path.join(tree, "startup.nsh"), "w", encoding="ascii") as handle:
