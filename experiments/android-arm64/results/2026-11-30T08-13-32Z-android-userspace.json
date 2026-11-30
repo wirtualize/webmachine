@@ -1,0 +1,371 @@
+{
+	"schema": 1,
+	"gate": "passed",
+	"timestamp": "2026-11-30T08:13:32.364Z",
+	"commit": null,
+	"host": {
+		"node": "v24.22.2",
+		"platform": "linux",
+		"arch": "x64",
+		"unkernel": "0.2.0-261127-3b71fa5"
+	},
+	"bundle": {
+		"prefix": "experiments/android-arm64/.cache/prefix",
+		"manifest": {
+			"kind": "android-aarch64-userspace",
+			"createdAt": "2026-11-30T08:09:58.494Z",
+			"prefix": "experiments/android-arm64/.cache/prefix",
+			"guestLayout": {
+				"prefix": "/data/data/com.termux/files/usr",
+				"system": "/system",
+				"interpreter": "/system/bin/linker64"
+			},
+			"artifacts": [
+				{
+					"name": "bootstrap-aarch64.zip",
+					"url": "https://github.com/termux/termux-packages/releases/download/bootstrap-2026.11.29-r1%2Bapt.android-7/bootstrap-aarch64.zip",
+					"bytes": 33095803,
+					"sha256": "a8f258ab7f34d004c58d82c816040c8829e274ca1d22bcb2dec4b0beaade5be1"
+				},
+				{
+					"name": "aosp-libs_9.0.0-r76-5_aarch64.deb",
+					"url": "https://packages-cf.termux.dev/apt/termux-main/pool/main/a/aosp-libs/aosp-libs_9.0.0-r76-5_aarch64.deb",
+					"bytes": 9738936,
+					"sha256": "6370bfb9d02ff2d61a67e5384fb3d30707ba967bc0f871b5afc9ad8a0ea9b3ed"
+				},
+				{
+					"name": "aosp-utils_9.0.0-r76-5_aarch64.deb",
+					"url": "https://packages-cf.termux.dev/apt/termux-main/pool/main/a/aosp-utils/aosp-utils_9.0.0-r76-5_aarch64.deb",
+					"bytes": 336552,
+					"sha256": "ecafb475cadc015f4fe5eefb7796193ea6ab7c50a1a647ae8ba868df434b73d5"
+				},
+				{
+					"name": "libandroid-stub_30-3_aarch64.deb",
+					"url": "https://packages-cf.termux.dev/apt/termux-main/pool/main/liba/libandroid-stub/libandroid-stub_30-3_aarch64.deb",
+					"bytes": 27348,
+					"sha256": "88c7f4ba78a5eb57eafc2f1102ceea562a156fe7346528ca35c771eb0927fefc"
+				}
+			],
+			"files": {
+				"bash": "bin/bash",
+				"toybox": "opt/aosp/bin/toybox",
+				"linker64": "opt/aosp/bin/linker64",
+				"libc": "opt/aosp/lib64/libc.so"
+			}
+		},
+		"binaries": {
+			"bash": {
+				"file": "experiments/android-arm64/.cache/prefix/bin/bash",
+				"bytes": 880416,
+				"machine": 183,
+				"isAarch64": true,
+				"interpreter": "/system/bin/linker64",
+				"needed": [
+					"libandroid-support.so",
+					"libreadline.so.8",
+					"libiconv.so",
+					"libdl.so",
+					"libc.so"
+				]
+			},
+			"coreutils": {
+				"file": "experiments/android-arm64/.cache/prefix/bin/coreutils",
+				"bytes": 1361096,
+				"machine": 183,
+				"isAarch64": true,
+				"interpreter": "/system/bin/linker64",
+				"needed": [
+					"libandroid-support.so",
+					"libandroid-selinux.so",
+					"libgmp.so",
+					"libcrypto.so.3",
+					"libiconv.so",
+					"libc.so",
+					"libdl.so"
+				]
+			},
+			"dpkg": {
+				"file": "experiments/android-arm64/.cache/prefix/bin/dpkg",
+				"bytes": 268984,
+				"machine": 183,
+				"isAarch64": true,
+				"interpreter": "/system/bin/linker64",
+				"needed": [
+					"libmd.so",
+					"libc.so"
+				]
+			},
+			"toybox": {
+				"file": "experiments/android-arm64/.cache/prefix/opt/aosp/bin/toybox",
+				"bytes": 473464,
+				"machine": 183,
+				"isAarch64": true,
+				"interpreter": "/system/bin/linker64",
+				"needed": [
+					"liblog.so",
+					"libcutils.so",
+					"libcrypto.so",
+					"libz.so",
+					"libc.so",
+					"libm.so",
+					"libdl.so"
+				]
+			},
+			"mksh": {
+				"file": "experiments/android-arm64/.cache/prefix/opt/aosp/bin/sh",
+				"bytes": 335664,
+				"machine": 183,
+				"isAarch64": true,
+				"interpreter": "/system/bin/linker64",
+				"needed": [
+					"libc++.so",
+					"libc.so",
+					"libm.so",
+					"libdl.so"
+				]
+			},
+			"linker64": {
+				"file": "experiments/android-arm64/.cache/prefix/opt/aosp/bin/linker64",
+				"bytes": 1741568,
+				"machine": 183,
+				"isAarch64": true,
+				"interpreter": "",
+				"needed": []
+			},
+			"libc": {
+				"file": "experiments/android-arm64/.cache/prefix/opt/aosp/lib64/libc.so",
+				"bytes": 1126832,
+				"machine": 183,
+				"isAarch64": true,
+				"interpreter": "",
+				"needed": [
+					"ld-android.so",
+					"libdl.so"
+				]
+			}
+		}
+	},
+	"guest": {
+		"kernel": "Linux unkernel 7.3.4+ #61333373f687 Tue Nov 24 17:43:08 UTC 2026 aarch64 Linux",
+		"memoryMiB": 256,
+		"mounts": {
+			"/data/data/com.termux/files/usr": "9p ro",
+			"/system": "9p ro"
+		},
+		"consoleTail": ".4+ (unkernel@unkernel) (Ubuntu clang version 22.1.8 (++20260714014902+ca7933e47d3a-1~exp1~20260714135019.80), LLD 22.1.8 (https://github.com/llvm/llvm-project.git 7e959b5dadcfdde3162f33655eb8ee05d0817873)) #61333373f687 Tue Nov 24 17:43:08 UTC 2026\r\n[    0.000000] random: crng init done\r\n[    0.000000] Zone ranges:\r\n[    0.000000]   Normal   [mem 0x0000000000010000-0x000000000fffffff]\r\n[    0.000000] Movable zone start for each node\r\n[    0.000000] Early memory node ranges\r\n[    0.000000]   node   0: [mem 0x0000000000010000-0x000000000fffffff]\r\n[    0.000000] Initmem setup node 0 [mem 0x0000000000010000-0x000000000fffffff]\r\n[    0.000000] On node 0, zone Normal: 16 pages in unavailable ranges\r\n[    0.000000] Kernel command line: console=hvc0 rdinit=/init\r\n[    0.000000] printk: log buffer data + meta data: 131072 + 458752 = 589824 bytes\r\n[    0.000000] Dentry cache hash table entries: 32768 (order: 6, 262144 bytes, linear)\r\n[    0.000000] Inode-cache hash table entries: 16384 (order: 5, 131072 bytes, linear)\r\n[    0.000000] Built 1 zonelists, mobility grouping on.  Total pages: 65520\r\n[    0.000000] mem auto-init: stack:all(zero), heap alloc:off, heap free:off\r\n[    0.000000] SLUB: HWalign=64, Order=0-3, MinObjects=0, CPUs=1, Nodes=1\r\n[    0.000000] NR_IRQS: 32\r\n[    0.000000] clocksource: jiffies: mask: 0xffffffff max_cycles: 0xffffffff, max_idle_ns: 19112604462750000 ns\r\n[    0.000031] sched_clock: 64 bits at 1000MHz, resolution 1ns, wraps every 4398046511103ns\r\n[    0.000038] clocksource: wasm_clock: mask: 0xffffffffffffffff max_cycles: 0x1cd42e4dffb, max_idle_ns: 881590591483 ns\r\n[    0.000814] printk: legacy console [hvc0] enabled\r\n[    0.001776] pid_max: default: 32768 minimum: 301\r\n[    0.005761] Mount-cache hash table entries: 512 (order: 0, 4096 bytes, linear)\r\n[    0.005860] Mountpoint-cache hash table entries: 512 (order: 0, 4096 bytes, linear)\r\n[    0.007694] VFS: Finished mounting rootfs on nullfs\r\n[    0.033019] kwemu: features fp asimd aes pmull sha1 sha2 crc32 atomics cpuid sha3 sha512 (kwemu implements 0xff, enabled 0xff)\r\n[    0.034609] Memory: 245192K/262080K available (0K kernel code, 645K rwdata, 600K rodata, 24K init, 9515K bss, 16320K reserved, 0K cma-reserved)\r\n[    0.038035] devtmpfs: initialized\r\n[    0.039386] posixtimers hash table entries: 512 (order: 0, 4096 bytes, linear)\r\n[    0.039465] futex hash table entries: 256 (6144 bytes on 1 NUMA nodes, total 6 KiB, linear).\r\n[    0.039910] NET: Registered PF_NETLINK/PF_ROUTE protocol family\r\n[    0.042343] Advanced Linux Sound Architecture Driver Initialized.\r\n[    0.044656] clocksource: Switched to clocksource wasm_clock\r\n[    0.047704] NET: Registered PF_INET protocol family\r\n[    0.047973] IP idents hash table entries: 4096 (order: 3, 32768 bytes, linear)\r\n[    0.048949] tcp_listen_portaddr_hash hash table entries: 512 (order: 0, 4096 bytes, linear)\r\n[    0.048978] Table-perturb hash table entries: 65536 (order: 6, 262144 bytes, linear)\r\n[    0.048990] TCP established hash table entries: 2048 (order: 2, 16384 bytes, linear)\r\n[    0.049015] TCP bind hash table entries: 2048 (order: 3, 32768 bytes, linear)\r\n[    0.049038] TCP: Hash tables configured (established 2048 bind 2048)\r\n[    0.049246] UDP hash table entries: 256 (order: 2, 16384 bytes, linear)\r\n[    0.049457] NET: Registered PF_UNIX/PF_LOCAL protocol family\r\n[    0.050762] Unpacking initramfs...\r\n[    0.053864] workingset: timestamp_bits=62 (anon: 57) max_order=16 bucket_order=0 (anon: 0)\r\n[    0.054643] fuse: init (API version 7.46)\r\n[    0.054786] 9p: Installing v9fs 9p2000 file system support\r\n[    0.055987] io scheduler mq-deadline registered\r\n[    0.056031] io scheduler kyber registered\r\n[    0.056232] kwfb: no host display\r\n[    0.059769] Freeing initrd memory: 1524K\r\n[    0.061396] loop: module loaded\r\n[    0.061476] kwshm: no host shm\r\n[    0.062013] kwnet: no host network\r\n[    0.062190] tun: Universal TUN/TAP device driver, 1.6\r\n[    0.062456] kwinput: no host input\r\n[    0.063200] kwsnd: no host audio\r\n[    0.063524] NET: Registered PF_PACKET protocol family\r\n[    0.063644] 9pnet: Installing 9P2000 support\r\n[    0.063895] NET: Registered PF_VSOCK protocol family\r\n[    0.064111] kwvsock: host vsock, guest CID 3\r\n[    0.064941] registered taskstats version 1\r\n[    0.075575] ALSA device list:\r\n[    0.075612]   No soundcards found.\r\n[    0.076370] Freeing unused kernel image (initmem) memory: 24K\r\n[    0.076394] This architecture does not have kernel memory protection.\r\n[    0.078657] Run /init as init process\r\nunkernel base shell (base-1790052c697a11d3): no distro image (no disk labelled kwroot)\r\n\u001b[33mbase\u001b[0m ~ # \u001b[6n"
+	},
+	"timings": {
+		"bootMs": 136.28101500000002,
+		"totalMs": 2132.608008
+	},
+	"commands": [
+		{
+			"label": "kernel",
+			"command": [
+				"uname",
+				"-a"
+			],
+			"exitCode": 0,
+			"signal": null,
+			"stdout": "Linux unkernel 7.3.4+ #61333373f687 Tue Nov 24 17:43:08 UTC 2026 aarch64 Linux\n",
+			"stderr": "",
+			"ms": 442.013545
+		},
+		{
+			"label": "mkdir",
+			"command": [
+				"sh",
+				"-c",
+				"mkdir -p /data/data/com.termux/files"
+			],
+			"exitCode": 0,
+			"signal": null,
+			"stdout": "",
+			"stderr": "",
+			"ms": 5.246507000000065
+		},
+		{
+			"label": "termux bash",
+			"command": [
+				"/data/data/com.termux/files/usr/bin/bash",
+				"-c",
+				"echo ANDROID-$((6*7))"
+			],
+			"exitCode": 0,
+			"signal": null,
+			"stdout": "ANDROID-42\n",
+			"stderr": "",
+			"ms": 152.615134
+		},
+		{
+			"label": "termux bash exit",
+			"command": [
+				"/data/data/com.termux/files/usr/bin/bash",
+				"-c",
+				"exit 7"
+			],
+			"exitCode": 7,
+			"signal": null,
+			"stdout": "",
+			"stderr": "",
+			"ms": 90.97251899999992
+		},
+		{
+			"label": "termux bash stderr",
+			"command": [
+				"/data/data/com.termux/files/usr/bin/bash",
+				"-c",
+				"echo OUT-42; echo ERR-43 >&2; exit 3"
+			],
+			"exitCode": 3,
+			"signal": null,
+			"stdout": "OUT-42\n",
+			"stderr": "ERR-43\n",
+			"ms": 83.84523800000011
+		},
+		{
+			"label": "termux bash workload",
+			"command": [
+				"/data/data/com.termux/files/usr/bin/bash",
+				"-c",
+				"printf 'b\\na\\n' | sort | tr '\\n' ','; echo; sleep 0.05; echo SLEPT"
+			],
+			"exitCode": 0,
+			"signal": null,
+			"stdout": "a,b,\nSLEPT\n",
+			"stderr": "",
+			"ms": 147.16549099999997
+		},
+		{
+			"label": "termux coreutils",
+			"command": [
+				"/data/data/com.termux/files/usr/bin/coreutils",
+				"--version"
+			],
+			"exitCode": 0,
+			"signal": null,
+			"stdout": "coreutils (GNU coreutils) 9.12\nPackaged by Termux\nCopyright (C) 2026 Free Software Foundation, Inc.\nLicense GPLv3+: GNU GPL version 3 or later <https://gnu.org/licenses/gpl.html>.\nThis is free software: you are free to change and redistribute it.\nThere is NO WARRANTY, to the extent permitted by law.\n\nWritten by Alex Deymo.\n",
+			"stderr": "",
+			"ms": 322.750634
+		},
+		{
+			"label": "termux dpkg",
+			"command": [
+				"/data/data/com.termux/files/usr/bin/dpkg",
+				"--print-architecture"
+			],
+			"exitCode": 0,
+			"signal": null,
+			"stdout": "aarch64\n",
+			"stderr": "",
+			"ms": 57.32661200000007
+		},
+		{
+			"label": "aosp toybox",
+			"command": [
+				"/system/bin/toybox",
+				"echo",
+				"TOYBOX-42"
+			],
+			"exitCode": 0,
+			"signal": null,
+			"stdout": "TOYBOX-42\n",
+			"stderr": "",
+			"ms": 167.213798
+		},
+		{
+			"label": "aosp toybox uname",
+			"command": [
+				"/system/bin/toybox",
+				"uname",
+				"-a"
+			],
+			"exitCode": 0,
+			"signal": null,
+			"stdout": "Linux unkernel 7.3.4+ #61333373f687 Tue Nov 24 17:43:08 UTC 2026 aarch64\n",
+			"stderr": "",
+			"ms": 98.08064300000001
+		},
+		{
+			"label": "aosp mksh",
+			"command": [
+				"/system/bin/sh",
+				"-c",
+				"echo MKSH-44"
+			],
+			"exitCode": 0,
+			"signal": null,
+			"stdout": "MKSH-44\n",
+			"stderr": "",
+			"ms": 81.00305200000003
+		},
+		{
+			"label": "aosp toybox dmesg",
+			"command": [
+				"/system/bin/toybox",
+				"dmesg"
+			],
+			"exitCode": 0,
+			"signal": null,
+			"stdout": "[    0.000000] Linux version 7.3.4+ (unkernel@unkernel) (Ubuntu clang version 22.1.8 (++20260714014902+ca7933e47d3a-1~exp1~20260714135019.80), LLD 22.1.8 (https://github.com/llvm/llvm-project.git 7e959b5dadcfdde3162f33655eb8ee05d0817873)) #61333373f687 Tue Nov 24 17:43:08 UTC 2026\n[    0.000000] random: crng init done\n[    0.000000] Zone ranges:\n[    0.000000] Normal   [mem 0x0000000000010000-0x000000000fffffff]\n[    0.000000] Movable zone start for each node\n[    0.000000] Early memory node ranges\n[    0.000000] node   0: [mem 0x0000000000010000-0x000000000fffffff]\n[    0.000000] Initmem setup node 0 [mem 0x0000000000010000-0x000000000fffffff]\n[    0.000000] On node 0, zone Normal: 16 pages in unavailable ranges\n[    0.000000] pcpu-alloc: s0 r0 d32768 u32768 alloc=1*32768\n[    0.000000] pcpu-alloc: [0] 0 \n[    0.000000] Kernel command line: console=hvc0 rdinit=/init\n[    0.000000] printk: log buffer data + meta data: 131072 + 458752 = 589824 bytes\n[    0.000000] Dentry cache hash table entries: 32768 (order: 6, 262144 bytes, linear)\n[    0.000000] Inode-cache hash table entries: 16384 (order: 5, 131072 bytes, linear)\n[    0.000000] Built 1 zonelists, mobility grouping on.  Total pages: 65520\n[    0.000000] mem auto-init: stack:all(zero), heap alloc:off, heap free:off\n[    0.000000] SLUB: HWalign=64, Order=0-3, MinObjects=0, CPUs=1, Nodes=1\n[    0.000000] NR_IRQS: 32\n[    0.000000] clocksource: jiffies: mask: 0xffffffff max_cycles: 0xffffffff, max_idle_ns: 19112604462750000 ns\n[    0.000031] sched_clock: 64 bits at 1000MHz, resolution 1ns, wraps every 4398046511103ns\n[    0.000038] clocksource: wasm_clock: mask: 0xffffffffffffffff max_cycles: 0x1cd42e4dffb, max_idle_ns: 881590591483 ns\n[    0.000814] printk: legacy console [hvc0] enabled\n[    0.001776] pid_max: default: 32768 minimum: 301\n[    0.005761] Mount-cache hash table entries: 512 (order: 0, 4096 bytes, linear)\n[    0.005860] Mountpoint-cache hash table entries: 512 (order: 0, 4096 bytes, linear)\n[    0.007694] VFS: Finished mounting rootfs on nullfs\n[    0.033019] kwemu: features fp asimd aes pmull sha1 sha2 crc32 atomics cpuid sha3 sha512 (kwemu implements 0xff, enabled 0xff)\n[    0.034609] Memory: 245192K/262080K available (0K kernel code, 645K rwdata, 600K rodata, 24K init, 9515K bss, 16320K reserved, 0K cma-reserved)\n[    0.038035] devtmpfs: initialized\n[    0.039386] posixtimers hash table entries: 512 (order: 0, 4096 bytes, linear)\n[    0.039465] futex hash table entries: 256 (6144 bytes on 1 NUMA nodes, total 6 KiB, linear).\n[    0.039910] NET: Registered PF_NETLINK/PF_ROUTE protocol family\n[    0.042343] Advanced Linux Sound Architecture Driver Initialized.\n[    0.044656] clocksource: Switched to clocksource wasm_clock\n[    0.047704] NET: Registered PF_INET protocol family\n[    0.047973] IP idents hash table entries: 4096 (order: 3, 32768 bytes, linear)\n[    0.048949] tcp_listen_portaddr_hash hash table entries: 512 (order: 0, 4096 bytes, linear)\n[    0.048978] Table-perturb hash table entries: 65536 (order: 6, 262144 bytes, linear)\n[    0.048990] TCP established hash table entries: 2048 (order: 2, 16384 bytes, linear)\n[    0.049015] TCP bind hash table entries: 2048 (order: 3, 32768 bytes, linear)\n[    0.049038] TCP: Hash tables configured (established 2048 bind 2048)\n[    0.049246] UDP hash table entries: 256 (order: 2, 16384 bytes, linear)\n[    0.049457] NET: Registered PF_UNIX/PF_LOCAL protocol family\n[    0.050762] Unpacking initramfs...\n[    0.053864] workingset: timestamp_bits=62 (anon: 57) max_order=16 bucket_order=0 (anon: 0)\n[    0.054643] fuse: init (API version 7.46)\n[    0.054786] 9p: Installing v9fs 9p2000 file system support\n[    0.055987] io scheduler mq-deadline registered\n[    0.056031] io scheduler kyber registered\n[    0.056232] kwfb: no host display\n[    0.059769] Freeing initrd memory: 1524K\n[    0.061396] loop: module loaded\n[    0.061476] kwshm: no host shm\n[    0.062013] kwnet: no host network\n[    0.062190] tun: Universal TUN/TAP device driver, 1.6\n[    0.062456] kwinput: no host input\n[    0.063200] kwsnd: no host audio\n[    0.063524] NET: Registered PF_PACKET protocol family\n[    0.063644] 9pnet: Installing 9P2000 support\n[    0.063895] NET: Registered PF_VSOCK protocol family\n[    0.064111] kwvsock: host vsock, guest CID 3\n[    0.064941] registered taskstats version 1\n[    0.075575] ALSA device list:\n[    0.075612] No soundcards found.\n[    0.076370] Freeing unused kernel image (initmem) memory: 24K\n[    0.076394] This architecture does not have kernel memory protection.\n[    0.078657] Run /init as init process\n[    0.078685] with arguments:\n[    0.078688] /init\n[    0.078690] with environment:\n[    0.078691] HOME=/\n[    0.078694] TERM=linux\n",
+			"stderr": "",
+			"ms": 82.00411899999995
+		},
+		{
+			"label": "android property service",
+			"command": [
+				"/system/bin/toybox",
+				"setprop",
+				"wm.test",
+				"42"
+			],
+			"exitCode": 1,
+			"signal": null,
+			"stdout": "",
+			"stderr": "libc: Using old property service protocol (\"ro.property_service.version\" is not set)\nsetprop: failed to set property 'wm.test' to '42'\n",
+			"ms": 93.44607799999994
+		},
+		{
+			"label": "android activity manager",
+			"command": [
+				"/data/data/com.termux/files/usr/bin/am",
+				"start",
+				"-n",
+				"com.android.settings/.Settings"
+			],
+			"exitCode": 127,
+			"signal": null,
+			"stdout": "",
+			"stderr": "/data/data/com.termux/files/usr/bin/am: 30: exec: /system/bin/app_process: not found\n",
+			"ms": 135.96745800000008
+		},
+		{
+			"label": "bionic linker direct",
+			"command": [
+				"/system/bin/linker64",
+				"--list",
+				"/system/bin/toybox"
+			],
+			"exitCode": 0,
+			"signal": null,
+			"stdout": "This is /system/bin/linker64, the helper program for dynamic executables.\n",
+			"stderr": "",
+			"ms": 11.290088000000196
+		}
+	],
+	"boundary": {
+		"setprop": {
+			"exitCode": 1,
+			"stderr": "libc: Using old property service protocol (\"ro.property_service.version\" is not set)\nsetprop: failed to set property 'wm.test' to '42'\n"
+		},
+		"am": {
+			"exitCode": 127,
+			"stderr": "/data/data/com.termux/files/usr/bin/am: 30: exec: /system/bin/app_process: not found\n"
+		},
+		"linkerDirect": {
+			"exitCode": 0,
+			"stdout": "This is /system/bin/linker64, the helper program for dynamic executables.\n",
+			"stderr": ""
+		}
+	}
+}

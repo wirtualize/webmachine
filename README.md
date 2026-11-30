@@ -24,6 +24,7 @@ pnpm install
 pnpm setup          # optional: fetch the 4 MB Alpine image (gitignored)
 pnpm setup:smp      # optional: fetch the SMP kernel for ?cpus=2
 pnpm setup:debian   # optional: fetch the 78 MB Debian image for ?gl=1
+pnpm setup:android  # optional: 43 MB Android bionic userspace bundle (test:android-userspace)
 pnpm dev            # http://localhost:5173
 ```
 
@@ -312,11 +313,43 @@ boot geometry. v64 is offered as a page backend only when the `/v64` assets are
 staged; without them the control is hidden with a note. The base shell is
 enough for the gate; the optional Alpine case skips when the image is absent.
 
+### Android aarch64 userspace binaries (experimental)
+
+Unmodified **Android aarch64 command-line binaries built against bionic** run in
+the same Unkernel Linux guest when their loader and libraries are staged. This
+is not an Android OS: the default Unkernel kernel is not Android-enabled, but a
+custom wasm kernel with **binder/binderfs, SELinux, ext4/FUSE/overlayfs and
+dm-verity** has been built and probed ([`docs/research/android-wasm-kernel.md`](docs/research/android-wasm-kernel.md)).
+There is still no Android init/property service, zygote/ART, SurfaceFlinger,
+APK installer or Android GPU/audio stack.
+
+The optional gate stages the official Termux bootstrap plus Termux's
+`aosp-libs` (Android 9 bionic `linker64`/`libc`) and `aosp-utils` (AOSP
+`toybox`, `mksh`) into a gitignored cache, mounts the prefix at the hard-coded
+Termux path `/data/data/com.termux/files/usr` and the bionic system tree at
+`/system`, then runs real binaries:
+
+```bash
+pnpm setup:android            # ~43 MB, pinned URLs and SHA-256, not committed
+pnpm test:android-userspace   # boot + mount + exec; SKIPs without the bundle
+```
+
+Measured 2026-11-30 on `Linux 7.3.4+ … aarch64` (256 MiB, base shell):
+Termux `bash` prints `ANDROID-42` and returns exit 7 when asked; Termux
+`coreutils` 9.12 and `dpkg` run; AOSP `toybox` prints `TOYBOX-42` and
+`mksh` prints `MKSH-44`; stdout, stderr, pipelines, `sleep`, signals and the
+guest `dmesg` work. Whole gate: **2.1–2.8 s** (boot 136–251 ms; two runs).
+Android services fail
+as expected: `setprop` has no property service, and `am` has no
+`/system/bin/app_process`. Details, ELF/loader evidence and the exact boundary
+are in [docs/research/android-arm64.md](docs/research/android-arm64.md).
+
 ### Verified compatibility snapshot
 
 | Capability | State |
 | --- | --- |
 | aarch64 Linux (Alpine, base shell) | working; terminal, files, persistence, snapshots, Wisp networking, SMP, audio |
+| Android aarch64 userspace (bionic) | experimental userspace-only: Termux `bash`/`coreutils`/`dpkg` and AOSP `toybox`/`mksh` run via their bionic `linker64`; a custom wasm kernel with binderfs/SELinux/ext4/dm-verity is built and probed (`docs/research/android-wasm-kernel.md`); no Android init/property service, zygote/ART, APK or GUI |
 | Framebuffer guest game | working (`glimmer`, 60 fps) |
 | WebGPU frame presentation | working, byte-exact; SwiftShader here, hardware Intel UHD 620 measured on `shard` |
 | Guest OpenGL | opt-in `gl: true`; virgl→WebGL2, GLES 3.0 readback; no page presentation |
@@ -381,6 +414,7 @@ pnpm test:cross-browser  # Firefox + WebKit: boot, diagnostics, multi, shared fo
                          # (32 tests, ~1.3 min; 4 skips need the Alpine image)
 pnpm test:webgpu    # Playwright: WebGPU presenter, readback, fallback (SwiftShader)
 pnpm test:gl        # optional: Debian guest GL on virglrenderer, ~1.3 min
+pnpm test:android-userspace  # optional: Android aarch64 bionic userspace binaries
 pnpm test:v64-sdk   # experimental x86-64 backend proof (Alpine, serial exec, VGA)
 pnpm test:v64-demo  # /v64.html browser lab: boot, exec, canvas, Range, keyboard
 pnpm test:v64-network  # opt-in e1000 + Wisp: DHCP, route, DNS, HTTP from the guest
