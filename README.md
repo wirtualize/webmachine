@@ -176,10 +176,11 @@ Measured here: 63–77 s boot, 1024×768 VGA text output, `exec` 0.1–0.9 s. Th
 gated Linux lab boots one CPU in text mode with no network or snapshots; the
 SDK also takes 1–8 CPUs, OVMF UEFI, a TPM 2.0 device, an optional disk and an
 opt-in e1000 NIC over a Wisp relay.
-This is not a Windows desktop or gaming claim: the SDK does install and
-first-boot Windows 10 LTSC to OOBE from a 40 GiB persistent disk, but the lab
-has no NIC, so OOBE cannot pass and no desktop/user session is claimed. See
-`packages/v64/README.md` and ADR-0002.
+This is not a Windows gaming claim: the SDK installs Windows 10 LTSC on a
+40 GiB persistent disk, binds an e1000 through a Wisp relay, and reaches a
+local-account Explorer desktop. The tiny10 image is stripped (Start/search do
+not open), and no activation or Windows Update completion is claimed. See
+`packages/v64/README.md`, `experiments/windows/oobe/` and ADR-0002.
 
 A second, non-Alpine x86 image is gated at the installer screen: the optional
 `pnpm test:v64-debian` boots the official Debian 13.8.0 (trixie) netinst ISO,
@@ -316,7 +317,7 @@ enough for the gate; the optional Alpine case skips when the image is absent.
 | Guest OpenGL | opt-in `gl: true`; virgl→WebGL2, GLES 3.0 readback; no page presentation |
 | x86-64 full-system | v64 SDK: 1–8 CPUs, SeaBIOS/OVMF, TPM option, optional disk, opt-in Wisp NIC; Alpine and Debian installer gated |
 | x86-64 guest networking | opt-in `network: "wisp"`: e1000, DHCP `192.168.86.100`, public TCP egress through a Wisp relay; no inbound/UDP/IPv6 |
-| Windows 10 LTSC 2021 (x64) | installs from rebuilt media and first-boots to OOBE from a 40 GiB IndexedDB disk (2 h 06 min apply, 5.1 GB store); OOBE blocks on the missing NIC; no desktop, user session or activation claimed |
+| Windows 10 LTSC 2021 (x64) | installs from rebuilt media on a 40 GiB IndexedDB disk (2 h 06 min apply, 5.1 GB store), binds an Intel e1000 through Wisp (DHCP + HTTP) and reaches a local-account **Explorer desktop**; tiny10 is stripped (no Start/search), no activation or update completion |
 | Several machines at once | experimental `/multi.html`: 2–4 separate Unkernel machines, per-page guest-memory budget, isolation check; no scheduling or migration |
 | Wine (aarch64) | measured: `ARM-42` in ~0.51 s; 64-bit-only prefixes |
 | Wine x86-64 | Hangover 11.16 ARM64EC/FEX: `X64-42` in **66 ms** median (Box64 fallback: 42 s); console fixtures only |

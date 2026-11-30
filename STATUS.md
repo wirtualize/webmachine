@@ -367,8 +367,10 @@ pixels and 4 colours, and streamed the ISO with 656 `206` responses. SDK boot
 was 69.1–75.9 s on the shared host; the 52 s spike number is not a guarantee.
 Evidence: `packages/v64/results/`.
 
-Limits: one guest CPU, text-mode VGA only, read-only live ISO, no persistence
-of guest RAM/snapshots, no audio, PTY, graphical desktop or Windows/DOS claim.
+Limits: one guest CPU in the Linux lab, text-mode VGA only, read-only live
+ISO, no persistence of guest RAM/snapshots, no audio or PTY, and no Linux
+graphical desktop. The Windows path reaches a stripped tiny10 Explorer desktop
+(no Start/search, no activation); no Windows gaming or DOS claim.
 Networking is opt-in (`network: "wisp"` + `wispUrl`): an e1000 and v64's Wisp
 adapter give the guest `192.168.86.100/24` and public TCP egress only; there is
 no inbound, UDP or IPv6, and DNS is answered by the browser's DoH. It is not
@@ -419,12 +421,18 @@ no adapter. Follow-up with `bootOrder: "hd"` and a driver CD
 Microsoft Update Catalog as `oem2.inf`: `ipconfig` shows
 `192.168.86.100/24`, gateway/DNS `192.168.86.1`, and `curl http://example.com`
 returns the real page through the relay. OOBE advanced past the update page and
-then loops back to the region page with `LocalUser Plugin` failures; that is the
-open blocker, not the network. Evidence:
-`experiments/windows/media/results/2026-11-29T20-05-00Z-win-net-oobe.json` and
-`experiments/windows/driver/results/2026-11-29T20-26-00Z-win-e1000-oobe.json`.
-The Windows **desktop** claim is still **not** made; the Alpine gate remains the
-proof that v64+Wisp works end to end.
+then looped back to the region page with `LocalUser Plugin` failures. On
+2026-11-30 (`experiments/windows/oobe/`) the same disk booted HD-first with a
+tool CD; a local administrator `wm` plus the OOBE-skip registry let one more
+OOBE update pass finish, and the wm password reached an **Explorer desktop**
+(`whoami` = `desktop-8ao4eh5\wm`, `query session` = `console wm 1 Active`,
+`explorer.exe`/`dwm.exe` running, NIC/HTTP still working). This is a desktop
+claim for the stripped tiny10 image only: Start/search do not open and no
+activation, update completion or post-logon reboot is claimed. Evidence:
+`experiments/windows/media/results/2026-11-29T18-52-00Z-win-final-firstboot.json`,
+`experiments/windows/driver/results/2026-11-29T20-26-00Z-win-e1000-oobe.json`,
+`experiments/windows/oobe/results/2026-11-30T00-08-00Z-win-oobe-desktop.json`.
+The Alpine gate remains the reproducible v64+Wisp proof in CI.
 
 ### v64 second x86 guest: Debian 13 installer screen (verified 2026-11-29)
 
@@ -547,7 +555,7 @@ USB, TPM, snapshot, PTY, GUI or Windows/DOS claim. The keyboard map is physical
 PS/2 set-1 for the emulated US layout; the gate proves delivery to the guest
 kernel, not VGA text readback without OCR.
 
-### Windows ISO lab `/windows.html` (installed image + NIC measured; no desktop)
+### Windows ISO lab `/windows.html` (installed image, NIC and desktop measured)
 
 `apps/web/windows.html` is now a real lab page alongside `/v64.html`, not a
 bare debug view. It boots installer media staged by the user through
@@ -578,15 +586,15 @@ request, no false "no media") and no page errors. A manual control booted the
 staged Alpine ISO through `/windows.html?iso=/v64/alpine.iso&disk=0&mem=512` in
 under a second to `running`, with a focused canvas and forwarded keys.
 
-Honest limits: the lab **installs and first-boots** tiny10 LTSC 2021 from the
-rebuilt readable media and, with `boot=hd`, a driver CD and `net=wisp`, gives the
-installed system a working Intel PRO/1000 NIC (`192.168.86.100`, real HTTP via
-the relay; see `experiments/windows/driver/`). It still does **not** reach a
-desktop: OOBE advances past the update page and then loops back to the region
-page with `LocalUser Plugin`/`appxsvc` errors. The original UDF-only ISOs still
-expose a stub ISO9660 tree, so WinPE cannot read `sources\install.esd`
-from them (see `experiments/windows/unattended/`). The lab needs a staged ISO
-and the pinned `/v64/` assets; the committed test never boots Windows.
+Honest limits: the lab **installs Windows 10 LTSC 2021, first-boots it, binds
+an Intel PRO/1000 NIC (`192.168.86.100`, real HTTP via the relay) and reaches a
+local-account Explorer desktop** with `boot=hd`, a driver CD and `net=wisp`
+(`experiments/windows/{driver,oobe}/`). tiny10 is stripped: Start/search do not
+open, no activation or update completion is claimed, and input is slow under
+full emulation. The original UDF-only ISOs still expose a stub ISO9660 tree, so
+WinPE cannot read `sources\install.esd` from them (see
+`experiments/windows/unattended/`). The lab needs a staged ISO and the pinned
+`/v64/` assets; the committed test never boots Windows.
 
 ### Multi-machine lab `/multi.html` (verified)
 
@@ -945,8 +953,8 @@ closed by the browser trust store above.
   stall the Alpine ISOLINUX path. Guest networking is opt-in (`network: "wisp"`),
   and the backend has no audio, USB, snapshots or graphical desktop;
   `capabilities.display` says `text-vga`
-  even when a guest draws graphics. No Windows/DOS support is claimed beyond
-  the measured lab run. The
+  even when a guest draws graphics. No general Windows, gaming or DOS support
+  is claimed beyond the measured stripped tiny10 desktop. The
   `/v64.html` and `/windows.html` lab pages need locally staged assets
   (`pnpm setup:v64`, `pnpm setup:v64-demo`, and `-- --tpm` for the LTS ISO);
   OVMF, Secure Boot and TPM files are staged and hash-checked there.
@@ -1124,16 +1132,11 @@ closed by the browser trust store above.
   adapter `intel/gen-9`, `pnpm test:webgpu` 6/6, 2d-reuse 3.505 ms vs WebGPU
   2.105 ms, byte-exact. Both hosts' numbers are kept in `bench/results/`.
 - Next implementation (in priority order):
-  0. Windows: **installed, first-boots, and has a working NIC; OOBE does not
-     complete.** The EnterpriseS KMS key fixed image selection, persistent
-     storage fixed host-side loss, and `bootOrder: "hd"` + the pinned Intel
-     PRO/1000 driver CD fixed the network (`oem2.inf`, `192.168.86.100`, real
-     HTTP through Wisp). OOBE advances past "Why did my PC restart?" and its
-     update/account phase returns to the region page with
-     `[msoobe.exe] COMMIT: failed for plugin LocalUser Plugin with
-     hr=0x800700490` / `StartService for appsvc failed [0x8007042C]`. Next:
-     bypass or fix that OOBE path (a local-account answer file, a non-sysprepped
-     image, or the `appxsvc` dependency) and reach a desktop.
+  0. Windows follow-ups: the stripped tiny10 image is installed, first-boots,
+     has a working e1000/Wisp NIC and reaches a local-account Explorer desktop
+     (`experiments/windows/oobe/`). Next is a non-stripped image with Start/
+     search and activation, Windows Update completion, multi-CPU Windows, and
+     official Win10 22H2 media (still UDF-only locally).
   1. `.wmi` trust follow-ups: the CLI keyring (`wm key trust`, `verify
      --trusted`, `--require-trusted`) and the browser's per-origin trust store
      (`?requireTrusted=1`, signer badge/panel) are in place. Revocation, expiry
@@ -1249,9 +1252,10 @@ closed by the browser trust store above.
   PRO/1000 driver fetch/CD builder, and a measured Windows guest with a bound
   e1000, DHCP and real HTTP (`experiments/windows/driver/`). OOBE still loops
   on its LocalUser/appxsvc path, not the NIC.
-- `feat/windows-oobe` (worktree): local account + OOBE-skip registry on the
-  installed disk reached a **Windows desktop for a local account** (measured
-  2026-11-30; `experiments/windows/oobe/`). Still to be reviewed/merged.
+- `feat/windows-oobe`: merged into `main`; local administrator `wm` + the
+  OOBE-skip registry completed OOBE on the installed disk and the wm account
+  reached an **Explorer desktop** with the NIC/HTTP still working (measured
+  2026-11-30; `experiments/windows/oobe/`).
 
 
 ## Blockers

@@ -240,15 +240,17 @@ separate proprietary/anti-cheat gate).
   - [x] In-browser installation from rebuilt media: tiny10 23H2's UDF-only
     repack was rebuilt as ISO9660+Joliet, the EnterpriseS KMS key matches the
     ESD's only image, and Setup partitions/formats a 40 GiB IdbDisk, applies in
-    2 h 06 min and first-boots Windows 10 Enterprise LTSC 2021 to OOBE. OOBE
-    needs a NIC/driver; no desktop is claimed. The earlier "empty disk list"
-    reading used unreadable media and is not established.
-  - [ ] Official Win10 22H2 media: still UDF-only locally; a readable rebuild
-    or an image with an inbox e1000 driver is open. v64 now has an opt-in
-    e1000 + Wisp NIC (Alpine measured); Windows enumerates the NIC but the
-    tiny10 image lacks a driver package.
-  - [ ] Windows desktop/OOBE completion: needs the NIC driver and network
-    (OOBE update/account pages) or an offline OOBE bypass.
+    2 h 06 min and first-boots Windows 10 Enterprise LTSC 2021. The earlier
+    "empty disk list" reading used unreadable media and is not established.
+  - [x] Windows desktop: `bootOrder: "hd"` + an e1000 driver CD bind the NIC
+    (DHCP + real HTTP through Wisp), a local administrator and OOBE-skip
+    registry complete OOBE, and the wm account reaches an Explorer desktop
+    (5.1 GiB IdbDisk, `experiments/windows/oobe/`). tiny10 is stripped (Start/
+    search do not open); no activation, update completion or post-logon reboot
+    is claimed.
+  - [ ] Official Win10 22H2 media and a full (non-stripped) image: still
+    UDF-only locally; a readable rebuild or an image with an inbox e1000 driver
+    is open.
   - [ ] Multi-CPU Windows: `cpus` accepts 1–8 with ACPI forced above 1, but 2+
     cores still stall the Alpine ISOLINUX path and no multi-core Windows run
     exists.
