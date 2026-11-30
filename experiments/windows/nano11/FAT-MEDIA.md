@@ -165,6 +165,34 @@ Two findings matter:
 The trimmed images boot the Windows boot manager and start winload; the
 remainder of the boot is covered below.
 
+## Install attempts (2026-11-30)
+
+Media: the **original** `sources/boot.wim` (579,145,089 B) and
+`sources/install.esd` (1,624,865,266 B), 8 KiB FAT clusters, `Autounattend.xml`
+at the root, no CD, no TPM, 2048 MiB, 40 GiB `IdbDisk` target. Four runs:
+
+| Machine | vCPU | CPU preset | Window | Canvas | Target writes |
+| --- | --- | --- | ---: | --- | --- |
+| q35/AHCI, smpJit | 2 | default | 15.2 min | TianoCore logo only | none |
+| q35/AHCI | 1 | default | 10.2 min | TianoCore logo only | none |
+| q35/AHCI | 1 | x86-64-v2 | 15.2 min | TianoCore logo only | none |
+| i440fx/IDE | 1 | default | **35.2 min** | TianoCore logo only | none |
+
+"None" is checked, not assumed: every IndexedDB origin under the browser
+profile stayed at 72 KiB, so the guest never wrote a partition or a file to the
+40 GiB target. The emulated CPU keeps retiring instructions in every run (the
+32-bit counter advances every checkpoint), and the final canvas is
+byte-identical to the committed post-BDS TianoCore screenshot. The same media
+with the 300 MiB probe WIM reaches winload in 18–28 s, and a probe with
+`ndis.sys` removed reaches winload's own error screen in 28 s — so the read,
+bootmgfw, BCD and winload all run; the stall is **after** the winload handoff,
+in the Windows 11 25H2 WinPE kernel/display path under v64's UEFI machines.
+The 315 MB trimmed WIM behaved identically. Windows Setup UI was not reached
+and no install is claimed.
+
+Evidence: `results/2026-11-30-install-attempts.json`, the four
+`2026-11-30-install-*.log` checkpoint logs and two logo screenshots.
+
 ## Limits
 
 - The media image is held in guest memory; with 2048 MiB of guest RAM the

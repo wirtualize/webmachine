@@ -31,6 +31,22 @@ blockers are the synchronous-load size limit (needs a trimmed, complete
 install medium or a streaming OVMF CD) and WinPE's inability to read the UDF
 tree, not q35 itself.
 
+## Update 2026-11-30: the throughput reading was wrong
+
+The FAT-ESP path (`FAT-MEDIA.md`) boots bootmgfw, the BCD and winload, and a
+valid 300 MiB probe WIM shows OVMF/bootmgr read a WIM at **~11–17 MB/s on
+q35** (28 s / 18 s for 314 MB) and **~3.9 MB/s on i440fx/IDE** (80 s), so the
+real 579 MB `boot.wim` is read in **34–52 s**, not tens of minutes. A zero or
+truncated WIM fails in two seconds without being read, which is why the earlier
+stub was only a boot-stack probe, not a throughput probe. `wimlib-imagex` trims
+the WIM from 579 MB to 284 MB (315 MB once the inbox drivers are restored:
+WinPE loads `ndis.sys` even with no NIC), but the **real** WinPE still paints
+nothing but the TianoCore logo and writes nothing to the target IdbDisk for 15+
+minutes on q35 (1 and 2 vCPU, `x86-64-v2`) and i440fx/IDE. The open blocker is
+now the post-handoff winload/WinPE phase, not the FAT/AHCI read. Setup UI and
+install remain unclaimed. See `FAT-MEDIA.md` and
+`results/2026-11-30-throughput-and-minimal-wim.json`.
+
 ## Reproduce
 
 ```bash
