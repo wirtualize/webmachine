@@ -1284,10 +1284,13 @@ closed by the browser trust store above.
   OOBE-skip registry completed OOBE on the installed disk and the wm account
   reached an **Explorer desktop** with the NIC/HTTP still working (measured
   2026-11-30; `experiments/windows/oobe/`).
-- `feat/windows-smp` (worktree, **in flight**): boots the installed LTSC
-  desktop with two vCPUs and checks the processor count. No result yet.
+- `feat/windows-smp`: merged into `main`; two vCPUs run both APs but only
+  through v64's cooperative interpreter, so no sign-in was reached in 62.6 min.
+  `V64BootSpec.smpJit` now exposes `experimental_smp_jit`.
+- `feat/windows-smp-jit` (worktree, **in flight**): boots the installed LTSC
+  desktop with 2 vCPUs and the multicore JIT. No result yet.
 
-The 2-CPU Windows run is not evidence until it reports.
+The JIT desktop run is not evidence until it reports.
 
 
 ## Blockers
