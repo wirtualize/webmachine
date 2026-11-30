@@ -16,6 +16,7 @@ the tests cover.
 | Linux 7.3 kernel boots in Node and Chromium | `packages/core/test/machine.test.ts`, `tests/browser/boot.spec.ts` |
 | Android kernel surface in the wasm kernel | `docs/research/android-wasm-kernel.md`; `scripts/build-android-kernel.sh` builds Linux 7.3.4 + arch/wasm with `scripts/android/kw_android.config` and boots `scripts/android/android-probe.c`: binderfs mount + `BINDER_VERSION` 8 + 128 KiB mmap + `BINDER_WRITE_READ` + `BINDER_CTL_ADD`, `selinuxfs` `enforce=0`, `DM_LIST_VERSIONS` verity 1.13.0, ext4/overlay mounts, 0.36–0.38 s boot; kernel-only, no Android userspace |
 | Alpine 3.24 distro boots; `id -u` = 1000 | Playwright “boots a distribution and runs its userspace” |
+| Android aarch64 bionic userspace binaries run (experimental) | Optional gate `pnpm test:android-userspace`: `Linux 7.3.4+`, Termux `bash` → `ANDROID-42`/exit 7, `coreutils` 9.12, `dpkg`, AOSP `toybox` → `TOYBOX-42`, AOSP `mksh` → `MKSH-44`; 2.1–2.8 s; no Android OS (no property service, binder, zygote/ART, APK or GUI) |
 | Interactive terminal (xterm, input, resize) | Playwright “accepts interactive terminal input” |
 | Programmatic `exec`, console replay, stats | Node + browser tests |
 | Persistent disk across full reload | Playwright “persists guest files across a page reload” |
@@ -346,6 +347,48 @@ D3D11/DXVK, multiple frames, shaders/textures and real applications remain
 unmeasured. Evidence: `experiments/d3d9/results/2026-11-28T15-48-41Z-d3d9.json`,
 `docs/d3d9.md`, `experiments/d3d9/README.md`.
 
+
+### Android aarch64 userspace binaries (verified 2026-11-30; userspace only)
+
+`pnpm test:android-userspace` stages the official Termux bootstrap
+(`bootstrap-2026.11.29-r1+apt.android-7`, 33,095,803 bytes, sha256
+`a8f258ab…5be1`) plus Termux `aosp-libs` 9.0.0-r76-5 (Android 9 bionic
+`linker64`, `libc.so`, `libm.so`, `libdl.so`) and `aosp-utils` (`toybox`,
+`mksh`) into the gitignored `experiments/android-arm64/.cache/`. It mounts the
+prefix read-only at the hard-coded Termux path
+`/data/data/com.termux/files/usr` and the AOSP tree at `/system`, then boots
+the **Unkernel base shell** (`Linux 7.3.4+ #61333373f687 … aarch64`, 256 MiB,
+1 CPU). The bundle is 43 MB on the host; only scripts and JSON are committed.
+
+Measured: Termux `bash -c 'echo ANDROID-$((6*7))'` → `ANDROID-42`, exit 0;
+`bash -c 'exit 7'` → exit 7; stdout/stderr split correctly; pipeline + `sleep`
++ signal trap + background `wait` work; `coreutils --version` → GNU coreutils
+9.12; `dpkg --print-architecture` → `aarch64`; AOSP `toybox echo TOYBOX-42` →
+`TOYBOX-42`; `toybox uname -a` → `Linux … aarch64`; AOSP `mksh` → `MKSH-44`;
+`toybox dmesg` reads the real guest log. Host `readelf` shows every tested
+binary is `e_machine 183` with `PT_INTERP /system/bin/linker64` and bionic
+`libc.so`/`libdl.so` in `DT_NEEDED`; the loader is Android 9 bionic, not
+glibc. Whole gate **2.1–2.8 s** (boot 136–251 ms; mounts + commands 2.0–2.6 s
+across two runs; first-time 9p reads: `bash` 153–382 ms, `coreutils` 323–957 ms).
+
+The Android 9 `linker64` refuses to be invoked directly: `linker64 PROGRAM`
+and `linker64 --list PROGRAM` print `This is /system/bin/linker64, the helper
+program for dynamic executables.` and exit 0 by design (its
+`linker_main.cpp` compares `AT_ENTRY` with `_start`). Execution works by
+running the binary itself, so the kernel loads `/system/bin/linker64` through
+`PT_INTERP`. A newer bionic loader's direct-invocation mode was not tested.
+
+Android **services** are absent, which is the boundary: `toybox setprop` exits
+1 with `libc: Using old property service protocol ("ro.property_service.version"
+is not set)` and `failed to set property`; `toybox start` fails the same way;
+Termux `am` exits 127 because `/system/bin/app_process` does not exist; no
+binder, ashmem, SELinux policy, init, logd, servicemanager, zygote/ART,
+SurfaceFlinger, package manager, APK install, GPU or audio stack. No bionic
+syscall failure appeared in the guest console. This is **Android userspace
+binary compatibility**, not an Android OS; a full system image, Android
+desktop, APK support or app compatibility is not claimed. Details:
+`docs/research/android-arm64.md`, evidence
+`experiments/android-arm64/results/latest.json`.
 
 ### Experimental x86-64 spike and SDK MVP (verified; not in `packages/core`)
 
