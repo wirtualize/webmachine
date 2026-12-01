@@ -560,6 +560,28 @@ Windows' own drivers read and write the `IdbDisk` correctly). Next probes:
 COM1 boot debug for the BIOS boot manager, CPU EIP sampling at the stall, or a
 synchronous read cache in `IdbDisk` to test the disk-read timing hypothesis.
 
+### The boot manager can load and run an application from this disk
+
+To separate "the boot manager or disk is broken" from "winload is broken", the
+ISO's `\boot\memtest.exe` (1.2 MB) was put on the media
+(`build-fat-media.py --put memtest.exe:boot/memtest.exe`), copied into the
+volume's `\boot` by WinPE, and `{default}` was pointed at
+`\boot\memtest.exe`. Booting SeaBIOS then runs the **Windows Memory
+Diagnostics Tool**: its full screen (1024×768, `Running test pass 1 of 2: 20%
+complete`, `No problems have been detected yet`) is painted and the progress
+advances, with the CPU's linear IP advancing normally (`0x982295` →
+`0x9822a1`) instead of the fixed `0xb00a20dc`.
+
+So the BIOS boot manager, its BCD read, the volume reads, the AppImage load,
+its verification and the jump all work on this `IdbDisk`. The wild jump is
+specific to **25H2's `winload.exe`** (and its UEFI `winload.efi` counterpart is
+the file the UEFI boot manager rejects), i.e. the remaining blocker is the
+25H2 loader/kernel under v64 — not the pipeline, the disk, the BCD or the boot
+manager. Windows 10 19044 images are the class that booted to a desktop in an
+earlier session; re-running this pipeline for 19044 needs ~7.8 GB for the
+applied image plus ~7 GB for the preload, which the host did not have free at
+this point.
+
 ### CPU state at the stall
 
 `run-fat.mjs` now also records the v64 CPU's `instruction_pointer` and
