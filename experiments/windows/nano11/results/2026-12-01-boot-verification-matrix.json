@@ -1,0 +1,71 @@
+{
+  "schema": 1,
+  "kind": "nano11-boot-verification-matrix",
+  "date": "2026-12-01",
+  "question": "Why does the boot manager reject the preloaded OS loader with 0xc0000428 when the file is byte-exact and Microsoft-signed, and is any layout/config combination able to reach a Windows boot screen?",
+  "answer": "No. The image, the disk, the FAT writes and the preload are byte-exact, and Windows' own verifier (WinVerifyTrust) trusts the loader inside the guest. Bootmgr still refuses any partition-based loader (25H2 or 19044, FAT or NTFS) with 0xc0000428, and disabling integrity checks hangs on BdsDxe instead. The loader boots normally from a ramdisk WIM. The remaining defect is in the boot manager/emulator handoff, not the image or the preload pipeline.",
+  "facts": {
+    "guestHashesMatchEsd": {
+      "winload.efi": "c7986d854f73e8fffd7d785dcdc59731bfd5ca9407bae3b77bf16197ce8e4712 (3265376)",
+      "ntoskrnl.exe": "6975ad867e4b7795f8ddb23a798d04a19753781b40be607736366e8244303ebf (12953032)",
+      "bootmgfw.efi": "d8ee3eb9725b14981aeca1cb2e9e984d39d6e8c6f6cec7f8a6d1cd4b15f7b45b (2855368)",
+      "bootmgr.efi": "522a918a423f6167e4f0a93b3b6dc06b43b53b6ce424a5345bdf56472b30eb31 (2837416)"
+    },
+    "verifyTrustInsideGuest": {
+      "X:\\Windows\\System32\\kernel32.dll": "0x00000000",
+      "E:\\Windows\\System32\\winload.efi": "0x00000000",
+      "E:\\Windows\\System32\\ntoskrnl.exe": "0x00000000",
+      "ESP \\EFI\\Microsoft\\Boot\\bootmgfw.efi": "0x800b0100 (no signature)"
+    },
+    "fatWriteIntegrity": {
+      "ntoskrnlCopy": "11dce42a13a49f025856414748b03e62db7c955d6894a3c36cb3776aa45be857 source == copy (10846032)",
+      "winloadCopy": "c7986d854f73e8fffd7d785dcdc59731bfd5ca9407bae3b77bf16197ce8e4712 source == copy (3265376)"
+    },
+    "bcdbootSubstitution": {
+      "imageBootManager": "d8ee3eb9… 2855368 bytes, PE timestamp 0x64812e0e (2023-06-16), SizeOfImage 0x2fe000, e_lfanew 240",
+      "espBootManager": "7dda1f26… 2855368 bytes, PE timestamp 0x7144bcd3 (2024-09-17), SizeOfImage 0x1c0000, e_lfanew 232, unsigned per WinVerifyTrust",
+      "espBootMgrEfi": "522a918a… (identical to the image's bootmgr.efi)",
+      "note": "both ESP copies (\\EFI\\Boot\\bootx64.efi and \\EFI\\Microsoft\\Boot\\bootmgfw.efi) are 7dda1f26…"
+    },
+    "clock": {
+      "flag": "run-fat.mjs --faketime 2025-09-01T00:00:00Z",
+      "guestEvidence": "WinPE printed CLOCK-AT-LAUNCH Mon 09/01/2025 0:02:23.74",
+      "result": "0xc0000428 unchanged"
+    },
+    "gptConversion": {
+      "tool": "experiments/windows/nano11/gpt-chunks.py + patch-idb-chunks.mjs",
+      "layout": "protective MBR, primary LBA1, backup LBA33554431, ESP C12A7328… LBA 2048..206847, data EBD0A0A2… LBA 206848..33554398",
+      "verified": "both 1 MiB chunks read back identical",
+      "bcdboot": "diskpart assign letter=S on GPT; bcdboot wrote {default}/{bootmgr}; bcdedit displays partition=D:/partition=S:"
+    }
+  },
+  "matrix": [
+    { "layout": "MBR", "bootmgr": "bcdboot-written 7dda1f26", "loader": "NTFS winload", "bcd": "default", "result": "silent hang on BdsDxe" },
+    { "layout": "MBR", "bootmgr": "19044", "loader": "NTFS winload", "bcd": "default", "result": "0xc0000428 at +136 s" },
+    { "layout": "MBR", "bootmgr": "25H2", "loader": "NTFS winload", "bcd": "hypervisorlaunchtype off", "result": "0xc0000428 at +136 s" },
+    { "layout": "MBR", "bootmgr": "19044", "loader": "ESP winload copy (25H2)", "bcd": "default", "result": "0xc0000428" },
+    { "layout": "MBR", "bootmgr": "19044", "loader": "ESP winload copy (19044)", "bcd": "default", "result": "0xc0000428" },
+    { "layout": "MBR", "bootmgr": "either", "loader": "-", "bcd": "nointegritychecks+testsigning", "result": "silent hang on BdsDxe" },
+    { "layout": "MBR", "bootmgr": "25H2", "loader": "NTFS winload", "bcd": "clock 2025-09-01", "result": "0xc0000428" },
+    { "layout": "MBR", "bootmgr": "25H2", "loader": "NTFS winload", "bcd": "hypervisor+VSM+isolation off", "result": "0xc0000428" },
+    { "layout": "GPT", "bootmgr": "bcdboot-written", "loader": "NTFS winload", "bcd": "default", "result": "silent hang on BdsDxe" },
+    { "layout": "GPT", "bootmgr": "bcdboot-written", "loader": "NTFS winload", "bcd": "hypervisor+VSM+isolation off", "result": "silent hang on BdsDxe" }
+  ],
+  "excluded": [
+    "apply/preload corruption (guest hashes equal the ESD)",
+    "FAT write corruption (10.8 MB and 3.2 MB copies hash-identical)",
+    "certificate validity / wall clock (guest RTC shifted to 2025-09-01)",
+    "VBS isolated context and VSM launch",
+    "GPT vs MBR device layout",
+    "the 25H2 loader specifically (the 19044 loader fails identically)"
+  ],
+  "open": "bootmgr's own image verification fails under v64 for a partition-based loader; the same loader boots from a ramdisk WIM and Windows' verifier trusts it. bcdboot also writes a different, unsigned boot manager (7dda1f26, 2024-09-17 build) than the image ships (d8ee3eb9); that substitution is unexplained.",
+  "evidence": [
+    "experiments/windows/nano11/FAT-MEDIA.md",
+    "results/2026-12-01-verifytrust-results.png",
+    "results/2026-12-01-applied-bootfiles-hashes.png",
+    "results/2026-12-01-fat-integrity-and-bootmgr.png",
+    "results/2026-12-01-gpt-bcdboot.png",
+    "results/2026-12-01-phase2-25h2-hypervisor-off-0xc0000428.png"
+  ]
+}
