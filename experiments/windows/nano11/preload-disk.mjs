@@ -20,6 +20,9 @@
  *   --img PATH     host disk image (default $WM_NANO11_DISK_IMG)
  *   --name NAME    IdbDisk name (default win11-25h2-hdb)
  *   --size MiB     disk size; must equal the later run's --disk (default 16384)
+ *   --at-chunk N   place the image at chunk N instead of 0 (1 MiB units), so a
+ *                  bare filesystem image can be preloaded behind a separately
+ *                  written MBR/GPT chunk 0 without a second full-size file
  *   --port PORT    dev server port; reuse it for the later machine runs
  *   --profile DIR  Chromium profile (default profile-nano11)
  *   --concurrency  parallel range fetches (default 8)
@@ -39,6 +42,8 @@ const flags = parseArgs(process.argv.slice(2));
 const IMG = flags.img ?? process.env.WM_NANO11_DISK_IMG;
 if (!IMG) throw new Error("pass --img PATH (or set WM_NANO11_DISK_IMG)");
 const SIZE_MIB = flags.size ?? 16384;
+const AT_CHUNK = flags.atChunk ?? 0;
+const DISK_MIB = AT_CHUNK + SIZE_MIB;
 const NAME = flags.name ?? "win11-25h2-hdb";
 const URL_PATH = "/wm-disk.img";
 
@@ -58,6 +63,7 @@ function parseArgs(argv) {
 			case "--img": out.img = next(); break;
 			case "--name": out.name = next(); break;
 			case "--size": out.size = Number(next()); break;
+			case "--at-chunk": out.atChunk = Number(next()); break;
 			case "--port": out.port = Number(next()); break;
 			case "--profile": out.profile = next(); break;
 			case "--concurrency": out.concurrency = Number(next()); break;
@@ -75,6 +81,7 @@ if (expectedMib !== SIZE_MIB) {
 	throw new Error(`--size ${SIZE_MIB} MiB does not match ${IMG} (${expectedBytes} bytes = ${expectedMib} MiB)`);
 }
 logLine(`image: ${IMG} (${expectedBytes} bytes, ${SIZE_MIB} MiB)`);
+logLine(`disk: ${DISK_MIB} MiB (${SIZE_MIB} image chunks at ${AT_CHUNK})`);
 
 async function startServer(port) {
 	if (!port) port = await freePort();
@@ -156,7 +163,7 @@ await page.goto(`${base}/windows.html?disk=0&iso=none`, { waitUntil: "domcontent
 logLine("page loaded; streaming chunks into IndexedDB");
 
 await page.evaluate(
-	async ({ name, url, chunks, concurrency }) => {
+	async ({ name, url, chunks, concurrency, atChunk }) => {
 		const CHUNK = 1024 * 1024;
 		const state = (window.__preload = {
 			state: "running",
@@ -209,7 +216,7 @@ await page.evaluate(
 					}
 				}
 				if (nonzero) {
-					await put(index, data);
+					await put(atChunk + index, data);
 					state.stored++;
 					state.storedBytes += CHUNK;
 				}
@@ -225,7 +232,7 @@ await page.evaluate(
 			state.error = String(error?.message ?? error);
 		}
 	},
-	{ name: NAME, url: URL_PATH, chunks: SIZE_MIB, concurrency: flags.concurrency ?? 8 },
+	{ name: NAME, url: URL_PATH, chunks: SIZE_MIB, concurrency: flags.concurrency ?? 8, atChunk: AT_CHUNK },
 );
 
 const limitMs = (flags.minutes ?? 90) * 60_000;
@@ -240,7 +247,7 @@ while (Date.now() - started < limitMs) {
 	if (finalState.state !== "running") break;
 }
 
-const verify = await page.evaluate(async (name) => {
+const verify = await page.evaluate(async ({ name, atChunk }) => {
 	const CHUNK = 1024 * 1024;
 	const db = await new Promise((resolve, reject) => {
 		const request = indexedDB.open(`v64-disk:${name}`, 1);
@@ -260,7 +267,7 @@ const verify = await page.evaluate(async (name) => {
 	});
 	const mbr = await read(0);
 	const fat = await read(1);
-	const ntfs = await read(101);
+	const ntfs = await read(atChunk);
 	const u8 = (record, offset, length) => {
 		if (!record) return null;
 		const view = new Uint8Array(record.data, offset, length);
@@ -272,16 +279,13 @@ const verify = await page.evaluate(async (name) => {
 		fat: fat ? { oem: u8(fat, 3, 8), fsType: u8(fat, 82, 8) } : null,
 		ntfs: ntfs ? { oem: u8(ntfs, 3, 8) } : null,
 	};
-}, NAME);
+}, { name: NAME, atChunk: AT_CHUNK });
 
 logLine(`verify: ${JSON.stringify(verify)}`);
 const ok =
 	finalState?.state === "done" &&
-	verify.count === finalState.stored &&
-	verify.mbr?.signature === "\u0055\u00AA" &&
-	verify.mbr?.espType === 0xef &&
-	verify.mbr?.ntfsType === 0x07 &&
-	verify.fat?.fsType?.startsWith("FAT32") &&
+	verify.count >= finalState.stored &&
+	(AT_CHUNK > 0 || (verify.mbr?.signature === "\u0055\u00AA" && verify.mbr?.espType === 0xef && verify.mbr?.ntfsType === 0x07 && verify.fat?.fsType?.startsWith("FAT32"))) &&
 	verify.ntfs?.oem?.startsWith("NTFS");
 
 const summary = {
