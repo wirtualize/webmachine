@@ -595,3 +595,36 @@ JIT/MMIO artifact or a bad jump; the precise interpretation is open.
 State left in the profile: MBR with active NTFS, UEFI ESP still present,
 `\boot` BIOS files + BCD (sos/bootlog/displaybootmenu on), NTFS BPB hidden
 sectors = 206848. Evidence: `results/2026-12-01-bios-*.png`.
+
+## Windows 10 LTSC boots from the preloaded disk (2026-12-01)
+
+After establishing that 25H2's loader is the blocker, the same pipeline was run
+with a 19044-class image — tiny10's `install.esd` index 1, "Windows 10
+Enterprise LTSC 2021", the class that reached a desktop in an earlier session.
+
+1. `mkntfs -Q -F -L LTSC -p 2048` on a 12 GiB image. `-Q` matters: without it
+   mkntfs zero-fills the whole volume (it filled a 115 GB host disk in this
+   session) while `-Q` leaves the image sparse (63 MB allocated). `-p 2048`
+   writes the real partition start into the VBR hidden-sectors field.
+2. `wimlib-imagex apply` of index 1 into the mounted image: 7.6 GB allocated,
+   4.5 GB free in the volume.
+3. `preload-disk.mjs --at-chunk 1`: 12 288 chunks scanned, **8 202 stored
+   (8.2 GB) in 356 s**; chunk 0 is the MBR from `mbr-chunk.py` (single active
+   NTFS partition at LBA 2048, correct CHS, signature f14acc31).
+4. WinPE `bios-boot.cmd`: `bootsect /nt60 <vol>: /mbr` +
+   `bcdboot <Windows> /s <vol>: /f BIOS` → `{default}` "Windows 10" →
+   `\Windows\system32\winload.exe`.
+5. Boot `--no-media --bios --machine q35 --cpus 1 --mem 2048`: **Windows 10
+   boots from the preloaded disk** — bootmgr → the Windows logo with an
+   animating spinner (+201 s) → "Starting services" (+13 min) →
+   "Getting ready" (+24 min). The 30-minute run window then stopped the
+   machine mid-OOBE, and the next boot showed setup's dialog "The computer
+   restarted unexpectedly or encountered an unexpected error".
+6. Recovery: the offline SYSTEM hive had
+   `Setup\Status\ChildCompletion\setup.exe = 1`; `winpe/fix-oobe.cmd` sets it
+   (and `oobe.exe`) to **3**, the documented way to let setup continue, and
+   the machine was rebooted.
+
+Evidence: `results/2026-12-01-ltsc-boot-logo.png`,
+`...-starting-services.png`, `...-getting-ready.png`,
+`...-oobe-childcompletion-fix.png`.
