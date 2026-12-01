@@ -1,0 +1,89 @@
+{
+  "schema": 1,
+  "kind": "nano11-host-apply-preload-boot",
+  "date": "2026-12-01",
+  "question": "Can nano11's Windows 11 25H2 install.esd be applied on the host, preloaded into a v64 IdbDisk through the browser, given UEFI boot files by a WinPE bcdboot, and booted by OVMF in Chromium; and if it does not reach Windows, where exactly does it stop?",
+  "answer": "The apply, preload, ESP and BCD path is proven end to end and byte-exact (guest sha256 of winload.efi and ntoskrnl.exe equal the ESD files), and OVMF starts the preloaded ESP. The applied 25H2 image still does not boot: both the 25H2 and the proven 19044 boot manager report 0xc0000428 (digital signature for this file could not be verified) for the intact, correctly signed winload.efi. A testsigning/nointegritychecks BCD makes the boot manager hang on the BdsDxe frame instead. No Windows user mode, OOBE or desktop is claimed.",
+  "build": {
+    "tool": "wimlib-imagex 1.14.5",
+    "source": "/home/agent/assets/nano11-25h2.iso, udf /sources/install.esd index 1 (Windows 11 Pro)",
+    "filesystem": "mkntfs 8 GiB, then truncate to 15 GiB and ntfsresize grow (successful, $LogFile reset)",
+    "diskImage": {
+      "bytes": 17179869184,
+      "allocatedBytes": 7400000000,
+      "layout": "MBR label; p1 LBA 2048 sectors 204800 type 0xEF FAT32 SYSESP with efi/boot/bootx64.efi; p2 LBA 206848 sectors 33347584 type 0x07 NTFS",
+      "diskSignature": "f14acc31",
+      "ntfsBootSector": { "oem": "NTFS    ", "totalSectors": 31457272, "hiddenSectors": 0 }
+    }
+  },
+  "preload": {
+    "driver": "experiments/windows/nano11/preload-disk.mjs",
+    "endpoint": "/wm-disk.img (apps/web/vite.config.ts windowsIso Range handler)",
+    "origin": "http://127.0.0.1:4310",
+    "database": "v64-disk:win11-25h2-hdb (store chunks, keyPath index, 1 MiB records)",
+    "chunksScanned": 16384,
+    "chunksStored": 7057,
+    "storedBytes": 7399800832,
+    "seconds": 194,
+    "verifiedInPage": {
+      "count": 7057,
+      "mbrSignature": "55aa",
+      "partitionTypes": ["0xEF", "0x07"],
+      "fatFsType": "FAT32   ",
+      "ntfsOem": "NTFS    "
+    },
+    "verifiedFreshContext": {
+      "count": 7057,
+      "chunk0": "MBR signature 55AA",
+      "chunk1": "mkfs.fat / FAT32",
+      "chunk101": "NTFS",
+      "chunk15000": "absent (all-zero grown-but-unallocated NTFS region, expected)",
+      "chromiumBlobFootprint": "7014 files, 3766787341 bytes apparent"
+    }
+  },
+  "phase1Bcdboot": {
+    "media": "/home/agent/.cache/wm-nano11/nano11-preload-fat.img, 766445568 bytes (731 MB), tiny10 19044 boot.wim index 2 with --exclude sources/install.esd",
+    "script": "experiments/windows/nano11/winpe/wminstall.cmd",
+    "letterDiscovery": "diskpart cannot re-letter an MBR type-0xEF ESP; the first attempt's assign letter=S was a no-op and bcdboot exited 87 printing its usage, so the script finds Windows by winload.efi and the ESP by efi/boot/bootx64.efi, skipping the media on C:",
+    "bcdboot": "bcdboot W:\\Windows /s D: /f UEFI",
+    "result": "23 files, 10539640 bytes copied; BCD 20480 bytes; PRELOAD-BCDBOOT-COMPLETE at script +290 s (canvas at +721 s)",
+    "evidence": "results/2026-12-01-phase1-bcdboot-complete.png"
+  },
+  "phase2Boot": {
+    "mode": "--no-media (the target IdbDisk becomes hda), 1 vCPU, 2048 MiB, OVMF q35/AHCI",
+    "ovmf": "BdsDxe: loading/starting Boot0001 \"UEFI v86 ATA HD\" (the preloaded ESP)",
+    "runs": [
+      { "bootmgr": "25H2 (2855368 B, 2025-08-27)", "bcd": "bcdboot default", "result": "canvas stays on BdsDxe, identical md5 from +181 s to +721 s, CPU still executing", "evidence": "results/2026-12-01-phase2-25h2-bootmgr-stall.png" },
+      { "bootmgr": "19044 (1558864 B) substituted on the ESP", "bcd": "bcdboot default", "result": "bootmgr draws recovery 0xc0000428 by +136 s, i.e. it read the BCD and located winload.efi on the preloaded NTFS", "evidence": "results/2026-12-01-phase2-19044-bootmgr-0xc0000428.png" },
+      { "bootmgr": "25H2", "bcd": "hypervisorlaunchtype off", "result": "same 0xc0000428 recovery screen by +136 s instead of the silent hang", "evidence": "results/2026-12-01-phase2-25h2-hypervisor-off-0xc0000428.png" },
+      { "bootmgr": "25H2 or 19044", "bcd": "nointegritychecks on + testsigning on (+ hypervisorlaunchtype off)", "result": "hangs on the BdsDxe frame (no boot UI at all) in both runs" }
+    ]
+  },
+  "fileIntegrity": {
+    "method": "hash256.exe (winpe/hash256.c, built with zig cc -target x86_64-windows-gnu) injected into the WinPE, run on the guest volumes; the same C SHA-256 verified against sha256sum on 3.2 MB and 421 MB files",
+    "guestHashes": {
+      "E:\\Windows\\System32\\winload.efi": "c7986d854f73e8fffd7d785dcdc59731bfd5ca9407bae3b77bf16197ce8e4712  3265376 bytes",
+      "E:\\Windows\\System32\\ntoskrnl.exe": "6975ad867e4b7795f8ddb23a798d04a19753781b40be607736366e8244303ebf  12953032 bytes",
+      "D:\\EFI\\Microsoft\\Boot\\bootmgfw.efi": "7dda1f2660c1b8c840d0224ff3f820eadf2bc60147e22182e1a55d008e06e4f  2855368 bytes"
+    },
+    "esdHashes": {
+      "winload.efi": "c7986d854f73e8fffd7d785dcdc59731bfd5ca9407bae3b77bf16197ce8e4712",
+      "ntoskrnl.exe": "6975ad867e4b7795f8ddb23a798d04a19753781b40be607736366e8244303ebf"
+    },
+    "match": true,
+    "authenticode": "host-side: Authenticode SHA-256 of the ESD winload.efi equals the digest in its PKCS#7 SpcIndirectDataContent; signer CN=Microsoft Windows, issuer CN=Microsoft Windows Production PCA 2011, leaf notAfter 2026-06-17, PCA notAfter 2026-10-19",
+    "evidence": "results/2026-12-01-phase1-file-hashes.png"
+  },
+  "excluded": {
+    "corruption": "winload.efi and ntoskrnl.exe hashes equal the ESD files inside the guest",
+    "wallClock": "run-fat.mjs --faketime 2025-09-01T00:00:00Z; WinPE prints CLOCK-AT-LAUNCH Mon 09/01/2025 0:02:23.74, and the 25H2 image still returns 0xc0000428",
+    "hypervisorOnly": "hypervisorlaunchtype off turns the 25H2 boot manager's silent hang into the drawn 0xc0000428 screen, but does not make it boot; testsigning/nointegritychecks hangs again",
+    "letterBasedBcdDevice": "the BCD stores device partition=E: and {bootmgr} partition=D:; the volumes were still located (bootmgr reached winload), so a letter reference alone does not explain the signature error"
+  },
+  "limits": [
+    "No Windows user mode, OOBE or desktop is claimed; the applied image does not boot.",
+    "The trim of the WinPE media removes sources/install.esd, so no Setup or DISM run happens in the guest.",
+    "One guest configuration (q35/AHCI, 1 vCPU, 2048 MiB, 16 GiB MBR disk, port 4310 origin); 2 vCPU, GPT layout and a newer boot manager were not tried.",
+    "The 0xc0000428 policy reason is narrowed (integrity, clock, hypervisor and disk corruption excluded) but not explained; the testsigning path itself hangs under v64."
+  ]
+}

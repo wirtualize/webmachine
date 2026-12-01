@@ -75,6 +75,9 @@ export default defineConfig({
 		// it as hda; these are outside the repository and never in `public/`.
 		windowsIso("/nano11-fat.img", "WM_NANO11_FAT_IMG", "/home/agent/.cache/wm-nano11/nano11-fat.img"),
 		windowsIso("/nano11-boot.img", "WM_NANO11_BOOT_IMG", "/home/agent/.cache/wm-nano11/nano11-boot-probe.img"),
+		// Host-built target disk image streamed into the IdbDisk by
+		// experiments/windows/nano11/preload-disk.mjs (Range requests only).
+		windowsIso("/wm-disk.img", "WM_NANO11_DISK_IMG", ""),
 	],
 	server: {
 		headers: isolationHeaders,
