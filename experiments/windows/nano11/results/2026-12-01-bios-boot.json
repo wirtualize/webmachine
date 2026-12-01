@@ -57,5 +57,10 @@
     "csBase": 0,
     "instructionCounter": "changing (e.g. 2261041973 -> 157621457 -> 2164158987)",
     "interpretation": "spin/halt at a fixed address, not an I/O wait; 0xb00a20dc is 2.75 GiB, outside the 2 GiB guest RAM, so the reported address is a JIT/MMIO artifact or a bad jump"
+  },
+  "memtestControl": {
+    "setup": "ISO \\boot\\memtest.exe added to the media (build-fat-media.py --put), copied to <NTFS>:\\boot by WinPE, {default} path set to \\boot\\memtest.exe",
+    "result": "SeaBIOS boots the Windows Memory Diagnostics Tool from the IdbDisk: full 1024x768 screen, 'Running test pass 1 of 2: 20% complete', 'No problems have been detected yet', CPU linear IP advancing 0x982295 -> 0x9822a1",
+    "conclusion": "bootmgr, BCD reads, volume reads, AppImage load/verification and the jump all work on this IdbDisk; the fixed-address spin (0xb00a20dc) is specific to 25H2's winload.exe, not the boot manager or the disk"
   }
 }
