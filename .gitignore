@@ -45,3 +45,7 @@ experiments/windows/oobe/*.iso
 
 # 2-vCPU evidence CD (same scripts + driver binaries)
 experiments/windows/smp/*.iso
+
+# WinPE diagnostic tooling: built from winpe/hash256.c by zig (see the source header)
+experiments/windows/nano11/winpe/*.exe
+experiments/windows/nano11/winpe/*.pdb

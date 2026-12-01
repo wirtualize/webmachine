@@ -1,76 +1,65 @@
 @echo off
 rem ---------------------------------------------------------------------------
-rem Apply nano11's Windows 11 25H2 install.esd onto Disk 1 from a Windows 10
-rem 19044 WinPE (tiny10's boot.wim), then write a UEFI BCD. Started by
-rem winpeshl.ini; every step prints to the console, which run-fat.mjs captures
-rem as canvas PNGs. No Windows Setup runs and no answer file is consumed.
+rem Phase 1 of the nano11 25H2 install: the Windows filesystem is applied
+rem HOST-side (wimlib on install.esd -> ntfsresize -> sfdisk MBR image) and
+rem preloaded into the 16 GiB IdbDisk on hdb: partition 1 is a 100 MiB 0xEF
+rem FAT32 ESP seeded with efi\boot\bootx64.efi, partition 2 the NTFS volume.
+rem This Windows 10 19044 WinPE (tiny10 boot.wim, started by winpeshl.ini)
+rem only lets bcdboot write the UEFI boot files for the preloaded \Windows.
+rem It must NOT partition or format anything: the preloaded image IS the
+rem install. Every step echoes to the console, which run-fat.mjs captures as
+rem canvas PNGs.
 rem
-rem WinPE mounts the MBR/FAT32 media ESP as C: by itself (it cannot be
-rem re-lettered: diskpart reports "not supported on non-OEM partitions" for
-rem MBR type 0xEF). The target gets WinPE letters S: (ESP) and W: (Windows);
-rem the installed Windows letters its own OS volume C: independently.
+rem Drive letters: WinPE auto-mounts the FAT media disk (hda) as C: and the
+rem preloaded volumes on hdb as later letters. diskpart cannot re-letter an
+rem MBR 0xEF ESP ("not supported on non-OEM partitions"), so the script does
+rem not assign anything: it finds the Windows volume by winload.efi and the
+rem ESP by efi\boot\bootx64.efi, skipping C: (the media has its own copy).
 rem ---------------------------------------------------------------------------
 setlocal EnableExtensions
+echo [WM] WM-PRELOAD-BOOT
 echo.
 echo ========================================================================
-echo  WM-DISM-INSTALL  nano11 25H2  install.esd  onto  Disk 1  (GPT)
+echo  WM-PRELOAD-BCDBOOT  nano11 25H2  host-applied NTFS  Disk 1  (MBR)
 echo  start %date% %time%
 echo ========================================================================
 wpeinit
 echo [WM] WPEINIT-DONE %time%
-set MEDIA=
-if exist C:\sources\install.esd set MEDIA=C:
-if "%MEDIA%"=="" for %%i in (D E F G H I J K L M N O P Q R S T U V) do if exist %%i:\sources\install.esd set MEDIA=%%i:
-if "%MEDIA%"=="" goto :nomed
-echo [WM] MEDIA=%MEDIA% %time%
-rem No automount: the freshly created NTFS volume must not grab a letter, so
-rem the explicit "assign letter=W" is the only way it gets one.
-mountvol /N
-echo [WM] AUTOMOUNT-OFF-EXIT=%errorlevel% %time%
-echo [WM] DISKPART-BEGIN %time%
-diskpart /s %SYSTEMROOT%\System32\wmpart.txt
-echo [WM] DISKPART-EXIT=%errorlevel% %time%
-if not exist S:\ goto :noc
-if not exist W:\ goto :noc
-echo [WM] S: and W: exist after diskpart
-vol S:
-vol W:
-echo [WM] DISM-ESD-BEGIN %time%
-dism /Apply-Image /ImageFile:%MEDIA%\sources\install.esd /Index:1 /ApplyDir:W:\ /ScratchDir:W:\ /LogPath:W:\dism-esd.log /LogLevel:3
-echo [WM] DISM-ESD-EXIT=%errorlevel% %time%
-if exist W:\Windows\System32\ntoskrnl.exe goto :bcdboot
-echo [WM] ESD-APPLY-NO-KERNEL; exporting image 1 to W:\install.wim
-dism /Export-Image /SourceImageFile:%MEDIA%\sources\install.esd /SourceIndex:1 /DestinationImageFile:W:\install.wim /Compress:max /LogPath:W:\dism-export.log /LogLevel:3
-echo [WM] DISM-EXPORT-EXIT=%errorlevel% %time%
-dism /Apply-Image /ImageFile:W:\install.wim /Index:1 /ApplyDir:W:\ /ScratchDir:W:\ /LogPath:W:\dism-wim.log /LogLevel:3
-echo [WM] DISM-WIM-EXIT=%errorlevel% %time%
-if not exist W:\Windows\System32\ntoskrnl.exe goto :applyfail
-:bcdboot
-echo [WM] APPLY-OK; BCDBOOT-BEGIN %time%
-bcdboot W:\Windows /s S: /f UEFI
+echo [WM] LIST-BEGIN %time%
+(echo list disk & echo list volume & echo exit) | diskpart
+echo [WM] LIST-EXIT=%errorlevel% %time%
+set WIN=
+for %%i in (D E F G H I J K L M N O P Q R S T U V W Y Z) do if not defined WIN if exist %%i:\Windows\System32\winload.efi set WIN=%%i
+set ESP=
+for %%i in (D E F G H I J K L M N O P Q R S T U V W Y Z) do if not defined ESP if exist %%i:\efi\boot\bootx64.efi set ESP=%%i
+echo [WM] WIN=%WIN% ESP=%ESP% %time%
+if not defined WIN goto :nowin
+if not defined ESP goto :noesp
+if not exist %WIN%:\Windows\System32\ntoskrnl.exe goto :nowin
+echo [WM] VOL-WIN %time%
+vol %WIN%:
+echo [WM] VOL-ESP %time%
+vol %ESP%:
+dir %ESP%:\EFI\Boot
+echo [WM] BCDBOOT-BEGIN %time%
+bcdboot %WIN%:\Windows /s %ESP%: /f UEFI
 echo [WM] BCDBOOT-EXIT=%errorlevel% %time%
-if exist S:\EFI\Microsoft\Boot\BCD goto :bcdok
+if exist %ESP%:\EFI\Microsoft\Boot\BCD goto :bcdok
 echo [WM] ESP-BCD-MISSING
-goto :verify
+goto :done
 :bcdok
 echo [WM] ESP-BCD-OK
-:verify
-dir S:\EFI\Microsoft\Boot
-dir W:\Windows\System32\ntoskrnl.exe
-copy /y %SYSTEMROOT%\System32\wminstall.cmd W:\Windows\wminstall.cmd >nul
-echo [WM] INSTALL-COMPLETE %date% %time%
+dir %ESP%:\EFI\Microsoft\Boot
+echo [WM] PRELOAD-BCDBOOT-COMPLETE %date% %time%
 goto :done
-:nomed
-echo [WM] MEDIA-NOT-FOUND: no sources\install.esd on C: or D..V
+:nowin
+echo [WM] NO-WINDOWS-ON-DISK: winload.efi/ntoskrnl.exe not found on D..Z
 goto :done
-:noc
-echo [WM] PARTITIONING-FAILED: S: or W: missing after diskpart
-goto :done
-:applyfail
-echo [WM] APPLY-FAILED: no W:\Windows\System32\ntoskrnl.exe
+:noesp
+echo [WM] NO-ESP-FOUND: efi\boot\bootx64.efi not found on D..Z
 :done
 echo.
 echo ========================================================================
-echo  WM-DISM-INSTALL STOPPED - the machine stays up for host inspection
+echo  WM-PRELOAD-BCDBOOT STOPPED - the machine stays up for host inspection
 echo ========================================================================
 pause

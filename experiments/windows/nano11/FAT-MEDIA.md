@@ -310,3 +310,115 @@ only the 25H2 WinPE stops it for nano11.
 - No TPM 2.0 and no Secure Boot in this run. The answer file sets
   `BypassTPMCheck`, `BypassSecureBootCheck`, `BypassRAMCheck` and
   `BypassCPUCheck`; a Secure Boot/TPM proof is separate work.
+
+## Host-side apply + IndexedDB preload (2026-12-01)
+
+DISM inside the emulated WinPE was measured at "Applying image 3.0%" after
+~10 minutes of apply on 1 vCPU, so a full 6.5 GiB apply would run for many
+hours. The file copy is therefore done on the host and only the *boot* stays in
+the guest:
+
+1. `wimlib-imagex apply install.esd 1` into a fresh 8 GiB NTFS (`mkntfs`), then
+   `truncate` + `ntfsresize` grow it to 15 GiB so first-boot pagefiles fit.
+2. `sfdisk` writes an MBR image (16 GiB disk, 6.9 GB allocated): partition 1 is
+   100 MiB type **0xEF** FAT32 (`mkfs.vfat`) seeded with
+   `efi\boot\bootx64.efi` from the ISO, partition 2 is type 0x07 NTFS with the
+   applied filesystem at LBA 206848 (101 MiB, 1 MiB aligned).
+3. `preload-disk.mjs` starts the lab server on the port the later runs reuse
+   (`--port 4310`), streams `/wm-disk.img` with 1 MiB HTTP Range requests into
+   IndexedDB database `v64-disk:<name>` (store `chunks`, keyPath `index`,
+   1 MiB records) — exactly `IdbDisk`'s contract — and skips all-zero chunks.
+   Measured: 16 384 chunks scanned, **7 057 stored (7 057 MiB)** in 194 s,
+   MBR 0x55AA + type bytes 0xEF/0x07, FAT32 signature and NTFS OEM id all
+   read back in the page and again from a **fresh browser context**.
+   Chromium keeps that data in `http_127.0.0.1_4310.indexeddb.blob` (7 014
+   files, 3.77 GB apparent), i.e. the store packs the 1 MiB values; every
+   structure checked read back correctly and the guest read/wrote the volume.
+4. Phase 1 boots the **tiny10 19044 WinPE** from a trimmed 731 MB FAT media
+   (`--exclude sources/install.esd`, no Setup, no DISM) into the WinPE
+   `--cmd` entry script. It cannot re-letter the ESP: diskpart refuses an MBR
+   type-0xEF volume ("not supported on non-OEM partitions"), so the first
+   version's `assign letter=S` silently did nothing and `bcdboot` exited 87
+   printing its usage. The script now finds the volumes by content — Windows
+   by `Windows\System32\winload.efi`, ESP by `efi\boot\bootx64.efi`, skipping
+   the media on C: — and runs `bcdboot <Windows> /s <ESP> /f UEFI`:
+   **23 files, 10 539 640 bytes copied, BCD 20 480 bytes** at +290 s inside
+   the script.
+5. Phase 2 boots with `--no-media`: the target `IdbDisk` becomes `hda` and
+   OVMF prints `BdsDxe: starting Boot0001 "UEFI v86 ATA HD"` from its ESP.
+   The 19044 boot manager substituted on the ESP then reads the BCD and the
+   NTFS volume: it draws the boot error UI `0xc0000428` "The digital signature
+   for this file couldn't be verified" (canvas at +136 s). That screen only
+   appears after bootmgr has located and loaded `winload.efi`, so the
+   preloaded GPT/MBR layout, ESP, BCD and NTFS read path are proven end to end.
+
+The 25H2 `winload.efi` in the applied image is unmodified: its Authenticode
+SHA-256 (`752cc686…)` computed from the ESD file equals the digest inside its
+PKCS#7 `SpcIndirectDataContent`, signed by `CN=Microsoft Windows` /
+`CN=Microsoft Windows Production PCA 2011`. So `0xc0000428` is boot policy,
+not a patched file.
+
+### File integrity is proven, so the remaining failure is boot policy
+
+The trimmed WinPE has no `certutil` and no PowerShell, so `winpe/hash256.c`
+(own SHA-256, only kernel32) is compiled with
+`zig cc -target x86_64-windows-gnu` and injected as
+`%SYSTEMROOT%\System32\hash256.exe` (`build-dism-bootwim.py --add`). The same
+C code, built natively, reproduces `sha256sum` on a 3.2 MB and a 421 MB file.
+Hashed inside the guest against the ESD copies:
+
+| File | Guest hash (bytes) | ESD hash |
+| --- | --- | --- |
+| `\Windows\System32\winload.efi` | `c7986d85…4712` (3 265 376) | `c7986d85…4712` |
+| `\Windows\System32\ntoskrnl.exe` | `6975ad86…ebf` (12 953 032) | `6975ad86…ebf` |
+| ESP `\EFI\Microsoft\Boot\bootmgfw.efi` | `7dda1f26…e4f` (2 855 368) | written by bcdboot |
+
+So the host apply, `ntfsresize`, the 1 MiB chunk preload and the guest NTFS
+read path are byte-exact for the two files that decide the boot. Corruption is
+excluded.
+
+### What actually stops the 25H2 boot today (measured matrix)
+
+| Boot manager on the ESP | BCD | Result |
+| --- | --- | --- |
+| image 25H2 (2 855 368 B, 2025-08-27) | bcdboot default | canvas stays on `BdsDxe`, identical frames +181 s…+721 s, CPU still executing |
+| 19044 (1 558 864 B) | bcdboot default | bootmgr draws recovery **`0xc0000428`** by +136 s |
+| 25H2 | `hypervisorlaunchtype off` | same `0xc0000428` screen by +136 s |
+| 19044 or 25H2 | `nointegritychecks on` + `testsigning on` | hangs on the `BdsDxe` frame, no boot UI |
+
+- The recovery screen itself is the proof that the preloaded disk boots: it is
+  painted only after bootmgr read the BCD, resolved the Windows volume and
+  loaded `winload.efi` from the preloaded NTFS.
+- The image's BCD template carries `{hypervisorsettings}` with
+  `hypervisordebugtype Serial` / `hypervisordebugport 1` /
+  `hypervisorbaudrate 115200`; v64 has no VMX/SVM. Turning the hypervisor
+  launch off changes the 25H2 boot manager from a silent hang to the drawn
+  error screen, so the requested hypervisor is one real hang path.
+- The image's own boot manager also stalls when the 25H2 WinPE media is booted
+  (same `BdsDxe` frame; the earlier boot-debug capture shows 100 repetitions of
+  `BD: Boot Debugger Initialized` with binary blocks and no repeated `BdsDxe`
+  line).
+- `0xc0000428` is not explained by the wall clock: `run-fat.mjs --faketime
+  2025-09-01T00:00:00Z` (WinPE prints `Mon 09/01/2025 0:02:23.74`, so the
+  offset reaches the emulated RTC) still produces `0xc0000428` with the 25H2
+  image. The ESD `winload.efi` is unmodified and signed by
+  `CN=Microsoft Windows` / `Production PCA 2011` (leaf notAfter 2026-06-17,
+  PCA notAfter 2026-10-19; the 19044 files’ leaf expired 2021 yet still boot).
+- The last two runs used a letter-based BCD (`device partition=E:`,
+  `{bootmgr} partition=D:`) because `bcdboot` ran in WinPE; both disk signature
+  and NTFS geometry checked out (`f14acc31`, 31 457 272 sectors), and bootmgr
+  reached the file, so a letter reference alone is not the signature failure.
+
+The diagnostic WinPE entry scripts are kept in `winpe/` for provenance
+(`swap-bootmgr.cmd`, `bcd-nocheck.cmd`, `nocheck2.cmd`, `restore-default.cmd`,
+`clock.cmd`, `hashcheck.cmd`); each is selected with
+`build-dism-bootwim.py --cmd FILE`. `hash256.exe` is not committed: build it
+with `zig cc -target x86_64-windows-gnu -O2 -o hash256.exe hash256.c` and add it
+with `--add winpe/hash256.exe:/Windows/System32/hash256.exe`.
+
+**Open question, precisely:** an intact, Microsoft-signed 25H2 `winload.efi`
+on a host-applied NTFS volume is rejected with `0xc0000428` by both the 25H2
+and the 19044 boot manager under v64’s OVMF, and the testsigning/no-integrity
+path hangs inside v64 itself. Next candidates: a GPT layout with GUID device
+references, a newer boot manager/boot files (post-2026 signature), and
+capturing the boot manager’s exact faulting instruction.

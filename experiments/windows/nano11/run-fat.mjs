@@ -16,6 +16,9 @@
  *   --media URL        media disk URL on the dev server (default /nano11-fat.img)
  *   --no-media         attach no media disk; boot the existing IdbDisk (installed
  *                      Windows phase). Uses --disk/--diskname, not --media.
+ *   --faketime ISO     shift the page clock before any page script runs (the
+ *                      v64 RTC reads it). Used to test boot signature policy
+ *                      against certificate validity dates.
  *   --profile DIR      Chromium profile directory (default profile-nano11); the
  *                      IdbDisk lives in the profile's IndexedDB for the port, so
  *                      reuse the same --profile and --port across runs.
@@ -60,6 +63,7 @@ function parseArgs(argv) {
 		switch (flag) {
 			case "--media": out.media = next(); break;
 			case "--no-media": out.noMedia = true; break;
+			case "--faketime": out.fakeTime = next(); break;
 			case "--profile": out.profile = next(); break;
 			case "--mem": out.mem = Number(next()); break;
 			case "--cpus": out.cpus = Number(next()); break;
@@ -151,6 +155,27 @@ const context = await chromium.launchPersistentContext(flags.profile ?? CHROMIUM
 	args: ["--disable-dev-shm-usage", "--no-sandbox-arg-needed", "--disable-gpu"],
 });
 const page = context.pages()[0] ?? await context.newPage();
+
+if (flags.fakeTime) {
+	const at = Date.parse(flags.fakeTime);
+	if (!Number.isFinite(at)) throw new Error(`--faketime needs an ISO timestamp, got ${flags.fakeTime}`);
+	const offset = at - Date.now();
+	logLine(`[faketime] page clock offset ${Math.round(offset / 86400000)} days (${flags.fakeTime})`);
+	await context.addInitScript((shift) => {
+		const RealDate = Date;
+		const realNow = RealDate.now.bind(RealDate);
+		class ShiftedDate extends RealDate {
+			constructor(...args) {
+				if (args.length === 0) super(realNow() + shift);
+				else super(...args);
+			}
+			static now() {
+				return realNow() + shift;
+			}
+		}
+		globalThis.Date = ShiftedDate;
+	}, offset);
+}
 
 // The page's navigator.storage.persist() is denied on a plain loopback HTTP
 // origin; the CDP durableStorage grant makes persisted() true and keeps the
