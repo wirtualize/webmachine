@@ -560,6 +560,16 @@ Windows' own drivers read and write the `IdbDisk` correctly). Next probes:
 COM1 boot debug for the BIOS boot manager, CPU EIP sampling at the stall, or a
 synchronous read cache in `IdbDisk` to test the disk-read timing hypothesis.
 
+### CPU state at the stall
+
+`run-fat.mjs` now also records the v64 CPU's `instruction_pointer` and
+`segment_offsets[1]` per checkpoint. At the stall the EIP is **constant**
+(`0xb00a20dc`, CS base 0) across more than 100 s while
+`instruction_counter` keeps changing, i.e. the CPU is spinning/halted at a
+fixed address rather than waiting on a slow disk read. `0xb00a20dc` is
+2.75 GiB, outside the 2 GiB guest RAM, so the reported address is either a
+JIT/MMIO artifact or a bad jump; the precise interpretation is open.
+
 State left in the profile: MBR with active NTFS, UEFI ESP still present,
 `\boot` BIOS files + BCD (sos/bootlog/displaybootmenu on), NTFS BPB hidden
 sectors = 206848. Evidence: `results/2026-12-01-bios-*.png`.

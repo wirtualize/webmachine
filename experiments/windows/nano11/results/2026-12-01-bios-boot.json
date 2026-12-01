@@ -11,17 +11,35 @@
     },
     "bootFiles": {
       "script": "experiments/windows/nano11/winpe/bios-boot.cmd",
-      "commands": ["bootsect /nt60 <NTFS>: /mbr", "bcdboot <Windows> /s <NTFS>: /f BIOS"],
+      "commands": [
+        "bootsect /nt60 <NTFS>: /mbr",
+        "bcdboot <Windows> /s <NTFS>: /f BIOS"
+      ],
       "result": "\\boot\\bootmgr + \\Boot\\BCD written; {default} = 'Windows 11', path \\Windows\\system32\\winload.exe, device/osdevice partition=D:; {bootmgr} device partition=D:",
       "imageFiles": "\\Windows\\Boot\\PCAT\\bootmgr and \\Windows\\System32\\winload.exe both exist in the 25H2 install.esd"
     }
   },
   "observed": [
-    { "run": "SeaBIOS q35/AHCI, first attempt", "result": "MBR code ran, then the Microsoft MBR message 'A disk read error occurred' (identical on i440fx/IDE and with corrected CHS fields)" },
-    { "run": "after patching the NTFS BPB hidden sectors 0 -> 206848 (chunk 101)", "result": "SeaBIOS -> MBR -> VBR -> bootmgr -> the Windows boot logo (1024x768, four blue squares) at +201 s" },
-    { "run": "SeaBIOS q35, logo run", "result": "logo static from +201 s to +681 s with the CPU executing; no spinner" },
-    { "run": "SeaBIOS q35 with {bootmgr} displaybootmenu Yes + {default} sos on + bootlog on", "result": "no boot menu paints and no driver names appear; logo static again, so the boot manager stalls before enumerating the BCD" },
-    { "run": "i440fx/IDE 2 vCPU (ACPI on)", "result": "same static logo" }
+    {
+      "run": "SeaBIOS q35/AHCI, first attempt",
+      "result": "MBR code ran, then the Microsoft MBR message 'A disk read error occurred' (identical on i440fx/IDE and with corrected CHS fields)"
+    },
+    {
+      "run": "after patching the NTFS BPB hidden sectors 0 -> 206848 (chunk 101)",
+      "result": "SeaBIOS -> MBR -> VBR -> bootmgr -> the Windows boot logo (1024x768, four blue squares) at +201 s"
+    },
+    {
+      "run": "SeaBIOS q35, logo run",
+      "result": "logo static from +201 s to +681 s with the CPU executing; no spinner"
+    },
+    {
+      "run": "SeaBIOS q35 with {bootmgr} displaybootmenu Yes + {default} sos on + bootlog on",
+      "result": "no boot menu paints and no driver names appear; logo static again, so the boot manager stalls before enumerating the BCD"
+    },
+    {
+      "run": "i440fx/IDE 2 vCPU (ACPI on)",
+      "result": "same static logo"
+    }
   ],
   "rootCauseFound": "The NTFS BPB 'hidden sectors' field was 0 because the filesystem was formatted standalone with mkntfs; the Windows VBR uses it to locate the volume, which produced 'A disk read error occurred' until it was set to the real partition LBA 206848.",
   "significance": "The BIOS boot manager accepts winload.exe (no 0xc0000428), so the UEFI loader-verification failure is specific to the UEFI boot manager path.",
@@ -32,5 +50,12 @@
     "results/2026-12-01-bios-disk-read-error.png",
     "results/2026-12-01-bios-windows-boot-logo.png",
     "experiments/windows/nano11/FAT-MEDIA.md"
-  ]
+  ],
+  "cpuAtStall": {
+    "method": "run-fat.mjs now logs cpu.instruction_pointer and cpu.segment_offsets[1]",
+    "eip": "0xb00a20dc (constant over 100+ s)",
+    "csBase": 0,
+    "instructionCounter": "changing (e.g. 2261041973 -> 157621457 -> 2164158987)",
+    "interpretation": "spin/halt at a fixed address, not an I/O wait; 0xb00a20dc is 2.75 GiB, outside the 2 GiB guest RAM, so the reported address is a JIT/MMIO artifact or a bad jump"
+  }
 }
