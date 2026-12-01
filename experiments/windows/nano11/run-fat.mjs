@@ -328,7 +328,7 @@ while (Date.now() - started < limitMs) {
 	writeFileSync(path.join(OUT, "result.json"), JSON.stringify(summary, null, 2) + "\n");
 	if (checkpoint.canvasLit !== null && checkpoint.canvasLit > 1000 && checkpoint.screenshot) {
 		logLine(
-			`[+${elapsed}s] state=${checkpoint.state} canvas=${checkpoint.canvasWidth}x${checkpoint.canvasHeight} lit=${checkpoint.canvasLit} colours=${checkpoint.canvasColours} serial=${checkpoint.serialBytes}B instr=${checkpoint.instructions}`,
+			`[+${elapsed}s] state=${checkpoint.state} canvas=${checkpoint.canvasWidth}x${checkpoint.canvasHeight} lit=${checkpoint.canvasLit} colours=${checkpoint.canvasColours} serial=${checkpoint.serialBytes}B instr=${checkpoint.instructions} eip=${checkpoint.cpu ? checkpoint.cpu.eip : null} cs=${checkpoint.cpu ? checkpoint.cpu.csBase : null}`,
 		);
 	}
 	if (checkpoint.state === "failed") {
@@ -359,10 +359,19 @@ async function snapshot(page, elapsed) {
 			const state = machine?.state ?? null;
 			const stats = machine ? machine.stats() : null;
 			let instructions = null;
+			let cpu = null;
 			try {
 				const wrapper = machine?.emulator;
 				const v86 = wrapper?.v86 ?? wrapper;
 				instructions = v86?.cpu?.instruction_counter?.[0] ?? null;
+				const state = v86?.cpu;
+				if (state) {
+					cpu = {
+						eip: state.instruction_pointer?.[0] ?? null,
+						csBase: state.segment_offsets?.[1] ?? null,
+						prevEip: state.previous_ip?.[0] ?? null,
+					};
+				}
 			} catch {
 				// best effort
 			}
@@ -371,6 +380,7 @@ async function snapshot(page, elapsed) {
 				error: machine?.error ?? null,
 				stats,
 				instructions,
+				cpu,
 				serialBytes: stats?.serial.bytes ?? 0,
 				serialText: serial?.textContent ?? "",
 				canvasWidth: canvas?.width ?? 0,
@@ -382,6 +392,7 @@ async function snapshot(page, elapsed) {
 			state: diagnostics.state,
 			error: diagnostics.error,
 			instructions: diagnostics.instructions ?? null,
+			cpu: diagnostics.cpu ?? null,
 			serialBytes: diagnostics.serialBytes,
 			canvasWidth: diagnostics.canvasWidth,
 			canvasHeight: diagnostics.canvasHeight,
