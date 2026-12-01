@@ -641,6 +641,16 @@ Enterprise LTSC 2021", the class that reached a desktop in an earlier session.
      console if the answer file is not consumed.
 
    `winpe/install-oobe-skip.cmd` performs both copies.
+8. OOBE did **not** consume the answer file from `Panther`/`Sysprep`, so the
+   skip script ran from the OOBE console instead: `run-fat.mjs --scancodes
+   1150=42,68,196,170` (Shift+F10) then `--type 1260=C:\oobe-skip.cmd` and
+   `--type 1420=shutdown /r /t 0`. The console is SYSTEM, the command ran
+   (`net user wm` created the account; `HKLM\SYSTEM\Setup` then reported
+   `OOBEInProgress 0x0`, `SetupType 0x0`, `SystemSetupInProgress 0x0`) and the
+   machine rebooted. Note the drive letters differ from WinPE: the installed
+   OS's system volume is `C:`, not WinPE's `D:`.
+9. After the reboot the first logon ran through "Just a moment…" and
+   "Almost there" before the screen went black at the end of the run window.
 
 Evidence: `results/2026-12-01-ltsc-boot-logo.png`,
 `...-starting-services.png`, `...-getting-ready.png`,
