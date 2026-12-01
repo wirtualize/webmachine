@@ -422,3 +422,98 @@ and the 19044 boot manager under v64’s OVMF, and the testsigning/no-integrity
 path hangs inside v64 itself. Next candidates: a GPT layout with GUID device
 references, a newer boot manager/boot files (post-2026 signature), and
 capturing the boot manager’s exact faulting instruction.
+
+## Boot-verification investigation (second pass, 2026-12-01)
+
+Question: the preloaded disk boots to bootmgr, which reports `0xc0000428`
+("The digital signature for this file couldn't be verified") for winload. Is
+that the 25H2 file, the NTFS volume, the time, the VBS/hypervisor settings, or
+the boot manager?
+
+### The image and the disk are byte-exact
+
+Hashed inside the guest (`hash256.exe`, SHA-256 verified against `sha256sum`
+on the host) against the ESD copies:
+
+| File | Guest hash | ESD hash | Bytes |
+| --- | --- | --- | --- |
+| `\Windows\System32\winload.efi` | `c7986d85…` | `c7986d85…` | 3 265 376 |
+| `\Windows\System32\ntoskrnl.exe` | `6975ad86…` | `6975ad86…` | 12 953 032 |
+| `\Windows\Boot\EFI\bootmgfw.efi` | `d8ee3eb9…` | `d8ee3eb9…` | 2 855 368 |
+| `\Windows\Boot\EFI\bootmgr.efi` | `522a918a…` | `522a918a…` | 2 837 416 |
+
+The guest's FAT32 write path is also exact: a 10 846 032-byte
+`ntoskrnl.exe` and the 3 265 376-byte `winload.efi` were copied to the ESP and
+read back with identical hashes. So neither the host apply, the 1 MiB
+IndexedDB preload, the guest NTFS driver nor the guest FAT driver changes a
+byte.
+
+### Windows' own verifier trusts the file bootmgr rejects
+
+`verifytrust.exe` (zig-built, `WinVerifyTrust` with
+`WINTRUST_ACTION_GENERIC_VERIFY_V2`, cache-only, no revocation) run inside the
+WinPE:
+
+| File | Status |
+| --- | --- |
+| `X:\Windows\System32\kernel32.dll` (baseline) | `0x00000000` |
+| `E:\Windows\System32\winload.efi` (the rejected file) | `0x00000000` |
+| `E:\Windows\System32\ntoskrnl.exe` | `0x00000000` |
+| ESP `\EFI\Microsoft\Boot\bootmgfw.efi` | **`0x800b0100` (no signature)** |
+
+The guest's trust/crypto path works, and the loader that bootmgr refuses is
+trusted by Windows' own verifier.
+
+### bcdboot writes a *different* boot manager than the image contains
+
+The ESP holds `7dda1f26…` (2 855 368 bytes) for both
+`\EFI\Boot\bootx64.efi` and `\EFI\Microsoft\Boot\bootmgfw.efi`, while the
+image's own `\Windows\Boot\EFI\bootmgfw.efi` is `d8ee3eb9…`. `bootmgr.efi` is
+copied verbatim. The written file is a different PE build (timestamp
+`0x7144bcd3` = 2024-09-17, `SizeOfImage` 1.8 MiB, `e_lfanew` 232) than the
+image's (2023-06-16, 3.1 MiB, `e_lfanew` 240), and WinVerifyTrust reports it
+unsigned. Which file bcdboot substitutes, and why, is not explained yet.
+
+### Boot matrix (every row measured)
+
+| # | Layout | Boot manager on ESP | Loader | BCD | Result |
+| --- | --- | --- | --- | --- | --- |
+| 1 | MBR | bcdboot-written (`7dda1f26`) | NTFS winload | default | silent hang on `BdsDxe` |
+| 2 | MBR | 19044 (`X:\Windows\Boot\EFI`) | NTFS winload | default | `0xc0000428` at +136 s |
+| 3 | MBR | 25H2 (`7dda1f26`) | NTFS winload | hypervisor off | `0xc0000428` at +136 s |
+| 4 | MBR | 19044 | **ESP** winload copy | default | `0xc0000428` |
+| 5 | MBR | 19044 | **ESP** 19044 winload copy | default | `0xc0000428` |
+| 6 | MBR | either | — | `nointegritychecks`+`testsigning` (± hypervisor off) | silent hang on `BdsDxe` |
+| 7 | MBR | 25H2 | NTFS winload | clock 2025-09-01 | `0xc0000428` |
+| 8 | MBR | 25H2 | NTFS winload | hypervisor/VSM/isolation off | `0xc0000428` |
+| 9 | GPT | bcdboot-written | NTFS winload | default | silent hang on `BdsDxe` |
+| 10 | GPT | bcdboot-written | NTFS winload | hypervisor/VSM/isolation off | silent hang on `BdsDxe` |
+
+The clock offset was verified to reach the guest: the WinPE printed
+`CLOCK-AT-LAUNCH Mon 09/01/2025 0:02:23.74` under `--faketime`.
+
+GPT was produced in place with `gpt-chunks.py` over the same partition
+offsets (protective MBR, primary/backup headers and entry CRCs, ESP type
+`C12A7328…`, data type `EBD0A0A2…`); the two 1 MiB chunks were written back
+with `patch-idb-chunks.mjs` and verified on read-back. On GPT the ESP gets no
+automatic letter (diskpart *can* assign one; the "non-OEM partition" refusal is
+MBR-specific), and bcdboot's `{default}`/`{bootmgr}` entries display the same
+`partition=D:`/`partition=S:` form (bcdedit renders the stored device
+reference as a letter either way).
+
+### What is excluded, and what is left
+
+Excluded by measurement: apply/preload/FAT/NTFS corruption, certificate
+validity and wall clock, VBS isolation, hypervisor launch as the *signature*
+failure (it explains the silent hang: with `hypervisorlaunchtype off` the same
+boot manager paints the error screen instead), GPT vs MBR, and the 25H2 file
+specifically (the 19044 loader fails the same way).
+
+What remains: **bootmgr's own image verification fails under v64 for a
+partition-based OS loader.** The same 19044 loader boots from a ramdisk WIM
+minutes earlier, and Windows' verifier trusts the files. Enabling
+`nointegritychecks`/`testsigning` does not reach a boot screen either, so v64
+cannot currently complete a partition-based Windows bootmgr handoff. That is
+now the single open question for Windows 11 25H2 (and for a preloaded Windows
+install in general); it is in the boot manager/emulator interaction, not in the
+image, the disk or the preload pipeline.
