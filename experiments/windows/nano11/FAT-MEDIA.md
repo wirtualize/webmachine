@@ -625,6 +625,23 @@ Enterprise LTSC 2021", the class that reached a desktop in an earlier session.
    (and `oobe.exe`) to **3**, the documented way to let setup continue, and
    the machine was rebooted.
 
+7. OOBE then reached its **region/language screen** ("Hi there — Let's get a
+   few basic things out of the way", country `United States`, language
+   `English (United States)`, keyboard `US`, time zone `(UTC-08:00) Pacific
+   Time`, focused **Next**) after ~49 min on 2 vCPUs. Interactive input is
+   slow at this speed, so the repo's proven OOBE completion path
+   (`experiments/windows/oobe/skip.cmd`: local admin `wm` +
+   `Setup\SetupType/SystemSetupInProgress/OOBEInProgress` +
+   `Status\ChildCompletion` + `OOBE\SkipMachineOOBE/SkipUserOOBE` + Winlogon
+   autologon) was prepared:
+   - `unattend-oobe.xml` (the oobeSystem answer file from the same directory)
+     copied to `\Windows\Panther\unattend.xml` and
+     `\Windows\System32\Sysprep\unattend.xml`;
+   - `oobe-skip.cmd` copied to the volume root for an OOBE `Shift+F10`
+     console if the answer file is not consumed.
+
+   `winpe/install-oobe-skip.cmd` performs both copies.
+
 Evidence: `results/2026-12-01-ltsc-boot-logo.png`,
 `...-starting-services.png`, `...-getting-ready.png`,
-`...-oobe-childcompletion-fix.png`.
+`...-oobe-childcompletion-fix.png`, `...-oobe-region.png`.
