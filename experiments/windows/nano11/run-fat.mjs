@@ -19,6 +19,8 @@
  *   --faketime ISO     shift the page clock before any page script runs (the
  *                      v64 RTC reads it). Used to test boot signature policy
  *                      against certificate validity dates.
+ *   --bios             SeaBIOS instead of OVMF (BIOS bootmgr + winload.exe);
+ *                      machine defaults to q35 so ACPI stays on.
  *   --profile DIR      Chromium profile directory (default profile-nano11); the
  *                      IdbDisk lives in the profile's IndexedDB for the port, so
  *                      reuse the same --profile and --port across runs.
@@ -64,6 +66,7 @@ function parseArgs(argv) {
 			case "--media": out.media = next(); break;
 			case "--no-media": out.noMedia = true; break;
 			case "--faketime": out.fakeTime = next(); break;
+			case "--bios": out.bios = true; break;
 			case "--profile": out.profile = next(); break;
 			case "--mem": out.mem = Number(next()); break;
 			case "--cpus": out.cpus = Number(next()); break;
@@ -134,7 +137,6 @@ const server = await startServer(flags.port ?? 0);
 
 const params = new URLSearchParams({
 	iso: "none",
-	uefi: "1",
 	machine: flags.machine ?? "q35",
 	cpus: String(flags.cpus ?? 2),
 	smpjit: flags.noSmpJit || (flags.cpus ?? 2) < 2 ? "0" : "1",
@@ -144,6 +146,7 @@ const params = new URLSearchParams({
 	backend: "idb",
 	boot: "hd",
 });
+if (!flags.bios) params.set("uefi", "1");
 if (!flags.noMedia) params.set("media", flags.media ?? "/nano11-fat.img");
 if (flags.cpuFeatures) params.set("cpufeatures", flags.cpuFeatures);
 const url = `${server.base}/windows.html?${params}`;

@@ -1,0 +1,36 @@
+{
+  "schema": 1,
+  "kind": "nano11-bios-boot",
+  "date": "2026-12-01",
+  "question": "The UEFI boot manager rejects partition-based OS loaders (0xc0000428) under v64. The previously working installed-Windows desktop ran under SeaBIOS, so can the BIOS chain (MBR -> VBR -> bootmgr -> winload.exe) boot the host-applied 25H2 image?",
+  "answer": "Yes, much further: after two concrete fixes the BIOS chain reaches the Windows boot logo and the BIOS boot manager accepts winload.exe (so the UEFI signature failure is UEFI-specific). It then stalls before it enumerates the BCD; the cause is not yet identified.",
+  "steps": {
+    "layout": {
+      "tool": "experiments/windows/nano11/mbr-chunk.py + patch-idb-chunks.mjs",
+      "result": "MBR over the same offsets; p1 = 100 MiB 0xEF ESP (unused by BIOS), p2 = 0x07 NTFS marked active (0x80), stale GPT backup zeroed; disk signature f14acc31 kept"
+    },
+    "bootFiles": {
+      "script": "experiments/windows/nano11/winpe/bios-boot.cmd",
+      "commands": ["bootsect /nt60 <NTFS>: /mbr", "bcdboot <Windows> /s <NTFS>: /f BIOS"],
+      "result": "\\boot\\bootmgr + \\Boot\\BCD written; {default} = 'Windows 11', path \\Windows\\system32\\winload.exe, device/osdevice partition=D:; {bootmgr} device partition=D:",
+      "imageFiles": "\\Windows\\Boot\\PCAT\\bootmgr and \\Windows\\System32\\winload.exe both exist in the 25H2 install.esd"
+    }
+  },
+  "observed": [
+    { "run": "SeaBIOS q35/AHCI, first attempt", "result": "MBR code ran, then the Microsoft MBR message 'A disk read error occurred' (identical on i440fx/IDE and with corrected CHS fields)" },
+    { "run": "after patching the NTFS BPB hidden sectors 0 -> 206848 (chunk 101)", "result": "SeaBIOS -> MBR -> VBR -> bootmgr -> the Windows boot logo (1024x768, four blue squares) at +201 s" },
+    { "run": "SeaBIOS q35, logo run", "result": "logo static from +201 s to +681 s with the CPU executing; no spinner" },
+    { "run": "SeaBIOS q35 with {bootmgr} displaybootmenu Yes + {default} sos on + bootlog on", "result": "no boot menu paints and no driver names appear; logo static again, so the boot manager stalls before enumerating the BCD" },
+    { "run": "i440fx/IDE 2 vCPU (ACPI on)", "result": "same static logo" }
+  ],
+  "rootCauseFound": "The NTFS BPB 'hidden sectors' field was 0 because the filesystem was formatted standalone with mkntfs; the Windows VBR uses it to locate the volume, which produced 'A disk read error occurred' until it was set to the real partition LBA 206848.",
+  "significance": "The BIOS boot manager accepts winload.exe (no 0xc0000428), so the UEFI loader-verification failure is specific to the UEFI boot manager path.",
+  "openQuestion": "The BIOS boot manager stalls very early (before the BCD is enumerated) only when reading the IdbDisk: the same boot manager reads a 423 MB WIM from the memory media in under a minute, and Windows' own drivers read/write the IdbDisk correctly. Candidates: bootmgr's INT 13h reads against the async IdbDisk path, or a timing/race in v64's block layer.",
+  "stateLeft": "MBR with active NTFS partition (disk 16 GiB, IdbDisk win11-25h2-hdb, origin :4310), UEFI ESP still present, \\boot BIOS files + BCD with sos/bootlog/displaybootmenu on, NTFS BPB hidden sectors 206848",
+  "evidence": [
+    "results/2026-12-01-bios-bcdboot.png",
+    "results/2026-12-01-bios-disk-read-error.png",
+    "results/2026-12-01-bios-windows-boot-logo.png",
+    "experiments/windows/nano11/FAT-MEDIA.md"
+  ]
+}

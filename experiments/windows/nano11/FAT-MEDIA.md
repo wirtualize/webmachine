@@ -517,3 +517,49 @@ cannot currently complete a partition-based Windows bootmgr handoff. That is
 now the single open question for Windows 11 25H2 (and for a preloaded Windows
 install in general); it is in the boot manager/emulator interaction, not in the
 image, the disk or the preload pipeline.
+
+## BIOS (SeaBIOS) pivot (2026-12-01)
+
+The repo's own notes record that the previously working installed-Windows
+desktop ran under **SeaBIOS** (`experiments/windows/smp/README.md`,
+"Firmware | SeaBIOS"), so UEFI partition boot was never the proven path. The
+25H2 image ships the BIOS loader too: `\Windows\Boot\PCAT\bootmgr` and
+`\Windows\System32\winload.exe`.
+
+PATH to the first BIOS boot:
+
+1. `mbr-chunk.py` returns the disk to an MBR over the same offsets with the
+   NTFS partition **active** (p1 stays the unused 0xEF ESP, p2 is 0x80/0x07);
+   the stale GPT backup in the last MiB is zeroed.
+2. WinPE (`winpe/bios-boot.cmd`): `bootsect /nt60 <NTFS>: /mbr` writes the
+   Windows MBR/VBR code, `bcdboot <Windows> /s <NTFS>: /f BIOS` writes
+   `\boot\bootmgr` + `\Boot\BCD`; the entry reads
+   `Windows 11` / `\Windows\system32\winload.exe`.
+3. Boot `--no-media --bios` (SeaBIOS; q35 keeps ACPI on).
+
+First result: SeaBIOS printed `Booting from Hard Disk...` then the Microsoft
+MBR message `A disk read error occurred`, identically on q35/AHCI and
+i440fx/IDE and with correct partition CHS fields. **The cause was the NTFS
+BPB: `mkntfs` had written `hidden sectors = 0`** because the filesystem was
+formatted standalone, and the Windows VBR locates the volume through that
+field. Patching bytes 0x1C–0x1F of the NTFS boot sector (chunk 101) from 0 to
+**206848** (the real partition LBA) fixed the chain.
+
+With the BPB fixed, SeaBIOS → MBR → VBR → `bootmgr` → **the Windows boot logo
+(1024×768, the four blue squares) appears at +201 s**. On this path the BIOS
+boot manager **accepts `winload.exe`** — no `0xc0000428` — so the UEFI loader
+verification failure is UEFI-specific.
+
+The BIOS boot then stalls: the logo stays static for 8+ minutes while the CPU
+keeps executing, and even with `{bootmgr} displaybootmenu Yes` +
+`{default} sos on` + `bootlog on` the boot menu never paints and no driver
+names appear. The boot manager is therefore stuck very early, before it
+enumerates the BCD, and only on the `IdbDisk` (the WinPE boot manager reads a
+423 MB WIM from the *memory* media in under a minute on the same emulator, and
+Windows' own drivers read and write the `IdbDisk` correctly). Next probes:
+COM1 boot debug for the BIOS boot manager, CPU EIP sampling at the stall, or a
+synchronous read cache in `IdbDisk` to test the disk-read timing hypothesis.
+
+State left in the profile: MBR with active NTFS, UEFI ESP still present,
+`\boot` BIOS files + BCD (sos/bootlog/displaybootmenu on), NTFS BPB hidden
+sectors = 206848. Evidence: `results/2026-12-01-bios-*.png`.
