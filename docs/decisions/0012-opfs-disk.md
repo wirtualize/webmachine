@@ -77,12 +77,17 @@ q35, 2 vCPUs):
 | Backend | Sign-in screen | Explorer desktop |
 | --- | --- | --- |
 | IdbDisk + dirty cache | ~+423 s | ~+1023 s |
-| OpfsDisk | ~+602 s | ~+1082 s |
+| OpfsDisk (one round trip per request) | ~+602 s | ~+1082 s |
+| OpfsDisk + 64 KiB read-ahead cache | ~+421 s | ~+1020 s |
 
 Both reach the same desktop with the typed `wm` password, so OPFS reads are
-byte-correct. The boot is read-heavy and slightly slower on OPFS (one worker
-round trip per v64 disk request), while random small writes — the profile and
-metadata phases that dominated the first boot — are ~220–380× faster per op.
+byte-correct. The boot is read-heavy and small scattered ranges paid one worker round trip
+each, so the first OPFS boot was slower. `get()` now prefetches whole 64 KiB
+blocks (one round trip per block, 4 MiB LRU) and invalidates them on writes,
+which brings OPFS to parity (~+421 s / ~+1020 s); random small writes — the
+profile and metadata phases that dominated the first boot — remain ~220–380×
+faster per op. The desktop's right-click context menu opens on OPFS through the
+PS/2 mouse as well (`results/2026-12-02-ltsc-desktop-opfs-contextmenu.png`).
 The first OPFS attempt failed with `0xc0000001` because a pre-fix boot had
 already written to the image; a clean re-migration + boot succeeds. A real
 Windows boot on OPFS is therefore measured, not assumed.
