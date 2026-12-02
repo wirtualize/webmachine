@@ -1040,3 +1040,30 @@ corrected from 0 to 64 (QEMU/spec value); it had no measured effect on its own.
 
 Next step: read the id-12 entry's start callback (`[entry+0x68]`) and the
 status path that returns STATUS_UNSUCCESSFUL.
+
+### The device-start 0x5C: entry callbacks and an unresolved watch gap (2026-12-02)
+
+With the HPET fix the list holds seven entries. Their start callbacks (read from
+`[entry+0x68]` at the hang) are:
+
+| id | flags | callback RVA |
+| --- | --- | --- |
+| 5 | 0x1006007 | 0x55eaf0 |
+| 1 | 0x2 | 0x55dcb0 |
+| 3 (x3) | 0x170 / 0x2 | 0x55e3e0 (HPET start) |
+| 7 | 0x6873 | 0x55e650 |
+| 12 | 0x2162993 | 0x5462b0 (writes `[rcx+0x10/0x14]`, returns 0) |
+
+The bugcheck's P2 is the id-12 entry and P4 is STATUS_UNSUCCESSFUL, but that
+entry's callback returns zero by inspection, so the association needs runtime
+confirmation. Two additional `WM-WATCH-RIP` points — the start-loop call/status
+(`0x537deb`/`0x537df0`) and `KeBugCheckEx` (`0x4f9280`, recording the caller's
+return address from `[rsp]`) — recorded **no kernel hits** even though the
+bugcheck occurs. The earlier watches (`0x537eab`, `0x537eb0`, `0x55d78c`,
+`0x55e40a`, `0x55e40f`) do fire, so the bugcheck path itself is not being
+observed by the `run_long_instruction` hook; that instrument gap must be closed
+before the failing callback can be named.
+
+Next step: capture the bugcheck caller from the guest stack at the hang (the
+4 KiB `WM-CAPTURE-STACK` dump already exists) or fix the watch so the bugcheck
+path is covered, then disassemble the named callback.
