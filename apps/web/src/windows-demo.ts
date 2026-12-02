@@ -1,5 +1,6 @@
 import { deleteIdbDisk, V64Machine, type V64BootProgress, type V64State } from "@wirtualize/webmachine-v64";
 import { attachPs2Keyboard, type Ps2ForwardedKey, Ps2Keyboard } from "./ps2-keyboard.js";
+import { attachPs2Mouse, Ps2Mouse } from "./ps2-mouse.js";
 import {
 	persistentStorageLabel,
 	requestPersistentStorage,
@@ -195,6 +196,28 @@ const keyboard = new Ps2Keyboard({
 });
 
 attachPs2Keyboard(screenContainer, keyboard);
+
+/** Relative PS/2 mouse; the guest driver enables it once Windows is up. */
+const mouse = new Ps2Mouse(
+	(dx, dy) => {
+		try {
+			machine?.sendMouseDelta(dx, dy);
+		} catch {
+			// No machine (or no mouse device): pointer movement is a no-op.
+		}
+	},
+	(right, middle, left) => {
+		try {
+			machine?.sendMouseClick(left, middle, right);
+		} catch {
+			// No machine (or no mouse device): button changes are a no-op.
+		}
+	},
+	SCREEN_WIDTH,
+	SCREEN_HEIGHT,
+);
+
+attachPs2Mouse(screenContainer, mouse, SCREEN_WIDTH, SCREEN_HEIGHT);
 
 function clampInteger(value: unknown, min: number, max: number, fallback: number): number {
 	if (value === null || value === undefined) return fallback;
@@ -420,6 +443,7 @@ function showNotice(options: WindowsLabOptions, probe: IsoProbe): void {
 	window.machine = undefined;
 	window.sendKeys = undefined;
 	window.typeText = undefined;
+	window.sendMouse = undefined;
 	statusIso.textContent = `${isoFileName(options.iso)} · missing`;
 	clockEl.textContent = "not started";
 	stageLabel.textContent = `no ISO at ${isoFileName(options.iso)}`;
@@ -707,6 +731,7 @@ function startBoot(): void {
 	window.machine = undefined;
 	window.sendKeys = undefined;
 	window.typeText = undefined;
+	window.sendMouse = undefined;
 
 	hideError();
 	hideNotice();
@@ -847,6 +872,7 @@ function startBoot(): void {
 			window.machine = created;
 			window.sendKeys = (codes: number[]) => created.sendScancodes(codes);
 			window.typeText = (text: string) => created.typeText(text);
+			window.sendMouse = (x: number, y: number, button: "left" | "right" | "middle" = "left") => mouse.clickAt(x, y, button);
 			diagnostics.machine = created;
 			statusCpus.textContent = String(created.cpus);
 			statusMem.textContent = `${created.memoryMiB} MiB`;

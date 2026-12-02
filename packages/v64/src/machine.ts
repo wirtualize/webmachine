@@ -183,6 +183,8 @@ interface V86Instance {
 	add_listener(event: string, listener: (argument: unknown) => void): void;
 	keyboard_send_scancodes?(codes: number[]): void;
 	keyboard_send_text?(text: string): void;
+	/** v64's device bus (the PS/2 mouse and tablet listen on it). */
+	bus?: { send(name: string, argument?: unknown): void };
 	/** v64's hot-plug SATA attach (ports 3-5), used before `run()` here. */
 	attach_sata_drive?(port: number, file: unknown, options?: { cdrom?: boolean }): Promise<void>;
 }
@@ -1007,6 +1009,28 @@ export class V64Machine {
 			throw new V64StateError("the v64 keyboard controller is not available");
 		}
 		this.emulator.keyboard_send_scancodes(codes);
+	}
+
+	/**
+	 * Relative PS/2 mouse movement in guest pixels. v64's keyboard controller
+	 * forwards `mouse-delta` to `mouse_send_delta`, and the guest's mouse driver
+	 * must have enabled the device (Windows does after boot).
+	 */
+	sendMouseDelta(dx: number, dy: number): void {
+		const bus = this.emulator?.bus;
+		if (!bus?.send) throw new V64StateError("the v64 mouse is not available");
+		bus.send("mouse-delta", [Math.round(dx), Math.round(dy)]);
+	}
+
+	/**
+	 * PS/2 mouse button state. v64 packs `mouse-click` args as
+	 * `left | right << 1 | middle << 2` (the PS/2 packet's bit order), so the
+	 * bus order is left, middle, right.
+	 */
+	sendMouseClick(left: boolean, middle = false, right = false): void {
+		const bus = this.emulator?.bus;
+		if (!bus?.send) throw new V64StateError("the v64 mouse is not available");
+		bus.send("mouse-click", [left ? 1 : 0, middle ? 1 : 0, right ? 1 : 0]);
 	}
 
 	private async execNow(file: string, args: string[], options: V64ExecOptions): Promise<V64ExecResult> {
