@@ -255,7 +255,7 @@ export interface V64BootSpec {
 	 */
 	disk?: {
 		sizeMiB?: number;
-		backend?: "memory" | "idb";
+		backend?: "memory" | "idb" | "opfs";
 		/** IndexedDB disk name; defaults to "v64-hda". */
 		name?: string;
 	};

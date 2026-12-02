@@ -9,6 +9,7 @@
  */
 
 import { IdbDisk } from "./idb-disk.js";
+import { OpfsDisk } from "./opfs-disk.js";
 import { V64Error, V64IntegrityError, V64StateError, V64TimeoutError, V64UnsupportedError } from "./errors.js";
 import { buildExecCommand, createMarkerToken, parseExecOutput, type ParsedExecOutput } from "./exec.js";
 import {
@@ -216,7 +217,7 @@ interface NormalizedSpec {
 	bootTimeoutMs: number;
 	shellTimeoutMs: number;
 	commandTimeoutMs: number;
-	disk?: { sizeMiB: number; backend: "memory" | "idb"; name: string };
+	disk?: { sizeMiB: number; backend: "memory" | "idb" | "opfs"; name: string };
 	mediaDisks: Array<{ image: ArrayBuffer; name: string | null }>;
 	network: "none" | "wisp";
 	wispUrl: string | null;
@@ -478,10 +479,10 @@ function normalizeSpec(spec: V64BootSpec): NormalizedSpec {
 		disk: spec.disk
 			? (() => {
 					const backend = spec.disk?.backend ?? "memory";
-					if (backend !== "memory" && backend !== "idb") {
-						throw new RangeError("disk.backend must be \"memory\" or \"idb\"");
+					if (backend !== "memory" && backend !== "idb" && backend !== "opfs") {
+						throw new RangeError("disk.backend must be \"memory\", \"idb\" or \"opfs\"");
 					}
-					const maxMiB = backend === "idb" ? 65536 : 4096;
+					const maxMiB = backend === "memory" ? 4096 : 65536;
 					const sizeMiB = spec.disk?.sizeMiB ?? 64;
 					if (!Number.isSafeInteger(sizeMiB) || sizeMiB < 1 || sizeMiB > maxMiB) {
 						throw new RangeError(`disk.sizeMiB must be an integer between 1 and ${maxMiB} for the ${backend} backend`);
@@ -504,7 +505,11 @@ export class V64Machine {
 			cpus: this.spec?.cpus ?? 1,
 			display: Object.freeze(["text-vga"] as const),
 			persistence: Object.freeze(
-				this.spec?.disk ? ([this.spec.disk.backend === "idb" ? "idb-disk" : "memory-disk"] as const) : ([] as const),
+				this.spec?.disk
+					? ([
+							this.spec.disk.backend === "idb" ? "idb-disk" : this.spec.disk.backend === "opfs" ? "opfs-disk" : "memory-disk",
+						] as const)
+					: ([] as const),
 			),
 			acpi: Boolean(this.spec?.acpi),
 			firmware: this.spec?.firmware ?? "bios",
@@ -674,11 +679,14 @@ export class V64Machine {
 			// the target moves to hot-plug SATA port 3 (q35 only), attached
 			// after `emulator-loaded` and before `run()`.
 			const media = this.spec.mediaDisks;
-			const targetDisk: IdbDisk | { buffer: ArrayBuffer } | null = this.spec.disk
-				? this.spec.disk.backend === "idb"
-					? new IdbDisk(this.spec.disk.sizeMiB * 1024 * 1024, this.spec.disk.name)
-					: { buffer: new ArrayBuffer(this.spec.disk.sizeMiB * 1024 * 1024) }
-				: null;
+			const diskSpec = this.spec.disk;
+			const targetDisk: IdbDisk | OpfsDisk | { buffer: ArrayBuffer } | null = !diskSpec
+				? null
+				: diskSpec.backend === "idb"
+					? new IdbDisk(diskSpec.sizeMiB * 1024 * 1024, diskSpec.name)
+					: diskSpec.backend === "opfs"
+						? new OpfsDisk(diskSpec.sizeMiB * 1024 * 1024, diskSpec.name)
+						: { buffer: new ArrayBuffer(diskSpec.sizeMiB * 1024 * 1024) };
 			const targetOnSata3 = media.length === 2 && targetDisk !== null;
 			const drives: Record<string, unknown> = {};
 			if (media[0]) drives.hda = { buffer: media[0].image };
