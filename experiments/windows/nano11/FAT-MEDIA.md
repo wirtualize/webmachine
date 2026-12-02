@@ -651,6 +651,20 @@ Enterprise LTSC 2021", the class that reached a desktop in an earlier session.
    OS's system volume is `C:`, not WinPE's `D:`.
 9. After the reboot the first logon ran through "Just a moment…" and
    "Almost there" before the screen went black at the end of the run window.
+10. With `NoLockScreen=1` and `AutoAdminLogon` (with the machine's own name,
+    `DESKTOP-0F339P9`) written offline, the next boot showed the **Windows 10
+    sign-in screen with `wm`**; typing the password with
+    `--type 560=Wm2026Lab#` produced **"Welcome"** and then the **Explorer
+    desktop** (wallpaper, This PC / Recycle Bin / Control Panel icons, taskbar
+    with Start, search and the clock). That is a full Windows 10 user session
+    from the host-applied, IndexedDB-preloaded disk — no installer ran in the
+    browser.
+11. The next boot reached the **Windows 10 lock screen** (beach wallpaper,
+    clock 11:59, "Tuesday, December 1"), i.e. the installed OS boots to its
+    logon UI from the preloaded disk. The disk keeps growing during the first
+    logon (5.7 → 6.3 GB of blobs), so the black phases are profile work, not a
+    hang. Note `run-fat.mjs --scancodes` needs make+break pairs (Space is
+    `57,185`); a make-only code does not dismiss the lock screen.
 
 Evidence: `results/2026-12-01-ltsc-boot-logo.png`,
 `...-starting-services.png`, `...-getting-ready.png`,
