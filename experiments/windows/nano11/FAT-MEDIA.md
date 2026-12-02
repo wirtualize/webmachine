@@ -975,7 +975,15 @@ phase skips them — then make v64's ACPI/PCI data satisfy that phase.
 
 A second `WM-WATCH-RIP` hook records every call to the descriptor creator at
 ntoskrnl RVA `0x55d78c`, together with the descriptor id (`[rcx+0x88]`), and the
-indirect call at `0x537eab`/`0x537eb0`. Measured in one boot:
+indirect call at `0x537eab`/`0x537eb0`.
+
+**This corrects the earlier note** that the call at `0x537eab` is never
+executed: the run-fat watch used to log only its first batch of hits, which
+happened to be user-mode/low false positives, so the kernel hits were missed.
+The call *does* execute (target `0x55eaf0`), returns `0`, and the failure is
+strictly the id-`0xb` lookup described below.
+
+Measured in one boot:
 
 ```
 watch {rip: ...0x537eab, rax: 0x55eaf0, rbx: <entry>, rcx: <per-cpu ctx>}
