@@ -142,3 +142,60 @@ test("close() commits without an explicit flush", async ({ page }) => {
 
 	expect(result.same).toBe(true);
 });
+
+test("the read-ahead cache is invalidated by overlapping writes", async ({ page }) => {
+	test.skip(!(await isChromium(page)), "OPFS createSyncAccessHandle in a worker is only checked in Chromium here");
+	await page.goto("/windows.html?disk=0&iso=none");
+	await expect(page.locator("#win-state")).toBeVisible();
+	await importAdapter(page);
+
+	const result = await page.evaluate(async (name) => {
+		const { OpfsDisk, deleteOpfsDisk } = (window as unknown as {
+			__opfs: {
+				OpfsDisk: new (sizeBytes: number, name: string) => {
+					load(): Promise<void>;
+					set(start: number, data: Uint8Array): Promise<void>;
+					get(start: number, length: number): Promise<Uint8Array>;
+					close(cb?: () => void): void;
+				};
+				deleteOpfsDisk(name: string): Promise<void>;
+			};
+		}).__opfs;
+
+		await deleteOpfsDisk(name).catch(() => undefined);
+		const disk = new OpfsDisk(8 * 1024 * 1024, name);
+		await disk.load();
+
+		const base = new Uint8Array(8192).fill(0x11);
+		await disk.set(0, base);
+		const firstRead = await disk.get(0, base.length); // fills the 64 KiB block cache
+
+		// Overwrite 1024 bytes in the middle: the cached block must be dropped.
+		const patch = new Uint8Array(1024).fill(0x22);
+		await disk.set(2048, patch);
+		const secondRead = await disk.get(0, base.length);
+
+		// A read that crosses a 64 KiB block boundary.
+		const crossing = await disk.get(64 * 1024 - 100, 200);
+		const tail = await disk.get(64 * 1024 - 100, 100);
+		const head = await disk.get(64 * 1024, 100);
+
+		await new Promise<void>((resolve) => disk.close(() => resolve()));
+		await deleteOpfsDisk(name).catch(() => undefined);
+
+		const eq = (a: Uint8Array, b: Uint8Array) => a.length === b.length && a.every((v, i) => v === b[i]);
+		return {
+			firstOk: eq(firstRead, base),
+			patched: secondRead[2047] === 0x11 && secondRead[2048] === 0x22 && secondRead[3071] === 0x22 && secondRead[3072] === 0x11,
+			crossingZero: crossing.every((v) => v === 0),
+			tailZero: tail.every((v) => v === 0),
+			headZero: head.every((v) => v === 0),
+		};
+	}, `${DISK_NAME}-cache`);
+
+	expect(result.firstOk).toBe(true);
+	expect(result.patched).toBe(true);
+	expect(result.crossingZero).toBe(true);
+	expect(result.tailZero).toBe(true);
+	expect(result.headZero).toBe(true);
+});
