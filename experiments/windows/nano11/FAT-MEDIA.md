@@ -1199,3 +1199,17 @@ The request path that should set state bit `0x10` (`or [device+0xb8],0x10` at
 selects after the HPET fix is not the device the HAL expects — the required
 id-`0xb`/flags-`0x220` entry (never created) is the one whose state the HAL
 would accept.
+
+### What sets state bit 0x10 (2026-12-02)
+
+Only three places set `[device+0xb8] & 0x10`:
+
+| site | context |
+| --- | --- |
+| `0x544cf2` | the request path, but only after the `[device+0x98]` handler succeeds, which itself requires `0x10` already — circular |
+| `0x7d7cd8` | pageable: after `0x1404d0b80(device)` returns a device, marks it |
+| `0xa7b36e` | pageable: evaluates a device object (`0xa7b638`), which queries a registry/object value named **"Type"**, and marks the device when the returned flag is set |
+
+So `0x10` is a **device-configuration flag** set by pageable ACPI/registry paths, not by the HPET request. The id-3 fallback that `0x53829c` selects after the HPET fix never passes through those paths, so the caller's post-wait check (`0x54457d`) fails and `P4` is the literal at `0x5445b2`.
+
+The HAL expects a device created/marked by that configuration path — the still-missing id-`0xb`/flags-`0x220` entry. Reproducing it requires the ACPI object that drives `0xa7b638`/`0x1404d0b80`, which v64's namespace does not currently expose.
