@@ -1135,3 +1135,27 @@ fails later in this request.
 Next step: dump `watch.json` (now written by run-fat) and add watches for the
 remaining indirect calls and the final status store in `0x140544a90`, or
 identify the ACPI object that would make the HAL create the id-`0xb` entry.
+
+### Chronological watch: the status source is still inconsistent (2026-12-02)
+
+`wm_watch_get` now returns newest-first (the 4096-slot ring may wrap), so the
+hits around the bugcheck are reliable:
+
+```
+index 16  KeBugCheckEx  rcx=0x5c rdx=0x110 r8=<device> rax=0xc0000001 id=0x544519
+index 17  0x5444a1 (return of the first request)  rax=0x0
+index 18+ the same request's internals (all success, message 0xd1)
+```
+
+So the request immediately before the bugcheck succeeded, the second request
+(`0x5444dc`, message 0xd3) has no return hit, and the flags test exists at
+`0x5444e8`. In the code, `P4` is `r10d`, which is 0 after the first call,
+`0xC00000BB` if the `0x50` flags test fails, or the second call's status — none
+of which is `0xC0000001`. The observed `P4` therefore does not match any
+visible assignment, so one assumption is still wrong (possibly the device flags
+change between the test and the probe, or the second request is reached by a
+path without the watched return).
+
+Next step: watch `0x5444e8` (flags load), `0x5444f0` (branch) and `0x5444dc`
+(second call) and also read `[0xfc2a68]` at the hang; that will show the exact
+branch taken and the flags value.
