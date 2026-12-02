@@ -391,8 +391,9 @@ while (Date.now() - started < limitMs) {
 		const kernelHits = watch?.hits?.filter((hit) => BigInt(hit.rip) >= 0xffff800000000000n) ?? [];
 		if (kernelHits.length) {
 			watchLogged = true;
+			writeFileSync(path.join(OUT, "watch.json"), JSON.stringify(watch, null, 2) + "\n");
 			logLine(`WM-WATCH-RIP: ${watch.count} hit(s), ${kernelHits.length} kernel`);
-			for (const hit of kernelHits.slice(0, 24)) logLine(`watch ${JSON.stringify(hit)}`);
+			for (const hit of kernelHits.slice(0, 64)) logLine(`watch ${JSON.stringify(hit)}`);
 		}
 	}
 	if (checkpoint.lastReset && checkpoint.lastReset.count !== lastResetCount) {
