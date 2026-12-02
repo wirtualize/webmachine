@@ -671,7 +671,14 @@ Enterprise LTSC 2021", the class that reached a desktop in an earlier session.
     (a 600,300 move landed near 672,543); disabling "Enhance pointer
     precision" in the guest is the follow-up for precise automation.
     `results/2026-12-02-ltsc-mouse-click.png`.
-12. With the coalesced `IdbDisk` write path (ADR-0007 revision: dirty-chunk
+12. **vCPU count does not change the boot time.** After fixing the page's
+    silent `?cpus=` clamp to 2 (`windows-demo.ts`), the same image booted with
+    4 vCPUs (SMP JIT) to the sign-in at ~+421 s and the desktop at ~+1022 s,
+    against ~+423 s / ~+1023 s with 2 vCPUs. Windows boots fine on 4 CPUs; the
+    remaining wall clock is v64's execution of a largely serial boot path, not
+    host parallelism, so more vCPUs should be an in-guest throughput choice,
+    not a boot-time optimisation.
+13. With the coalesced `IdbDisk` write path (ADR-0007 revision: dirty-chunk
     cache, 11.7 → 311 MB/s on the measured stream), the same disk boots to the
     sign-in screen at ~+423 s (previously ~+451–481 s) and the typed password
     still reaches the **desktop** (icons, taskbar, clock). The cache does not
