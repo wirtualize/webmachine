@@ -48,6 +48,8 @@ export interface WindowsLabOptions {
 	machine: MachineType;
 	/** Pin v64's CPU feature preset (`?cpufeatures=x86-64-v2`). */
 	cpuFeatures?: "x86-64-v1" | "x86-64-v2" | "x86-64-v3";
+	/** Interpret instead of JIT-compile (`?jit=0`); diagnostics only. */
+	jit: boolean;
 	network: NetworkMode;
 	wispUrl: string;
 	/** Firmware boot order; "hd" boots the installed disk with the ISO attached. */
@@ -173,6 +175,7 @@ const diagnostics: WindowsLabDiagnostics = {
 		firmware: "bios",
 		cpus: 1,
 		smpJit: false,
+		jit: true,
 		memMiB: DEFAULT_MEMORY_MIB,
 		diskMiB: DEFAULT_DISK_MIB,
 		backend: "idb",
@@ -254,6 +257,7 @@ function readOptions(): WindowsLabOptions {
 		firmware,
 		cpus: Math.min(8, Math.max(1, Math.trunc(Number(params.get("cpus") ?? 1)) || 1)),
 		smpJit: params.get("smpjit") === "1",
+		jit: params.get("jit") !== "0",
 		memMiB: clampInteger(params.get("mem"), 512, MAX_MEMORY_MIB, DEFAULT_MEMORY_MIB),
 		diskMiB: clampInteger(params.get("disk"), 0, diskLimit, DEFAULT_DISK_MIB),
 		backend,
@@ -301,6 +305,8 @@ function readForm(): WindowsLabOptions {
 		firmware,
 		cpus: Math.min(8, Math.max(1, Math.trunc(Number(cpusSelect.value)) || 1)),
 		smpJit: smpJitInput.checked,
+		// The form has no JIT control; only `?jit=0` (diagnostics) turns it off.
+		jit: true,
 		memMiB,
 		diskMiB,
 		backend,
@@ -337,6 +343,8 @@ function writeOptionsToUrl(options: WindowsLabOptions): void {
 	params.set("cpus", String(options.cpus));
 	if (options.smpJit) params.set("smpjit", "1");
 	else params.delete("smpjit");
+	if (options.jit) params.delete("jit");
+	else params.set("jit", "0");
 	params.set("mem", String(options.memMiB));
 	params.set("disk", String(options.diskMiB));
 	params.set("backend", options.backend);
@@ -821,6 +829,7 @@ function startBoot(): void {
 				memoryMiB: options.memMiB,
 				cpus: options.cpus,
 				...(options.smpJit && options.cpus > 1 ? { smpJit: true } : {}),
+				...(options.jit ? {} : { disableJit: true }),
 				acpi,
 				machineType,
 				...(options.cpuFeatures ? { cpuFeatures: options.cpuFeatures } : {}),

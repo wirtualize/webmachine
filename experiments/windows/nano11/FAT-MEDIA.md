@@ -463,8 +463,10 @@ GenuineIntel, max basic leaf 0x16, max ext 0x80000008:
 
 - leaf 1: `sse4_2=1 popcnt=1 cx16=1 xsave=1 osxsave=1 avx=1 fma=1 movbe=1
   rdrand=1`, `pcid=0 tsc_deadline=0 x2apic=0`;
-- leaf 7/0: `bmi1=1 bmi2=1 avx2=1 erms=1 rdpid=1`, `fsgsbase=0 smep=0
-  invpcid=0 smap=0 sha=0 cet_ss=0` (EDX `ibt=0`);
+- leaf 7/0: EBX `0x328` = `bmi1=1 bmi2=1 erms=1` only (`avx2=0`), ECX **`0`**
+  (no `rdpid`, `umip`, `pku`, `ospke`, `gfni`, `vaes`), EDX `0x20000000`
+  (`IA32_ARCH_CAPABILITIES=1`, `ibt=0`); `fsgsbase=0 smep=0 invpcid=0 smap=0
+  sha=0 cet_ss=0`;
 - leaf D: XSAVE state mask `7` (x87/SSE/AVX), area size 0x340, XCR0 size 0x340;
 - 80000001: `lahf_sahf=1 prefetchw=0`, `nx=1 lm=1 rdtscp=0`;
 - 80000008: physical 36 / virtual 48-bit.
@@ -484,8 +486,11 @@ same static Windows logo, and a fresh `\Windows\ntbtlog.txt` was **again
 absent** after that boot — the kernel still resets before the driver phase. So
 the early hypervisor launch is not the reset either. The remaining untested
 axes are the chipset/APIC path (i440fx vs q35), an instruction the core
-advertises but does not implement (rdpid/erms/rdrand are hard-coded, not in the
-`cpu_features` table), or a bugcheck that triple-faults before it can draw.
+advertises but does not implement (`erms`/`rdrand`/`movbe` are hard-coded, not
+in the `cpu_features` table), or a bugcheck that triple-faults before it can
+draw. Measured later the same day: with VBS off the guest no longer resets at
+all — it stays on the logo for 15 minutes with zero resets (see the reset-reason
+section), so the VBS-off BCD changed the crash path into a hang.
 
 ### Summary of the 25H2 kernel-startup boundary (2026-12-02)
 
@@ -787,3 +792,77 @@ Enterprise LTSC 2021", the class that reached a desktop in an earlier session.
 Evidence: `results/2026-12-01-ltsc-boot-logo.png`,
 `...-starting-services.png`, `...-getting-ready.png`,
 `...-oobe-childcompletion-fix.png`, `...-oobe-region.png`.
+
+## 25H2: the kernel bugchecks with 0x5C, and the reset deadlocks (2026-12-02)
+
+The earlier "nine configurations" table conflated two different outcomes. With the
+**default CPU feature set** the 25H2 kernel does not reset on its own and does not
+die in the loader: it runs for ~6-7 minutes after the logo, then **bugchecks**, and
+the post-bugcheck reset path never completes, so the screen stays on the logo.
+
+### What the guest is doing at the hang
+
+`run-fat --no-jit` (interpreter execution, `V64BootSpec.disableJit`) plus the
+diagnostic wasm exports (`WM-LONG-RIP`, `WM-CAPTURE-STACK`, `WM-READ-VIRT`) show a
+stable five-instruction spin and a HIGH_LEVEL context:
+
+| Measurement | Value |
+| --- | --- |
+| RIP loop (unique) | kernel base + `0x5420dc`, `0x5420e2`, `0x5420e7`, `0x5420f2`, `0x5420f8` |
+| CPU state | CPL 0, **EFlags 0x46 (IF=0)**, **APIC TPR 0xF0** (HIGH_LEVEL), CR3 0x1aa000 |
+| APIC/PIC | no IRR/ISR, PIC masked; ACPI PM1_STS 1, PM1_EN 0, SCI disabled |
+| guest stack | return address kernel base + `0x5aeace`, inside the kernel bugcheck body |
+
+The loop is ntoskrnl's HAL wait (`RVA 0x5420d0`): it compares
+`KiBugCheckData[0]` and a power-request global (`RVA 0xfc1608`) and, only when
+both are set, reads the ACPI PM1 status and calls the sleep-state routine. The
+stack's return address (`0x5aeace`) is the bugcheck body's reset-retry loop
+(`rax = [0x140e00818]; call rax; jmp`) - i.e. the kernel wants to reset and the
+HAL routine never returns.
+
+### The bugcheck code
+
+`KiBugCheckData` (ntoskrnl export, RVA `0xf45f20`) read from guest memory via
+`WM-READ-VIRT` after deriving the KASLR base from the RIP ring:
+
+```
+kernel base=0xfffff80774080000
+KiBugCheckData [0x5c, 0x110, 0x5250631, 0x14, 0xffffffffc0000001]
+```
+
+- **Bugcheck 0x5C = HAL_INITIALIZATION_FAILED**
+- P1 = `0x110` (the failing HAL initialization step)
+- P2 = `0x05250631`, P3 = `0x14`
+- P4 = `0xC0000001` (**STATUS_UNSUCCESSFUL**)
+
+The same read verifies the base and the translation: `base + 0x0` returns the PE
+header (`4d5a9000...`) and `base + 0x5420dc` returns exactly the loop bytes seen
+in the disassembly (`393d3e3ea0006689...`).
+
+Static follow-up in the extracted 25H2 `ntoskrnl.exe` (sha of the image is not
+committed; it comes from `sources/install.esd` index 1): the only
+`KeBugCheckEx(0x5C, 0x110, ...)` sites are at RVA `0x5444f8` and `0x5447bd`, and
+both report the status of `RVA 0x544a90`. That routine builds a request for a
+target processor (`gs:0x1a4`, affinity `1 << apic`, message 0xd1) and dispatches
+it to a device object at `RVA 0xfc2a50`; it returns `STATUS_UNSUCCESSFUL` in
+this machine. The P4 status matches, so the failing HAL step is that device
+request, not a CPU-feature check.
+
+### Why there is no visible blue screen and no reboot
+
+The bugcheck happens before the boot video driver can draw the stop screen (the
+logo stays on screen; one run caught the VGA text-mode switch briefly). The
+reset then deadlocks in the HAL at HIGH_LEVEL because the power-request flag
+(`RVA 0xfc1608`) is never posted. With `debug on` the kernel instead waits in
+its KD initialization handshake (5 ntoskrnl image-load packets, 5 `KDTARGET:
+Refreshing KD connection` messages, then 550 identical 240-byte retry packets
+over 14 minutes), so a real KD host is needed to see the stop outside v64.
+
+### Next step
+
+Identify the device object behind `RVA 0xfc2a50` (its `DriverObject->DriverName`)
+and the request message, then either implement the missing behaviour in v64's
+device model or fix the ACPI/PCI resource contract the HAL step needs. The
+tooling for that probe is already in `run-fat.mjs` (`WM-READ-VIRT`).
+
+Evidence: `results/2026-12-02-25h2-kibugcheck.txt`.
