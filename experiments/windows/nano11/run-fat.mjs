@@ -523,6 +523,14 @@ function probeKernel() {
 				const value = readU64(node + 0x48n);
 				return value === null ? null : "0x" + value.toString(16);
 			})(),
+			callback68: (() => {
+				const value = readU64(node + 0x68n);
+				return value === null ? null : "0x" + value.toString(16);
+			})(),
+			field70: (() => {
+				const value = readU64(node + 0x70n);
+				return value === null ? null : "0x" + value.toString(16);
+			})(),
 		});
 		node = readU64(node);
 	}
