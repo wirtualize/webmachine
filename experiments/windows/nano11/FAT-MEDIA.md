@@ -1113,3 +1113,25 @@ So the remaining work is to disassemble the `0x544b8d` branch (message `0xd3`)
 and identify the state it requires. The device in question is the entry
 `0x53829c` stores at `[0xfc2a50]` (an id-3/HPET-class descriptor created after
 the HPET fix).
+
+### Full watch ring: the failing status is not from the watched inner calls (2026-12-02)
+
+Dumping the whole watch ring (all 256 slots, `watch.json`) instead of the first
+24 kernel hits shows that none of the inner calls in `0x140544a90` fire:
+
+- `0x544b6b` (`[device+0xa8]`), `0x544c0e` (`0x14053e694`) and `0x544c74`
+  (`[device+0x98]`) have no kernel hits at the real RVAs;
+- the only real hits remain `0x537eab/0x537eb0`, `0x55d78c` (creator),
+  `0x55e40a/0x55e40f` (HPET map) and `KeBugCheckEx` at `0x4f9280`, whose
+  return address is `0x544519`.
+
+So the STATUS_UNSUCCESSFUL comes from another branch of the long
+`0x140544a90` (the `0x544cad` label is not a return; the function continues),
+and the device `[0xfc2a50]` is the **id-3 fallback** that `0x53829c` matches
+after the HPET fix. The originally required id-`0xb`/flags-`0x220` entry is
+still not created anywhere; the HPET fix only enabled a fallback path that
+fails later in this request.
+
+Next step: dump `watch.json` (now written by run-fat) and add watches for the
+remaining indirect calls and the final status store in `0x140544a90`, or
+identify the ACPI object that would make the HAL create the id-`0xb` entry.
