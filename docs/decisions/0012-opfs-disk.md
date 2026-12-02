@@ -66,6 +66,23 @@ Add `OpfsDisk` (`packages/v64/src/opfs-disk.ts`) with a dedicated worker
   segments, reads back byte-identically, flushes, closes, reopens and checks
   that only the two touched segment files exist. Firefox/WebKit OPFS sync-handle
   behaviour is not measured here.
-- A full Windows boot on OPFS has not been measured yet; that is the settling
-  experiment (copy the installed image, boot `?backend=opfs`, compare
-  run()→lock-screen time and a fixed in-guest write).
+## Settling experiment (2026-12-02)
+
+The installed Windows 10 LTSC image (12 289 MiB disk, 10.7 GB of used chunks) was
+copied IdbDisk → OpfsDisk with `migrate-idb-to-opfs.mjs`: **10 215 chunks /
+10.7 GB in 184–245 s (44–58 MB/s)**, segments only for touched data. The same
+image then booted on both backends (`run-fat.mjs --backend idb|opfs`, SeaBIOS,
+q35, 2 vCPUs):
+
+| Backend | Sign-in screen | Explorer desktop |
+| --- | --- | --- |
+| IdbDisk + dirty cache | ~+423 s | ~+1023 s |
+| OpfsDisk | ~+602 s | ~+1082 s |
+
+Both reach the same desktop with the typed `wm` password, so OPFS reads are
+byte-correct. The boot is read-heavy and slightly slower on OPFS (one worker
+round trip per v64 disk request), while random small writes — the profile and
+metadata phases that dominated the first boot — are ~220–380× faster per op.
+The first OPFS attempt failed with `0xc0000001` because a pre-fix boot had
+already written to the image; a clean re-migration + boot succeeds. A real
+Windows boot on OPFS is therefore measured, not assumed.
