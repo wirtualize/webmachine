@@ -252,7 +252,7 @@ function readOptions(): WindowsLabOptions {
 	return {
 		iso: (params.get("iso") ?? DEFAULT_ISO).trim() || DEFAULT_ISO,
 		firmware,
-		cpus: Number(params.get("cpus") ?? 1) >= 2 ? 2 : 1,
+		cpus: Math.min(8, Math.max(1, Math.trunc(Number(params.get("cpus") ?? 1)) || 1)),
 		smpJit: params.get("smpjit") === "1",
 		memMiB: clampInteger(params.get("mem"), 512, MAX_MEMORY_MIB, DEFAULT_MEMORY_MIB),
 		diskMiB: clampInteger(params.get("disk"), 0, diskLimit, DEFAULT_DISK_MIB),
@@ -299,7 +299,7 @@ function readForm(): WindowsLabOptions {
 	return {
 		iso: isoInput.value.trim() || DEFAULT_ISO,
 		firmware,
-		cpus: cpusSelect.value === "2" ? 2 : 1,
+		cpus: Math.min(8, Math.max(1, Math.trunc(Number(cpusSelect.value)) || 1)),
 		smpJit: smpJitInput.checked,
 		memMiB,
 		diskMiB,
