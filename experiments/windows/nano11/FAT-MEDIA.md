@@ -487,6 +487,28 @@ axes are the chipset/APIC path (i440fx vs q35), an instruction the core
 advertises but does not implement (rdpid/erms/rdrand are hard-coded, not in the
 `cpu_features` table), or a bugcheck that triple-faults before it can draw.
 
+### Summary of the 25H2 kernel-startup boundary (2026-12-02)
+
+Nine measured configurations, all with the same result — the Windows logo, then
+a reset loop (SeaBIOS text visible mid-cycle), with `\Windows\ntbtlog.txt`
+never written:
+
+| Axis | Tried |
+| --- | --- |
+| firmware | OVMF (winload.efi rejected, `0xc0000428`) and SeaBIOS (kernel reset) |
+| machine | q35/AHCI and i440fx/IDE+ACPI (2 vCPU) |
+| RAM | 2048 and 3072 MiB |
+| CPU feature level | default, `x86-64-v3`, `x86-64-v2`, `x86-64-v1` |
+| hypervisor/VBS | default and `hypervisorlaunchtype off` + `vsmlaunchtype Off` + `isolatedcontext No` |
+| debug | boot debug on (100 `BD:` lines, 5 kernel loads / 5 min) and off |
+
+Meanwhile the identical boot manager, loader, disk and firmware boot a 19044
+kernel to the Explorer desktop, so the difference is inside 25H2 kernel startup
+before the driver phase. The remaining ways to make progress are tooling-heavy
+rather than another BCD switch: a KD (kernel debugger) host on the serial link
+to receive the bugcheck that precedes the reset, or an instruction/exception
+trace inside v64's x86-64 core around the reset point.
+
 **Open question, precisely:** an intact, Microsoft-signed 25H2 `winload.efi`
 on a host-applied NTFS volume is rejected with `0xc0000428` by both the 25H2
 and the 19044 boot manager under v64’s OVMF, and the testsigning/no-integrity
