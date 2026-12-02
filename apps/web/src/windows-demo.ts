@@ -30,7 +30,7 @@ const MAX_IDB_DISK_MIB = 65536;
 type PageState = V64State | "checking" | "no-media";
 type Firmware = "bios" | "uefi";
 type MachineType = "i440fx" | "q35";
-type DiskBackend = "memory" | "idb";
+type DiskBackend = "memory" | "idb" | "opfs";
 type NetworkMode = "none" | "wisp";
 type BootOrder = "cd" | "hd";
 
@@ -223,7 +223,8 @@ function readOptions(): WindowsLabOptions {
 	const requested = params.get("machine");
 	const machine: MachineType =
 		requested === "q35" || requested === "i440fx" ? requested : firmware === "uefi" ? "q35" : "i440fx";
-	const backend: DiskBackend = params.get("backend") === "memory" ? "memory" : "idb";
+	const backendParam = params.get("backend");
+	const backend: DiskBackend = backendParam === "memory" ? "memory" : backendParam === "opfs" ? "opfs" : "idb";
 	const diskLimit = backend === "memory" ? MAX_MEMORY_DISK_MIB : MAX_IDB_DISK_MIB;
 	return {
 		iso: (params.get("iso") ?? DEFAULT_ISO).trim() || DEFAULT_ISO,
@@ -261,7 +262,8 @@ function parseMedia(value: string | null): string[] {
 
 function readForm(): WindowsLabOptions {
 	const firmware: Firmware = firmwareSelect.value === "uefi" ? "uefi" : "bios";
-	const backend: DiskBackend = backendSelect.value === "memory" ? "memory" : "idb";
+	const backend: DiskBackend =
+		backendSelect.value === "memory" ? "memory" : backendSelect.value === "opfs" ? "opfs" : "idb";
 	const diskLimit = backend === "memory" ? MAX_MEMORY_DISK_MIB : MAX_IDB_DISK_MIB;
 	const diskMiB = clampInteger(diskInput.value, 0, diskLimit, DEFAULT_DISK_MIB);
 	const memMiB = clampInteger(memInput.value, 512, MAX_MEMORY_MIB, DEFAULT_MEMORY_MIB);

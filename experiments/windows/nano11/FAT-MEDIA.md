@@ -659,7 +659,13 @@ Enterprise LTSC 2021", the class that reached a desktop in an earlier session.
     with Start, search and the clock). That is a full Windows 10 user session
     from the host-applied, IndexedDB-preloaded disk — no installer ran in the
     browser.
-11. The next boot reached the **Windows 10 lock screen** (beach wallpaper,
+11. With the coalesced `IdbDisk` write path (ADR-0007 revision: dirty-chunk
+    cache, 11.7 → 311 MB/s on the measured stream), the same disk boots to the
+    sign-in screen at ~+423 s (previously ~+451–481 s) and the typed password
+    still reaches the **desktop** (icons, taskbar, clock). The cache does not
+    change the on-disk format, so the preloaded image and the dump/patch tools
+    are unaffected.
+12. The next boot reached the **Windows 10 lock screen** (beach wallpaper,
     clock 11:59, "Tuesday, December 1"), i.e. the installed OS boots to its
     logon UI from the preloaded disk. The disk keeps growing during the first
     logon (5.7 → 6.3 GB of blobs), so the black phases are profile work, not a

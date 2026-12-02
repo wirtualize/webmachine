@@ -8,6 +8,7 @@
 
 export { V64Machine } from "./machine.js";
 export { IdbDisk, deleteIdbDisk } from "./idb-disk.js";
+export { OpfsDisk, deleteOpfsDisk } from "./opfs-disk.js";
 export { checkV64Support } from "./support.js";
 export { ReplayBuffer } from "./serial.js";
 export {
