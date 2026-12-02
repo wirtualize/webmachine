@@ -22,7 +22,7 @@
  */
 
 const SEGMENT_SIZE = 16 * 1024 * 1024;
-const MAX_OPEN_HANDLES = 16;
+const MAX_OPEN_HANDLES = 64;
 
 /**
  * `FileSystemSyncAccessHandle` and `createSyncAccessHandle()` are not in the
@@ -181,10 +181,15 @@ async function close(): Promise<void> {
 	directory = null;
 }
 
-scope.onmessage = (event: MessageEvent<DiskRequest>) => {
-	const request = event.data;
-	void (async () => {
-		try {
+/**
+ * Handlers are serialised: they await handle opens and IO, so two overlapping
+ * messages could otherwise have one LRU eviction close a handle the other is
+ * reading. The sync handle calls are microseconds, so a queue costs nothing.
+ */
+let queue: Promise<unknown> = Promise.resolve();
+
+async function handleRequest(request: DiskRequest): Promise<void> {
+	try {
 			switch (request.op) {
 				case "open":
 					await open(request);
@@ -210,10 +215,14 @@ scope.onmessage = (event: MessageEvent<DiskRequest>) => {
 				default:
 					throw new Error(`opfs worker: unknown op ${(request as { op: string }).op}`);
 			}
-		} catch (error) {
-			scope.postMessage({ id: request.id, error: error instanceof Error ? error.message : String(error) });
-		}
-	})();
+	} catch (error) {
+		scope.postMessage({ id: request.id, error: error instanceof Error ? error.message : String(error) });
+	}
+}
+
+scope.onmessage = (event: MessageEvent<DiskRequest>) => {
+	const request = event.data;
+	queue = queue.then(() => handleRequest(request)).catch(() => undefined);
 };
 
 export {};

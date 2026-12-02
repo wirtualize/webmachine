@@ -16,6 +16,8 @@
  *   --media URL        media disk URL on the dev server (default /nano11-fat.img)
  *   --no-media         attach no media disk; boot the existing IdbDisk (installed
  *                      Windows phase). Uses --disk/--diskname, not --media.
+ *   --backend NAME     disk backend: "idb" (default) or "opfs" (ADR-0012). The
+ *                      OPFS disk name is independent of the IdbDisk name.
  *   --faketime ISO     shift the page clock before any page script runs (the
  *                      v64 RTC reads it). Used to test boot signature policy
  *                      against certificate validity dates.
@@ -65,6 +67,7 @@ function parseArgs(argv) {
 		switch (flag) {
 			case "--media": out.media = next(); break;
 			case "--no-media": out.noMedia = true; break;
+			case "--backend": out.backend = next(); break;
 			case "--faketime": out.fakeTime = next(); break;
 			case "--bios": out.bios = true; break;
 			case "--profile": out.profile = next(); break;
@@ -143,7 +146,7 @@ const params = new URLSearchParams({
 	mem: String(flags.mem ?? 2048),
 	disk: String(flags.disk ?? 40960),
 	diskname: flags.diskname ?? "nano11-hdb",
-	backend: "idb",
+	backend: flags.backend ?? "idb",
 	boot: "hd",
 });
 if (!flags.bios) params.set("uefi", "1");
