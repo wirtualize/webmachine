@@ -1067,3 +1067,32 @@ before the failing callback can be named.
 Next step: capture the bugcheck caller from the guest stack at the hang (the
 4 KiB `WM-CAPTURE-STACK` dump already exists) or fix the watch so the bugcheck
 path is covered, then disassemble the named callback.
+
+### The device-start 0x5C is really a device *request* (2026-12-02)
+
+Watching `KeBugCheckEx` (RVA `0x4f9280`) and recording the caller's return
+address from `[rsp]` identified the bugcheck site exactly:
+
+```
+watch {rip: ...0x4f9280, rcx: 0x5c, rdx: 0x110, r8: <device>, r9: 0x19,
+       rax: 0xffffffffc0000001, id: 0x...0x544519}
+```
+
+The return address is RVA **`0x544519`**, i.e. the call at `0x544514` inside
+**`0x140544404`**, not the device-start loop. That function calls
+**`0x140544a90(device, 0xd3, ...)`** at `0x5444dc`; the call returns
+STATUS_UNSUCCESSFUL and the function bugchecks `0x5C(0x110, device, phase,
+status)`.
+
+`0x140544a90` is the HAL device-request helper: it resolves a processor
+affinity (`KeFindFirstSetRightGroupAffinity`), builds a request, and invokes
+the device's dispatch at **`[device+0xa8]`**. The device is `[0xfc2a50]` (the
+entry `0x53829c` finds and stores — an id-3/HPET-class descriptor).
+
+The earlier "start loop" hypothesis was wrong: the start-loop call is at
+`0x537deb`, where no watch ever fired, and the device address in P2 was matched
+to the id-12 list node by pool-address reuse, not by identity.
+
+Next step: read `[device+0xa8]` for the id-3 entry (add it to the list dump)
+and disassemble the handler's request path for message `0xd3` to find the
+STATUS_UNSUCCESSFUL branch.
