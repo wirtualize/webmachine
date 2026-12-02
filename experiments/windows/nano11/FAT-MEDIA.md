@@ -455,6 +455,27 @@ startup. Remaining candidates: an early kernel feature path not covered by the
 `x86-64-v1/v2/v3` switch (PCID/INVPCID, FSGSBASE, CET/IBT), a bugcheck that
 triple-faults before it can draw, or the KD protocol decodes the stop code.
 
+### Guest CPUID (2026-12-02)
+
+`winpe/cpuid.c` (zig-built, injected with `build-dism-bootwim.py --add`, run
+from WinPE) dumps the leaves the kernel sees. The emulated CPU reports
+GenuineIntel, max basic leaf 0x16, max ext 0x80000008:
+
+- leaf 1: `sse4_2=1 popcnt=1 cx16=1 xsave=1 osxsave=1 avx=1 fma=1 movbe=1
+  rdrand=1`, `pcid=0 tsc_deadline=0 x2apic=0`;
+- leaf 7/0: `bmi1=1 bmi2=1 avx2=1 erms=1 rdpid=1`, `fsgsbase=0 smep=0
+  invpcid=0 smap=0 sha=0 cet_ss=0` (EDX `ibt=0`);
+- leaf D: XSAVE state mask `7` (x87/SSE/AVX), area size 0x340, XCR0 size 0x340;
+- 80000001: `lahf_sahf=1 prefetchw=0`, `nx=1 lm=1 rdtscp=0`;
+- 80000008: physical 36 / virtual 48-bit.
+
+So the 24H2+ baseline (SSE4.2, POPCNT, CMPXCHG16B, LAHF/SAHF) is satisfied, and
+the *configurable* feature set is only SSE/AVX/BMI/MOVBE/XSAVE
+(`x86-64-v1/v2/v3` or a custom name array) — `v2` (all of those off) still
+crashed, so the reset is not in that set. `winpe/bios-no-vbs.cmd` then turns
+the hypervisor/VSM launch and the isolated loader context off, because Windows
+11 enables VBS by default and v64 has no VMX.
+
 **Open question, precisely:** an intact, Microsoft-signed 25H2 `winload.efi`
 on a host-applied NTFS volume is rejected with `0xc0000428` by both the 25H2
 and the 19044 boot manager under v64’s OVMF, and the testsigning/no-integrity
