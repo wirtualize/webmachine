@@ -72,6 +72,8 @@ declare global {
 		__multi?: MultiLabApi;
 		/** Raw PS/2 scancode bridge used by experiments/windows/unattended/ctl.mjs. */
 		sendKeys?(codes: number[]): void;
+		/** Move the PS/2 mouse to (x, y) in guest pixels and click a button. */
+		sendMouse?(x: number, y: number, button?: "left" | "right" | "middle"): void;
 		/** Type text through the emulated PS/2 keyboard (US layout). */
 		typeText?(text: string): void;
 		/** Delete a persistent v64 IdbDisk by name (lab page helper). */

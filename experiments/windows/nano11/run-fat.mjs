@@ -36,6 +36,8 @@
  *   --type AT=TEXT     after AT seconds, type TEXT and press Enter (repeatable;
  *                      use \n for a newline inside TEXT)
  *   --scancodes AT=C1,C2  after AT seconds, send raw scancodes (repeatable)
+ *   --click AT=X,Y[,BTN]  after AT seconds, move the PS/2 mouse to (X, Y) in
+ *                      guest pixels and click BTN (left|right|middle)
  *   --keep-media       keep the server-side media image after it is loaded
  *                      (the default deletes it once it is in guest memory)
  *   --fresh            delete the target IdbDisk before booting
@@ -83,6 +85,7 @@ function parseArgs(argv) {
 			case "--out": out.out = next(); break;
 			case "--type": (out.type ??= []).push(next()); break;
 			case "--scancodes": (out.scancodes ??= []).push(next()); break;
+			case "--click": (out.clicks ??= []).push(next()); break;
 			case "--fresh": out.fresh = true; break;
 			case "--keep-media": out.keepMedia = true; break;
 			case "--no-smpjit": out.noSmpJit = true; break;
@@ -294,7 +297,12 @@ const scancodes = (flags.scancodes ?? []).map((entry) => {
 	const [at, codes] = splitFirst(entry, "=");
 	return { at: Number(at) * 1000, codes: codes.split(",").map(Number) };
 });
-const actions = [...types, ...scancodes].sort((a, b) => a.at - b.at);
+const clicks = (flags.clicks ?? []).map((entry) => {
+	const [at, spec] = splitFirst(entry, "=");
+	const [x, y, button] = spec.split(",");
+	return { at: Number(at) * 1000, click: { x: Number(x), y: Number(y), button: button || "left" } };
+});
+const actions = [...types, ...scancodes, ...clicks].sort((a, b) => a.at - b.at);
 let actionIndex = 0;
 
 function splitFirst(value, separator) {
@@ -316,6 +324,10 @@ while (Date.now() - started < limitMs) {
 					window.typeText?.(text.split("\n")[0] ?? "");
 					window.sendKeys?.([28]);
 				}, action.text);
+			} else if (action.click) {
+				const { x, y, button } = action.click;
+				logLine(`[action +${elapsed}s] click ${button} at ${x},${y}`);
+				await page.evaluate(({ x, y, button }) => window.sendMouse?.(x, y, button), { x, y, button });
 			} else {
 				logLine(`[action +${elapsed}s] scancodes ${action.codes.join(",")}`);
 				await page.evaluate((codes) => window.sendKeys?.(codes), action.codes);
