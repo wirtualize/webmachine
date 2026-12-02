@@ -26,6 +26,15 @@
 
 const SNAPSHOT_MAX = 256 * 1024 * 1024;
 const FLUSH_INTERVAL_MS = 1000;
+/**
+ * Read-ahead block. v64 asks for small scattered ranges (512 B–64 KiB); each
+ * worker round trip costs far more than the sync-handle read itself, so one
+ * request fetches a whole block and later reads inside it are served locally.
+ * A Windows boot is read-heavy, which is where the first OPFS measurement lost
+ * to IndexedDB (+602 s vs +423 s to the sign-in).
+ */
+const READ_BLOCK = 64 * 1024;
+const READ_CACHE_BLOCKS = 64; // 4 MiB of prefetched data
 
 type ReadCallback = (buffer?: Uint8Array | null, error?: unknown) => void;
 type WriteCallback = (error?: unknown) => void;
@@ -45,6 +54,8 @@ export class OpfsDisk {
 	private ready: Promise<void> | null = null;
 	private nextId = 1;
 	private pending = new Map<number, Pending>();
+	/** Prefetched 64 KiB blocks, LRU by insertion order. */
+	private readCache = new Map<number, Uint8Array>();
 	private generationValue = 0;
 	private marked = 0;
 	private flushTimer: ReturnType<typeof setInterval> | null = null;
@@ -122,15 +133,61 @@ export class OpfsDisk {
 	}
 
 	async get(start: number, length: number, fn?: ReadCallback): Promise<Uint8Array> {
+		if (length === 0) {
+			const empty = new Uint8Array(0);
+			fn?.(empty);
+			return empty;
+		}
 		try {
-			const result = await this.request<ArrayBuffer>({ op: "get", start, length });
-			const data = new Uint8Array(result);
-			fn?.(data);
-			return data;
+			const out = new Uint8Array(length);
+			let offset = 0;
+			while (offset < length) {
+				const position = start + offset;
+				const blockIndex = Math.floor(position / READ_BLOCK);
+				const blockStart = blockIndex * READ_BLOCK;
+				let block = this.cachedBlock(blockIndex);
+				if (!block) {
+					const blockLength = Math.min(READ_BLOCK, this.byteLength - blockStart);
+					block = new Uint8Array(await this.request<ArrayBuffer>({ op: "get", start: blockStart, length: blockLength }));
+					this.rememberBlock(blockIndex, block);
+				}
+				const from = position - blockStart;
+				const take = Math.min(length - offset, block.length - from);
+				out.set(block.subarray(from, from + take), offset);
+				offset += take;
+			}
+			fn?.(out);
+			return out;
 		} catch (error) {
 			fn?.(null, error);
 			throw error;
 		}
+	}
+
+	private cachedBlock(index: number): Uint8Array | undefined {
+		const data = this.readCache.get(index);
+		if (data) {
+			// Refresh the LRU position.
+			this.readCache.delete(index);
+			this.readCache.set(index, data);
+		}
+		return data;
+	}
+
+	private rememberBlock(index: number, data: Uint8Array): void {
+		this.readCache.set(index, data);
+		while (this.readCache.size > READ_CACHE_BLOCKS) {
+			const oldest = this.readCache.keys().next().value;
+			if (oldest === undefined) break;
+			this.readCache.delete(oldest);
+		}
+	}
+
+	/** Drop prefetched blocks overlapping a written range. */
+	private invalidate(start: number, length: number): void {
+		const first = Math.floor(start / READ_BLOCK);
+		const last = Math.floor((start + length - 1) / READ_BLOCK);
+		for (let index = first; index <= last; index++) this.readCache.delete(index);
 	}
 
 	get_cb(start: number, length: number, fn: ReadCallback): void {
@@ -152,6 +209,7 @@ export class OpfsDisk {
 		this.writesInFlight++;
 		try {
 			await this.request({ op: "set", start, data: source.buffer });
+			this.invalidate(start, source.byteLength);
 			this.generationValue++;
 		} catch (error) {
 			fn?.(error);
