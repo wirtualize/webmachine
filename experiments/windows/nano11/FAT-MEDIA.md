@@ -659,7 +659,19 @@ Enterprise LTSC 2021", the class that reached a desktop in an earlier session.
     with Start, search and the clock). That is a full Windows 10 user session
     from the host-applied, IndexedDB-preloaded disk — no installer ran in the
     browser.
-11. With the coalesced `IdbDisk` write path (ADR-0007 revision: dirty-chunk
+11. **Mouse input works.** The page had no mouse at all; `V64Machine`
+    `sendMouseDelta`/`sendMouseClick` now drive v64's PS/2 mouse over the
+    device bus (`mouse-delta`, `mouse-click` with the PS/2 bit order
+    `left | right << 1 | middle << 2`), and `ps2-mouse.ts` tracks a virtual
+    guest cursor (Windows starts at the display centre) and forwards real
+    pointer events. Clicking the desktop with `run-fat.mjs --click
+    1250=512,384,right` then `--click 1420=300,600,left` opened a real
+    Notepad window, and the arrow/I-beam cursor is visible in the screenshot.
+    Windows pointer acceleration makes absolute targeting approximate
+    (a 600,300 move landed near 672,543); disabling "Enhance pointer
+    precision" in the guest is the follow-up for precise automation.
+    `results/2026-12-02-ltsc-mouse-click.png`.
+12. With the coalesced `IdbDisk` write path (ADR-0007 revision: dirty-chunk
     cache, 11.7 → 311 MB/s on the measured stream), the same disk boots to the
     sign-in screen at ~+423 s (previously ~+451–481 s) and the typed password
     still reaches the **desktop** (icons, taskbar, clock). The cache does not
