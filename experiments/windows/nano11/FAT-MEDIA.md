@@ -436,6 +436,25 @@ observation is the end of that cycle; the failure is in **25H2 kernel startup**,
 not in the boot manager or the loader handoff (the same boot manager and a
 19044 winload/kernel boot on this disk and firmware).
 
+The boundary was then narrowed with four more measured runs on the rebuilt
+25H2 image:
+
+| Probe | Result |
+| --- | --- |
+| `bootlog on`, `debug off` (no KD loop), one boot, then `\Windows\ntbtlog.txt` read from WinPE | **file absent** — the kernel dies before the driver-loading phase |
+| 3072 MiB guest RAM (the crash EIP `0xb00a20dc` would then be real RAM) | identical: logo + reset loop |
+| `cpuFeatures: x86-64-v2` (no AVX/XSAVE) | identical |
+| `cpuFeatures: x86-64-v1` (no SSE4.2, so the CPU check cannot pass) | identical reset; the capture caught `SeaBIOS … Booting from Hard Disk…` mid-cycle, i.e. the **reboot loop** itself (`results/2026-12-02-25h2-reboot-loop.png`) |
+
+So the 25H2 kernel starts (winload loads `ntoskrnl.exe`, kernel debug
+initializes) and resets **before the driver phase**, independent of RAM size
+and of AVX/XSAVE; the reboot loop is visible both in the serial debug (5
+kernel loads per ~5 min) and on screen. The same boot manager, loader and disk
+boot a 19044 kernel to the desktop, so the failure is inside 25H2 kernel
+startup. Remaining candidates: an early kernel feature path not covered by the
+`x86-64-v1/v2/v3` switch (PCID/INVPCID, FSGSBASE, CET/IBT), a bugcheck that
+triple-faults before it can draw, or the KD protocol decodes the stop code.
+
 **Open question, precisely:** an intact, Microsoft-signed 25H2 `winload.efi`
 on a host-applied NTFS volume is rejected with `0xc0000428` by both the 25H2
 and the 19044 boot manager under v64’s OVMF, and the testsigning/no-integrity
