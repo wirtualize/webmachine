@@ -476,6 +476,17 @@ crashed, so the reset is not in that set. `winpe/bios-no-vbs.cmd` then turns
 the hypervisor/VSM launch and the isolated loader context off, because Windows
 11 enables VBS by default and v64 has no VMX.
 
+### VBS/hypervisor off: no change (2026-12-02)
+
+`hypervisorlaunchtype off` + `vsmlaunchtype Off` + `isolatedcontext No` on the
+BIOS BCD (Windows 11 enables VBS by default and v64 has no VMX) produced the
+same static Windows logo, and a fresh `\Windows\ntbtlog.txt` was **again
+absent** after that boot — the kernel still resets before the driver phase. So
+the early hypervisor launch is not the reset either. The remaining untested
+axes are the chipset/APIC path (i440fx vs q35), an instruction the core
+advertises but does not implement (rdpid/erms/rdrand are hard-coded, not in the
+`cpu_features` table), or a bugcheck that triple-faults before it can draw.
+
 **Open question, precisely:** an intact, Microsoft-signed 25H2 `winload.efi`
 on a host-applied NTFS volume is rejected with `0xc0000428` by both the 25H2
 and the 19044 boot manager under v64’s OVMF, and the testsigning/no-integrity
