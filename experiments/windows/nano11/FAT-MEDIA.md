@@ -1188,6 +1188,14 @@ So the HAL fails because the primary device is not in the expected state
 not because a request returned the status. That resolves the P4 inconsistency:
 the status is a literal at `0x5445b2`.
 
-The next step is to read `[device+0xb8]`/`[device+0xe0]` at `0x5445b2` for the
-failing device to see which of the two conditions holds, and why the device —
-the id-3 fallback stored at `[0xfc2a50]` — lacks that state.
+Runtime confirmation: `[0xfc2a68]` is **0** (the second, `0xd3` request is
+skipped), and the HAL list's id-3 entries have state `0x6` — bit `0x10` is
+clear. So the device passes the early `0x50` flags test, the `0x14028f6f0`
+wait succeeds, and the post-wait state check at `0x54457d` fails, taking
+`0x5445b2` and setting P4 = STATUS_UNSUCCESSFUL.
+
+The request path that should set state bit `0x10` (`or [device+0xb8],0x10` at
+`0x544cf2`) is not reached for this device. The id-3 fallback that `0x53829c`
+selects after the HPET fix is not the device the HAL expects — the required
+id-`0xb`/flags-`0x220` entry (never created) is the one whose state the HAL
+would accept.
