@@ -388,10 +388,11 @@ while (Date.now() - started < limitMs) {
 	}
 	if (!watchLogged) {
 		const watch = await page.evaluate(watchKernel).catch(() => null);
-		if (watch) {
+		const kernelHits = watch?.hits?.filter((hit) => BigInt(hit.rip) >= 0xffff800000000000n) ?? [];
+		if (kernelHits.length) {
 			watchLogged = true;
-			logLine(`WM-WATCH-RIP: ${watch.count} hit(s)`);
-			for (const hit of watch.hits.slice(0, 16)) logLine(`watch ${JSON.stringify(hit)}`);
+			logLine(`WM-WATCH-RIP: ${watch.count} hit(s), ${kernelHits.length} kernel`);
+			for (const hit of kernelHits.slice(0, 24)) logLine(`watch ${JSON.stringify(hit)}`);
 		}
 	}
 	if (checkpoint.lastReset && checkpoint.lastReset.count !== lastResetCount) {
@@ -525,6 +526,14 @@ function probeKernel() {
 		});
 		node = readU64(node);
 	}
+	// The descriptor creator (RVA 0x55d78c) refuses while this gate is 0, and
+	// every insert increments the count at RVA 0xfc2a9c.
+	const readU8 = (at) => {
+		const bytes = readBytes(at, 1);
+		return bytes ? bytes[0] : null;
+	};
+	const timerGate = readU8(base + 0xe0a598n);
+	const listCount = readU32(base + 0xfc2a9cn);
 	// The failing HAL step dispatches to the object at RVA 0xfc2a60; dump it and
 	// resolve DEVICE_OBJECT/DRIVER_OBJECT.DriverName when it looks like one.
 	const object = readU64(base + 0xfc2a60n);
@@ -571,6 +580,8 @@ function probeKernel() {
 		kibugcheck: Array.from(words).map((v) => "0x" + v.toString(16)),
 		deviceInfo,
 		listEntries,
+		timerGate,
+		listCount,
 	};
 	window.__wmProbeResult = result;
 	return result;
@@ -594,7 +605,7 @@ function watchKernel() {
 		const hi = exports.wm_watch_get(index, field, true) >>> 0;
 		return "0x" + ((BigInt(hi) << 32n) | BigInt(lo)).toString(16);
 	};
-	const fields = ["rip", "rax", "rbx", "rcx", "rdx", "r8", "r9", "rsp"];
+	const fields = ["rip", "rax", "rbx", "rcx", "rdx", "r8", "r9", "rsp", "id"];
 	const hits = [];
 	for (let index = 0; index < count; index++) {
 		const hit = {};
@@ -609,7 +620,7 @@ function logProbe(result) {
 	logLine(`long-mode RIP ring: ${result.count} samples, ${unique.length} unique (newest: ${result.rips[0]})`);
 	logLine(`kernel base=${result.base} KiBugCheckData [${result.kibugcheck.join(", ")}]`);
 	logLine(`HAL object ${JSON.stringify(result.deviceInfo)}`);
-	logLine(`HAL list ${JSON.stringify(result.listEntries)}`);
+	logLine(`HAL list (count ${result.listCount}, timerGate ${result.timerGate}) ${JSON.stringify(result.listEntries)}`);
 	for (const probe of result.probes) {
 		logLine(`probe ${probe.name} ${probe.addr} phys=${probe.phys} ${probe.bytes}`);
 	}

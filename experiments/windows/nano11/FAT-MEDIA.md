@@ -970,3 +970,38 @@ them.
 Next step: find where entries with ids `8`/`0xb` are created (the `+0xe4` field
 is copied from a descriptor at `[rdi+0x88]` in RVA `0x55d9c7`) and which earlier
 phase skips them — then make v64's ACPI/PCI data satisfy that phase.
+
+### Runtime audit of the HAL descriptor creator (2026-12-02)
+
+A second `WM-WATCH-RIP` hook records every call to the descriptor creator at
+ntoskrnl RVA `0x55d78c`, together with the descriptor id (`[rcx+0x88]`), and the
+indirect call at `0x537eab`/`0x537eb0`. Measured in one boot:
+
+```
+watch {rip: ...0x537eab, rax: 0x55eaf0, rbx: <entry>, rcx: <per-cpu ctx>}
+watch {rip: ...0x537eb0, rax: 0x0}            -> the callback succeeds
+watch {creator, id: 0x5}
+watch {creator, id: 0x1}
+watch {creator, id: 0x7}
+```
+
+So during the whole boot the HAL creates exactly three device entries (ids 5, 1,
+7), the lookup for id `0xb` never finds a candidate, and **no creation with id
+`0xb` (or `8`) is ever attempted**. The failing check is therefore not a
+validation failure inside the creator: the corresponding descriptor builder is
+simply never called in this environment.
+
+Static audit of all 11 creator call sites shows descriptor ids 1, 5, 7, 8, 0xc
+and 0xf; no caller sets id `0xb`. The id-8 timer descriptors are built only on a
+Hyper-V path (CPUID `0x40000001` must be `Hv#1`, then `0x40000003` bits 1-3 and
+`0x40000006` bit 9), which is inactive on bare metal too.
+
+**Negative experiment:** clearing the hypervisor advertisement
+(`VMWARE_HYPERVISOR_PORT = false`) changed nothing: identical bugcheck
+`[0x5c, 0x110, 0x5250631, 0x14, 0xc0000001]`, identical list of three entries.
+Reverted.
+
+Next step: find which earlier HAL phase is supposed to build the id-`0xb`
+descriptor (the two remaining builders, RVA `0x55df68`, set flag bit `0x200`
+but leave the descriptor id zero, so they reject themselves) and what ACPI/PCI
+data triggers it; then make v64 provide that data.
