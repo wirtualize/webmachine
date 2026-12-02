@@ -101,6 +101,14 @@ test("cpuFeatures accepts only the v64 presets", () => {
 	);
 });
 
+test("disableJit is a boolean diagnostics opt-in", () => {
+	// Interpreter-only execution (every instruction updates the architectural
+	// RIP): used to locate a wedged guest. The default stays JIT-compiled.
+	assert.doesNotThrow(() => new V64Machine({ disableJit: true }));
+	assert.doesNotThrow(() => new V64Machine({ disableJit: false }));
+	assert.throws(() => new V64Machine({ disableJit: "yes" as never }), /disableJit must be a boolean/);
+});
+
 test("bootOrder selects the firmware boot device, and hd needs a disk", () => {
 	// The default stays CD-first (v64's 0x123) so every installer run is
 	// unchanged. "hd" is for booting an installed system with driver media

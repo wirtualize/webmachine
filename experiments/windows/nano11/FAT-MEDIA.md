@@ -463,8 +463,10 @@ GenuineIntel, max basic leaf 0x16, max ext 0x80000008:
 
 - leaf 1: `sse4_2=1 popcnt=1 cx16=1 xsave=1 osxsave=1 avx=1 fma=1 movbe=1
   rdrand=1`, `pcid=0 tsc_deadline=0 x2apic=0`;
-- leaf 7/0: `bmi1=1 bmi2=1 avx2=1 erms=1 rdpid=1`, `fsgsbase=0 smep=0
-  invpcid=0 smap=0 sha=0 cet_ss=0` (EDX `ibt=0`);
+- leaf 7/0: EBX `0x328` = `bmi1=1 bmi2=1 erms=1` only (`avx2=0`), ECX **`0`**
+  (no `rdpid`, `umip`, `pku`, `ospke`, `gfni`, `vaes`), EDX `0x20000000`
+  (`IA32_ARCH_CAPABILITIES=1`, `ibt=0`); `fsgsbase=0 smep=0 invpcid=0 smap=0
+  sha=0 cet_ss=0`;
 - leaf D: XSAVE state mask `7` (x87/SSE/AVX), area size 0x340, XCR0 size 0x340;
 - 80000001: `lahf_sahf=1 prefetchw=0`, `nx=1 lm=1 rdtscp=0`;
 - 80000008: physical 36 / virtual 48-bit.
@@ -484,8 +486,11 @@ same static Windows logo, and a fresh `\Windows\ntbtlog.txt` was **again
 absent** after that boot — the kernel still resets before the driver phase. So
 the early hypervisor launch is not the reset either. The remaining untested
 axes are the chipset/APIC path (i440fx vs q35), an instruction the core
-advertises but does not implement (rdpid/erms/rdrand are hard-coded, not in the
-`cpu_features` table), or a bugcheck that triple-faults before it can draw.
+advertises but does not implement (`erms`/`rdrand`/`movbe` are hard-coded, not
+in the `cpu_features` table), or a bugcheck that triple-faults before it can
+draw. Measured later the same day: with VBS off the guest no longer resets at
+all — it stays on the logo for 15 minutes with zero resets (see the reset-reason
+section), so the VBS-off BCD changed the crash path into a hang.
 
 ### Summary of the 25H2 kernel-startup boundary (2026-12-02)
 

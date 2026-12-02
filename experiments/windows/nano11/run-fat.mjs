@@ -35,6 +35,9 @@
  *   --port PORT        dev server port (default 4199)
  *   --type AT=TEXT     after AT seconds, type TEXT and press Enter (repeatable;
  *                      use \n for a newline inside TEXT)
+ *   --no-jit           interpret instead of JIT-compile: much slower, but every
+ *                      instruction updates the architectural RIP, so a wedged
+ *                      guest can be located by sampling that state
  *   --scancodes AT=C1,C2  after AT seconds, send raw scancodes (repeatable)
  *   --click AT=X,Y[,BTN]  after AT seconds, move the PS/2 mouse to (X, Y) in
  *                      guest pixels and click BTN (left|right|middle)
@@ -89,6 +92,8 @@ function parseArgs(argv) {
 			case "--fresh": out.fresh = true; break;
 			case "--keep-media": out.keepMedia = true; break;
 			case "--no-smpjit": out.noSmpJit = true; break;
+			case "--no-jit": out.noJit = true; break;
+			case "--no-reset": out.noReset = true; break;
 			default: throw new Error(`unknown flag: ${flag}`);
 		}
 	}
@@ -146,6 +151,7 @@ const params = new URLSearchParams({
 	machine: flags.machine ?? "q35",
 	cpus: String(flags.cpus ?? 2),
 	smpjit: flags.noSmpJit || (flags.cpus ?? 2) < 2 ? "0" : "1",
+	jit: flags.noJit ? "0" : "1",
 	mem: String(flags.mem ?? 2048),
 	disk: String(flags.disk ?? 40960),
 	diskname: flags.diskname ?? "nano11-hdb",
@@ -164,6 +170,37 @@ const context = await chromium.launchPersistentContext(flags.profile ?? CHROMIUM
 	args: ["--disable-dev-shm-usage", "--no-sandbox-arg-needed", "--disable-gpu"],
 });
 const page = context.pages()[0] ?? await context.newPage();
+
+// Binary UART capture (v64's WM-SERIAL-CAPTURE hook): kernel debugger packets
+// are binary and the serial textarea would mangle them as UTF-8. The reset
+// probe runs inside v64's reset-port handler: it records the guest state and
+// the VGA text buffer at the moment the guest asks for a reboot, which is
+// where a Windows bugcheck ends up (the screen is blank by then).
+await context.addInitScript((suppressReset) => {
+	window.__wmSerialCapture = [];
+	window.__wmSuppressReset = suppressReset;
+	window.wm_reset_probe = (cpu) => {
+		try {
+			const d = cpu.get_diagnostics();
+			const regs = Array.from(cpu.reg32 ?? []).slice(0, 16).map((x) => (x >>> 0).toString(16));
+			const text = [];
+			const mem = cpu.mem8;
+			if (mem && mem.length > 0xb8000 + 80 * 25 * 2) {
+				for (let row = 0; row < 25; row++) {
+					let line = "";
+					for (let col = 0; col < 80; col++) {
+						const ch = mem[0xb8000 + (row * 80 + col) * 2];
+						line += ch >= 32 && ch < 127 ? String.fromCharCode(ch) : " ";
+					}
+					text.push(line.replace(/\s+$/, ""));
+				}
+			}
+			console.error("[wm] reset-probe " + JSON.stringify({ cpu: d.cpu, regs, text }));
+		} catch (error) {
+			console.error("[wm] reset-probe failed: " + error);
+		}
+	};
+}, Boolean(flags.noReset));
 
 if (flags.fakeTime) {
 	const at = Date.parse(flags.fakeTime);
@@ -297,6 +334,7 @@ const scancodes = (flags.scancodes ?? []).map((entry) => {
 	const [at, codes] = splitFirst(entry, "=");
 	return { at: Number(at) * 1000, codes: codes.split(",").map(Number) };
 });
+let lastResetCount = 0;
 const clicks = (flags.clicks ?? []).map((entry) => {
 	const [at, spec] = splitFirst(entry, "=");
 	const [x, y, button] = spec.split(",");
@@ -339,6 +377,14 @@ while (Date.now() - started < limitMs) {
 
 	const checkpoint = await snapshot(page, elapsed);
 	summary.checkpoints.push(checkpoint);
+	if (checkpoint.lastReset && checkpoint.lastReset.count !== lastResetCount) {
+		lastResetCount = checkpoint.lastReset.count;
+		const reset = checkpoint.lastReset;
+		logLine(`[reset +${elapsed}s] reason=${reset.reason} rip=${reset.rip} cs=${reset.cs} cpl=${reset.cpl} cr3=${reset.cr3} mode=${reset.mode} count=${reset.count}`);
+		for (const fault of reset.x64_faults ?? []) {
+			logLine(`[reset +${elapsed}s]   fault vec=${fault.vector} error=${fault.error} rip=${fault.rip} cs=${fault.cs} rsp=${fault.rsp} address=${fault.address}`);
+		}
+	}
 	// Write after every checkpoint so an operator stop or a crash keeps the run.
 	writeFileSync(path.join(OUT, "result.json"), JSON.stringify(summary, null, 2) + "\n");
 	if (checkpoint.canvasLit !== null && checkpoint.canvasLit > 1000 && checkpoint.screenshot) {
@@ -358,6 +404,14 @@ summary.finishedAt = new Date().toISOString();
 summary.elapsedSeconds = elapsed;
 summary.final = await snapshot(page, elapsed).catch(() => null);
 writeFileSync(path.join(OUT, "result.json"), JSON.stringify(summary, null, 2) + "\n");
+// Raw guest UART bytes (kernel debugger packets) for offline decoding.
+const serialHex = await page
+	.evaluate(() => (window.__wmSerialCapture ?? []).map((b) => b.toString(16).padStart(2, "0")).join(""))
+	.catch(() => "");
+if (serialHex) {
+	writeFileSync(path.join(OUT, "serial.hex"), serialHex + "\n");
+	logLine(`serial capture: ${serialHex.length / 2} bytes in ${OUT}/serial.hex`);
+}
 logLine(`done after ${elapsed}s; evidence in ${OUT}`);
 
 await context.close().catch(() => undefined);
@@ -375,6 +429,7 @@ async function snapshot(page, elapsed) {
 			const stats = machine ? machine.stats() : null;
 			let instructions = null;
 			let cpu = null;
+			let lastReset = null;
 			try {
 				const wrapper = machine?.emulator;
 				const v86 = wrapper?.v86 ?? wrapper;
@@ -386,6 +441,9 @@ async function snapshot(page, elapsed) {
 						csBase: state.segment_offsets?.[1] ?? null,
 						prevEip: state.previous_ip?.[0] ?? null,
 					};
+					// v64 records the reason, RIP, CS/CPL/CR3/CR2 and the last
+					// six architectural faults of the most recent guest reset.
+					lastReset = state.last_reset ?? null;
 				}
 			} catch {
 				// best effort
@@ -396,6 +454,7 @@ async function snapshot(page, elapsed) {
 				stats,
 				instructions,
 				cpu,
+				lastReset,
 				serialBytes: stats?.serial.bytes ?? 0,
 				serialText: serial?.textContent ?? "",
 				canvasWidth: canvas?.width ?? 0,
@@ -408,6 +467,7 @@ async function snapshot(page, elapsed) {
 			error: diagnostics.error,
 			instructions: diagnostics.instructions ?? null,
 			cpu: diagnostics.cpu ?? null,
+			lastReset: diagnostics.lastReset ?? null,
 			serialBytes: diagnostics.serialBytes,
 			canvasWidth: diagnostics.canvasWidth,
 			canvasHeight: diagnostics.canvasHeight,

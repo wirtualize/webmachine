@@ -195,6 +195,7 @@ interface NormalizedSpec {
 	memoryMiB: number;
 	cpus: number;
 	smpJit: boolean;
+	disableJit: boolean;
 	acpi: boolean;
 	machineType: "i440fx" | "q35";
 	qemuCompatible: boolean;
@@ -332,6 +333,10 @@ function normalizeSpec(spec: V64BootSpec): NormalizedSpec {
 	if (smpJit && cpus < 2) {
 		throw new RangeError('smpJit only applies to cpus greater than 1');
 	}
+	if (spec.disableJit !== undefined && typeof spec.disableJit !== "boolean") {
+		throw new RangeError("disableJit must be a boolean");
+	}
+	const disableJit = Boolean(spec.disableJit);
 	const acpi = Boolean(spec.acpi) || cpus > 1;
 	const firmware = spec.firmware ?? "bios";
 	if (firmware !== "bios" && firmware !== "uefi") {
@@ -452,6 +457,7 @@ function normalizeSpec(spec: V64BootSpec): NormalizedSpec {
 		memoryMiB,
 		cpus,
 		smpJit,
+		disableJit,
 		acpi,
 		machineType,
 		qemuCompatible,
@@ -763,6 +769,7 @@ export class V64Machine {
 				...(this.spec.qemuCompatible ? { qemu_compatible: true } : {}),
 				cpu_cores: this.spec.cpus,
 				...(this.spec.smpJit ? { experimental_smp_jit: true } : {}),
+				...(this.spec.disableJit ? { disable_jit: true } : {}),
 				...(this.spec.acpi ? { acpi: true } : {}),
 				// The release bundle lazily fetches device plugins. This MVP
 				// has no sound card; the NIC is attached only on request.

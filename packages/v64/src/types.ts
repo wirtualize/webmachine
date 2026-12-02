@@ -175,6 +175,13 @@ export interface V64BootSpec {
 	 */
 	cpuFeatures?: "x86-64-v1" | "x86-64-v2" | "x86-64-v3";
 	/**
+	 * Run the x86-64 core in its interpreter instead of the JIT (`?jit=0` in
+	 * the lab). Diagnostics only: it is much slower, but every instruction
+	 * updates the architectural RIP, so a wedged guest can be located by
+	 * sampling `cpu.instruction_pointer`. Default false (JIT compiled).
+	 */
+	disableJit?: boolean;
+	/**
 	 * PC machine type: "i440fx" (default, IDE) or "q35" (ICH9 AHCI, PCIe).
 	 * Windows 8.1+ installs on q35/AHCI; ACPI is required with q35.
 	 */
