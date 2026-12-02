@@ -335,6 +335,7 @@ const scancodes = (flags.scancodes ?? []).map((entry) => {
 	return { at: Number(at) * 1000, codes: codes.split(",").map(Number) };
 });
 let lastResetCount = 0;
+let probeLogged = false;
 const clicks = (flags.clicks ?? []).map((entry) => {
 	const [at, spec] = splitFirst(entry, "=");
 	const [x, y, button] = spec.split(",");
@@ -377,6 +378,13 @@ while (Date.now() - started < limitMs) {
 
 	const checkpoint = await snapshot(page, elapsed);
 	summary.checkpoints.push(checkpoint);
+	if (!probeLogged) {
+		const probe = await page.evaluate(probeKernel).catch(() => null);
+		if (probe) {
+			probeLogged = true;
+			logProbe(probe);
+		}
+	}
 	if (checkpoint.lastReset && checkpoint.lastReset.count !== lastResetCount) {
 		lastResetCount = checkpoint.lastReset.count;
 		const reset = checkpoint.lastReset;
@@ -404,98 +412,157 @@ summary.finishedAt = new Date().toISOString();
 summary.elapsedSeconds = elapsed;
 summary.final = await snapshot(page, elapsed).catch(() => null);
 writeFileSync(path.join(OUT, "result.json"), JSON.stringify(summary, null, 2) + "\n");
-// The wide interpreter's last 4096 RIPs (WM-LONG-RIP, used with --no-jit):
-// a wedged guest shows its spin loop here.
-const longRips = await page
-	.evaluate(() => {
-		const machine = window.machine ?? null;
-		const wrapper = machine?.emulator;
-		const v86 = wrapper?.v86 ?? wrapper;
-		const exports = v86?.cpu?.wm?.exports;
-		if (!exports || typeof exports.wm_long_rip_get !== "function") return null;
-		const count = exports.wm_long_rip_count();
-		const rips = [];
-		for (let i = 0; i < Math.min(count, 2048); i++) {
-			const lo = exports.wm_long_rip_get(i, false) >>> 0;
-			const hi = exports.wm_long_rip_get(i, true) >>> 0;
-			rips.push((BigInt(hi) << 32n | BigInt(lo)).toString(16).padStart(16, "0"));
-		}
-		// Instruction bytes at the newest distinct RIPs (WM-READ-CODE): enough
-		// to disassemble the loop without a symbols file.
-		const code = {};
-		if (typeof exports.wm_read_code === "function") {
-			for (const rip of [...new Set(rips)].slice(0, 8)) {
-				const pointer = exports.wm_read_code(BigInt("0x" + rip));
-				const bytes = new Uint8Array(v86.cpu.wasm_memory.buffer, pointer, 64);
-				code[rip] = Array.from(bytes)
-					.map((b) => b.toString(16).padStart(2, "0"))
-					.join("");
+/**
+ * Kernel probe, executed *in the page* (Playwright serialises the function):
+ * once the interpreter RIP ring matches the HAL spin loop, derive the KASLR
+ * base and read KiBugCheckData plus the HAL object the failing step dispatches
+ * to. Cached in window.__wmProbeResult so later calls are free.
+ */
+function probeKernel() {
+	if (window.__wmProbeResult) return window.__wmProbeResult;
+	const machine = window.machine ?? null;
+	const wrapper = machine?.emulator;
+	const v86 = wrapper?.v86 ?? wrapper;
+	const exports = v86?.cpu?.wm?.exports;
+	if (!exports || typeof exports.wm_long_rip_get !== "function") return null;
+	const count = exports.wm_long_rip_count();
+	const rips = [];
+	for (let i = 0; i < Math.min(count, 2048); i++) {
+		const lo = exports.wm_long_rip_get(i, false) >>> 0;
+		const hi = exports.wm_long_rip_get(i, true) >>> 0;
+		rips.push((BigInt(hi) << 32n | BigInt(lo)).toString(16).padStart(16, "0"));
+	}
+	// The ring's unique addresses are kernel base + these five instruction
+	// offsets (ntoskrnl RVA 0x5420dc..0x5420f8). Pick the base that maps every
+	// sampled RIP into the set; anything else means the guest has not wedged yet.
+	const offsets = [0x5420dcn, 0x5420e2n, 0x5420e7n, 0x5420f2n, 0x5420f8n];
+	const numbers = [...new Set(rips)].map((rip) => BigInt("0x" + rip));
+	let base = null;
+	let best = 0;
+	for (const rip of numbers) {
+		for (const offset of offsets) {
+			const candidate = rip - offset;
+			if ((candidate & 0xfffn) !== 0n) continue;
+			const hits = numbers.filter((other) => offsets.some((o) => other - candidate === o)).length;
+			if (hits > best) {
+				best = hits;
+				base = candidate;
 			}
-		}
-		// KiBugCheckData (ntoskrnl RVA 0xf45f20 in 25H2): the bugcheck code
-		// and its four parameters. The kernel base comes from the loop's RIPs
-		// (the ring's unique addresses are base + the five instruction offsets).
-		let kibugcheck = null;
-		if (typeof exports.wm_read_virt === "function" && rips.length) {
-			// The ring's unique addresses are kernel base + these five
-			// instruction offsets (ntoskrnl RVA 0x5420dc..0x5420f8). Pick the
-			// base that maps every sampled RIP into the set.
-			const offsets = [0x5420dcn, 0x5420e2n, 0x5420e7n, 0x5420f2n, 0x5420f8n];
-			const numbers = [...new Set(rips)].map((rip) => BigInt("0x" + rip));
-			let base = null;
-			let best = 0;
-			for (const rip of numbers) {
-				for (const offset of offsets) {
-					const candidate = rip - offset;
-					if ((candidate & 0xfffn) !== 0n) continue;
-					const hits = numbers.filter((other) => offsets.some((o) => other - candidate === o)).length;
-					if (hits > best) {
-						best = hits;
-						base = candidate;
-					}
-				}
-			}
-			if (base !== null && best >= 4) {
-				const probes = [];
-				for (const [name, offset] of [
-					["pe", 0x0n],
-					["loop-code", 0x5420dcn],
-					["kibug", 0xf45f20n],
-					["power-request", 0xfc1608n],
-					["data", 0xe00000n],
-				]) {
-					const pointer = exports.wm_read_virt(base + offset);
-					const phys = exports.wm_last_virt_phys ? exports.wm_last_virt_phys() >>> 0 : null;
-					const bytes = pointer
-						? Array.from(new Uint8Array(v86.cpu.wasm_memory.buffer, pointer, 16))
-								.map((b) => b.toString(16).padStart(2, "0"))
-								.join("")
-						: null;
-					probes.push({ name, addr: "0x" + (base + offset).toString(16), phys: phys === null ? null : "0x" + phys.toString(16), bytes });
-				}
-				const pointer = exports.wm_read_virt(base + 0xf45f20n);
-				const words = pointer ? new BigUint64Array(v86.cpu.wasm_memory.buffer, pointer, 5) : [];
-				kibugcheck = {
-					base: "0x" + base.toString(16),
-					probes,
-					data: Array.from(words).map((v) => "0x" + v.toString(16)),
-				};
-			}
-		}
-		return { count, rips, code, kibugcheck };
-	})
-	.catch(() => null);
-if (longRips?.count) {
-	writeFileSync(path.join(OUT, "rips.txt"), longRips.rips.join("\n") + "\n");
-	writeFileSync(path.join(OUT, "rip-code.json"), JSON.stringify(longRips.code ?? {}, null, 2) + "\n");
-	const unique = [...new Set(longRips.rips)];
-	logLine(`long-mode RIP ring: ${longRips.count} samples, ${unique.length} unique (newest: ${longRips.rips[0]})`);
-	if (longRips.kibugcheck) {
-		logLine(`kernel base=${longRips.kibugcheck.base} KiBugCheckData [${longRips.kibugcheck.data.join(", ")}]`);
-		for (const probe of longRips.kibugcheck.probes) {
-			logLine(`probe ${probe.name} ${probe.addr} phys=${probe.phys} ${probe.bytes}`);
 		}
 	}
+	if (base === null || best < 4) return null;
+	if (typeof exports.wm_read_virt !== "function") return null;
+	const readBytes = (at, length) => {
+		const out = [];
+		for (let offset = 0; offset < length; offset += 64) {
+			const pointer = exports.wm_read_virt(at + BigInt(offset));
+			if (!pointer) return null;
+			const chunk = new Uint8Array(v86.cpu.wasm_memory.buffer, pointer, Math.min(64, length - offset));
+			out.push(...chunk);
+		}
+		return out;
+	};
+	const readU64 = (at) => {
+		const bytes = readBytes(at, 8);
+		if (!bytes) return null;
+		let value = 0n;
+		for (let i = 7; i >= 0; i--) value = (value << 8n) | BigInt(bytes[i]);
+		return value;
+	};
+	const readU16 = (at) => {
+		const bytes = readBytes(at, 2);
+		return bytes ? bytes[0] | (bytes[1] << 8) : null;
+	};
+	const hex = (bytes) => (bytes ? bytes.map((b) => b.toString(16).padStart(2, "0")).join("") : null);
+	const probes = [];
+	for (const [name, offset] of [
+		["pe", 0x0n],
+		["loop-code", 0x5420dcn],
+		["kibug", 0xf45f20n],
+		["power-request", 0xfc1608n],
+		["hal-object-global", 0xfc2a60n],
+		["hal-phase", 0xe0ff28n],
+	]) {
+		const pointer = exports.wm_read_virt(base + offset);
+		const phys = exports.wm_last_virt_phys ? exports.wm_last_virt_phys() >>> 0 : null;
+		const bytes = pointer
+			? hex(Array.from(new Uint8Array(v86.cpu.wasm_memory.buffer, pointer, 16)))
+			: null;
+		probes.push({ name, addr: "0x" + (base + offset).toString(16), phys: phys === null ? null : "0x" + phys.toString(16), bytes });
+	}
+	const kibugPointer = exports.wm_read_virt(base + 0xf45f20n);
+	const words = kibugPointer
+		? Array.from(new BigUint64Array(v86.cpu.wasm_memory.buffer, kibugPointer, 5))
+		: [];
+	// The failing HAL step dispatches to the object at RVA 0xfc2a60; dump it and
+	// resolve DEVICE_OBJECT/DRIVER_OBJECT.DriverName when it looks like one.
+	const object = readU64(base + 0xfc2a60n);
+	let deviceInfo = null;
+	if (object && object >= 0xffff800000000000n) {
+		const driver = readU64(object + 0x8n);
+		let driverName = null;
+		if (driver && driver >= 0xffff800000000000n) {
+			const length = readU16(driver + 0x38n);
+			const buffer = readU64(driver + 0x40n);
+			if (length && length < 512 && buffer) {
+				const bytes = readBytes(buffer, length);
+				if (bytes) {
+					const codes = [];
+					for (let i = 0; i + 1 < bytes.length; i += 2) codes.push(bytes[i] | (bytes[i + 1] << 8));
+					driverName = String.fromCharCode(...codes);
+				}
+			}
+		}
+		deviceInfo = {
+			pointer: "0x" + object.toString(16),
+			head: hex(readBytes(object, 0x80)),
+			driverObject: driver === null ? null : "0x" + driver.toString(16),
+			driverName,
+			callback68: (() => {
+				const value = readU64(object + 0x68n);
+				return value === null ? null : "0x" + value.toString(16);
+			})(),
+			flagsE0: (() => {
+				const bytes = readBytes(object + 0xe0n, 4);
+				return bytes ? "0x" + (bytes[0] | (bytes[1] << 8) | (bytes[2] << 16) | (bytes[3] << 24)).toString(16) : null;
+			})(),
+			array48: (() => {
+				const value = readU64(object + 0x48n);
+				return value === null ? null : "0x" + value.toString(16);
+			})(),
+		};
+	}
+	const result = {
+		count,
+		base: "0x" + base.toString(16),
+		rips,
+		probes,
+		kibugcheck: Array.from(words).map((v) => "0x" + v.toString(16)),
+		deviceInfo,
+	};
+	window.__wmProbeResult = result;
+	return result;
+}
+
+function logProbe(result) {
+	const unique = [...new Set(result.rips)];
+	logLine(`long-mode RIP ring: ${result.count} samples, ${unique.length} unique (newest: ${result.rips[0]})`);
+	logLine(`kernel base=${result.base} KiBugCheckData [${result.kibugcheck.join(", ")}]`);
+	logLine(`HAL object ${JSON.stringify(result.deviceInfo)}`);
+	for (const probe of result.probes) {
+		logLine(`probe ${probe.name} ${probe.addr} phys=${probe.phys} ${probe.bytes}`);
+	}
+}
+
+// Final probe (the per-checkpoint call usually already ran it).
+const finalProbe = await page.evaluate(probeKernel).catch(() => null);
+if (finalProbe && !probeLogged) {
+	probeLogged = true;
+	logProbe(finalProbe);
+}
+if (finalProbe) {
+	writeFileSync(path.join(OUT, "rips.txt"), [...new Set(finalProbe.rips)].join("\n") + "\n");
+	writeFileSync(path.join(OUT, "kibugcheck.json"), JSON.stringify(finalProbe, null, 2) + "\n");
 }
 
 // Guest stack at the final state (WM-CAPTURE-STACK): the return-address chain
