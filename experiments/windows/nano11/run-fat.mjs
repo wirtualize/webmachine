@@ -404,6 +404,81 @@ summary.finishedAt = new Date().toISOString();
 summary.elapsedSeconds = elapsed;
 summary.final = await snapshot(page, elapsed).catch(() => null);
 writeFileSync(path.join(OUT, "result.json"), JSON.stringify(summary, null, 2) + "\n");
+// The wide interpreter's last 4096 RIPs (WM-LONG-RIP, used with --no-jit):
+// a wedged guest shows its spin loop here.
+const longRips = await page
+	.evaluate(() => {
+		const machine = window.machine ?? null;
+		const wrapper = machine?.emulator;
+		const v86 = wrapper?.v86 ?? wrapper;
+		const exports = v86?.cpu?.wm?.exports;
+		if (!exports || typeof exports.wm_long_rip_get !== "function") return null;
+		const count = exports.wm_long_rip_count();
+		const rips = [];
+		for (let i = 0; i < Math.min(count, 2048); i++) {
+			const lo = exports.wm_long_rip_get(i, false) >>> 0;
+			const hi = exports.wm_long_rip_get(i, true) >>> 0;
+			rips.push((BigInt(hi) << 32n | BigInt(lo)).toString(16).padStart(16, "0"));
+		}
+		// Instruction bytes at the newest distinct RIPs (WM-READ-CODE): enough
+		// to disassemble the loop without a symbols file.
+		const code = {};
+		if (typeof exports.wm_read_code === "function") {
+			for (const rip of [...new Set(rips)].slice(0, 8)) {
+				const pointer = exports.wm_read_code(BigInt("0x" + rip));
+				const bytes = new Uint8Array(v86.cpu.wasm_memory.buffer, pointer, 64);
+				code[rip] = Array.from(bytes)
+					.map((b) => b.toString(16).padStart(2, "0"))
+					.join("");
+			}
+		}
+		// KiBugCheckData (ntoskrnl RVA 0xf45f20 in 25H2): the bugcheck code
+		// and its four parameters. The kernel base comes from the loop's RIPs
+		// (the ring's unique addresses are base + the five instruction offsets).
+		let kibugcheck = null;
+		if (typeof exports.wm_read_virt === "function" && rips.length) {
+			const numbers = [...new Set(rips)]
+				.map((rip) => BigInt("0x" + rip))
+				.sort((a, b) => (a < b ? -1 : a > b ? 1 : 0));
+			const base = numbers[0] - 0xdcn;
+			const pointer = exports.wm_read_virt(base + 0xf45f20n);
+			if (pointer) {
+				const words = new BigUint64Array(v86.cpu.wasm_memory.buffer, pointer, 5);
+				kibugcheck = { base: "0x" + base.toString(16), data: Array.from(words).map((v) => "0x" + v.toString(16)) };
+			}
+		}
+		return { count, rips, code, kibugcheck };
+	})
+	.catch(() => null);
+if (longRips?.count) {
+	writeFileSync(path.join(OUT, "rips.txt"), longRips.rips.join("\n") + "\n");
+	writeFileSync(path.join(OUT, "rip-code.json"), JSON.stringify(longRips.code ?? {}, null, 2) + "\n");
+	const unique = [...new Set(longRips.rips)];
+	logLine(`long-mode RIP ring: ${longRips.count} samples, ${unique.length} unique (newest: ${longRips.rips[0]})`);
+	if (longRips.kibugcheck) {
+		logLine(`KiBugCheckData base=${longRips.kibugcheck.base} [${longRips.kibugcheck.data.join(", ")}]`);
+	}
+}
+
+// Guest stack at the final state (WM-CAPTURE-STACK): the return-address chain
+// identifies the function that wedged the machine.
+const stackHex = await page
+	.evaluate(() => {
+		const machine = window.machine ?? null;
+		const wrapper = machine?.emulator;
+		const v86 = wrapper?.v86 ?? wrapper;
+		const exports = v86?.cpu?.wm?.exports;
+		if (!exports || typeof exports.wm_capture_stack !== "function") return null;
+		const pointer = exports.wm_capture_stack();
+		if (!pointer) return null;
+		const bytes = new Uint8Array(v86.cpu.wasm_memory.buffer, pointer, 512);
+		return Array.from(bytes)
+			.map((b) => b.toString(16).padStart(2, "0"))
+			.join("");
+	})
+	.catch(() => null);
+if (stackHex) writeFileSync(path.join(OUT, "stack.hex"), stackHex + "\n");
+
 // Raw guest UART bytes (kernel debugger packets) for offline decoding.
 const serialHex = await page
 	.evaluate(() => (window.__wmSerialCapture ?? []).map((b) => b.toString(16).padStart(2, "0")).join(""))
@@ -430,9 +505,22 @@ async function snapshot(page, elapsed) {
 			let instructions = null;
 			let cpu = null;
 			let lastReset = null;
+			let diag = null;
 			try {
 				const wrapper = machine?.emulator;
 				const v86 = wrapper?.v86 ?? wrapper;
+				try {
+					const d = v86.cpu.get_diagnostics();
+					diag = {
+						cpu: d.cpu,
+						core: d.cores?.[d.active_core ?? 0] ?? null,
+						apic: d.apic,
+						pic: d.pic,
+						acpi: d.acpi,
+					};
+				} catch {
+					diag = null;
+				}
 				instructions = v86?.cpu?.instruction_counter?.[0] ?? null;
 				const state = v86?.cpu;
 				if (state) {
@@ -455,6 +543,7 @@ async function snapshot(page, elapsed) {
 				instructions,
 				cpu,
 				lastReset,
+				diag,
 				serialBytes: stats?.serial.bytes ?? 0,
 				serialText: serial?.textContent ?? "",
 				canvasWidth: canvas?.width ?? 0,
@@ -468,6 +557,7 @@ async function snapshot(page, elapsed) {
 			instructions: diagnostics.instructions ?? null,
 			cpu: diagnostics.cpu ?? null,
 			lastReset: diagnostics.lastReset ?? null,
+			diag: diagnostics.diag ?? null,
 			serialBytes: diagnostics.serialBytes,
 			canvasWidth: diagnostics.canvasWidth,
 			canvasHeight: diagnostics.canvasHeight,
