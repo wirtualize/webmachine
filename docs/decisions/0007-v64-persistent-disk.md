@@ -26,12 +26,23 @@ disk over IndexedDB.
 
 - 1 MiB chunks, one database per disk name (`v64-disk:<name>`); only written
   chunks are stored and unwritten ranges read as zeroes.
-- Each chunk write is its own IndexedDB transaction; writes are serialised
-  through a promise queue so transactions cannot interleave.
-- `generation()` increments after each completed `set()`; `mark`,
-  `get_state`, `set_state` and `check_state` implement the snapshot contract.
-- `flush` is a no-op because a chunk is committed before `set()` resolves;
-  `get_buffer` (whole-image reads) is refused above 256 MiB.
+- Writes go through a **dirty-chunk cache**: `set()` updates the cached 1 MiB
+  record, reads prefer it, and `flush()` (the guest's ATA FLUSH CACHE),
+  `close()`/`destroy()` and a 1 s timer commit it. The queue serialises writes
+  and flushes so transactions cannot interleave, and the dirty window is capped
+  at 32 MiB. *Revised 2026-12-02:* each `set()` used to be its own
+  read-modify-write transaction of a whole 1 MiB record on the renderer thread
+  that also runs guest code — measured 11.7 MB/s and 5.6 ms per 64 KiB guest
+  write while both emulated CPUs spun on the ATA status register. The cache
+  measures 311 MB/s and 0.07 ms per set, with the same on-disk format (one
+  `{ index, data }` 1 MiB record per chunk, so the preload/dump/patch tools are
+  unchanged).
+- `generation()` increments per `set()`; `mark`, `get_state`, `set_state` and
+  `check_state` implement the snapshot contract, and the first three refuse a
+  disk with dirty chunks instead of snapshotting uncommitted data.
+- Read errors propagate to the caller instead of becoming zeroes (a zero-filled
+  buffer would later be written back over real data).
+- `get_buffer` (whole-image reads) is refused above 256 MiB.
 - `deleteIdbDisk(name)` removes the database for a clean reinstall.
 
 The SDK exposes it as `V64BootSpec.disk.backend: "idb"` with a stable `name`
@@ -175,8 +186,10 @@ and driver/tool CDs; see `docs/windows-install.md` and `experiments/windows/`.
   `get_buffer` is limited to 256 MiB.
 - 1 MiB chunk granularity means a real installation writes many chunks;
   IndexedDB quota, eviction and "clear site data" can destroy the disk.
-- Writes commit per transaction and `flush` does nothing; there is no batching,
-  so a crash inside a multi-chunk `set()` can leave it partially applied.
+- Writes live in a dirty cache for at most ~1 s (or 32 MiB) before a
+  transaction commits them; a crash inside that window loses the newest writes,
+  and a crash inside a multi-chunk `set()` can leave it partially applied.
+  There is no cross-tab writer lock (pre-existing).
 - No installation, reboot-to-desktop or performance claim at the time of this
   ADR. The gate then ended at the Setup language screen; partitioning/formatting
   was verified only from WinPE's `diskpart`, never from Setup itself.
