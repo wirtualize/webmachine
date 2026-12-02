@@ -1159,3 +1159,35 @@ path without the watched return).
 Next step: watch `0x5444e8` (flags load), `0x5444f0` (branch) and `0x5444dc`
 (second call) and also read `[0xfc2a68]` at the hang; that will show the exact
 branch taken and the flags value.
+
+### The 0xC0000001 is set at 0x5445b2 (device-state check) (2026-12-02)
+
+The failure block at `0x5444f8` is not only reached from the early request
+checks; two later jumps (`0x54453f`, `0x5445d9`) come from the success path.
+Reading that path explains P4 exactly:
+
+```
+0x54451a  call 0x14028f6f0(device, 2, 0x2625a, ...)   ; wait/timeout
+0x54453f  js 0x5444f8
+...
+0x544577  eax = [device+0xb8]        ; state
+0x54457d  test al,0x10
+0x54457f  je 0x5445b2                ; state bit 4 clear -> fail
+0x544581  btr [device+0xe0],0xa      ; clear flag bit 10
+0x544589  test [device+0xe0],0xf00
+0x544593  je 0x5445b2                ; no flag bits 8-11 -> fail
+0x5445a3  call 0x140546120(device, 0xd1, 0, 0)
+0x5445a8  call 0x140544404           ; recurse
+0x5445b2  r10d = 0xc0000001          ; <-- P4
+0x5445bb  edx = 0x19                 ; the logged phase value
+0x5445d9  js 0x5444f8
+```
+
+So the HAL fails because the primary device is not in the expected state
+(`[device+0xb8] & 0x10 == 0`) or has lost its timer flags (`& 0xf00 == 0`),
+not because a request returned the status. That resolves the P4 inconsistency:
+the status is a literal at `0x5445b2`.
+
+The next step is to read `[device+0xb8]`/`[device+0xe0]` at `0x5445b2` for the
+failing device to see which of the two conditions holds, and why the device —
+the id-3 fallback stored at `[0xfc2a50]` — lacks that state.
