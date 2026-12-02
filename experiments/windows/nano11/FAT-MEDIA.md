@@ -1013,3 +1013,30 @@ Next step: find which earlier HAL phase is supposed to build the id-`0xb`
 descriptor (the two remaining builders, RVA `0x55df68`, set flag bit `0x200`
 but leave the descriptor id zero, so they reject themselves) and what ACPI/PCI
 data triggers it; then make v64 provide that data.
+
+### Fix: enable the q35 HPET — the boot advances past the first 0x5C (2026-12-02)
+
+v86's `hpet` setting is optional and the SDK never enabled it, so the q35
+machine had no HPET device and no ACPI HPET table. Windows 11 24H2+ probes the
+`HPET` table during HAL initialization; without it the HAL builds only three
+device entries (ids 5, 1, 7) and the device lookup in `0x53829c` fails, which
+drives bugcheck 0x5C with the tag/phase parameters.
+
+`packages/v64/src/machine.ts` now passes `hpet: true` for `machineType: "q35"`
+(QEMU's q35 always has one). Measured effect on the same 25H2 image:
+
+| | before | after |
+| --- | --- | --- |
+| HAL device list | 3 entries (ids 5, 1, 7) | **7 entries** (ids 5, 1, 3, 3, 3, 7, 12) |
+| bugcheck | `[0x5c, 0x110, 0x5250631, 0x14, 0xc0000001]` | `[0x5c, 0x110, <entry>, 0x19, 0xc0000001]` |
+| failing site | device lookup (`0x53829c`) | device start loop (`0x537da0`), entry id 12 |
+
+So the lookup problem is fixed by the HPET; the boot now fails later, starting
+the id-12 device (`stateB8 0x46`, `flagsE0 0x2162993`). A RIP watch shows the
+HPET block is mapped successfully (`0xfed00000, 0x400 ->
+0xfffff7fc4000a000`), so the failing call is not the HPET start itself (or it
+fails after mapping). The ACPI HPET table's GAS register width was also
+corrected from 0 to 64 (QEMU/spec value); it had no measured effect on its own.
+
+Next step: read the id-12 entry's start callback (`[entry+0x68]`) and the
+status path that returns STATUS_UNSUCCESSFUL.
