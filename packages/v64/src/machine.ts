@@ -766,6 +766,10 @@ export class V64Machine {
 				cpu_type: "x86_64",
 				...(this.spec.cpuFeatures ? { cpu_features: this.spec.cpuFeatures } : {}),
 				machine_type: this.spec.machineType,
+				// Q35 has an HPET on real hardware and QEMU exposes it; without
+				// the ACPI HPET table Windows 11 24H2+ HAL builds an incomplete
+				// HAL device list and bugchecks 0x5C (HAL_INITIALIZATION_FAILED).
+				...(this.spec.machineType === "q35" ? { hpet: true } : {}),
 				...(this.spec.qemuCompatible ? { qemu_compatible: true } : {}),
 				cpu_cores: this.spec.cpus,
 				...(this.spec.smpJit ? { experimental_smp_jit: true } : {}),
