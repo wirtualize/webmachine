@@ -437,14 +437,49 @@ const longRips = await page
 		// (the ring's unique addresses are base + the five instruction offsets).
 		let kibugcheck = null;
 		if (typeof exports.wm_read_virt === "function" && rips.length) {
-			const numbers = [...new Set(rips)]
-				.map((rip) => BigInt("0x" + rip))
-				.sort((a, b) => (a < b ? -1 : a > b ? 1 : 0));
-			const base = numbers[0] - 0xdcn;
-			const pointer = exports.wm_read_virt(base + 0xf45f20n);
-			if (pointer) {
-				const words = new BigUint64Array(v86.cpu.wasm_memory.buffer, pointer, 5);
-				kibugcheck = { base: "0x" + base.toString(16), data: Array.from(words).map((v) => "0x" + v.toString(16)) };
+			// The ring's unique addresses are kernel base + these five
+			// instruction offsets (ntoskrnl RVA 0x5420dc..0x5420f8). Pick the
+			// base that maps every sampled RIP into the set.
+			const offsets = [0x5420dcn, 0x5420e2n, 0x5420e7n, 0x5420f2n, 0x5420f8n];
+			const numbers = [...new Set(rips)].map((rip) => BigInt("0x" + rip));
+			let base = null;
+			let best = 0;
+			for (const rip of numbers) {
+				for (const offset of offsets) {
+					const candidate = rip - offset;
+					if ((candidate & 0xfffn) !== 0n) continue;
+					const hits = numbers.filter((other) => offsets.some((o) => other - candidate === o)).length;
+					if (hits > best) {
+						best = hits;
+						base = candidate;
+					}
+				}
+			}
+			if (base !== null && best >= 4) {
+				const probes = [];
+				for (const [name, offset] of [
+					["pe", 0x0n],
+					["loop-code", 0x5420dcn],
+					["kibug", 0xf45f20n],
+					["power-request", 0xfc1608n],
+					["data", 0xe00000n],
+				]) {
+					const pointer = exports.wm_read_virt(base + offset);
+					const phys = exports.wm_last_virt_phys ? exports.wm_last_virt_phys() >>> 0 : null;
+					const bytes = pointer
+						? Array.from(new Uint8Array(v86.cpu.wasm_memory.buffer, pointer, 16))
+								.map((b) => b.toString(16).padStart(2, "0"))
+								.join("")
+						: null;
+					probes.push({ name, addr: "0x" + (base + offset).toString(16), phys: phys === null ? null : "0x" + phys.toString(16), bytes });
+				}
+				const pointer = exports.wm_read_virt(base + 0xf45f20n);
+				const words = pointer ? new BigUint64Array(v86.cpu.wasm_memory.buffer, pointer, 5) : [];
+				kibugcheck = {
+					base: "0x" + base.toString(16),
+					probes,
+					data: Array.from(words).map((v) => "0x" + v.toString(16)),
+				};
 			}
 		}
 		return { count, rips, code, kibugcheck };
@@ -456,7 +491,10 @@ if (longRips?.count) {
 	const unique = [...new Set(longRips.rips)];
 	logLine(`long-mode RIP ring: ${longRips.count} samples, ${unique.length} unique (newest: ${longRips.rips[0]})`);
 	if (longRips.kibugcheck) {
-		logLine(`KiBugCheckData base=${longRips.kibugcheck.base} [${longRips.kibugcheck.data.join(", ")}]`);
+		logLine(`kernel base=${longRips.kibugcheck.base} KiBugCheckData [${longRips.kibugcheck.data.join(", ")}]`);
+		for (const probe of longRips.kibugcheck.probes) {
+			logLine(`probe ${probe.name} ${probe.addr} phys=${probe.phys} ${probe.bytes}`);
+		}
 	}
 }
 
@@ -471,7 +509,7 @@ const stackHex = await page
 		if (!exports || typeof exports.wm_capture_stack !== "function") return null;
 		const pointer = exports.wm_capture_stack();
 		if (!pointer) return null;
-		const bytes = new Uint8Array(v86.cpu.wasm_memory.buffer, pointer, 512);
+		const bytes = new Uint8Array(v86.cpu.wasm_memory.buffer, pointer, 4096);
 		return Array.from(bytes)
 			.map((b) => b.toString(16).padStart(2, "0"))
 			.join("");
