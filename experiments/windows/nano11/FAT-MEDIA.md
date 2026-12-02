@@ -866,3 +866,54 @@ device model or fix the ACPI/PCI resource contract the HAL step needs. The
 tooling for that probe is already in `run-fat.mjs` (`WM-READ-VIRT`).
 
 Evidence: `results/2026-12-02-25h2-kibugcheck.txt`.
+
+### The failing HAL step, narrowed further (2026-12-02, later)
+
+The bugcheck parameters are reproducible across every boot and KASLR base
+(`[0x5c, 0x110, 0x5250631, 0x14, 0xffffffffc0000001]`). `0x5C` is
+HAL_INITIALIZATION_FAILED; the constant `0x05250631` appears as a literal only
+at ntoskrnl RVA `0x537ee2`:
+
+```
+140537e8e  mov rbx, [0x140fc2a60]        ; the HAL object
+140537e9f  call 0x14027a960              ; per-processor context of that object
+140537ea7  mov rax, [rbx+0x68]           ; the object's callback
+140537eab  call rax
+140537eb2  r8d = eax                      ; status
+140537eb5  test eax, eax
+140537eb7  jns ok
+140537eda  edx = 0x110                    ; P1
+140537ee2  ecx = 0x5c                     ; bugcheck code
+140537ee7  r8d = 0x5250631                ; P2, the literal tag
+140537eed  [rsp+0x20] = status            ; P4
+140537ef2  call KeBugCheckEx
+```
+
+Read from guest memory at the hang (`WM-READ-VIRT`, base derived from the RIP
+ring), the object at RVA `0xfc2a60` is a pool allocation
+(`0xfffff7b500001000` in one run): list-linked through `+0x0`/`+0x8` to the list
+head at RVA `0xfc2a80`, per-CPU array inline at `+0x48` (stride `+0x50`), state
+at `+0xb8`, flags at `+0xe0` (`0x1006007`/`0x1000007`), created by RVA
+`0x5448b0`. Its callback (`[object+0x68]`) is RVA `0x55eaf0`, which sits in the
+HAL timer/counter cluster: it probes `cpuid 0x80000001`, `0x80000000` and
+`0x80000007`, reads `rdtsc`, and then calls RVA `0x55d6b0`.
+
+The phase dispatcher is `HalInitSystem` at RVA `0x5387f0` (a switch on the phase
+number). The failing call is reached from the phase `0xE` arm
+(`0x538a52 → 0x538b07 → 0x537e60`), while the phase global (RVA `0xe0ff28`,
+recorded as P3) is `0x14`, set at `0x539190` when the device creation at
+`0x53829c` returns NULL.
+
+**Negative experiment:** CPUID leaf `0x80000007` returned zeros (no invariant
+TSC). Since v64's counter is fixed-rate, EDX bit 8 was advertised for one boot —
+the bugcheck was byte-identical, so the flag is not the trigger; the change was
+reverted.
+
+**Open discrepancy (stated, not hidden):** disassembling RVA `0x55eaf0` shows it
+returns only `0`, `0xC0000225` or `0xC000000D`, never the `0xC0000001` in P4.
+Either the object's callback at failure time differs from the one read at the
+hang, or the status is produced deeper in the per-CPU context path
+(`0x14027a960` / the `+0x48` array). The next step is to log the callee and its
+status *at the call* (`0x537eab`) from inside the guest — a small binary patch
+of the dump's `ntoskrnl.exe`, or a probe of the object before the bugcheck —
+rather than inferring it after the fact.
