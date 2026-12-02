@@ -104,3 +104,41 @@ test("OpfsDisk stores, flushes and reopens a sparse image byte-for-byte", async 
 async function isChromium(page: Page): Promise<boolean> {
 	return await page.evaluate(() => navigator.userAgent.includes("Chrome/"));
 }
+
+test("close() commits without an explicit flush", async ({ page }) => {
+	test.skip(!(await isChromium(page)), "OPFS createSyncAccessHandle in a worker is only checked in Chromium here");
+	await page.goto("/windows.html?disk=0&iso=none");
+	await expect(page.locator("#win-state")).toBeVisible();
+	await importAdapter(page);
+
+	const result = await page.evaluate(async (name) => {
+		const { OpfsDisk, deleteOpfsDisk } = (window as unknown as {
+			__opfs: {
+				OpfsDisk: new (sizeBytes: number, name: string) => {
+					load(): Promise<void>;
+					set(start: number, data: Uint8Array): Promise<void>;
+					get(start: number, length: number): Promise<Uint8Array>;
+					close(cb?: () => void): void;
+				};
+				deleteOpfsDisk(name: string): Promise<void>;
+			};
+		}).__opfs;
+
+		await deleteOpfsDisk(name).catch(() => undefined);
+		const disk = new OpfsDisk(16 * 1024 * 1024, name);
+		await disk.load();
+		const pattern = new Uint8Array(32 * 1024).map((_, index) => (index * 7 + 3) & 0xff);
+		await disk.set(4096, pattern);
+		// No flush(): close() must commit the dirty segments itself.
+		await new Promise<void>((resolve) => disk.close(() => resolve()));
+
+		const reopened = new OpfsDisk(16 * 1024 * 1024, name);
+		await reopened.load();
+		const after = await reopened.get(4096, pattern.length);
+		await new Promise<void>((resolve) => reopened.close(() => resolve()));
+		await deleteOpfsDisk(name).catch(() => undefined);
+		return { same: after.length === pattern.length && after.every((value, index) => value === pattern[index]) };
+	}, `${DISK_NAME}-close`);
+
+	expect(result.same).toBe(true);
+});

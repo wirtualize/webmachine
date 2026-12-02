@@ -191,11 +191,17 @@ export class OpfsDisk {
 	close(fn?: WriteCallback): void {
 		this.stopFlushTimer();
 		const worker = this.worker;
-		this.worker = null;
+		if (!worker) {
+			fn?.();
+			return;
+		}
+		// Send the close request while the worker is still addressable: the worker
+		// flushes every dirty segment before it exits, and only then terminate it.
 		void this.request({ op: "close" })
 			.catch(() => undefined)
 			.finally(() => {
-				worker?.terminate();
+				this.worker = null;
+				worker.terminate();
 				fn?.();
 			});
 	}
