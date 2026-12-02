@@ -549,6 +549,7 @@ function probeKernel() {
 	const listCount = readU32(base + 0xfc2a9cn);
 	const hpetBase = readU64(base + 0xf8e530n);
 	const hpetMapping = readU64(base + 0xf8e528n);
+	const fc2a68 = readU64(base + 0xfc2a68n);
 	// The failing HAL step dispatches to the object at RVA 0xfc2a60; dump it and
 	// resolve DEVICE_OBJECT/DRIVER_OBJECT.DriverName when it looks like one.
 	const object = readU64(base + 0xfc2a60n);
@@ -599,6 +600,7 @@ function probeKernel() {
 		listCount,
 		hpetBase: hpetBase === null ? null : "0x" + hpetBase.toString(16),
 		hpetMapping: hpetMapping === null ? null : "0x" + hpetMapping.toString(16),
+		fc2a68: fc2a68 === null ? null : "0x" + fc2a68.toString(16),
 	};
 	window.__wmProbeResult = result;
 	return result;
@@ -637,7 +639,7 @@ function logProbe(result) {
 	logLine(`long-mode RIP ring: ${result.count} samples, ${unique.length} unique (newest: ${result.rips[0]})`);
 	logLine(`kernel base=${result.base} KiBugCheckData [${result.kibugcheck.join(", ")}]`);
 	logLine(`HAL object ${JSON.stringify(result.deviceInfo)}`);
-	logLine(`HAL list (count ${result.listCount}, timerGate ${result.timerGate}, hpet base ${result.hpetBase}, mapping ${result.hpetMapping}) ${JSON.stringify(result.listEntries)}`);
+	logLine(`HAL list (count ${result.listCount}, timerGate ${result.timerGate}, hpet base ${result.hpetBase}, mapping ${result.hpetMapping}, fc2a68 ${result.fc2a68}) ${JSON.stringify(result.listEntries)}`);
 	for (const probe of result.probes) {
 		logLine(`probe ${probe.name} ${probe.addr} phys=${probe.phys} ${probe.bytes}`);
 	}
