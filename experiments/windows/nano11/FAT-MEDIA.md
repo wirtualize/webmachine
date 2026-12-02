@@ -416,6 +416,26 @@ The diagnostic WinPE entry scripts are kept in `winpe/` for provenance
 with `zig cc -target x86_64-windows-gnu -O2 -o hash256.exe hash256.c` and add it
 with `--add winpe/hash256.exe:/Windows/System32/hash256.exe`.
 
+### 25H2 BIOS boot debug (2026-12-02)
+
+The 25H2 image was rebuilt (host apply of `install.esd` index 1 into a 12 GiB
+NTFS, preload at chunk 1, MBR with the active NTFS partition) and given the
+BIOS boot files plus COM1 boot debug (`winpe/bios-boot-debug.cmd`:
+`bootdebug on`, `debug on`, `debugtype Serial`, `debugport 1`,
+`baudrate 115200` on `{bootmgr}` and `{default}`). The serial capture over
+~5 minutes contains, repeated 5 times:
+
+- `\SystemRoot\system32\ntoskrnl.exe` (winload loading the kernel),
+- `KDTARGET: Refreshing KD connection` (kernel debug initialization),
+
+inside 100 `BD: Boot Debugger Initialized` lines with a binary packet preamble.
+So bootmgr **retries roughly every 60 s**: it loads winload, winload loads
+`ntoskrnl.exe`, the kernel begins its debug initialization and the machine
+resets before drawing anything. The earlier "winload jumps to 0xb00a20dc"
+observation is the end of that cycle; the failure is in **25H2 kernel startup**,
+not in the boot manager or the loader handoff (the same boot manager and a
+19044 winload/kernel boot on this disk and firmware).
+
 **Open question, precisely:** an intact, Microsoft-signed 25H2 `winload.efi`
 on a host-applied NTFS volume is rejected with `0xc0000428` by both the 25H2
 and the 19044 boot manager under v64’s OVMF, and the testsigning/no-integrity
