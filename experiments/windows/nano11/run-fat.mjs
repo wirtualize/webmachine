@@ -336,6 +336,7 @@ const scancodes = (flags.scancodes ?? []).map((entry) => {
 });
 let lastResetCount = 0;
 let probeLogged = false;
+let watchLogged = false;
 const clicks = (flags.clicks ?? []).map((entry) => {
 	const [at, spec] = splitFirst(entry, "=");
 	const [x, y, button] = spec.split(",");
@@ -383,6 +384,14 @@ while (Date.now() - started < limitMs) {
 		if (probe) {
 			probeLogged = true;
 			logProbe(probe);
+		}
+	}
+	if (!watchLogged) {
+		const watch = await page.evaluate(watchKernel).catch(() => null);
+		if (watch) {
+			watchLogged = true;
+			logLine(`WM-WATCH-RIP: ${watch.count} hit(s)`);
+			for (const hit of watch.hits.slice(0, 16)) logLine(`watch ${JSON.stringify(hit)}`);
 		}
 	}
 	if (checkpoint.lastReset && checkpoint.lastReset.count !== lastResetCount) {
@@ -494,6 +503,28 @@ function probeKernel() {
 	const words = kibugPointer
 		? Array.from(new BigUint64Array(v86.cpu.wasm_memory.buffer, kibugPointer, 5))
 		: [];
+	// Walk the HAL object list at RVA 0xfc2a80 (LIST_ENTRY Flink at +0x0):
+	// the failing step searches it for a matching entry.
+	const listHead = base + 0xfc2a80n;
+	const readU32 = (at) => {
+		const bytes = readBytes(at, 4);
+		return bytes ? bytes[0] | (bytes[1] << 8) | (bytes[2] << 16) | (bytes[3] << 24) : null;
+	};
+	const listEntries = [];
+	let node = readU64(listHead);
+	for (let index = 0; index < 32 && node && node >= 0xffff800000000000n && node !== listHead; index++) {
+		listEntries.push({
+			node: "0x" + node.toString(16),
+			stateB8: readU32(node + 0xb8n),
+			flagsE0: readU32(node + 0xe0n),
+			idE4: readU32(node + 0xe4n),
+			array48: (() => {
+				const value = readU64(node + 0x48n);
+				return value === null ? null : "0x" + value.toString(16);
+			})(),
+		});
+		node = readU64(node);
+	}
 	// The failing HAL step dispatches to the object at RVA 0xfc2a60; dump it and
 	// resolve DEVICE_OBJECT/DRIVER_OBJECT.DriverName when it looks like one.
 	const object = readU64(base + 0xfc2a60n);
@@ -539,9 +570,38 @@ function probeKernel() {
 		probes,
 		kibugcheck: Array.from(words).map((v) => "0x" + v.toString(16)),
 		deviceInfo,
+		listEntries,
 	};
 	window.__wmProbeResult = result;
 	return result;
+}
+
+/**
+ * WM-WATCH-RIP: the guest state at ntoskrnl RVA 0x537eab/0x537eb0 (the indirect
+ * HAL call that bugchecks 0x5C and the instruction after it), matched on the
+ * low 16 RIP bits. Runs in the page.
+ */
+function watchKernel() {
+	const machine = window.machine ?? null;
+	const wrapper = machine?.emulator;
+	const v86 = wrapper?.v86 ?? wrapper;
+	const exports = v86?.cpu?.wm?.exports;
+	if (!exports || typeof exports.wm_watch_get !== "function") return null;
+	const count = exports.wm_watch_count();
+	if (!count) return null;
+	const read = (index, field) => {
+		const lo = exports.wm_watch_get(index, field, false) >>> 0;
+		const hi = exports.wm_watch_get(index, field, true) >>> 0;
+		return "0x" + ((BigInt(hi) << 32n) | BigInt(lo)).toString(16);
+	};
+	const fields = ["rip", "rax", "rbx", "rcx", "rdx", "r8", "r9", "rsp"];
+	const hits = [];
+	for (let index = 0; index < count; index++) {
+		const hit = {};
+		for (let field = 0; field < fields.length; field++) hit[fields[field]] = read(index, field);
+		hits.push(hit);
+	}
+	return { count, hits };
 }
 
 function logProbe(result) {
@@ -549,6 +609,7 @@ function logProbe(result) {
 	logLine(`long-mode RIP ring: ${result.count} samples, ${unique.length} unique (newest: ${result.rips[0]})`);
 	logLine(`kernel base=${result.base} KiBugCheckData [${result.kibugcheck.join(", ")}]`);
 	logLine(`HAL object ${JSON.stringify(result.deviceInfo)}`);
+	logLine(`HAL list ${JSON.stringify(result.listEntries)}`);
 	for (const probe of result.probes) {
 		logLine(`probe ${probe.name} ${probe.addr} phys=${probe.phys} ${probe.bytes}`);
 	}

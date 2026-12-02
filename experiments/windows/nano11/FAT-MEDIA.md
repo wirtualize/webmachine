@@ -917,3 +917,56 @@ hang, or the status is produced deeper in the per-CPU context path
 status *at the call* (`0x537eab`) from inside the guest — a small binary patch
 of the dump's `ntoskrnl.exe`, or a probe of the object before the bugcheck —
 rather than inferring it after the fact.
+
+### Correction: the failing step is the HAL device lookup (2026-12-02, later still)
+
+The previous subsection inferred the failing call from the bugcheck block at
+RVA `0x537ee2`. A low-16-bit RIP watch (`WM-WATCH-RIP`, matching ntoskrnl RVA
+`0x537eab`/`0x537eb0`, since every observed KASLR base is 64 KiB aligned) showed
+that the call at `0x537eab` is **not** executed: the bugcheck block at
+`0x537ed3` is shared and is entered from later in the same function.
+
+Two jumps target it:
+
+```
+140537f68  call 0x140539098        ; the real failing call
+140537f6d  r8d = eax
+140537f70  test eax, eax
+140537f72  js 0x140537ed3          ; -> bugcheck block (tag 0x5250631)
+...
+140537fa8  r8d = 0xc000009a
+140537fae  jmp 0x140537ed3         ; allocation-failure arm
+```
+
+`0x140539098` is the HAL device-registry step. Its failure exit is explicit:
+
+```
+1405394fd  mov ebx, 0xc0000001    ; STATUS_UNSUCCESSFUL
+140539502  mov eax, ebx
+...
+```
+
+so `0xC0000001` in P4 is that return value (and the phase global is `0x14`),
+which resolves the earlier discrepancy with the `0x55eaf0` disassembly.
+
+Inside `0x140539098` the step searches the HAL object list (head at RVA
+`0xfc2a80`) through RVA `0x5448b0` for entries with **id `0xb`** (with flags
+`0x220`) and **id `0x8`** (with flags `0x60`/`0x6000`). When no entry matches it
+sets phase `0x13`/`0x14` and returns STATUS_UNSUCCESSFUL.
+
+Read at the hang, the list holds only three entries:
+
+```
+[{"idE4":5,"stateB8":2,"flagsE0":0x1006007},
+ {"idE4":1,"stateB8":2,"flagsE0":2},
+ {"idE4":7,"stateB8":2,"flagsE0":0x6873}]
+```
+
+**None has id `8` or `0xb`**, so the lookup can never succeed. The missing HAL
+entries are the root cause of the 0x5C bugcheck; they are supposed to be created
+during earlier HAL phases, and v64's ACPI/device enumeration does not produce
+them.
+
+Next step: find where entries with ids `8`/`0xb` are created (the `+0xe4` field
+is copied from a descriptor at `[rdi+0x88]` in RVA `0x55d9c7`) and which earlier
+phase skips them — then make v64's ACPI/PCI data satisfy that phase.
