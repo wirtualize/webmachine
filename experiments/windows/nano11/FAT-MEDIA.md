@@ -1096,3 +1096,20 @@ to the id-12 list node by pool-address reuse, not by identity.
 Next step: read `[device+0xa8]` for the id-3 entry (add it to the list dump)
 and disassemble the handler's request path for message `0xd3` to find the
 STATUS_UNSUCCESSFUL branch.
+
+### The 0xd3 request path (2026-12-02, later)
+
+The list dump now also reads `[entry+0xa8]` (the request dispatch the HAL uses
+in `0x140544a90`) and watches the dispatch call (`0x544b6b`/`0x544b70`):
+
+- `[entry+0xa8]` is zero for six of the seven entries; one is
+  `0x55e7c0`;
+- the dispatch call at `0x544b6b` never fires, so the failing request does not
+  take the `[device+0xa8]` branch. `0x140544a90` tests `[device+0xe0]` bit 11
+  first; when clear it goes to the `0x544b8d` path (no `+0xa8` call) and that
+  is where the STATUS_UNSUCCESSFUL must come from.
+
+So the remaining work is to disassemble the `0x544b8d` branch (message `0xd3`)
+and identify the state it requires. The device in question is the entry
+`0x53829c` stores at `[0xfc2a50]` (an id-3/HPET-class descriptor created after
+the HPET fix).
