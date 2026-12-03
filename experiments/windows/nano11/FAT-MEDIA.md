@@ -1257,3 +1257,14 @@ versus SeaBIOS's; both produce the same HAL device set.
 Adding QEMU's `Device(PWRB)` with `_HID "PNP0C0C"` to both DSDTs (the HAL list
 is HAL-internal, but the namespace gap was worth ruling out) leaves the HAL
 list (7 entries) and the device-state `0x5C` unchanged. Reverted.
+
+### The HAL's ACPI table lookup never runs (2026-12-03)
+
+Watching `0x55d650` (the HAL's signature-based ACPI table lookup used by the
+HPET and watchdog builders) and its return gave **zero hits** in a whole boot.
+So those builders are never invoked, which matches the creator audit: no id-8
+entries are created, and the id-3 entries come from a different path.
+
+This is consistent with the request-path failure being a platform-data
+configuration gap rather than a missing table: the HAL never reaches the
+table-driven device builders at all in this boot.
