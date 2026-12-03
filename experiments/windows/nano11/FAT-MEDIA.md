@@ -1213,3 +1213,21 @@ Only three places set `[device+0xb8] & 0x10`:
 So `0x10` is a **device-configuration flag** set by pageable ACPI/registry paths, not by the HPET request. The id-3 fallback that `0x53829c` selects after the HPET fix never passes through those paths, so the caller's post-wait check (`0x54457d`) fails and `P4` is the literal at `0x5445b2`.
 
 The HAL expects a device created/marked by that configuration path — the still-missing id-`0xb`/flags-`0x220` entry. Reproducing it requires the ACPI object that drives `0xa7b638`/`0x1404d0b80`, which v64's namespace does not currently expose.
+
+### The device-configuration path never runs (2026-12-02)
+
+Watching both bit-`0x10` setters (`0x7d7cd8` after `0x1404d0b80`, and
+`0xa7b36e` after the "Type" evaluation at `0xa7b638`) across a whole boot gave
+**zero hits** (0 of 64 kernel hits at those RVAs). So the HAL never configures
+any device during this boot: the device that would receive state bit `0x10`
+is never created, and the later post-wait check at `0x54457d` cannot pass.
+
+This is consistent with the missing id-`0xb`/flags-`0x220` entry: the device
+list is built only from the id-1/3/5/7/12 descriptors, none of which the
+configuration path touches.
+
+At this point the 25H2 failure is a platform-data gap, not a single emulation
+bug: the HAL expects a device created by an ACPI/registry configuration path
+that v64's namespace does not drive. Further progress needs that object
+identified (from ACPI.sys/HAL init) rather than more probing of the same
+request path.
