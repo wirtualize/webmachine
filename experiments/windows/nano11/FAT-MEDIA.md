@@ -1239,3 +1239,15 @@ Replacing the DSDT's legacy `Processor()` objects with `Device(ACPI0007)`
 expect — changed nothing: the HAL list is identical (7 entries, ids 5/1/3/3/3/7/12,
 same states) and the bugcheck is unchanged
 `[0x5c, 0x110, <device>, 0x19, 0xc0000001]`. Reverted.
+
+### Negative experiment: SeaBIOS-built ACPI tables (2026-12-03)
+
+Skipping v86's `etc/acpi/{table-loader,tables,rsdp}` fw_cfg files (guarded by a
+temporary `bios_acpi_tables` setting) so SeaBIOS's fallback builder would
+produce its own namespace changed nothing observable: the HAL list is
+identical (7 entries, ids 5/1/3/3/3/7/12, same states) and the bugcheck is the
+same `[0x5c, 0x110, <device>, 0x19, 0xc0000001]`. Reverted (cpu.js and
+machine.ts).
+
+So the failing device/namespace is not an artifact of v86's hand-built tables
+versus SeaBIOS's; both produce the same HAL device set.
