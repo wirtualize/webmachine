@@ -1231,3 +1231,11 @@ bug: the HAL expects a device created by an ACPI/registry configuration path
 that v64's namespace does not drive. Further progress needs that object
 identified (from ACPI.sys/HAL init) rather than more probing of the same
 request path.
+
+### Negative experiment: ACPI0007 processor devices (2026-12-02)
+
+Replacing the DSDT's legacy `Processor()` objects with `Device(ACPI0007)`
+(`_HID "ACPI0007"`, `_UID i`, `_STA 0x0F`) — the ACPI 6.0 form a modern HAL may
+expect — changed nothing: the HAL list is identical (7 entries, ids 5/1/3/3/3/7/12,
+same states) and the bugcheck is unchanged
+`[0x5c, 0x110, <device>, 0x19, 0xc0000001]`. Reverted.
