@@ -1251,3 +1251,9 @@ machine.ts).
 
 So the failing device/namespace is not an artifact of v86's hand-built tables
 versus SeaBIOS's; both produce the same HAL device set.
+
+### Negative experiment: power-button device (2026-12-03)
+
+Adding QEMU's `Device(PWRB)` with `_HID "PNP0C0C"` to both DSDTs (the HAL list
+is HAL-internal, but the namespace gap was worth ruling out) leaves the HAL
+list (7 entries) and the device-state `0x5C` unchanged. Reverted.
