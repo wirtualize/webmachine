@@ -13,7 +13,9 @@
  *   wm image verify machine.wmi[.gz] --key ./keys/public.spki
  *   wm image verify machine.wmi[.gz] --trusted [--keyring ./trust]
  *   wm image unpack machine.wmi.gz --out ./dir [--force] [--require-trusted]
- *   wm key trust <name> <public.spki|public.pem> [--force] [--keyring ./trust]
+ *   wm key trust <name> <public.spki|public.pem> [--expires <ISO>] [--force] [--keyring ./trust]
+ *   wm key revoke <name> [--reason <text>] [--keyring ./trust]
+ *   wm key rotate <old> <new> <new-public-key> --old-private-key <pkcs8> [--revoke-old]
  *   wm key untrust <name>
  *   wm key list
  *
@@ -24,6 +26,9 @@
  * working. A signature embedded in the manifest does not identify the author,
  * so `wm key trust` pins named public keys and `verify --trusted` (or
  * `--require-trusted` on unpack/boot) matches the signer against that keyring.
+ * Trusted keys may carry an expiry, may be revoked (a durable tombstone) and
+ * may be rotated to a successor the old key signed; an expired or revoked key
+ * keeps its signature valid but no longer satisfies trust.
  * Without a command `wm boot` gives an interactive console on stdin/stdout.
  */
 import { createHash, randomBytes } from "node:crypto";
@@ -71,13 +76,20 @@ import {
 } from "./container.js";
 import { loadPublicKey, loadSigningKey, writeKeyPair, type KeyFiles, type SigningKey } from "./keys.js";
 import {
-	findTrustedKey,
+	findTrustedKeyStatus,
 	keyringDirectory,
+	keyStatus,
 	listTrustedKeys,
+	nowMilliseconds,
+	normalizeExpiresAt,
 	publicKeyFingerprint,
 	readPublicKeyArgument,
+	revokeKey,
+	rotateKey,
 	trustKey,
 	untrustKey,
+	verifyRotation,
+	type TrustedKey,
 } from "./trust.js";
 
 const require = createRequire(import.meta.url);
@@ -102,8 +114,12 @@ Usage:
   wm image unpack <file.wmi> --out <dir> [--force] [--require-trusted]
                                 Extract a packed container safely
   wm key trust <name> <key>     Trust a named Ed25519 public key (SPKI or PEM)
-  wm key untrust <name>         Remove a trusted key
-  wm key list                   List trusted keys and fingerprints
+                                (--expires <ISO> records an expiry)
+  wm key revoke <name>          Revoke a trusted key (durable tombstone)
+  wm key rotate <old> <new> <key>
+                                Rotate to a successor the old key signed
+  wm key untrust <name>         Remove the entry entirely
+  wm key list                   List keys, fingerprints and status
   wm --version                  Print the version
 
 Boot options:
@@ -149,9 +165,15 @@ Image unpack options:
 
 Key commands:
   wm key trust <name> <key>     Add an Ed25519 SPKI/PEM public key; --force
-                                replaces an existing name
-  wm key untrust <name>         Remove it
-  wm key list                   Print names, fingerprints and keyring path
+                                replaces an existing name; --expires <ISO>
+                                records an expiry
+  wm key revoke <name>          Mark the key revoked (durable tombstone)
+  wm key rotate <old> <new> <key>
+                                Trust <new> with a rotation record signed by
+                                <old> (needs --old-private-key <pkcs8>);
+                                --revoke-old also revokes the old key
+  wm key untrust <name>         Remove the entry entirely
+  wm key list                   Print names, fingerprints, status and path
 
 Examples:
   wm boot -- uname -a
@@ -671,7 +693,7 @@ async function signatureReport(manifest: WmiManifest): Promise<SignatureReport> 
 	}
 }
 
-type TrustKind = "unsigned" | "invalid" | "untrusted" | "trusted";
+type TrustKind = "unsigned" | "invalid" | "untrusted" | "expired" | "revoked" | "trusted";
 
 interface TrustReport {
 	kind: TrustKind;
@@ -682,6 +704,13 @@ interface TrustReport {
 	publicKey?: string;
 	fingerprint?: string;
 	name?: string;
+	/** ISO expiry recorded for the matched trusted key. */
+	expiresAt?: string;
+	/** Fingerprint of the key this trusted key was rotated from. */
+	rotatedFrom?: string;
+	/** ISO instant the matched trusted key was revoked. */
+	revokedAt?: string;
+	revokedReason?: string;
 	error?: string;
 }
 
@@ -689,7 +718,8 @@ interface TrustReport {
  * Verify the embedded signature, then match the signing key against the
  * keyring. Unlike `signatureReport`, this distinguishes a signature that is
  * mathematically valid but from an unknown author ("untrusted") from one that
- * does not verify at all ("invalid").
+ * does not verify at all ("invalid"), and from a key that is known but no
+ * longer satisfies trust ("expired"/"revoked").
  */
 async function trustReport(manifest: WmiManifest, directory: string): Promise<TrustReport> {
 	const signature = manifest.provenance?.signature;
@@ -711,8 +741,8 @@ async function trustReport(manifest: WmiManifest, directory: string): Promise<Tr
 	}
 	const embedded = decodeBase64(signature.publicKey, 1024);
 	const fingerprint = publicKeyFingerprint(embedded);
-	const match = await findTrustedKey(directory, embedded);
-	if (!match) {
+	const found = await findTrustedKeyStatus(directory, embedded, nowMilliseconds());
+	if (!found) {
 		return {
 			kind: "untrusted",
 			signed: true,
@@ -724,6 +754,7 @@ async function trustReport(manifest: WmiManifest, directory: string): Promise<Tr
 			error: `signature is valid but the signer is not trusted (fingerprint ${fingerprint}); add it with: wm key trust <name> <public-key>`,
 		};
 	}
+	const match = found.entry;
 	// The bytes matched a trusted entry; verify against the keyring copy too so
 	// the trust decision never depends on comparing attacker-controlled data.
 	try {
@@ -740,6 +771,36 @@ async function trustReport(manifest: WmiManifest, directory: string): Promise<Tr
 			error: error instanceof Error ? error.message : String(error),
 		};
 	}
+	const status = found.status;
+	if (status.state === "revoked") {
+		return {
+			kind: "revoked",
+			signed: true,
+			signatureValid: true,
+			trusted: false,
+			alg: signature.alg,
+			publicKey: signature.publicKey,
+			fingerprint,
+			name: match.name,
+			...(match.revokedAt ? { revokedAt: match.revokedAt } : {}),
+			...(match.revokedReason ? { revokedReason: match.revokedReason } : {}),
+			error: `signature is valid but the signer key "${match.name}" is ${status.reason ?? "revoked"} (fingerprint ${fingerprint})`,
+		};
+	}
+	if (status.state === "expired") {
+		return {
+			kind: "expired",
+			signed: true,
+			signatureValid: true,
+			trusted: false,
+			alg: signature.alg,
+			publicKey: signature.publicKey,
+			fingerprint,
+			name: match.name,
+			...(match.expiresAt ? { expiresAt: match.expiresAt } : {}),
+			error: `signature is valid but the signer key "${match.name}" ${status.reason ?? "has expired"} (fingerprint ${fingerprint})`,
+		};
+	}
 	return {
 		kind: "trusted",
 		signed: true,
@@ -749,6 +810,8 @@ async function trustReport(manifest: WmiManifest, directory: string): Promise<Tr
 		publicKey: signature.publicKey,
 		fingerprint,
 		name: match.name,
+		...(match.expiresAt ? { expiresAt: match.expiresAt } : {}),
+		...(match.rotation ? { rotatedFrom: match.rotation.fromFingerprint } : {}),
 	};
 }
 
@@ -1309,9 +1372,14 @@ async function imageVerify(parsed: Parsed): Promise<number> {
 						signed: true,
 						signatureValid: report.signatureValid,
 						trusted: false,
+						reason: report.kind,
 						alg: signature.alg,
 						publicKey: signature.publicKey,
 						...(report.fingerprint ? { fingerprint: report.fingerprint } : {}),
+						...(report.name ? { name: report.name } : {}),
+						...(report.expiresAt ? { expiresAt: report.expiresAt } : {}),
+						...(report.revokedAt ? { revokedAt: report.revokedAt } : {}),
+						...(report.revokedReason ? { revokedReason: report.revokedReason } : {}),
 						keyring: directory,
 						ok: false,
 						layerBytesVerified,
@@ -1331,7 +1399,13 @@ async function imageVerify(parsed: Parsed): Promise<number> {
 					container,
 					signed: true,
 					signatureValid: true,
-					trusted: { name: report.name, fingerprint: report.fingerprint },
+					trusted: {
+						name: report.name,
+						fingerprint: report.fingerprint,
+						...(report.expiresAt ? { expiresAt: report.expiresAt } : {}),
+						...(report.rotatedFrom ? { rotatedFrom: report.rotatedFrom } : {}),
+					},
+					reason: "trusted",
 					alg: signature.alg,
 					publicKey: signature.publicKey,
 					keyring: directory,
@@ -1372,16 +1446,28 @@ async function imageVerify(parsed: Parsed): Promise<number> {
 async function keyTrust(parsed: Parsed): Promise<number> {
 	const [name, source] = parsed.command;
 	if (!name || !source) {
-		console.error("wm: key trust needs <name> <public-key-file-or-pem>");
+		console.error("wm: key trust needs <name> <public-key-file-or-pem> [--expires <ISO>]");
 		return 2;
 	}
 	const directory = resolve(keyringDirectory(parsed.flags.get("keyring")));
 	try {
 		const publicKeySpki = await readPublicKeyArgument(source);
-		const entry = await trustKey(directory, name, publicKeySpki, parsed.flags.get("force") === "true");
+		const expiresAt = normalizeExpiresAt(parsed.flags.get("expires"));
+		const entry = await trustKey(directory, name, publicKeySpki, parsed.flags.get("force") === "true", {
+			...(expiresAt ? { expiresAt } : {}),
+		});
 		console.log(
 			JSON.stringify(
-				{ keyring: directory, trusted: { name: entry.name, fingerprint: entry.fingerprint, publicKey: entry.publicKey, addedAt: entry.addedAt } },
+				{
+					keyring: directory,
+					trusted: {
+						name: entry.name,
+						fingerprint: entry.fingerprint,
+						publicKey: entry.publicKey,
+						addedAt: entry.addedAt,
+						...keyStatusFields(entry),
+					},
+				},
 				null,
 				2,
 			),
@@ -1391,6 +1477,97 @@ async function keyTrust(parsed: Parsed): Promise<number> {
 		console.error(`wm: ${error instanceof Error ? error.message : String(error)}`);
 		return 2;
 	}
+}
+
+async function keyRevoke(parsed: Parsed): Promise<number> {
+	const name = parsed.command[0];
+	if (!name) {
+		console.error("wm: key revoke needs <name> [--reason <text>]");
+		return 2;
+	}
+	const directory = resolve(keyringDirectory(parsed.flags.get("keyring")));
+	try {
+		const entry = await revokeKey(directory, name, parsed.flags.get("reason"));
+		console.log(
+			JSON.stringify(
+				{
+					keyring: directory,
+					revoked: {
+						name: entry.name,
+						fingerprint: entry.fingerprint,
+						revokedAt: entry.revokedAt,
+						...(entry.revokedReason ? { revokedReason: entry.revokedReason } : {}),
+						status: "revoked" as const,
+					},
+				},
+				null,
+				2,
+			),
+		);
+		return 0;
+	} catch (error) {
+		console.error(`wm: ${error instanceof Error ? error.message : String(error)}`);
+		return 1;
+	}
+}
+
+async function keyRotate(parsed: Parsed): Promise<number> {
+	const [oldName, newName, source] = parsed.command;
+	const oldPrivateKey = parsed.flags.get("old-private-key");
+	if (!oldName || !newName || !source || !oldPrivateKey) {
+		console.error("wm: key rotate needs <old-name> <new-name> <new-public-key> --old-private-key <pkcs8>");
+		return 2;
+	}
+	const directory = resolve(keyringDirectory(parsed.flags.get("keyring")));
+	try {
+		const publicKeySpki = await readPublicKeyArgument(source);
+		const signing = await loadSigningKey(oldPrivateKey);
+		const expiresAt = normalizeExpiresAt(parsed.flags.get("expires"));
+		const result = await rotateKey(directory, oldName, newName, publicKeySpki, signing, {
+			force: parsed.flags.get("force") === "true",
+			revokeOld: parsed.flags.get("revoke-old") === "true",
+			...(expiresAt ? { expiresAt } : {}),
+			...(parsed.flags.get("reason") ? { reason: parsed.flags.get("reason")! } : {}),
+		});
+		console.log(
+			JSON.stringify(
+				{
+					keyring: directory,
+					rotated: {
+						from: {
+							name: result.previous.name,
+							fingerprint: result.previous.fingerprint,
+							rotatedTo: result.previous.rotatedTo,
+							...keyStatusFields(result.previous),
+						},
+						to: {
+							name: result.trusted.name,
+							fingerprint: result.trusted.fingerprint,
+							...(result.trusted.expiresAt ? { expiresAt: result.trusted.expiresAt } : {}),
+							rotation: result.trusted.rotation,
+						},
+					},
+				},
+				null,
+				2,
+			),
+		);
+		return 0;
+	} catch (error) {
+		console.error(`wm: ${error instanceof Error ? error.message : String(error)}`);
+		return 2;
+	}
+}
+
+/** Serialize the expiry/revocation state of one entry for JSON output. */
+function keyStatusFields(entry: TrustedKey): Record<string, unknown> {
+	const status = keyStatus(entry);
+	return {
+		status: status.state,
+		...(entry.expiresAt ? { expiresAt: entry.expiresAt } : {}),
+		...(entry.revokedAt ? { revokedAt: entry.revokedAt } : {}),
+		...(entry.revokedReason ? { revokedReason: entry.revokedReason } : {}),
+	};
 }
 
 async function keyUntrust(parsed: Parsed): Promise<number> {
@@ -1414,22 +1591,29 @@ async function keyList(parsed: Parsed): Promise<number> {
 	const directory = resolve(keyringDirectory(parsed.flags.get("keyring")));
 	try {
 		const keys = await listTrustedKeys(directory);
-		console.log(
-			JSON.stringify(
-				{
-					keyring: directory,
-					keys: keys.map((entry) => ({
-						name: entry.name,
-						alg: "Ed25519" as const,
-						fingerprint: entry.fingerprint,
-						publicKey: entry.publicKey,
-						addedAt: entry.addedAt,
-					})),
-				},
-				null,
-				2,
-			),
-		);
+		const byFingerprint = new Map(keys.map((entry) => [entry.fingerprint, entry]));
+		const reported = [];
+		for (const entry of keys) {
+			let rotationVerified: boolean | undefined;
+			if (entry.rotation) {
+				const old = byFingerprint.get(entry.rotation.fromFingerprint);
+				// A rotation chain is verified against the rotated-away key when
+				// it is still in the keyring; an absent old key leaves it
+				// unverifiable rather than failing the new key's own pin.
+				rotationVerified = old ? await verifyRotation(entry.rotation, entry.fingerprint, old.publicKeySpki) : false;
+			}
+			reported.push({
+				name: entry.name,
+				alg: "Ed25519" as const,
+				fingerprint: entry.fingerprint,
+				publicKey: entry.publicKey,
+				addedAt: entry.addedAt,
+				...keyStatusFields(entry),
+				...(entry.rotatedTo ? { rotatedTo: entry.rotatedTo } : {}),
+				...(entry.rotation ? { rotation: { ...entry.rotation, verified: rotationVerified } } : {}),
+			});
+		}
+		console.log(JSON.stringify({ keyring: directory, keys: reported }, null, 2));
 		return 0;
 	} catch (error) {
 		console.error(`wm: ${error instanceof Error ? error.message : String(error)}`);
@@ -1442,6 +1626,10 @@ async function key(args: string[]): Promise<number> {
 	switch (subcommand) {
 		case "trust":
 			return keyTrust(parse(rest));
+		case "revoke":
+			return keyRevoke(parse(rest));
+		case "rotate":
+			return keyRotate(parse(rest));
 		case "untrust":
 			return keyUntrust(parse(rest));
 		case "list":

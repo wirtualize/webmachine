@@ -342,3 +342,388 @@ test("--require-trusted gates unpack and boot while unsigned images still load",
 	const unsignedInspect = JSON.parse((await wm(["image", "inspect", unsignedSidecar])).stdout);
 	assert.equal(unsignedInspect.ok, true);
 });
+
+test("an expired trusted key is refused with a distinct reason, and expiry is evaluated against WM_NOW", async (t) => {
+	const dir = await tempDir(t);
+	const keys = await keygen(join(dir, "keys"));
+	const container = await signedContainer(dir, "expiring", keys.privateKey);
+	const fp = await fingerprint(keys.publicKey);
+
+	// A pin may record an expiry that already passed; it is stored verbatim,
+	// reported as expired, and never satisfies trust.
+	const expiredKeyring = join(dir, "trust-expired");
+	const pinned = JSON.parse(
+		(await wm(["key", "trust", "release", keys.publicKey, "--keyring", expiredKeyring, "--expires", "2026-01-01T00:00:00Z"])).stdout,
+	);
+	assert.equal(pinned.trusted.expiresAt, "2026-01-01T00:00:00.000Z");
+	assert.equal(pinned.trusted.status, "expired");
+
+	await assert.rejects(
+		() => wm(["image", "verify", container, "--trusted", "--keyring", expiredKeyring]),
+		(error: CliError) => {
+			assert.equal(error.code, 1);
+			assert.match(error.stderr ?? "", /signature is valid but the signer key "release" expired at 2026-01-01T00:00:00.000Z/);
+			// Expired is not the same class as an unknown signer or a bad signature.
+			assert.doesNotMatch(error.stderr ?? "", /not trusted/);
+			assert.doesNotMatch(error.stderr ?? "", /signature does not match/);
+			const report = JSON.parse(error.stdout ?? "{}");
+			assert.equal(report.ok, false);
+			assert.equal(report.reason, "expired");
+			assert.equal(report.signatureValid, true);
+			assert.equal(report.trusted, false);
+			assert.equal(report.fingerprint, fp);
+			assert.equal(report.name, "release");
+			assert.equal(report.expiresAt, "2026-01-01T00:00:00.000Z");
+			return true;
+		},
+	);
+
+	const listed = JSON.parse((await wm(["key", "list", "--keyring", expiredKeyring])).stdout);
+	assert.equal(listed.keys[0].status, "expired");
+	assert.equal(listed.keys[0].expiresAt, "2026-01-01T00:00:00.000Z");
+
+	// The same gate applies to unpack and boot, with their existing exit codes.
+	await assert.rejects(
+		() => wm(["image", "unpack", container, "--out", join(dir, "expired-out"), "--require-trusted", "--keyring", expiredKeyring]),
+		(error: CliError) => {
+			assert.equal(error.code, 1);
+			assert.match(error.stderr ?? "", /image trust: .*expired at 2026-01-01T00:00:00.000Z/);
+			return true;
+		},
+	);
+	assert.equal(await stat(join(dir, "expired-out")).catch(() => undefined), undefined);
+	await assert.rejects(
+		() => wm(["boot", "--image", container, "--require-trusted", "--keyring", expiredKeyring, "--quiet", "--", "true"]),
+		(error: CliError) => {
+			assert.equal(error.code, 2);
+			assert.match(error.stderr ?? "", /image trust: .*expired at 2026-01-01T00:00:00.000Z/);
+			return true;
+		},
+	);
+
+	// An expiry is a deadline, not a permanent failure: WM_NOW moves the clock
+	// for tests. Before it the key is trusted; after it the same key is expired.
+	const futureKeyring = join(dir, "trust-future");
+	await wm(["key", "trust", "release", keys.publicKey, "--keyring", futureKeyring, "--expires", "2027-01-01T00:00:00Z"]);
+	const early = JSON.parse(
+		(
+			await wm(["image", "verify", container, "--trusted", "--keyring", futureKeyring], {
+				env: { WM_NOW: "2026-12-01T00:00:00Z" },
+			})
+		).stdout,
+	);
+	assert.equal(early.ok, true);
+	assert.equal(early.reason, "trusted");
+	assert.equal(early.trusted.name, "release");
+	assert.equal(early.trusted.expiresAt, "2027-01-01T00:00:00.000Z");
+
+	await assert.rejects(
+		() =>
+			wm(["image", "verify", container, "--trusted", "--keyring", futureKeyring], {
+				env: { WM_NOW: "2027-06-01T00:00:00Z" },
+			}),
+		(error: CliError) => {
+			assert.equal(error.code, 1);
+			assert.match(error.stderr ?? "", /expired at 2027-01-01T00:00:00.000Z/);
+			assert.equal(JSON.parse(error.stdout ?? "{}").reason, "expired");
+			return true;
+		},
+	);
+
+	// A malformed --expires is rejected before anything is written.
+	await assert.rejects(
+		() => wm(["key", "trust", "bad-expiry", keys.publicKey, "--keyring", join(dir, "bad-trust"), "--expires", "next tuesday"]),
+		(error: CliError) => {
+			assert.equal(error.code, 2);
+			assert.match(error.stderr ?? "", /invalid --expires value/);
+			return true;
+		},
+	);
+	assert.equal(await stat(join(dir, "bad-trust", "bad-expiry.json")).catch(() => undefined), undefined);
+});
+
+test("key revoke keeps a durable tombstone that fails trust with a distinct reason", async (t) => {
+	const dir = await tempDir(t);
+	const keys = await keygen(join(dir, "keys"));
+	const other = await keygen(join(dir, "other"));
+	const container = await signedContainer(dir, "revocable", keys.privateKey);
+	const keyring = join(dir, "trust");
+	await wm(["key", "trust", "release", keys.publicKey, "--keyring", keyring]);
+	const fp = await fingerprint(keys.publicKey);
+
+	const verified = JSON.parse((await wm(["image", "verify", container, "--trusted", "--keyring", keyring])).stdout);
+	assert.equal(verified.trusted.name, "release");
+
+	const revoked = JSON.parse((await wm(["key", "revoke", "release", "--keyring", keyring, "--reason", "key compromise"])).stdout);
+	assert.equal(revoked.revoked.name, "release");
+	assert.equal(revoked.revoked.fingerprint, fp);
+	assert.equal(revoked.revoked.status, "revoked");
+	assert.equal(revoked.revoked.revokedReason, "key compromise");
+	assert.match(revoked.revoked.revokedAt, /^\d{4}-\d{2}-\d{2}T/);
+	// Revocation is a tombstone: the record stays on disk (unlike untrust).
+	assert.equal((await stat(join(keyring, "release.json"))).isFile(), true);
+
+	await assert.rejects(
+		() => wm(["image", "verify", container, "--trusted", "--keyring", keyring]),
+		(error: CliError) => {
+			assert.equal(error.code, 1);
+			assert.match(error.stderr ?? "", /signer key "release" is revoked at .*key compromise/);
+			assert.doesNotMatch(error.stderr ?? "", /not trusted/);
+			const report = JSON.parse(error.stdout ?? "{}");
+			assert.equal(report.reason, "revoked");
+			assert.equal(report.signatureValid, true);
+			assert.equal(report.trusted, false);
+			assert.equal(report.name, "release");
+			assert.equal(report.revokedReason, "key compromise");
+			return true;
+		},
+	);
+
+	// Revocation is a keyring decision, not a claim that the signature is bad:
+	// pinning the same public key with --key still verifies.
+	const pinned = JSON.parse((await wm(["image", "verify", container, "--key", keys.publicKey])).stdout);
+	assert.equal(pinned.ok, true);
+
+	const listed = JSON.parse((await wm(["key", "list", "--keyring", keyring])).stdout);
+	assert.equal(listed.keys[0].status, "revoked");
+	assert.equal(listed.keys[0].revokedReason, "key compromise");
+
+	await assert.rejects(
+		() => wm(["image", "unpack", container, "--out", join(dir, "revoked-out"), "--require-trusted", "--keyring", keyring]),
+		(error: CliError) => {
+			assert.equal(error.code, 1);
+			assert.match(error.stderr ?? "", /image trust: .*revoked/);
+			return true;
+		},
+	);
+	assert.equal(await stat(join(dir, "revoked-out")).catch(() => undefined), undefined);
+	await assert.rejects(
+		() => wm(["boot", "--image", container, "--require-trusted", "--keyring", keyring, "--quiet", "--", "true"]),
+		(error: CliError) => {
+			assert.equal(error.code, 2);
+			assert.match(error.stderr ?? "", /image trust: .*revoked/);
+			return true;
+		},
+	);
+
+	// An unrelated signer is still reported as untrusted, not revoked.
+	const byOther = await signedContainer(dir, "by-other", other.privateKey);
+	await assert.rejects(
+		() => wm(["image", "verify", byOther, "--trusted", "--keyring", keyring]),
+		(error: CliError) => {
+			assert.equal(error.code, 1);
+			assert.match(error.stderr ?? "", /signer is not trusted/);
+			assert.equal(JSON.parse(error.stdout ?? "{}").reason, "untrusted");
+			return true;
+		},
+	);
+
+	await assert.rejects(
+		() => wm(["key", "revoke", "release", "--keyring", keyring]),
+		(error: CliError) => {
+			assert.equal(error.code, 1);
+			assert.match(error.stderr ?? "", /already revoked: release/);
+			return true;
+		},
+	);
+	await assert.rejects(
+		() => wm(["key", "revoke", "missing", "--keyring", keyring]),
+		(error: CliError) => {
+			assert.equal(error.code, 1);
+			assert.match(error.stderr ?? "", /not trusted: missing/);
+			return true;
+		},
+	);
+
+	// Removing the tombstone forgets the revocation, so the signer is merely
+	// untrusted again (documented behaviour of untrust).
+	await wm(["key", "untrust", "release", "--keyring", keyring]);
+	await assert.rejects(
+		() => wm(["image", "verify", container, "--trusted", "--keyring", keyring]),
+		(error: CliError) => {
+			assert.equal(error.code, 1);
+			assert.match(error.stderr ?? "", /signer is not trusted/);
+			assert.equal(JSON.parse(error.stdout ?? "{}").reason, "untrusted");
+			return true;
+		},
+	);
+});
+
+test("key rotate trusts a successor with a rotation chain the old key signed", async (t) => {
+	const dir = await tempDir(t);
+	const old = await keygen(join(dir, "old"));
+	const next = await keygen(join(dir, "next"));
+	const oldFp = await fingerprint(old.publicKey);
+	const nextFp = await fingerprint(next.publicKey);
+	const oldContainer = await signedContainer(dir, "signed-old", old.privateKey);
+	const nextContainer = await signedContainer(dir, "signed-next", next.privateKey);
+	const keyring = join(dir, "trust");
+	await wm(["key", "trust", "release-2026", old.publicKey, "--keyring", keyring]);
+
+	// The successor is not trusted until it is rotated in.
+	await assert.rejects(
+		() => wm(["image", "verify", nextContainer, "--trusted", "--keyring", keyring]),
+		(error: CliError) => {
+			assert.equal(error.code, 1);
+			assert.match(error.stderr ?? "", /signer is not trusted/);
+			return true;
+		},
+	);
+
+	const rotated = JSON.parse(
+		(
+			await wm([
+				"key",
+				"rotate",
+				"release-2026",
+				"release-2027",
+				next.publicKey,
+				"--old-private-key",
+				old.privateKey,
+				"--keyring",
+				keyring,
+			])
+		).stdout,
+	);
+	assert.equal(rotated.rotated.to.name, "release-2027");
+	assert.equal(rotated.rotated.to.fingerprint, nextFp);
+	assert.equal(rotated.rotated.to.rotation.fromName, "release-2026");
+	assert.equal(rotated.rotated.to.rotation.fromFingerprint, oldFp);
+	assert.equal(rotated.rotated.from.rotatedTo, nextFp);
+	assert.equal(rotated.rotated.from.status, "trusted");
+
+	// The new key satisfies trust and carries the verified chain.
+	const verified = JSON.parse((await wm(["image", "verify", nextContainer, "--trusted", "--keyring", keyring])).stdout);
+	assert.equal(verified.ok, true);
+	assert.equal(verified.trusted.name, "release-2027");
+	assert.equal(verified.trusted.rotatedFrom, oldFp);
+
+	// The old key stays trusted by default, so already-published images keep
+	// verifying; it is marked as rotated in the keyring.
+	const oldVerified = JSON.parse((await wm(["image", "verify", oldContainer, "--trusted", "--keyring", keyring])).stdout);
+	assert.equal(oldVerified.trusted.name, "release-2026");
+	const listed = JSON.parse((await wm(["key", "list", "--keyring", keyring])).stdout);
+	const oldEntry = listed.keys.find((key: { name: string }) => key.name === "release-2026");
+	const newEntry = listed.keys.find((key: { name: string }) => key.name === "release-2027");
+	assert.equal(oldEntry.rotatedTo, nextFp);
+	assert.equal(oldEntry.status, "trusted");
+	assert.equal(newEntry.rotation.fromFingerprint, oldFp);
+	assert.equal(newEntry.rotation.verified, true);
+
+	// A rotation must be signed by the old key's private half.
+	const mallory = await keygen(join(dir, "mallory"));
+	await assert.rejects(
+		() =>
+			wm([
+				"key",
+				"rotate",
+				"release-2026",
+				"release-2028",
+				mallory.publicKey,
+				"--old-private-key",
+				mallory.privateKey,
+				"--keyring",
+				keyring,
+			]),
+		(error: CliError) => {
+			assert.equal(error.code, 2);
+			assert.match(error.stderr ?? "", /private key does not match trusted key "release-2026"/);
+			return true;
+		},
+	);
+	assert.equal(await stat(join(keyring, "release-2028.json")).catch(() => undefined), undefined);
+	await assert.rejects(
+		() =>
+			wm([
+				"key",
+				"rotate",
+				"release-2026",
+				"release-2027-same",
+				old.publicKey,
+				"--old-private-key",
+				old.privateKey,
+				"--keyring",
+				keyring,
+			]),
+		(error: CliError) => {
+			assert.equal(error.code, 2);
+			assert.match(error.stderr ?? "", /same key changes nothing/);
+			return true;
+		},
+	);
+
+	// Editing the stored rotation signature is detected: the chain is
+	// reported unverified, while the pin itself remains authoritative.
+	const newEntryFile = join(keyring, "release-2027.json");
+	const stored = JSON.parse(await readFile(newEntryFile, "utf8"));
+	const tampered = Buffer.from("not the old key's signature").toString("base64");
+	assert.notEqual(stored.rotation.signature, tampered);
+	await writeFile(newEntryFile, JSON.stringify({ ...stored, rotation: { ...stored.rotation, signature: tampered } }, null, 2));
+	const tamperedList = JSON.parse((await wm(["key", "list", "--keyring", keyring])).stdout);
+	const tamperedEntry = tamperedList.keys.find((key: { name: string }) => key.name === "release-2027");
+	assert.equal(tamperedEntry.rotation.verified, false);
+	const stillTrusted = JSON.parse((await wm(["image", "verify", nextContainer, "--trusted", "--keyring", keyring])).stdout);
+	assert.equal(stillTrusted.ok, true);
+});
+
+test("key rotate --revoke-old retires the old key for future verification", async (t) => {
+	const dir = await tempDir(t);
+	const old = await keygen(join(dir, "old"));
+	const next = await keygen(join(dir, "next"));
+	const oldContainer = await signedContainer(dir, "signed-old", old.privateKey);
+	const nextContainer = await signedContainer(dir, "signed-next", next.privateKey);
+	const keyring = join(dir, "trust");
+	await wm(["key", "trust", "release-2026", old.publicKey, "--keyring", keyring]);
+	await wm([
+		"key",
+		"rotate",
+		"release-2026",
+		"release-2027",
+		next.publicKey,
+		"--old-private-key",
+		old.privateKey,
+		"--revoke-old",
+		"--reason",
+		"superseded by release-2027",
+		"--keyring",
+		keyring,
+	]);
+
+	await assert.rejects(
+		() => wm(["image", "verify", oldContainer, "--trusted", "--keyring", keyring]),
+		(error: CliError) => {
+			assert.equal(error.code, 1);
+			assert.match(error.stderr ?? "", /signer key "release-2026" is revoked at .*superseded by release-2027/);
+			const report = JSON.parse(error.stdout ?? "{}");
+			assert.equal(report.reason, "revoked");
+			assert.equal(report.revokedReason, "superseded by release-2027");
+			return true;
+		},
+	);
+	const nextVerified = JSON.parse((await wm(["image", "verify", nextContainer, "--trusted", "--keyring", keyring])).stdout);
+	assert.equal(nextVerified.ok, true);
+	assert.equal(nextVerified.trusted.name, "release-2027");
+	const listed = JSON.parse((await wm(["key", "list", "--keyring", keyring])).stdout);
+	assert.equal(listed.keys.find((key: { name: string }) => key.name === "release-2026").status, "revoked");
+});
+
+test("a live pin of the same key wins over a revoked alias", async (t) => {
+	const dir = await tempDir(t);
+	const keys = await keygen(join(dir, "keys"));
+	const container = await signedContainer(dir, "aliased", keys.privateKey);
+	const keyring = join(dir, "trust");
+
+	// The revoked entry sorts before the live one, so a naive first-match
+	// lookup would report "revoked" and hide the current pin.
+	await wm(["key", "trust", "aaa-old", keys.publicKey, "--keyring", keyring]);
+	await wm(["key", "revoke", "aaa-old", "--keyring", keyring]);
+	await wm(["key", "trust", "zzz-new", keys.publicKey, "--keyring", keyring]);
+
+	const verified = JSON.parse((await wm(["image", "verify", container, "--trusted", "--keyring", keyring])).stdout);
+	assert.equal(verified.ok, true);
+	assert.equal(verified.trusted.name, "zzz-new");
+
+	const listed = JSON.parse((await wm(["key", "list", "--keyring", keyring])).stdout);
+	assert.equal(listed.keys.find((key: { name: string }) => key.name === "aaa-old").status, "revoked");
+	assert.equal(listed.keys.find((key: { name: string }) => key.name === "zzz-new").status, "trusted");
+});
