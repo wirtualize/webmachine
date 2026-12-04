@@ -14,7 +14,7 @@
  */
 
 import { spawn } from "node:child_process";
-import { mkdirSync, writeFileSync } from "node:fs";
+import { closeSync, mkdirSync, openSync, writeSync } from "node:fs";
 import { setTimeout as delay } from "node:timers/promises";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
@@ -93,13 +93,20 @@ const handle = await page.evaluateHandle(async (name) => {
 	};
 }, NAME);
 
-const chunks = [];
-for (let index = FROM; index <= TO; index++) {
-	const encoded = await handle.evaluate((fn, i) => fn(i), index);
-	chunks.push(encoded ? Buffer.from(encoded, "base64") : Buffer.alloc(1024 * 1024));
-	if ((index - FROM) % 16 === 0) console.error(`chunk ${index}/${TO}`);
+// Stream each chunk straight to disk. Buffering every chunk and concatenating
+// needs ~2x the exported size (a 12 GiB disk peaked near 24 GiB and was
+// OOM-killed at chunk 12 272/12 287), while this path stays at ~1 chunk.
+const fd = openSync(OUT, "w");
+try {
+	for (let index = FROM; index <= TO; index++) {
+		const encoded = await handle.evaluate((fn, i) => fn(i), index);
+		const chunk = encoded ? Buffer.from(encoded, "base64") : Buffer.alloc(1024 * 1024);
+		writeSync(fd, chunk);
+		if ((index - FROM) % 16 === 0) console.error(`chunk ${index}/${TO}`);
+	}
+} finally {
+	closeSync(fd);
 }
-writeFileSync(OUT, Buffer.concat(chunks));
 console.error(`wrote ${OUT} (${(FROM)}..${TO} chunks)`);
 
 await context.close().catch(() => {});
