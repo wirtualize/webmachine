@@ -111,6 +111,39 @@ type DisplayHooks = {	info(): {
 		channelsDifferent?: number;
 		transparentPixels?: number;
 	}>;
+	benchSynthetic(
+		frames: number,
+		options: { path: "2d" | "webgpu"; width: number; height: number; variant?: "partial" | "full" },
+	): Promise<{
+		path: string;
+		width: number;
+		height: number;
+		variant: string;
+		frames: number;
+		medianMs: number;
+		p95Ms: number;
+		fps: number;
+		distinctHashes: number;
+		stats: {
+			uploads: number;
+			partialUploads: number;
+			skippedUploads: number;
+			uploadedPixels: number;
+			presentedPixels: number;
+			medianUploadPixels: number;
+			medianUploadMs: number;
+			medianDamageMs: number;
+		};
+		verification: {
+			ok: boolean;
+			reason?: string;
+			maxChannelDiff?: number;
+			channelsDifferent?: number;
+			transparentPixels?: number;
+			sourceMaxByteDiff?: number;
+			sourcePixelsDifferent?: number;
+		};
+	}>;
 	presentSameFrame():
 		| {
 				before: { frames: number; uploads: number; skippedUploads: number };
@@ -358,5 +391,108 @@ test.describe("WebGPU display", () => {
 		expect(info.canvas["2d"].hidden).toBe(false);
 		expect(info.canvas.webgpu.hidden).toBe(true);
 		await expect.poll(() => canvasColors(page, "#display-canvas"), { timeout: 30_000 }).toBeGreaterThan(20);
+	});
+
+	test("2D damage writes only the changed rectangle and matches the guest frame", async ({ page }) => {
+		const pageErrors: string[] = [];
+		page.on("pageerror", (error) => pageErrors.push(error.message));
+
+		await page.goto("/?persist=0");
+		await waitForRunning(page);
+		await runGlimmer(page);
+		await expect
+			.poll(() => page.evaluate(() => (window as any).__webmachine!.display.info().backend))
+			.toBe("2d");
+
+		const result = (await page.evaluate(() => (window as any).__webmachine!.display.bench(60, "damage"))) as {
+			frames: number;
+			partialUploads?: number;
+			skippedUploads?: number;
+			uploadedPixels?: number;
+			presentedPixels?: number;
+		};
+		expect(result.frames).toBe(60);
+		// glimmer repaints a small region on most frames; the damage path must
+		// report sub-rectangle writes and far fewer written pixels than the
+		// 60 full frames it presented.
+		expect(result.partialUploads ?? 0).toBeGreaterThan(0);
+		expect(result.uploadedPixels ?? Number.POSITIVE_INFINITY).toBeLessThan((result.presentedPixels ?? 0) * 0.5);
+
+		// The canvas must equal the SDK's RGBA reference for the guest frame,
+		// including after the accumulated partial writes.
+		const verify = (await page.evaluate(() => (window as any).__webmachine!.display.verify2d())) as {
+			maxChannelDiff?: number;
+			channelsDifferent?: number;
+			sampledColors?: number;
+			frameView?: boolean;
+			damage?: { uploads: number; partialUploads: number; skippedUploads: number; uploadedPixels: number };
+		};
+		expect(verify.maxChannelDiff).toBe(0);
+		expect(verify.channelsDifferent).toBe(0);
+		expect(verify.sampledColors ?? 0).toBeGreaterThan(20);
+		expect(verify.frameView).toBe(true);
+		expect(verify.damage).toBeTruthy();
+		expect(pageErrors).toEqual([]);
+
+		console.log(
+			`[2d damage] frames=${result.frames} partial=${result.partialUploads}` +
+				` uploaded=${result.uploadedPixels}/${result.presentedPixels}px maxChannelDiff=${verify.maxChannelDiff}`,
+		);
+	});
+
+	test("presents 1280x720 and 1920x1080 byte-exactly on the 2D and WebGPU paths", async ({ page }) => {
+		const pageErrors: string[] = [];
+		page.on("pageerror", (error) => pageErrors.push(error.message));
+
+		await page.goto("/?persist=0&webgpu=1");
+		await waitForRunning(page);
+		const adapterAvailable = await page.evaluate(async () => Boolean(await (navigator as any).gpu?.requestAdapter()));
+		test.skip(!adapterAvailable, "browser has no WebGPU adapter even with the SwiftShader flags");
+		await runGlimmer(page);
+		await expect
+			.poll(() => page.evaluate(() => (window as any).__webmachine!.display.info().backend), { timeout: 30_000 })
+			.toBe("webgpu");
+
+		const sizes = [
+			{ width: 1280, height: 720 },
+			{ width: 1920, height: 1080 },
+		];
+		const frames = 40;
+		for (const { width, height } of sizes) {
+			for (const path of ["2d", "webgpu"] as const) {
+				const result = await page.evaluate(
+					([count, kind, w, h]) =>
+						(window as any).__webmachine.display.benchSynthetic(count, {
+							path: kind,
+							width: w,
+							height: h,
+							variant: "partial",
+						}),
+					[frames, path, width, height],
+				);
+				// The first frame has no baseline; every later frame is a small
+				// moving block, so all of them must be sub-rectangles.
+				expect(result.frames, `${path} ${width}x${height}`).toBe(frames);
+				expect(result.width).toBe(width);
+				expect(result.height).toBe(height);
+				expect(result.distinctHashes).toBeGreaterThan(1);
+				expect(result.stats.partialUploads).toBe(frames - 1);
+				expect(result.stats.uploadedPixels).toBeLessThan(result.stats.presentedPixels * 0.1);
+				expect(result.verification.ok, result.verification.reason).toBe(true);
+				expect(result.verification.maxChannelDiff).toBe(0);
+				expect(result.verification.channelsDifferent).toBe(0);
+				// The accumulated target must equal the last frame: the WebGPU
+				// source texture after partial writeTexture calls, or the 2D
+				// canvas readback (checked by maxChannelDiff above).
+				if (path === "webgpu") expect(result.verification.sourceMaxByteDiff).toBe(0);
+				console.log(
+					`[${path} ${width}x${height}] median=${result.medianMs.toFixed(3)}ms` +
+						` uploaded=${result.stats.uploadedPixels}/${result.stats.presentedPixels}px` +
+						` partial=${result.stats.partialUploads}/${frames}` +
+						` maxChannelDiff=${result.verification.maxChannelDiff}`,
+				);
+			}
+		}
+		expect(pageErrors).toEqual([]);
 	});
 });
