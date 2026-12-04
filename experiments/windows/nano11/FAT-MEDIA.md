@@ -1461,6 +1461,13 @@ Measured after the fix (same `v64-disk:win25-v2`, 6-minute boot):
 Windows 11 25H2 therefore passes `HalpTimerInitializeClock` and keeps booting.
 It has **not** reached OOBE or the desktop in this run; that is not claimed.
 
+Control for the change: the Windows 10 LTSC disk (`v64-disk:win10-ltsc`)
+booted with the same non-legacy HPET for 6 minutes — `t0Conf 0xa934`, the
+comparator re-armed and tracking the counter, final TPR 0, IF = 1,
+**42 282 IPIs sent / 24 837 received**, `state=running`, no bugcheck. The
+6-minute control does not reach the sign-in screen (LTSC took ~+423 s
+before), so it proves no HPET regression, not the desktop again.
+
 ### Static audit of the descriptor creators
 
 The 11 direct callers of `0x55d78c` (no indirect callers: no `lea`/table
