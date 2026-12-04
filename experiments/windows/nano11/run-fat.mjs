@@ -337,6 +337,7 @@ const scancodes = (flags.scancodes ?? []).map((entry) => {
 let lastResetCount = 0;
 let probeLogged = false;
 let watchLogged = false;
+let lastHpetKey = null;
 const clicks = (flags.clicks ?? []).map((entry) => {
 	const [at, spec] = splitFirst(entry, "=");
 	const [x, y, button] = spec.split(",");
@@ -379,6 +380,19 @@ while (Date.now() - started < limitMs) {
 
 	const checkpoint = await snapshot(page, elapsed);
 	summary.checkpoints.push(checkpoint);
+	// HPET state over time (physical 0xFED00000, WM-READ-PHYS32): shows when
+	// timer 0 is armed and whether the comparator interrupt status ever sets.
+	const hpetRaw = await page.evaluate(readHpetRaw).catch(() => null);
+	if (hpetRaw) {
+		const key = [hpetRaw.genConf, hpetRaw.gintrSta, hpetRaw.t0Conf, hpetRaw.t0Comparator,
+			hpetRaw.t0Fsb, hpetRaw.t1Conf, hpetRaw.t2Conf].join("|");
+		if (key !== lastHpetKey) {
+			lastHpetKey = key;
+			summary.hpetStates ??= [];
+			summary.hpetStates.push({ seconds: elapsed, ...hpetRaw });
+			logLine(`[+${elapsed}s] HPET ${JSON.stringify(hpetRaw)}`);
+		}
+	}
 	if (!probeLogged) {
 		const probe = await page.evaluate(probeKernel).catch(() => null);
 		if (probe) {
@@ -588,6 +602,102 @@ function probeKernel() {
 			})(),
 		};
 	}
+	// HPET MMIO at the HAL's mapping (2026-12-04): GCAP_ID, GENERAL_CONFIG,
+	// interrupt status, the main counter and timer 0/1/2 configuration,
+	// comparator and FSB route. This distinguishes "comparator not armed" from
+	// "armed but the interrupt was not delivered".
+	const hpet32 = (off) => {
+		if(hpetMapping === null) return null;
+		const value = readU32(hpetMapping + BigInt(off));
+		return value === null ? null : "0x" + (value >>> 0).toString(16);
+	};
+	const hpet64 = (off) => {
+		const low = hpet32(off);
+		const high = hpet32(off + 4);
+		return low === null || high === null ? null : high.replace(/^0x/, "") + low.replace(/^0x/, "").padStart(8, "0");
+	};
+	const hpet = hpetMapping === null ? null : {
+		gcapId: hpet32(0x000),
+		genConf: hpet32(0x010),
+		gintrSta: hpet32(0x020),
+		mainCounter: hpet64(0x0f0),
+		t0Conf: hpet64(0x100),
+		t0Comparator: hpet64(0x108),
+		t0FsbRoute: hpet64(0x110),
+		t1Conf: hpet64(0x120),
+		t1Comparator: hpet64(0x128),
+		t2Conf: hpet64(0x140),
+		t2Comparator: hpet64(0x148),
+	};
+	// I/O APIC redirection entries (0xFEC00000 selector, 0xFEC00010 window):
+	// which pins are unmasked, their vectors, delivery mode and trigger mode.
+	// This shows whether the HPET timer's line was routed at all.
+	let ioapic = null;
+	if (typeof exports.wm_write_phys32 === "function" && typeof exports.wm_read_phys32 === "function") {
+		const ioapicReg = (reg) => {
+			exports.wm_write_phys32(0xfec00000, 0, reg);
+			return exports.wm_read_phys32(0xfec00010, 0) >>> 0;
+		};
+		const unmasked = [];
+		for (let pin = 0; pin < 24; pin++) {
+			const low = ioapicReg(0x10 + 2 * pin);
+			const high = ioapicReg(0x11 + 2 * pin);
+			if ((low & 0x10000) === 0) {
+				unmasked.push({
+					pin,
+					vector: "0x" + (low & 0xff).toString(16),
+					delivery: (low >> 8) & 7,
+					level: !!(low & 0x8000),
+					polarity: (low >> 13) & 1,
+					destination: high >>> 24,
+				});
+			}
+		}
+		ioapic = { id: ioapicReg(0), version: ioapicReg(1), unmasked };
+	}
+	// The timer object HalpTimerInitializeClock actually requests (the primary
+	// device [0xfc2a50]) and the id-3 HPET entry it was derived from.
+	const timerPtr = readU64(base + 0xfc2a50n);
+	const timerField = (pointer, off) => {
+		const value = readU32(pointer + BigInt(off));
+		return value === null ? null : "0x" + (value >>> 0).toString(16);
+	};
+	const timerTable = (pointer) => [0x68, 0x70, 0x78, 0x80, 0x88, 0x90, 0x98, 0xa0, 0xa8].map((off) => {
+		const value = readU64(pointer + BigInt(off));
+		return value === null ? null : "0x" + value.toString(16);
+	});
+	const timerObject = timerPtr && timerPtr >= 0xffff800000000000n ? {
+		pointer: "0x" + timerPtr.toString(16),
+		request40: timerField(timerPtr, 0x40),
+		stateB8: timerField(timerPtr, 0xb8),
+		flagsE0: timerField(timerPtr, 0xe0),
+		idE4: timerField(timerPtr, 0xe4),
+		frequencyC0: (() => {
+			const value = readU64(timerPtr + 0xc0n);
+			return value === null ? null : "0x" + value.toString(16);
+		})(),
+		table: timerTable(timerPtr),
+		array120: (() => {
+			const value = readU64(timerPtr + 0x120n);
+			return value === null ? null : "0x" + value.toString(16);
+		})(),
+	} : null;
+	let hpetEntry = null;
+	for(const entry of listEntries)
+	{
+		if(entry.idE4 === 3 && entry.flagsE0 === 0x170)
+		{
+			const pointer = BigInt(entry.node);
+			hpetEntry = {
+				node: entry.node,
+				request40: timerField(pointer, 0x40),
+				stateB8: entry.stateB8,
+				flagsE0: entry.flagsE0,
+				table: timerTable(pointer),
+			};
+			break;
+		}
+	}
 	const result = {
 		count,
 		base: "0x" + base.toString(16),
@@ -598,12 +708,48 @@ function probeKernel() {
 		listEntries,
 		timerGate,
 		listCount,
+		hpet,
+		ioapic,
+		timerObject,
+		hpetEntry,
 		hpetBase: hpetBase === null ? null : "0x" + hpetBase.toString(16),
 		hpetMapping: hpetMapping === null ? null : "0x" + hpetMapping.toString(16),
 		fc2a68: fc2a68 === null ? null : "0x" + fc2a68.toString(16),
 	};
 	window.__wmProbeResult = result;
 	return result;
+}
+
+/**
+ * HPET state through a physical read (WM-READ-PHYS32), so it works before the
+ * HAL's virtual mapping (and its KASLR base) is known. Runs in the page.
+ */
+function readHpetRaw() {
+	const machine = window.machine ?? null;
+	const wrapper = machine?.emulator;
+	const v86 = wrapper?.v86 ?? wrapper;
+	const exports = v86?.cpu?.wm?.exports;
+	if (!exports || typeof exports.wm_read_phys32 !== "function") return null;
+	const base = 0xfed00000;
+	const read = (off) => exports.wm_read_phys32((base + off) >>> 0, 0) >>> 0;
+	const read64 = (off) => {
+		const low = BigInt(read(off));
+		const high = BigInt(read(off + 4));
+		return ((high << 32n) | low).toString(16).padStart(16, "0");
+	};
+	const hex32 = (value) => "0x" + value.toString(16);
+	return {
+		genConf: hex32(read(0x10)),
+		gintrSta: hex32(read(0x20)),
+		mainCounter: read64(0xf0),
+		t0Conf: read64(0x100),
+		t0Comparator: read64(0x108),
+		t0Fsb: read64(0x110),
+		t1Conf: read64(0x120),
+		t1Comparator: read64(0x128),
+		t2Conf: read64(0x140),
+		t2Comparator: read64(0x148),
+	};
 }
 
 /**
@@ -624,7 +770,7 @@ function watchKernel() {
 		const hi = exports.wm_watch_get(index, field, true) >>> 0;
 		return "0x" + ((BigInt(hi) << 32n) | BigInt(lo)).toString(16);
 	};
-	const fields = ["rip", "rax", "rbx", "rcx", "rdx", "r8", "r9", "rsp", "id"];
+	const fields = ["rip", "rax", "rbx", "rcx", "rdx", "r8", "r9", "rsp", "extra"];
 	const hits = [];
 	for (let index = 0; index < count; index++) {
 		const hit = {};
@@ -640,6 +786,10 @@ function logProbe(result) {
 	logLine(`kernel base=${result.base} KiBugCheckData [${result.kibugcheck.join(", ")}]`);
 	logLine(`HAL object ${JSON.stringify(result.deviceInfo)}`);
 	logLine(`HAL list (count ${result.listCount}, timerGate ${result.timerGate}, hpet base ${result.hpetBase}, mapping ${result.hpetMapping}, fc2a68 ${result.fc2a68}) ${JSON.stringify(result.listEntries)}`);
+	logLine(`HPET MMIO ${JSON.stringify(result.hpet)}`);
+	logLine(`IOAPIC ${JSON.stringify(result.ioapic)}`);
+	logLine(`timer object [0xfc2a50] ${JSON.stringify(result.timerObject)}`);
+	logLine(`HPET id-3 entry ${JSON.stringify(result.hpetEntry)}`);
 	for (const probe of result.probes) {
 		logLine(`probe ${probe.name} ${probe.addr} phys=${probe.phys} ${probe.bytes}`);
 	}
@@ -654,6 +804,17 @@ if (finalProbe && !probeLogged) {
 if (finalProbe) {
 	writeFileSync(path.join(OUT, "rips.txt"), [...new Set(finalProbe.rips)].join("\n") + "\n");
 	writeFileSync(path.join(OUT, "kibugcheck.json"), JSON.stringify(finalProbe, null, 2) + "\n");
+}
+
+// Final WM-WATCH-RIP dump (2026-12-04): the ring holds the most recent hits,
+// so the first checkpoint's watch.json can predate the HAL registry/creator
+// events. Dump the whole ring at the end (the kernel-mode filter keeps it
+// small) and summarise it in the log.
+const finalWatch = await page.evaluate(watchKernel).catch(() => null);
+if (finalWatch) {
+	writeFileSync(path.join(OUT, "watch-final.json"), JSON.stringify(finalWatch, null, 2) + "\n");
+	logLine(`WM-WATCH-RIP final: ${finalWatch.count} hit(s)`);
+	for (const hit of finalWatch.hits.slice(0, 512)) logLine(`watch-final ${JSON.stringify(hit)}`);
 }
 
 // Guest stack at the final state (WM-CAPTURE-STACK): the return-address chain

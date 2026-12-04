@@ -1,0 +1,283 @@
+{
+  "date": "2026-12-04",
+  "image": "Windows 11 25H2 nano11 (install.esd index 1) applied over the working LTSC NTFS volume (/home/agent/.t3/tmp/win24/ltsc-25h2.img)",
+  "disk": "v64-disk:win25-v2 (12289 MiB, MBR chunk 0 = LTSC MBR, 12 GiB NTFS at chunk 1)",
+  "machine": "v64 SeaBIOS q35/AHCI, 2 vCPU (smpjit), 2048 MiB, disk-first, run-fat.mjs",
+  "elapsedSeconds": 603,
+  "finalMachineState": "running",
+  "cpuAfterBugcheck": {
+    "seconds": 121,
+    "mode": "protected16",
+    "paging": true,
+    "pae": true,
+    "eflags": "0x46",
+    "cpl": 0,
+    "eip_low32": "0xa3fb20dc",
+    "cr0": "0x80050031",
+    "cr3": "0x1aa000",
+    "halted": false,
+    "apic_tpr": 240,
+    "interrupts_enabled": false,
+    "apic_irr": [],
+    "apic_isr": [],
+    "note": "v64 get_diagnostics().cpu.mode reports \"protected16\" for this wedged HIGH_LEVEL context; the architectural RIP is 0xfffff804a3fb20dc (kernel base+0x5420dc), paging is on and the RIP ring is 64-bit kernel code. The meaningful fields are TPR 0xF0, EFlags 0x46 (IF=0), CR0 0x80050031, CR3 0x1aa000 and halted=false."
+  },
+  "kernelBase": "0xfffff804a3a70000",
+  "KiBugCheckData": [
+    "0x5c",
+    "0x110",
+    "0xfffff79f4000a9c0",
+    "0x19",
+    "0xffffffffc0000001"
+  ],
+  "halDeviceList": [
+    {
+      "node": "0xfffff79f40001000",
+      "stateB8": 6,
+      "flagsE0": 16801799,
+      "idE4": 5,
+      "array48": "0xfffff79f40001158",
+      "callback68": "0xfffff804a3fceaf0",
+      "field70": "0xfffff804a3ce9200",
+      "dispatchA8": "0x0"
+    },
+    {
+      "node": "0xfffff79f4000a030",
+      "stateB8": 2,
+      "flagsE0": 2,
+      "idE4": 1,
+      "array48": "0xfffff79f4000a188",
+      "callback68": "0xfffff804a3fcdcb0",
+      "field70": "0xfffff804a3fcdd00",
+      "dispatchA8": "0x0"
+    },
+    {
+      "node": "0xfffff79f4000a240",
+      "stateB8": 6,
+      "flagsE0": 368,
+      "idE4": 3,
+      "array48": "0xfffff79f4000a398",
+      "callback68": "0xfffff804a3fce3e0",
+      "field70": "0x0",
+      "dispatchA8": "0x0"
+    },
+    {
+      "node": "0xfffff79f4000a428",
+      "stateB8": 0,
+      "flagsE0": 368,
+      "idE4": 3,
+      "array48": "0xfffff79f4000a580",
+      "callback68": "0xfffff804a3fce3e0",
+      "field70": "0x0",
+      "dispatchA8": "0x0"
+    },
+    {
+      "node": "0xfffff79f4000a610",
+      "stateB8": 6,
+      "flagsE0": 2,
+      "idE4": 3,
+      "array48": "0xfffff79f4000a768",
+      "callback68": "0xfffff804a3fce3e0",
+      "field70": "0xfffff804a3dc0770",
+      "dispatchA8": "0x0"
+    },
+    {
+      "node": "0xfffff79f4000a7f8",
+      "stateB8": 6,
+      "flagsE0": 26723,
+      "idE4": 7,
+      "array48": "0xfffff79f4000a950",
+      "callback68": "0xfffff804a3fce650",
+      "field70": "0xfffff804a3fce790",
+      "dispatchA8": "0xfffff804a3fce7c0"
+    },
+    {
+      "node": "0xfffff79f4000a9c0",
+      "stateB8": 70,
+      "flagsE0": 2162993,
+      "idE4": 12,
+      "array48": "0xfffff79f4000ab18",
+      "callback68": "0xfffff804a3fb62b0",
+      "field70": "0x0",
+      "dispatchA8": "0x0"
+    }
+  ],
+  "halListCount": 7,
+  "timerGate": 1,
+  "hpetBase": "0xfed00000",
+  "hpetMapping": "0xfffff79f4000b000",
+  "fc2a68": "0x0",
+  "watch": {
+    "note": "WM-WATCH-RIP ring; entries are the exact RVAs in the instrumented v64 core and the measured values",
+    "creators": [
+      {
+        "id": 5,
+        "flags": "0x1006007"
+      },
+      {
+        "id": 1,
+        "flags": "0x2"
+      },
+      {
+        "id": 3,
+        "flags": "0x170"
+      },
+      {
+        "id": 3,
+        "flags": "0x170"
+      },
+      {
+        "id": 3,
+        "flags": "0x2"
+      },
+      {
+        "id": 7,
+        "flags": "0x6863"
+      },
+      {
+        "id": 12,
+        "flags": "0x210131"
+      }
+    ],
+    "acpiTables": [
+      {
+        "signature": "DMAR",
+        "result": "NULL"
+      },
+      {
+        "signature": "APIC",
+        "result": "found"
+      },
+      {
+        "signature": "APIC",
+        "result": "found"
+      },
+      {
+        "signature": "FACP",
+        "result": "found"
+      },
+      {
+        "signature": "HPET",
+        "result": "found"
+      },
+      {
+        "signature": "APIC",
+        "result": "found"
+      },
+      {
+        "signature": "WDAT",
+        "result": "NULL"
+      },
+      {
+        "signature": "WDRT",
+        "result": "NULL"
+      }
+    ],
+    "lookups": [
+      {
+        "id": 0,
+        "required": "0x2"
+      },
+      {
+        "id": 5
+      },
+      {
+        "id": 1,
+        "required": "0x2",
+        "forbidden": "0x6000"
+      },
+      {
+        "id": 8,
+        "required": "0x60",
+        "forbidden": "0x6000",
+        "extra": "0xf00"
+      },
+      {
+        "id": 11,
+        "required": "0x220",
+        "extra": "0x50"
+      },
+      {
+        "id": 3,
+        "required": "0x160"
+      },
+      {
+        "id": 8,
+        "required": "0x2"
+      },
+      {
+        "id": 11,
+        "required": "0x2",
+        "forbidden": "0x6000"
+      },
+      {
+        "id": 3,
+        "required": "0x2",
+        "forbidden": "0x6000"
+      },
+      {
+        "id": 15,
+        "required": "0x100002",
+        "forbidden": "0x6000"
+      },
+      {
+        "id": 0,
+        "required": "0x8020",
+        "forbidden": "0x6000",
+        "extra": "0xf00"
+      },
+      {
+        "id": 0,
+        "required": "0x8040",
+        "forbidden": "0x6000",
+        "extra": "0xf00"
+      },
+      {
+        "id": 0,
+        "required": "0x8010",
+        "forbidden": "0x6000",
+        "extra": "0xf00"
+      },
+      {
+        "id": 12,
+        "required": "0x20",
+        "extra": "0xf00"
+      },
+      {
+        "id": 0,
+        "required": "0x8002",
+        "forbidden": "0x6000"
+      },
+      {
+        "id": 0,
+        "required": "0x8002",
+        "forbidden": "0x6f00"
+      },
+      {
+        "id": 0,
+        "required": "0x41",
+        "extra": "0xf00"
+      },
+      {
+        "id": 11,
+        "required": "0x28020"
+      },
+      {
+        "id": 0,
+        "required": "0x28020"
+      },
+      {
+        "id": 5
+      },
+      {
+        "id": 7
+      }
+    ],
+    "bugcheckReturnAddress": "0xfffff804a3fb4519 (ntoskrnl base+0x544514+5, the int3 after call KeBugCheckEx in HalpRequestDevice)"
+  },
+  "sources": {
+    "runDirectory": "/home/agent/.t3/tmp/win24/boot25-v2",
+    "log": "/home/agent/.t3/tmp/win24/boot25-v2/log.txt",
+    "rawWatch": "/home/agent/.t3/tmp/win24/boot25-v2/watch-final.json"
+  }
+}
