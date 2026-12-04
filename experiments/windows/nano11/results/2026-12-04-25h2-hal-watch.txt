@@ -1,0 +1,143 @@
+WM-WATCH-RIP: 161 hit(s) in the ring
+voted kernel base 0xfffff804a3a70000 (101/161 hits; next 0xfffff804a3770000 4)
+  0x55d78c   HalpAddDeviceDescriptor descriptorId=0x5
+  0x55d99d   entry->Flags = rax flags=0x1006007 entry=0xfffff79f40001000
+  0x55d9c7   entry->Id = rax id=0x5 entry=0xfffff79f40001000
+  0x55da7c   HalpDeviceList.Count++ entry=0xfffff79f40001000
+  0x55da82   entry->Flink = &head entry=0xfffff79f40001000
+  0x55da85   entry->Blink = oldTail oldTail=0xfffff804a4a32a80 entry=0xfffff79f40001000
+  0x55da89   oldTail->Flink = entry oldTail=0xfffff804a4a32a80 entry=0xfffff79f40001000
+  0x55da8c   head->Blink = entry entry=0xfffff79f40001000
+  0x5448b0   HalpLookupDevice id=0x0 req=0x2 forbid=0x0 extraMask=0x0 arg5=0x1
+  0x55d650   HalpAcpiGetTable(signature) signature=0x52414d44
+  0x55d671   HalpAcpiGetTable return result=0x0
+  0x55d650   HalpAcpiGetTable(signature) signature=0x43495041
+  0x55d671   HalpAcpiGetTable return result=0xfffff79f40006018
+  0x55d650   HalpAcpiGetTable(signature) signature=0x43495041
+  0x55d671   HalpAcpiGetTable return result=0xfffff79f40006018
+  0x537eab   phase-0xE callback call
+  0x537eb0   phase-0xE callback return status=0x0
+  0x55dba0   sequence phase 1: first builder
+  0x55d650   HalpAcpiGetTable(signature) signature=0x50434146
+  0x55d671   HalpAcpiGetTable return result=0xfffff79f40005018
+  0x55d78c   HalpAddDeviceDescriptor descriptorId=0x1
+  0x55d99d   entry->Flags = rax flags=0x2 entry=0xfffff79f4000a030
+  0x55d9c7   entry->Id = rax id=0x1 entry=0xfffff79f4000a030
+  0x55da7c   HalpDeviceList.Count++ entry=0xfffff79f4000a030
+  0x55da82   entry->Flink = &head entry=0xfffff79f4000a030
+  0x55da85   entry->Blink = oldTail oldTail=0xfffff79f40001000 entry=0xfffff79f4000a030
+  0x55da89   oldTail->Flink = entry oldTail=0xfffff79f40001000 entry=0xfffff79f4000a030
+  0x55da8c   head->Blink = entry entry=0xfffff79f4000a030
+  0x55df68   HPET descriptor builder
+  0x55d650   HalpAcpiGetTable(signature) signature=0x54455048
+  0x55d671   HalpAcpiGetTable return result=0xfffff79f4000c018
+  0x55d78c   HalpAddDeviceDescriptor descriptorId=0x3
+  0x55d99d   entry->Flags = rax flags=0x170 entry=0xfffff79f4000a240
+  0x55d9c7   entry->Id = rax id=0x3 entry=0xfffff79f4000a240
+  0x55da7c   HalpDeviceList.Count++ entry=0xfffff79f4000a240
+  0x55da82   entry->Flink = &head entry=0xfffff79f4000a240
+  0x55da85   entry->Blink = oldTail oldTail=0xfffff79f4000a030 entry=0xfffff79f4000a240
+  0x55da89   oldTail->Flink = entry oldTail=0xfffff79f4000a030 entry=0xfffff79f4000a240
+  0x55da8c   head->Blink = entry entry=0xfffff79f4000a240
+  0x55d78c   HalpAddDeviceDescriptor descriptorId=0x3
+  0x55d99d   entry->Flags = rax flags=0x170 entry=0xfffff79f4000a428
+  0x55d9c7   entry->Id = rax id=0x3 entry=0xfffff79f4000a428
+  0x55da7c   HalpDeviceList.Count++ entry=0xfffff79f4000a428
+  0x55da82   entry->Flink = &head entry=0xfffff79f4000a428
+  0x55da85   entry->Blink = oldTail oldTail=0xfffff79f4000a240 entry=0xfffff79f4000a428
+  0x55da89   oldTail->Flink = entry oldTail=0xfffff79f4000a240 entry=0xfffff79f4000a428
+  0x55da8c   head->Blink = entry entry=0xfffff79f4000a428
+  0x55d78c   HalpAddDeviceDescriptor descriptorId=0x3
+  0x55d99d   entry->Flags = rax flags=0x2 entry=0xfffff79f4000a610
+  0x55d9c7   entry->Id = rax id=0x3 entry=0xfffff79f4000a610
+  0x55da7c   HalpDeviceList.Count++ entry=0xfffff79f4000a610
+  0x55da82   entry->Flink = &head entry=0xfffff79f4000a610
+  0x55da85   entry->Blink = oldTail oldTail=0xfffff79f4000a428 entry=0xfffff79f4000a610
+  0x55da89   oldTail->Flink = entry oldTail=0xfffff79f4000a428 entry=0xfffff79f4000a610
+  0x55da8c   head->Blink = entry entry=0xfffff79f4000a610
+  0x55d650   HalpAcpiGetTable(signature) signature=0x43495041
+  0x55d671   HalpAcpiGetTable return result=0xfffff79f40006018
+  0x55d78c   HalpAddDeviceDescriptor descriptorId=0x7
+  0x55d99d   entry->Flags = rax flags=0x6863 entry=0xfffff79f4000a7f8
+  0x55d9c7   entry->Id = rax id=0x7 entry=0xfffff79f4000a7f8
+  0x55da7c   HalpDeviceList.Count++ entry=0xfffff79f4000a7f8
+  0x55da82   entry->Flink = &head entry=0xfffff79f4000a7f8
+  0x55da85   entry->Blink = oldTail oldTail=0xfffff79f4000a610 entry=0xfffff79f4000a7f8
+  0x55da89   oldTail->Flink = entry oldTail=0xfffff79f4000a610 entry=0xfffff79f4000a7f8
+  0x55da8c   head->Blink = entry entry=0xfffff79f4000a7f8
+  0x55d650   HalpAcpiGetTable(signature) signature=0x54414457
+  0x55d671   HalpAcpiGetTable return result=0x0
+  0x55d650   HalpAcpiGetTable(signature) signature=0x54524457
+  0x55d671   HalpAcpiGetTable return result=0x0
+  0x5448b0   HalpLookupDevice id=0x5 req=0x0 forbid=0x0 extraMask=0x0 arg5=0x1
+  0x5448b0   HalpLookupDevice id=0x1 req=0x2 forbid=0x6000 extraMask=0x0 arg5=0x0
+  0x5448b0   HalpLookupDevice id=0x8 req=0x60 forbid=0x6000 extraMask=0xf00 arg5=0x0
+  0x5448b0   HalpLookupDevice id=0xb req=0x220 forbid=0x0 extraMask=0x50 arg5=0x0
+  0x5448b0   HalpLookupDevice id=0x3 req=0x160 forbid=0x0 extraMask=0x0 arg5=0x0
+  0x5448b0   HalpLookupDevice id=0x8 req=0x2 forbid=0x0 extraMask=0x0 arg5=0x0
+  0x5448b0   HalpLookupDevice id=0xb req=0x2 forbid=0x6000 extraMask=0x0 arg5=0x0
+  0x5448b0   HalpLookupDevice id=0x3 req=0x2 forbid=0x6000 extraMask=0x0 arg5=0x0
+  0x5448b0   HalpLookupDevice id=0xf req=0x100002 forbid=0x6000 extraMask=0x0 arg5=0x0
+  0x5448b0   HalpLookupDevice id=0x0 req=0x8020 forbid=0x6000 extraMask=0xf00 arg5=0x0
+  0x5448b0   HalpLookupDevice id=0x0 req=0x8040 forbid=0x6000 extraMask=0xf00 arg5=0x0
+  0x5448b0   HalpLookupDevice id=0x0 req=0x8010 forbid=0x6000 extraMask=0xf00 arg5=0x0
+  0x55d78c   HalpAddDeviceDescriptor descriptorId=0xc
+  0x55d99d   entry->Flags = rax flags=0x210131 entry=0xfffff79f4000a9c0
+  0x55d9c7   entry->Id = rax id=0xc entry=0xfffff79f4000a9c0
+  0x55da7c   HalpDeviceList.Count++ entry=0xfffff79f4000a9c0
+  0x55da82   entry->Flink = &head entry=0xfffff79f4000a9c0
+  0x55da85   entry->Blink = oldTail oldTail=0xfffff79f4000a7f8 entry=0xfffff79f4000a9c0
+  0x55da89   oldTail->Flink = entry oldTail=0xfffff79f4000a7f8 entry=0xfffff79f4000a9c0
+  0x55da8c   head->Blink = entry entry=0xfffff79f4000a9c0
+  0x5448b0   HalpLookupDevice id=0xc req=0x20 forbid=0x0 extraMask=0xf00 arg5=0x0
+  0x5448b0   HalpLookupDevice id=0x0 req=0x8002 forbid=0x6000 extraMask=0x0 arg5=0x0
+  0x5448b0   HalpLookupDevice id=0x0 req=0x8002 forbid=0x6f00 extraMask=0x0 arg5=0x1
+  0x5448b0   HalpLookupDevice id=0x0 req=0x41 forbid=0x0 extraMask=0xf00 arg5=0x0
+  0x5448b0   HalpLookupDevice id=0xb req=0x28020 forbid=0x0 extraMask=0x0 arg5=0x4
+  0x5448b0   HalpLookupDevice id=0x0 req=0x28020 forbid=0x0 extraMask=0x0 arg5=0x4
+  0x5448b0   HalpLookupDevice id=0x5 req=0x0 forbid=0x0 extraMask=0x0 arg5=0x1
+  0x5448b0   HalpLookupDevice id=0x7 req=0x0 forbid=0x0 extraMask=0x0 arg5=0x1
+  0x4f9280   KeBugCheckEx code=0x5c p2=0x110 return=0xfffff804a3fb4519
+  0x4f9280   KeBugCheckEx code=0xa p2=0x7fffffff0000 return=0xfffff804a41238e9
+  0x4f9280   KeBugCheckEx code=0xa p2=0xfffff80435e427d0 return=0xfffff804a41238e9
+  0x4f9280   KeBugCheckEx code=0xa p2=0x7fffffff0000 return=0xfffff804a41238e9
+
+counts:
+      21  HalpLookupDevice
+       8  HalpAcpiGetTable(signature)
+       8  HalpAcpiGetTable return
+       7  HalpAddDeviceDescriptor
+       7  entry->Flags = rax
+       7  entry->Id = rax
+       7  HalpDeviceList.Count++
+       7  entry->Flink = &head
+       7  entry->Blink = oldTail
+       7  oldTail->Flink = entry
+       7  head->Blink = entry
+       4  KeBugCheckEx
+       1  phase-0xE callback call
+       1  phase-0xE callback return
+       1  sequence phase 1: first builder
+       1  HPET descriptor builder
+
+low-16 collisions at other RVAs (not in the site table):
+       6  RVA 0x554cc3
+       6  RVA 0x554cc8
+       6  RVA 0x554d7e
+       3  RVA 0xc4412c
+       2  RVA 0xc44131
+       2  RVA 0x2f4d79
+       2  RVA 0x25df68
+       2  RVA 0x25d650
+       1  RVA 0x77df68
+       1  RVA 0x5e4b6b
+       1  RVA 0x5e4c0e
+       1  RVA 0x697eb0
+       1  RVA 0x5c48b0
+       1  RVA 0x5b94fd
+       1  RVA 0xb594fd
+       1  RVA 0x5b412c
+       1  RVA 0x26b36e
+       1  RVA 0x26b35d
+       1  RVA 0xc04131
+       1  RVA 0x554581

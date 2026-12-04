@@ -1321,3 +1321,172 @@ the never-run bit-`0x10` configuration path), now reproducible on two builds.
 Evidence: `/home/agent/.t3/tmp/win24/boot24-over/` (run log, canvas,
 result.json). Bootable-but-deadlocking disk in the lab profile:
 `v64-disk:win24-overltsc`.
+
+## 25H2 on the LTSC-25H2 volume: the HAL device list and the real failing check (2026-12-04)
+
+The 25H2 nano11 image (`install.esd` index 1) applied over the working LTSC
+12 GiB NTFS volume keeps the LTSC VBR/`\bootmgr`/`\Boot\BCD` and boots under
+SeaBIOS q35. It was preloaded behind the LTSC MBR chunk into
+`v64-disk:win25-v2` (**10 373 chunks / 10 373 MiB in 693 s**, MBR signature
+`f14acc31`, single active type-0x07 partition at LBA 2048 covering the disk).
+`run-fat.mjs --no-media --bios --machine q35 --cpus 2 --mem 2048 --disk 12289`
+reaches the Windows logo at **+61 s** and reproduces the HAL failure.
+
+### Measured state
+
+- `KiBugCheckData` = **`[0x5c, 0x110, 0xfffff79f4000a9c0, 0x19, 0xffffffffc0000001]`**
+  — `0x5C` `HAL_INITIALIZATION_FAILED`, P1 `0x110`, P3 (HAL phase) `0x19`,
+  P4 `STATUS_UNSUCCESSFUL`. The `KeBugCheckEx` return address is
+  `base+0x544519`, i.e. the `int3` after the call at RVA `0x544514` in
+  `HalpRequestDevice` (`0x544404`), **not** the phase-0xE bugcheck block at
+  `0x537ed3`.
+- After the bugcheck the reset path wedges in the HAL wait loop
+  (`base+0x5420dc`): **TPR = 0xF0**, **EFlags = 0x46 (IF = 0)**, CPL 0,
+  `CR0 = 0x80050031`, paging on, `CR3 = 0x1aa000`, `halted = false`, no
+  IRR/ISR. The canvas stays on the four-square Windows logo and serial
+  receives **0 bytes**. This is the same HIGH_LEVEL deadlock as 24H2.
+- Kernel base `0xfffff804a3a70000` was recovered from the RIP ring and checked
+  against the PE header (`4d5a9000…`) and the loop bytes (`393d3e3ea000…`).
+
+### The HAL device list, measured by WM-WATCH-RIP
+
+The instrumented v64 core (patch `v64-wm-watch.patch`) now records the exact
+ntoskrnl RVAs of the HAL registry path. The list is built by
+`HalpAddDeviceDescriptor` (RVA `0x55d78c`, the only writer of
+`HalpDeviceList`) in this order:
+
+| # | id (`+0xe4`) | flags (`+0xe0`) | entry (`+0`) |
+| --- | --- | --- | --- |
+| 1 | 5 | `0x1006007` | `0xfffff79f40001000` |
+| 2 | 1 | `0x2` | `0xfffff79f4000a030` |
+| 3 | 3 | `0x170` | `0xfffff79f4000a240` |
+| 4 | 3 | `0x170` | `0xfffff79f4000a428` |
+| 5 | 3 | `0x2` | `0xfffff79f4000a610` |
+| 6 | 7 | `0x6863` | `0xfffff79f4000a7f8` |
+| 7 | 0xc | `0x210131` | `0xfffff79f4000a9c0` |
+
+**There is no id-8 and no id-0xb entry.** The HAL's own ACPI table lookup
+(RVA `0x55d650`) *does* run — the earlier "never runs" note was a logging
+artifact (only the first hit batch was written to the log; the final ring has
+all 8 calls). Measured signatures and results:
+
+| signature | result |
+| --- | --- |
+| `DMAR` | NULL (v64 has no DMAR table) |
+| `APIC` | found |
+| `APIC` | found |
+| `FACP` | found |
+| `HPET` | found |
+| `APIC` | found |
+| `WDAT` | NULL |
+| `WDRT` | NULL |
+
+All 21 `HalpLookupDevice` calls (RVA `0x5448b0`; rcx=id, rdx=required flags,
+r8=forbidden flags, r9=extra test mask) were recorded. The selector chain in
+`HalpSelectPrimaryDevice` (RVA `0x53829c`) is:
+
+- **id 0xb / required `0x220` / extra `0x50` → no entry** (twice)
+- **id 8 / required `0x60` / forbidden `0x6000` / extra `0xf00` → no entry**
+- id 3 / required `0x160` → **matches** the id-3 entry with flags `0x170`
+- the registry step (`0x539098`) then calls `0x54640c` on that device, which
+  derives **id 0xc / flags `0x210131`** and stores it as the primary device
+  `[0xfc2a50]`.
+
+### The HAL waits for the HPET phase-0 interrupt (corrected later the same day)
+
+`HalpTimerInitializeClock` (25H2 `0x544404`, called from the phase-0xE arm at
+`0x538b11`) does:
+
+1. `HalpTimerConfigureInterrupt(HalpClockTimer, 0xD1, …)` (`0x544499`) — the
+   first request returns 0 (`0x5444a1` hit).
+2. The `0x50` capability test passes (`0x5444ee`/`0x5444f0`, `rax=0x210131`).
+3. `HalpSetTimer(timer, 2, 0x2625a, 1, …)` (`0x544535`) **succeeds**:
+   `0x54453f` was watched with `eax = 0`.
+4. The inlined `HalpTimerWaitForPhase0Interrupt` polls `[timer+0x40]` for
+   30 ms (`0x544550`–`0x54456c`); a phase-0 ack returns success at
+   `0x544572` **without** the state check.
+5. On timeout (`0x54456e` → `0x544577`) it requires `[timer+0xb8] & 0x10`
+   (`0x54457d`). The timer's state is **0x46**, so it sets
+   `r10d = 0xc0000001` at `0x5445b2`, phase `0x19` at `0x5445cd`, and
+   bugchecks `0x5C`.
+
+So `P3 = 0x19`/`P4 = 0xc0000001` are the **timeout fallback**: the phase-0
+interrupt was never observed. The id-0xb lookup failing is *not* the bug —
+the id-3 HPET fallback is the intended non-Hyper-V path (the static audit
+below shows no x64 built-in registers type 0xb at all, on any machine).
+
+### Measured HPET state at the hang (before the fix)
+
+The comparator was armed and had expired; the interrupt was simply not
+delivered on the line the HAL programmed:
+
+| register | value | meaning |
+| --- | --- | --- |
+| GCAP_ID | `0x8086a201` | 3 timers, 64-bit, **legacy replacement capable** |
+| GEN_CONF | `0x3` | ENABLE + **LEG_RT_CNF** |
+| GINTR_STA | `0x0` | no status (edge timer) |
+| MAIN_CNT | `0x748a5a9` | running, far past the comparator |
+| T0_CONF | `0x8134` | **INT_ENB, 32-bit, one-shot, INT_ROUTE 0** |
+| T0_COMPARATOR | `0x62f64` | armed |
+| `[0xfc2a50]` | id 0xc, flags `0x210131`, state `0x46`, `[+0x40]=0` | no ack |
+
+The HPET id-3 entry has flags `0x170` (legacy-IRQ capable). v64's HPET legacy
+route raised only the **8259 PIC IRQ 0**; the HAL programs an **I/O APIC
+input with vector 0xD1**, which the 8259 cannot produce (8259 vectors are
+8-aligned), so `HalpTimerClockInterruptStub`/`HalpTimerClockInterrupt` never
+ran and `[timer+0x40]` stayed 0.
+
+### Fix: expose the HPET as non-legacy (2026-12-04)
+
+`src/hpet.js` clears GCAP_ID bit 15 (legacy replacement route capable) and
+masks `LEG_RT_CNF` out of GENERAL_CONFIG. `HalpHpetDiscover` then assigns each
+timer a **dedicated GSI** from its `Tn_INT_ROUTE_CAP` (20-23) and sets flag bit
+`0x200`, so the HAL programs that I/O APIC input — a path v64 already routes.
+This is one of the two fixes proposed by the research report; the other is
+wiring the ISA IRQ line into the I/O APIC as QEMU does.
+
+Measured after the fix (same `v64-disk:win25-v2`, 6-minute boot):
+
+- **No 0x5C**: no wedge-loop probe match, no reset (`lastReset: null`), the run
+  ends `state=running`, `error: null`.
+- `genConf = 0x1`, **t0Conf = `0xa934` = INT_ENB | 32-bit | INT_ROUTE 20**,
+  GINTR_STA 0; the comparator is **re-armed** and tracks the counter
+  (+342 s: counter `0xf93a6958`, comparator `0xf93a965f`) — the clock interrupt
+  fires and is serviced.
+- Final CPU: **TPR = 0**, **EFlags = `0xa03` (IF = 1)**, eip `0x184d8458`,
+  CR0 `0x80050031`, CR3 `0x1aa000`, not halted; **18 480 IPIs sent / 18 239
+  received** across the two vCPUs. The canvas shows the logo with the boot
+  spinner animating.
+
+Windows 11 25H2 therefore passes `HalpTimerInitializeClock` and keeps booting.
+It has **not** reached OOBE or the desktop in this run; that is not claimed.
+
+### Static audit of the descriptor creators
+
+The 11 direct callers of `0x55d78c` (no indirect callers: no `lea`/table
+reference to the function exists) set immediate descriptor ids:
+**1, 3 (twice), 5, 7, 8 (three times), 0xc, 0xd, 0xf**. No 25H2 ntoskrnl HAL
+builder writes id `0xb`. The id-8 timer builder (`0x55c720`) is Hyper-V-only:
+its gate (`0x4ad34c` op 3 → `0x55edac`) tests CPUID `0x40000003` and returns
+`0xC00000BB` on bare metal (measured at `0x55c75d`), so id 8 is not expected
+on bare metal either.
+
+### Method correction: low-16 RIP matching needs base voting
+
+WM-WATCH-RIP matches RVAs by their low 16 bits. Several unrelated ntoskrnl
+RVA pairs share a low half-word; e.g. in the 24H2 ring, hits at RVA
+`0x109280` were earlier counted as `KeBugCheckEx` (`0x4f9280`) because both
+end in `0x9280`. `analyze-watch.mjs` now votes for the 64 KiB-aligned KASLR
+base over all hits and keeps only exact RVAs, so the 24H2 "no bugcheck"
+result stands (those were `0x109280`) and the 25H2 `0x5C` hit is real
+(`base+0x4f9280`). Any future watch analysis should use the base voting.
+
+Evidence: `results/2026-12-04-25h2-hal-deadlock.json`,
+`results/2026-12-04-25h2-hal-deadlock.png`,
+`results/2026-12-04-25h2-hal-watch.txt`,
+`results/2026-12-04-25h2-hpet-fixed.json`,
+`results/2026-12-04-25h2-hpet-fixed.png`, `analyze-watch.mjs`,
+`v64-wm-watch.patch`. Runs: `/home/agent/.t3/tmp/win24/boot25-v2/`,
+`/home/agent/.t3/tmp/win24/boot25-v2-watch/`,
+`/home/agent/.t3/tmp/win24/boot25-hpet-before/`,
+`/home/agent/.t3/tmp/win24/boot25-hpet-fix1/`.
