@@ -239,6 +239,15 @@
 						/>
 						<button type="submit" class="btn btn-accent" data-testid="trust-signer">trust signer</button>
 					</div>
+					<label for="trust-expires">expires (optional; leave empty to trust until removed)</label>
+					<div class="trust-form-row">
+						<input
+							type="datetime-local"
+							id="trust-expires"
+							name="expires"
+							data-testid="trust-expires"
+						/>
+					</div>
 				</form>
 				<p id="trust-status" class="trust-status" role="status"></p>
 			</section>
@@ -249,7 +258,9 @@
 				<p class="trust-note">
 					Public keys only, stored in this origin's IndexedDB. Trust is trust-on-first-use and
 					is not encrypted; a trusted name proves only that this browser matched the signing
-					key to the key you pinned here.
+					key to the key you pinned here. Keys can expire, can be revoked here (a revoked key
+					keeps its signature valid but never satisfies <code>requireTrusted</code>), or be
+					removed. Key rotation and expiry dates are managed by the CLI keyring.
 				</p>
 			</section>
 		</dialog>

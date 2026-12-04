@@ -168,3 +168,43 @@ test("the browser loader reports the signer and enforces an explicit trust polic
 		/signature: signature does not match the manifest/,
 	);
 });
+
+test("the browser loader labels expired and revoked pinned keys and refuses them under requireTrusted", async () => {
+	const distro = Buffer.from("expiring-distro-bytes");
+	const text = manifest([{ role: "distro", path: "alpine.erofs", size: distro.byteLength, sha256: sha256(distro) }]);
+	const pair = await generateEd25519KeyPair();
+	const privateKey = await importEd25519PrivateKey(pair.privateKeyPkcs8);
+	const signed = await signWmiManifest(parseWmiManifest(text), privateKey, pair.publicKeySpki);
+	const bytes = container(JSON.stringify(signed), [{ path: "alpine.erofs", data: distro }]);
+	const publicKey = encodeBase64(pair.publicKeySpki);
+
+	// An expired pin still matches by bytes so the UI can name it, but it is
+	// never "trusted" and requireTrusted refuses it with a distinct message.
+	const expiredKeys = [{ name: "alice", publicKey, expiresAt: "2026-01-01T00:00:00.000Z" }];
+	const expired = await openWmiContainer(bytes, { trustedKeys: expiredKeys });
+	assert.equal(expired.signer.trustStatus, "expired");
+	assert.equal(expired.signer.trustedName, "alice");
+	await assert.rejects(
+		() => openWmiContainer(bytes, { trustedKeys: expiredKeys, requireTrusted: true }),
+		/the signing key trusted as "alice" has expired and this page requires a currently-trusted signer/,
+	);
+
+	const revokedKeys = [
+		{ name: "alice", publicKey, revokedAt: "2026-12-01T00:00:00.000Z", revokedReason: "key compromise" },
+	];
+	const revoked = await openWmiContainer(bytes, { trustedKeys: revokedKeys });
+	assert.equal(revoked.signer.trustStatus, "revoked");
+	assert.equal(revoked.signer.trustedName, "alice");
+	await assert.rejects(
+		() => openWmiContainer(bytes, { trustedKeys: revokedKeys, requireTrusted: true }),
+		/the signing key trusted as "alice" is revoked and this page requires a currently-trusted signer/,
+	);
+
+	// A currently-valid pin still passes, and carries no status ambiguity.
+	const active = await openWmiContainer(bytes, {
+		trustedKeys: [{ name: "alice", publicKey, expiresAt: "2030-01-01T00:00:00.000Z" }],
+		requireTrusted: true,
+	});
+	assert.equal(active.signer.trustStatus, "trusted");
+	assert.equal(active.signer.trustedName, "alice");
+});

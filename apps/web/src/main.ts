@@ -30,6 +30,7 @@ import { openWmiContainer, type WmiSignerInfo } from "./wmi-container";
 import { requestPersistentStorage, type PersistentStorageState } from "./storage";
 import {
 	TRUST_NAME_RULE,
+	evaluateTrustedKey,
 	isTrustName,
 	openTrustStore,
 	type TrustedKey,
@@ -64,6 +65,7 @@ const trustPanel = $<HTMLDialogElement>("#trust-panel");
 const trustClose = $<HTMLButtonElement>("#trust-close");
 const trustForm = $<HTMLFormElement>("#trust-form");
 const trustName = $<HTMLInputElement>("#trust-name");
+const trustExpires = $<HTMLInputElement>("#trust-expires");
 const trustStatus = $<HTMLParagraphElement>("#trust-status");
 const trustList = $<HTMLUListElement>("#trust-list");
 const trustEmpty = $<HTMLParagraphElement>("#trust-empty");
@@ -1617,14 +1619,18 @@ async function readyTrustStore(): Promise<TrustStore | undefined> {
 
 /**
  * Resolve trust for a signer against the live store. The store is authoritative
- * once it is open: removing a key immediately makes the badge untrusted again.
+ * once it is open: removing a key immediately makes the badge untrusted again,
+ * and an expired or revoked entry is reported with its current status instead
+ * of counting as trusted.
  */
-async function resolveTrustedName(signer: WmiSignerInfo): Promise<string | undefined> {
+async function resolveTrust(signer: WmiSignerInfo): Promise<{ name: string; status: "trusted" | "expired" | "revoked"; reason?: string } | undefined> {
 	if (!signer.present || !signer.fingerprint) return undefined;
 	const store = await readyTrustStore();
-	if (!store) return signer.trustedName;
+	if (!store) return signer.trustedName ? { name: signer.trustedName, status: signer.trustStatus ?? "trusted" } : undefined;
 	try {
-		return (await store.find(signer.fingerprint))?.name;
+		const record = await store.find(signer.fingerprint);
+		if (!record) return undefined;
+		return { name: record.name, ...evaluateTrustedKey(record) };
 	} catch {
 		return undefined;
 	}
@@ -1643,17 +1649,28 @@ async function updateSignerBadge(): Promise<void> {
 		signerBadge.title = "Unsigned image: layer hashes were checked, but no author signed the manifest.";
 		return;
 	}
-	const trustedName = await resolveTrustedName(signer);
+	const match = await resolveTrust(signer);
 	if (imageSigner !== signer) return;
-	if (trustedName) signer.trustedName = trustedName;
-	else delete signer.trustedName;
-	signerBadge.textContent = trustedName ? `signed · trusted (${trustedName})` : "signed · untrusted";
-	signerBadge.dataset.trust = trustedName ? "trusted" : "untrusted";
-	signerBadge.title = `${
-		trustedName
-			? `Signature verified; the signing key is trusted as "${trustedName}".`
-			: "Signature verified, but this browser does not trust the signing key."
-	}\nfingerprint ${signer.fingerprint}`;
+	signer.trustedName = match?.name;
+	signer.trustStatus = match?.status;
+	if (!match) {
+		signerBadge.textContent = "signed · untrusted";
+		signerBadge.dataset.trust = "untrusted";
+		signerBadge.title = "Signature verified, but this browser does not trust the signing key.";
+	} else if (match.status === "trusted") {
+		signerBadge.textContent = `signed · trusted (${match.name})`;
+		signerBadge.dataset.trust = "trusted";
+		signerBadge.title = `Signature verified; the signing key is trusted as "${match.name}".`;
+	} else if (match.status === "expired") {
+		signerBadge.textContent = `signed · expired key (${match.name})`;
+		signerBadge.dataset.trust = "expired";
+		signerBadge.title = `Signature verified, but the key trusted as "${match.name}" ${match.reason ?? "has expired"}. Re-pin or rotate it.`;
+	} else {
+		signerBadge.textContent = `signed · revoked key (${match.name})`;
+		signerBadge.dataset.trust = "revoked";
+		signerBadge.title = `Signature verified, but the key trusted as "${match.name}" ${match.reason ?? "is revoked"}. Remove it and pin a new key.`;
+	}
+	signerBadge.title += `\nfingerprint ${signer.fingerprint}`;
 }
 
 function renderTrustRows(records: TrustedKey[]): void {
@@ -1666,10 +1683,25 @@ function renderTrustRows(records: TrustedKey[]): void {
 		name.className = "trust-name";
 		name.textContent = record.name;
 
+		const state = evaluateTrustedKey(record);
+		const status = document.createElement("span");
+		status.className = "trust-key-status";
+		status.dataset.status = state.status;
+		status.textContent = state.status === "trusted" ? (record.expiresAt ? "trusted · expires" : "trusted") : state.status;
+		status.title = state.reason ?? (record.expiresAt ? `expires at ${record.expiresAt}` : "");
+
 		const fingerprint = document.createElement("code");
 		fingerprint.className = "trust-fp";
 		fingerprint.textContent = `${record.fingerprint.slice(0, 16)}…`;
 		fingerprint.title = record.fingerprint;
+
+		const revoke = document.createElement("button");
+		revoke.type = "button";
+		revoke.className = "btn btn-quiet";
+		revoke.textContent = "revoke";
+		revoke.setAttribute("aria-label", `Revoke ${record.name}`);
+		revoke.disabled = state.status === "revoked";
+		revoke.addEventListener("click", () => void revokeTrustedKey(record));
 
 		const remove = document.createElement("button");
 		remove.type = "button";
@@ -1678,7 +1710,7 @@ function renderTrustRows(records: TrustedKey[]): void {
 		remove.setAttribute("aria-label", `Remove ${record.name}`);
 		remove.addEventListener("click", () => void removeTrustedKey(record));
 
-		row.append(name, fingerprint, remove);
+		row.append(name, status, fingerprint, revoke, remove);
 		trustList.append(row);
 	}
 }
@@ -1687,19 +1719,23 @@ async function updateSignerPanel(): Promise<void> {
 	const token = ++trustRefresh;
 	const signer = imageSigner;
 	const store = await readyTrustStore();
-	const trustedName = signer?.present ? await resolveTrustedName(signer) : undefined;
+	const match = signer?.present ? await resolveTrust(signer) : undefined;
 
 	let summary: string;
 	if (!signer) summary = "No image is loaded. Upload a .wmi container to inspect its signer.";
 	else if (!signer.present) {
 		summary = "This image is unsigned. Its layer hashes are checked, but no author identity is attached.";
-	} else if (trustedName) {
-		summary = `Signature verified. The signing key is trusted as "${trustedName}".`;
+	} else if (match?.status === "trusted") {
+		summary = `Signature verified. The signing key is trusted as "${match.name}".`;
+	} else if (match?.status === "expired") {
+		summary = `Signature verified, but the key trusted as "${match.name}" ${match.reason ?? "has expired"}. Re-pin the key with a later expiry or rotate it.`;
+	} else if (match?.status === "revoked") {
+		summary = `Signature verified, but the key trusted as "${match.name}" ${match.reason ?? "is revoked"}. Remove it and pin a new key.`;
 	} else {
 		summary = "Signature verified, but the signing key is not trusted in this browser.";
 	}
-	if (requireTrusted && (!signer || !signer.present || !trustedName)) {
-		summary += " This page only accepts images signed by a trusted key.";
+	if (requireTrusted && (!signer || !signer.present || match?.status !== "trusted")) {
+		summary += " This page only accepts images signed by a currently-trusted key.";
 	}
 
 	let records: TrustedKey[] = [];
@@ -1717,13 +1753,30 @@ async function updateSignerPanel(): Promise<void> {
 	signerSummary.textContent = summary;
 	signerFingerprint.textContent = signer?.fingerprint ?? "—";
 	signerFingerprint.title = signer?.fingerprint ?? "";
-	trustForm.hidden = !(store && signer?.present && signer.publicKey && !trustedName);
+	trustForm.hidden = !(store && signer?.present && signer.publicKey && match?.status !== "trusted");
 	trustName.disabled = !store;
+	trustExpires.disabled = !store;
 	trustList.replaceChildren();
 	renderTrustRows(records);
 	trustEmpty.hidden = records.length > 0;
 	trustEmpty.textContent = store ? "no trusted signers in this browser" : "trust store unavailable";
 	trustStatus.textContent = status;
+}
+
+async function revokeTrustedKey(record: TrustedKey): Promise<void> {
+	const store = await readyTrustStore();
+	if (!store) {
+		toast("trust store unavailable: this browser has no IndexedDB");
+		return;
+	}
+	try {
+		const revoked = await store.revoke(record.fingerprint, `revoked in the trust panel (${record.name})`);
+		toast(revoked ? `revoked trusted signer ${record.name}` : `not trusted: ${record.name}`);
+		await updateSignerBadge();
+		await updateSignerPanel();
+	} catch (error) {
+		toast(`could not revoke trusted signer: ${error instanceof Error ? error.message : String(error)}`);
+	}
 }
 
 async function removeTrustedKey(record: TrustedKey): Promise<void> {
@@ -1758,14 +1811,29 @@ function trustCurrentSigner(event: SubmitEvent): void {
 		return;
 	}
 	trustName.setCustomValidity("");
+	// An optional expiry; anything the browser's datetime picker produces is a
+	// parseable local datetime, normalized to UTC before it is stored.
+	let expiresAt: string | undefined;
+	if (trustExpires.value) {
+		const parsed = new Date(trustExpires.value);
+		if (Number.isNaN(parsed.getTime())) {
+			trustExpires.setCustomValidity("use a valid date and time");
+			trustExpires.reportValidity();
+			return;
+		}
+		expiresAt = parsed.toISOString();
+	}
+	trustExpires.setCustomValidity("");
 	const publicKey = signer.publicKey;
 	void (async () => {
 		try {
 			const store = await readyTrustStore();
 			if (!store) throw new Error("this browser has no IndexedDB trust store");
-			const record = await store.trust(name, publicKey);
+			const record = await store.trust(name, publicKey, { ...(expiresAt ? { expiresAt } : {}) });
 			signer.trustedName = record.name;
+			signer.trustStatus = "trusted";
 			trustName.value = "";
+			trustExpires.value = "";
 			trustName.setCustomValidity("");
 			trustStatus.textContent = "";
 			toast(`trusted ${record.name} (${record.fingerprint.slice(0, 16)}…)`);
@@ -1801,6 +1869,7 @@ requireTrustedInput.addEventListener("change", () => {
 signerBadge.addEventListener("click", openTrustPanel);
 trustClose.addEventListener("click", () => trustPanel.close());
 trustName.addEventListener("input", () => trustName.setCustomValidity(""));
+trustExpires.addEventListener("input", () => trustExpires.setCustomValidity(""));
 trustForm.addEventListener("submit", trustCurrentSigner);
 void updateSignerBadge();
 void readyTrustStore();

@@ -407,6 +407,31 @@ test("trusts, labels and untrusts a signed .wmi signer in the browser", async ({
 		await expect(badge).toContainText("signed · trusted (test-author)");
 		expect((await page.evaluate(() => window.__webmachine!.machine.exec("pwd"))).exitCode).toBe(0);
 
+		// Revoking the pinned key keeps the record but stops satisfying trust.
+		await badge.click();
+		await page.getByRole("button", { name: "Revoke test-author" }).click();
+		await expect(badge).toContainText("signed · revoked key (test-author)");
+		await expect(badge).toHaveAttribute("data-trust", "revoked");
+		await expect(page.getByTestId("trust-list")).toContainText("revoked");
+		await page.getByRole("button", { name: "Close signer panel" }).click();
+
+		// requireTrusted refuses a revoked signer without touching the machine.
+		await page.getByTestId("require-trusted").check();
+		await page.setInputFiles('[data-testid="image-input"]', packed);
+		await expect(page.locator("#toast")).toContainText(/revoked|requires a trusted signer/i, { timeout: 60_000 });
+		await expect(page.getByTestId("machine-state")).toHaveAttribute("data-state", "running");
+		await page.getByTestId("require-trusted").uncheck();
+
+		// Re-pinning with an expiry in the past produces the expired state.
+		await badge.click();
+		await page.getByTestId("trust-name").fill("test-author");
+		await page.getByTestId("trust-expires").fill("2020-01-01T00:00");
+		await page.getByTestId("trust-signer").click();
+		await expect(badge).toContainText("signed · expired key (test-author)");
+		await expect(badge).toHaveAttribute("data-trust", "expired");
+		await expect(page.getByTestId("trust-list")).toContainText("expired");
+		await page.getByRole("button", { name: "Close signer panel" }).click();
+
 		// Removing the key returns the loaded image to untrusted.
 		await badge.click();
 		await page.getByRole("button", { name: "Remove test-author" }).click();

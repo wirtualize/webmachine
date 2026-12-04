@@ -23,7 +23,7 @@ import {
 	type WmiManifest,
 } from "@wirtualize/webmachine";
 import { F_RO, type BlockDevice } from "unkernel";
-import { findTrustedKey, publicKeyFingerprint, type TrustedKeyInput } from "./trust-store.ts";
+import { matchTrustedKey, publicKeyFingerprint, type TrustedKeyInput } from "./trust-store.ts";
 
 const BLOCK = 512;
 
@@ -58,8 +58,9 @@ interface TarEntry {
  * What the loader learned about the manifest signature.
  *
  * `present` means a signature was present **and verified against its embedded
- * key**. It says nothing about authorship unless `trustedName` is set, which
- * only happens when the signing key matches `trustedKeys`.
+ * key**. When the signing key matches `trustedKeys`, `trustedName` names the
+ * pinned entry and `trustStatus` says whether that key currently satisfies
+ * trust: an expired or revoked key matches by bytes but is never "trusted".
  */
 export interface WmiSignerInfo {
 	present: boolean;
@@ -69,6 +70,8 @@ export interface WmiSignerInfo {
 	publicKey?: string;
 	/** Name of the matching trusted key, when one matched. */
 	trustedName?: string;
+	/** Current state of the matched key; absent when no key matched. */
+	trustStatus?: "trusted" | "expired" | "revoked";
 }
 
 export interface WmiContainerOptions extends Partial<WmiContainerLimits> {
@@ -267,19 +270,29 @@ export async function openWmiContainer(
 			fail(`signature: invalid public key: ${error instanceof Error ? error.message : String(error)}`);
 		}
 		const fingerprint = await publicKeyFingerprint(publicKeySpki);
-		const trustedName = findTrustedKey(options?.trustedKeys, publicKeySpki);
+		const match = matchTrustedKey(options?.trustedKeys, publicKeySpki);
 		signer = {
 			present: true,
 			fingerprint,
 			publicKey: encodeBase64(publicKeySpki),
-			...(trustedName ? { trustedName } : {}),
+			...(match ? { trustedName: match.key.name, trustStatus: match.status } : {}),
 		};
 	}
 	if (options?.requireTrusted) {
 		if (!signer.present) {
 			fail("image is not signed and this page requires a trusted signer (?requireTrusted=1)");
 		}
-		if (!signer.trustedName) {
+		if (signer.trustStatus === "expired") {
+			fail(
+				`the signing key trusted as "${signer.trustedName}" has expired and this page requires a currently-trusted signer (?requireTrusted=1)`,
+			);
+		}
+		if (signer.trustStatus === "revoked") {
+			fail(
+				`the signing key trusted as "${signer.trustedName}" is revoked and this page requires a currently-trusted signer (?requireTrusted=1)`,
+			);
+		}
+		if (signer.trustedName === undefined) {
 			fail(
 				`the signer ${signer.fingerprint} is not trusted and this page requires a trusted signer (?requireTrusted=1)`,
 			);

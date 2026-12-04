@@ -5,8 +5,10 @@ import test from "node:test";
 import {
 	assertTrustName,
 	decodePublicKeySpki,
+	evaluateTrustedKey,
 	findTrustedKey,
 	isTrustName,
+	matchTrustedKey,
 	parseTrustedKeyRecord,
 	publicKeyFingerprint,
 	validateTrustedPublicKey,
@@ -93,4 +95,79 @@ test("lookup matches SPKI bytes, so an untrusted key is not silently accepted", 
 		() => findTrustedKey([{ name: "../alice", publicKey: alice.publicKey }], alice.spki),
 		/invalid trusted key name/,
 	);
+});
+
+test("expiry and revocation metadata are parsed, normalized and evaluated against a clock", async () => {
+	const key = keyPair();
+	const now = Date.parse("2026-12-04T00:00:00.000Z");
+
+	const plain = await parseTrustedKeyRecord({ name: "alice", publicKey: key.publicKey, addedAt: ADDED_AT });
+	assert.equal(plain.expiresAt, undefined);
+	assert.equal(evaluateTrustedKey(plain, now).status, "trusted");
+
+	const expiring = await parseTrustedKeyRecord({
+		name: "alice",
+		publicKey: key.publicKey,
+		addedAt: ADDED_AT,
+		expiresAt: "2027-01-01T00:00:00Z",
+	});
+	assert.equal(expiring.expiresAt, "2027-01-01T00:00:00.000Z");
+	assert.equal(evaluateTrustedKey(expiring, now).status, "trusted");
+	assert.equal(evaluateTrustedKey(expiring, Date.parse("2027-01-01T00:00:00.000Z")).status, "expired");
+	const expired = evaluateTrustedKey(expiring, Date.parse("2027-06-01T00:00:00.000Z"));
+	assert.equal(expired.status, "expired");
+	assert.match(expired.reason ?? "", /expired at 2027-01-01T00:00:00.000Z/);
+
+	const revoked = await parseTrustedKeyRecord({
+		name: "alice",
+		publicKey: key.publicKey,
+		addedAt: ADDED_AT,
+		expiresAt: "2027-01-01T00:00:00Z",
+		revokedAt: "2026-12-02T00:00:00Z",
+		revokedReason: "key compromise",
+	});
+	assert.equal(revoked.revokedAt, "2026-12-02T00:00:00.000Z");
+	// Revocation wins over expiry and never lapses.
+	const evaluation = evaluateTrustedKey(revoked, now);
+	assert.equal(evaluation.status, "revoked");
+	assert.match(evaluation.reason ?? "", /key compromise/);
+	assert.equal(evaluateTrustedKey(revoked, Date.parse("2030-01-01T00:00:00Z")).status, "revoked");
+
+	await assert.rejects(
+		() => parseTrustedKeyRecord({ name: "bob", publicKey: key.publicKey, addedAt: ADDED_AT, expiresAt: "soon" }),
+		/invalid expiresAt/,
+	);
+	await assert.rejects(
+		() => parseTrustedKeyRecord({ name: "bob", publicKey: key.publicKey, addedAt: ADDED_AT, revokedAt: "yesterday" }),
+		/invalid revokedAt/,
+	);
+	assert.throws(() => evaluateTrustedKey({ expiresAt: "not a date" }), /invalid expiresAt/);
+	assert.throws(() => evaluateTrustedKey({ revokedAt: "not a date" }), /invalid revokedAt/);
+});
+
+test("matchTrustedKey reports the status of the pinned key without dropping the name", () => {
+	const alice = keyPair();
+	const mallory = keyPair();
+	const now = Date.parse("2026-12-04T00:00:00.000Z");
+	const trusted = [
+		{ name: "alice", publicKey: alice.publicKey, expiresAt: "2027-01-01T00:00:00.000Z" },
+		{ name: "bob", publicKey: mallory.publicKey, revokedAt: "2026-12-01T00:00:00.000Z" },
+	];
+
+	const active = matchTrustedKey(trusted, alice.spki, now);
+	assert.equal(active?.status, "trusted");
+	assert.equal(active?.key.name, "alice");
+	assert.equal(findTrustedKey(trusted, alice.spki), "alice");
+
+	const expired = matchTrustedKey(trusted, alice.spki, Date.parse("2027-02-01T00:00:00.000Z"));
+	assert.equal(expired?.status, "expired");
+	assert.equal(expired?.key.name, "alice");
+	// The legacy name-only helper still names the matched entry; callers that
+	// make a trust decision use matchTrustedKey and check the status.
+	assert.equal(findTrustedKey(trusted, alice.spki), "alice");
+
+	const revoked = matchTrustedKey(trusted, mallory.spki, now);
+	assert.equal(revoked?.status, "revoked");
+	assert.equal(revoked?.key.name, "bob");
+	assert.equal(matchTrustedKey(undefined, alice.spki, now), undefined);
 });

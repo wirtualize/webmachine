@@ -106,10 +106,18 @@ pnpm exec wm image verify ./alpine-dev.wmi.gz --key ./keys/public.spki
 
 # Pin that key under a name in the user keyring, then verify by name.
 pnpm exec wm key trust alpine-maintainers ./keys/public.spki
+pnpm exec wm key trust alpine-2027 ./keys-2027/public.spki --expires 2027-12-31T00:00:00Z
 pnpm exec wm key list
 pnpm exec wm image verify ./alpine-dev.wmi.gz --trusted
 
-# Remove it again.
+# Revoke a key: kept as a tombstone, so it never satisfies trust again.
+pnpm exec wm key revoke alpine-maintainers --reason "laptop lost"
+
+# Rotate: the old private key signs the new key, which becomes trusted.
+pnpm exec wm key rotate alpine-maintainers alpine-2027 ./keys-2027/public.spki \
+  --old-private-key ./keys/private.pkcs8 --revoke-old
+
+# Remove it entirely (forgets a revocation tombstone).
 pnpm exec wm key untrust alpine-maintainers
 ```
 
@@ -198,12 +206,16 @@ verification.
   browser loader. If it does not verify, they fail with an explicit
   `image signature:` error and do not write or boot anything.
 - `wm image verify` needs exactly one of `--key <public.spki>` or `--trusted`,
-  and exits 0 only when the signature matches that key or a key in the trust
-  store. An unsigned image fails either form. A signature that verifies but
-  comes from an unknown key fails with
-  `image trust: signature is valid but the signer is not trusted`; a signature
-  that does not verify fails with `image signature: …`. The two cases are never
-  conflated.
+  and exits 0 only when the signature matches that key or a **currently
+  trusted** key in the trust store: an expired or revoked keyring entry no
+  longer satisfies trust even though its signature still verifies. An unsigned
+  image fails either form. The failure reasons are never conflated, in the
+  stderr line and in the JSON `reason` field: `unsigned`, `invalid` (the
+  signature does not verify), `untrusted` (valid signature from an unknown
+  key, `image trust: signature is valid but the signer is not trusted`),
+  `expired` (`signer key "name" expired at …`) and `revoked` (`signer key
+  "name" is revoked at …`). Exit codes keep their classes (`verify` 1,
+  `unpack` 1, `boot` 2).
 - `wm image sign` rewrites the manifest and preserves all other provenance
   fields. For a container it re-packs the already verified archive with the
   signed manifest; layer bytes and paths are unchanged, so their hashes still
@@ -228,22 +240,29 @@ verification.
   rejected either way. See
   [Author trust in the browser](#author-trust-in-the-browser).
 
-## Author trust (keyring)
+### Author trust (keyring)
 
-Design and alternatives: [ADR-0008](decisions/0008-wmi-author-trust.md).
+Design and alternatives: [ADR-0008](decisions/0008-wmi-author-trust.md) and
+[ADR-0013](decisions/0013-wmi-key-expiry-revocation-rotation.md).
 
 `wm key trust <name> <public-key-file-or-pem>` stores a named Ed25519 public
-key. `wm key list` prints each name and fingerprint; `wm key untrust <name>`
-removes one. The keyring is a directory of one JSON file per name:
+key. `wm key list` prints each name, fingerprint and status; `wm key untrust
+<name>` removes one. The keyring is a directory of one JSON file per name:
 
 ```json
 {
+  "format": "wm-trust/1",
   "name": "alpine-maintainers",
   "alg": "Ed25519",
   "publicKey": "<base64 SPKI>",
-  "addedAt": "2026-11-29T00:00:00.000Z"
+  "addedAt": "2026-11-29T00:00:00.000Z",
+  "expiresAt": "2027-11-29T00:00:00.000Z"
 }
 ```
+
+Entries written by older versions without `format` and without the optional
+metadata fields keep working unchanged. `expiresAt`, `revokedAt`,
+`revokedReason`, `rotatedTo` and `rotation` are all optional.
 
 The default location is `$WM_KEYRING` when set, otherwise
 `$XDG_CONFIG_HOME/webmachine/trust`, otherwise `~/.config/webmachine/trust`.
@@ -256,6 +275,41 @@ non-Ed25519 keys with a message, restricts names to
 and refuses to replace an existing name without `--force`. A key is public
 data; the keyring contains no secrets and is not trusted to be tamper-proof
 against a local attacker who can already rewrite your config.
+
+### Expiry, revocation and rotation
+
+Trust metadata is evaluated at verification time against a clock:
+`$WM_NOW` (an ISO timestamp) overrides the wall clock — a test hook.
+
+- **Expiry.** `wm key trust --expires <ISO>` records a deadline. After it, the
+  key's signature stays valid and `verify --key` still passes, but the key no
+  longer satisfies `--trusted` / `--require-trusted`: `wm image verify
+  --trusted` fails with `reason: "expired"`, and `unpack`/`boot
+  --require-trusted` refuse the image. `wm key list` shows each key's status
+  (`trusted`, `expired`, `revoked`).
+- **Revocation.** `wm key revoke <name> [--reason <text>]` keeps the entry as
+  a tombstone that never satisfies trust again; the reason stays visible in
+  `wm key list` and in verification errors (`reason: "revoked"`). This is
+  deliberately different from `wm key untrust`, which deletes the record and
+  with it any memory that the key was revoked. Re-pinning the same key with
+  `wm key trust <name> <key> --force` writes a fresh entry without
+  tombstones — an explicit operator decision. Revocation wins over expiry.
+- **Rotation.** `wm key rotate <old> <new> <new-public-key> --old-private-key
+  <old-pkcs8>` trusts the new key under `<new>` with a rotation record: the
+  canonical payload `webmachine-key-rotation/v1\nfrom: <oldFp>\nto:
+  <newFp>\nat: <ISO>\n` signed by the old key's private half (the command
+  refuses when the given private key does not match the old entry). The old
+  entry is marked `rotatedTo`; by default it stays trusted so
+  already-published images keep verifying, and `--revoke-old` also revokes it
+  for a hard cutover. `wm key list` re-verifies the rotation signature against
+  the stored old key and reports `rotation.verified`; a tampered or missing
+  old key is reported as unverified, while the new key's trust still rests on
+  the pin itself. Revocation is per-keyring: there is no CRL, transparency log
+  or network lookup, so distributing a revocation or a rotated keyring to
+  other machines is an out-of-band step (`wm key list` output is what an
+  operator ships). When several entries pin the same key, a currently
+  trust-worthy entry satisfies verification even if an older alias of it was
+  revoked.
 
 ### Threat model
 
@@ -277,11 +331,12 @@ against a local attacker who can already rewrite your config.
   project's published key, a signed release note, a colleague, or a previous
   verified download. Trusting the key embedded in a downloaded image is
   circular and gives no authorship guarantee.
-- **Revocation and rotation are manual.** `wm key untrust` removes local
-  trust; there is no expiry, revocation list, transparency log or key-server
-  lookup. Replacing a name with `--force` is a key rotation: re-verify images
-  you care about afterwards. A compromised key remains trusted until you
-  remove it.
+- **Revocation and rotation are local.** `wm key revoke` records a tombstone
+  in *this* keyring and `wm key rotate` records a chain; there is no CRL,
+  transparency log or key-server lookup, so every other machine must receive
+  the revocation or rotated keyring out of band. A compromised key remains
+  trusted on machines that never learn about the revocation. Expiry is a
+  deadline on trust, not a claim that old images became invalid.
 - **Layer bytes are checked separately.** The signature covers hashes, not
   layer contents. The reader still checks each layer's size and SHA-256, so
   substituting a layer fails even when the manifest signature is trusted.
@@ -297,9 +352,15 @@ per-origin keyring in IndexedDB: database `webmachine-trust`, object store
   "name": "alpine-maintainers",
   "publicKey": "<base64 SPKI>",
   "fingerprint": "<sha256(spki)>",
-  "addedAt": "2026-11-29T00:00:00.000Z"
+  "addedAt": "2026-11-29T00:00:00.000Z",
+  "expiresAt": "2027-11-29T00:00:00.000Z"
 }
 ```
+
+Records may also carry `revokedAt` and `revokedReason`; they are optional and
+older records without them keep working. Expiry and revocation are evaluated
+against the browser clock when a signer is matched: such a key still matches by
+bytes (so the badge can name it) but never satisfies `requireTrusted`.
 
 The same validation rules apply: names must match
 `[A-Za-z0-9][A-Za-z0-9._-]{0,63}`, keys must import as Ed25519 SPKI, and the
@@ -316,26 +377,39 @@ After a container is loaded, the machine-source area shows one of:
 - `signed · untrusted` — signature valid against its embedded key, but no
   stored key matches it;
 - `signed · trusted (<name>)` — signature valid and the signing key matches a
-  pinned key with that name.
+  pinned key with that name;
+- `signed · expired key (<name>)` — the pinned key matched but its `expiresAt`
+  has passed; it no longer satisfies trust;
+- `signed · revoked key (<name>)` — the pinned key matched but is revoked; it
+  never satisfies trust again.
 
 The badge opens a small panel with the full signer fingerprint, a **trust this
-signer** action that asks for a name, and the list of pinned keys with remove
-actions. Trusting is trust-on-first-use: the panel can only pin the key that is
-in the loaded image, so only do it when that key reached you through a channel
-you trust. Removing a key immediately returns the loaded image to
-`signed · untrusted`.
+signer** action that asks for a name and an optional expiry, and the list of
+pinned keys, each with its current status and **revoke** / **remove** actions.
+Revoking keeps the record as a tombstone (with a generated reason); removing
+deletes it. Trusting is trust-on-first-use: the panel can only pin the key
+that is in the loaded image, so only do it when that key reached you through a
+channel you trust. Removing a key immediately returns the loaded image to
+`signed · untrusted`, and revoking it turns the badge into
+`signed · revoked key (<name>)`. Rotation records are produced by the CLI
+keyring (`wm key rotate`); the browser pins the key it sees and keeps its own
+expiry/revocation metadata.
 
 `?requireTrusted=1` — or the **require trusted** checkbox in the image UI —
-changes the load policy: an unsigned container and a container signed by an
-untrusted key are rejected before the running machine is touched. The default
-stays permissive for compatibility, but an untrusted signature is always
-labelled. A present signature that does not verify is rejected regardless.
-Trust decisions apply to the manifest signature only; every embedded layer's
-size and SHA-256 is still checked against the manifest, trusted signer or not.
+changes the load policy: an unsigned container, a container signed by an
+untrusted key, and a container whose signer is pinned but expired or revoked
+are all rejected before the running machine is touched, each with a distinct
+message. The default stays permissive for compatibility, but an untrusted
+signature is always labelled. A present signature that does not verify is
+rejected regardless. Trust decisions apply to the manifest signature only;
+every embedded layer's size and SHA-256 is still checked against the manifest,
+trusted signer or not.
 
-There is no expiry, revocation list, transparency log or key server in either
-store. Rotation and removal are manual, and a compromised key remains trusted
-until removed. The browser store is only as strong as the page origin: script
+There is no revocation list, transparency log or key server in either store;
+revocation and rotation are per-store (per machine or per origin), and
+distributing them is an out-of-band step. The browser store does not import
+the CLI keyring wholesale; both implement the same entry semantics
+(ADR-0013). The browser store is only as strong as the page origin: script
 running in this origin, or anyone who can edit this profile's IndexedDB, can
 change it.
 

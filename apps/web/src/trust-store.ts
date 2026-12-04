@@ -7,10 +7,13 @@
  * named Ed25519 public keys kept in this origin's IndexedDB
  * (`webmachine-trust`, object store `keys`).
  *
- * A record is `{ name, publicKey, fingerprint, addedAt }`, keyed by the
+ * A record is `{ name, publicKey, fingerprint, addedAt }` plus optional
+ * `expiresAt` / `revokedAt` / `revokedReason` metadata, keyed by the
  * lowercase-hex SHA-256 of the SPKI DER. The fingerprint is *always*
  * recomputed from `publicKey` when a record is read; a stored fingerprint is
- * never trusted. Names are restricted to a small alphabet and keys must import
+ * never trusted. Expiry and revocation are evaluated against the clock at
+ * match time (`matchTrustedKey`): such a key still matches by bytes so the UI
+ * can name it, but it never satisfies `requireTrusted`. Names are restricted to a small alphabet and keys must import
  * as Ed25519 SPKI, so a corrupt or hand-edited record cannot silently become
  * a trust anchor.
  *
@@ -40,12 +43,22 @@ export interface TrustedKey {
 	/** SHA-256 of the SPKI DER, lowercase hex. Always recomputed on read. */
 	fingerprint: string;
 	addedAt: string;
+	/** ISO instant after which the key no longer satisfies trust. */
+	expiresAt?: string;
+	/** ISO instant the key was revoked. A revoked key never satisfies trust. */
+	revokedAt?: string;
+	/** Reason recorded when the key was revoked. */
+	revokedReason?: string;
 }
 
 /** The subset the loader needs to match a manifest signer. */
 export interface TrustedKeyInput {
 	name: string;
 	publicKey: string;
+	/** Optional expiry/revocation carried by a full store record. */
+	expiresAt?: string;
+	revokedAt?: string;
+	revokedReason?: string;
 }
 
 export function isTrustName(name: unknown): name is string {
@@ -95,12 +108,59 @@ export async function validateTrustedPublicKey(publicKey: unknown): Promise<Uint
  * Find the trusted name whose SPKI bytes equal `publicKeySpki`.
  *
  * Fingerprints are recomputed by `publicKeyFingerprint`; callers pass the raw
- * bytes so a supplied fingerprint can never select a different key.
+ * bytes so a supplied fingerprint can never select a different key. This
+ * returns the name even when the key is expired or revoked; use
+ * `matchTrustedKey` when the trust decision itself matters.
  */
 export function findTrustedKey(
 	keys: readonly TrustedKeyInput[] | undefined,
 	publicKeySpki: Uint8Array,
 ): string | undefined {
+	return matchTrustedKey(keys, publicKeySpki)?.key.name;
+}
+
+export type TrustStatus = "trusted" | "expired" | "revoked";
+
+export interface TrustEvaluation {
+	key: TrustedKeyInput;
+	status: TrustStatus;
+	/** Human-readable why the key does not satisfy trust. */
+	reason?: string;
+}
+
+/**
+ * Evaluate a stored key's metadata against the clock. Revocation wins over
+ * expiry. Revocation never lapses while the record exists.
+ */
+export function evaluateTrustedKey(
+	key: Pick<TrustedKeyInput, "expiresAt" | "revokedAt" | "revokedReason">,
+	nowMs: number = Date.now(),
+): { status: TrustStatus; reason?: string } {
+	if (key.revokedAt !== undefined) {
+		if (Number.isNaN(Date.parse(key.revokedAt))) throw new Error("trusted key has an invalid revokedAt");
+		return {
+			status: "revoked",
+			reason: key.revokedReason ? `revoked at ${key.revokedAt}: ${key.revokedReason}` : `revoked at ${key.revokedAt}`,
+		};
+	}
+	if (key.expiresAt !== undefined) {
+		const expires = Date.parse(key.expiresAt);
+		if (Number.isNaN(expires)) throw new Error("trusted key has an invalid expiresAt");
+		if (expires <= nowMs) return { status: "expired", reason: `expired at ${key.expiresAt}` };
+	}
+	return { status: "trusted" };
+}
+
+/**
+ * Match a signing key against the trusted set and report the entry's current
+ * status. An expired or revoked entry still matches by bytes (so the UI can
+ * say "expired key (alice)") but is never `trusted`.
+ */
+export function matchTrustedKey(
+	keys: readonly TrustedKeyInput[] | undefined,
+	publicKeySpki: Uint8Array,
+	nowMs: number = Date.now(),
+): TrustEvaluation | undefined {
 	if (!keys?.length) return undefined;
 	for (const key of keys) {
 		const name = assertTrustName(key?.name);
@@ -110,7 +170,8 @@ export function findTrustedKey(
 		} catch (error) {
 			throw new Error(`invalid trusted key "${name}": ${error instanceof Error ? error.message : String(error)}`);
 		}
-		if (equalBytes(candidate, publicKeySpki)) return name;
+		if (!equalBytes(candidate, publicKeySpki)) continue;
+		return { key, ...evaluateTrustedKey(key, nowMs) };
 	}
 	return undefined;
 }
@@ -127,13 +188,27 @@ export async function parseTrustedKeyRecord(value: unknown): Promise<TrustedKey>
 	if (typeof record.addedAt !== "string" || Number.isNaN(Date.parse(record.addedAt))) {
 		throw new Error(`trusted key "${name}" has an invalid addedAt`);
 	}
+	const expiresAt = optionalTimestamp(record, "expiresAt", name);
+	const revokedAt = optionalTimestamp(record, "revokedAt", name);
 	const spki = await validateTrustedPublicKey(record.publicKey);
 	return {
 		name,
 		publicKey: encodeBase64(spki),
 		fingerprint: await publicKeyFingerprint(spki),
 		addedAt: new Date(record.addedAt).toISOString(),
+		...(expiresAt ? { expiresAt } : {}),
+		...(revokedAt ? { revokedAt } : {}),
+		...(typeof record.revokedReason === "string" ? { revokedReason: record.revokedReason } : {}),
 	};
+}
+
+function optionalTimestamp(record: Record<string, unknown>, field: string, name: string): string | undefined {
+	const value = record[field];
+	if (value === undefined || value === null || value === "") return undefined;
+	if (typeof value !== "string" || Number.isNaN(Date.parse(value))) {
+		throw new Error(`trusted key "${name}" has an invalid ${field}`);
+	}
+	return new Date(value).toISOString();
 }
 
 export interface TrustStore {
@@ -143,8 +218,13 @@ export interface TrustStore {
 	find(fingerprint: string): Promise<TrustedKey | undefined>;
 	/** The record whose key equals this SPKI, if any. */
 	findByPublicKey(publicKey: string): Promise<TrustedKey | undefined>;
-	/** Validate and store a key, refusing a name already used by another key. */
-	trust(name: string, publicKey: string): Promise<TrustedKey>;
+	/**
+	 * Validate and store a key, refusing a name already used by another key.
+	 * Re-pinning clears any previous expiry/revocation (a fresh decision).
+	 */
+	trust(name: string, publicKey: string, options?: { expiresAt?: string }): Promise<TrustedKey>;
+	/** Mark a record revoked (kept as a tombstone). Returns `undefined` if absent. */
+	revoke(fingerprint: string, reason?: string): Promise<TrustedKey | undefined>;
 	/** Remove a record by fingerprint. Returns false when it was absent. */
 	untrust(fingerprint: string): Promise<boolean>;
 	close(): void;
@@ -225,10 +305,17 @@ class BrowserTrustStore implements TrustStore {
 		return this.find(await publicKeyFingerprint(spki));
 	}
 
-	async trust(name: string, publicKey: string): Promise<TrustedKey> {
+	async trust(name: string, publicKey: string, options?: { expiresAt?: string }): Promise<TrustedKey> {
 		const keyName = assertTrustName(name);
 		const spki = await validateTrustedPublicKey(publicKey);
 		const fingerprint = await publicKeyFingerprint(spki);
+		let expiresAt: string | undefined;
+		if (options?.expiresAt !== undefined) {
+			if (typeof options.expiresAt !== "string" || Number.isNaN(Date.parse(options.expiresAt))) {
+				throw new Error(`trusted key "${keyName}" has an invalid expiresAt`);
+			}
+			expiresAt = new Date(options.expiresAt).toISOString();
+		}
 		const existing = await this.list();
 		const sameName = existing.find((key) => key.name === keyName);
 		if (sameName && sameName.fingerprint !== fingerprint) {
@@ -240,9 +327,23 @@ class BrowserTrustStore implements TrustStore {
 			publicKey: encodeBase64(spki),
 			fingerprint,
 			addedAt: previous?.addedAt ?? new Date().toISOString(),
+			...(expiresAt ? { expiresAt } : {}),
 		};
 		await this.run("readwrite", (store) => store.put(record, fingerprint));
 		return record;
+	}
+
+	/** Mark a record revoked. The record is kept as a durable tombstone. */
+	async revoke(fingerprint: string, reason?: string): Promise<TrustedKey | undefined> {
+		const record = await this.find(fingerprint);
+		if (!record) return undefined;
+		const revoked: TrustedKey = {
+			...record,
+			revokedAt: new Date().toISOString(),
+			...(reason ? { revokedReason: reason } : {}),
+		};
+		await this.run("readwrite", (store) => store.put(revoked, fingerprint));
+		return revoked;
 	}
 
 	async untrust(fingerprint: string): Promise<boolean> {
