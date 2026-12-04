@@ -1268,3 +1268,56 @@ entries are created, and the id-3 entries come from a different path.
 This is consistent with the request-path failure being a platform-data
 configuration gap rather than a missing table: the HAL never reaches the
 table-driven device builders at all in this boot.
+
+## Windows 11 24H2 reproduces the 25H2 HAL deadlock (2026-12-04)
+
+A Windows 11 24H2 image (evaluation `install.wim` index 1, "Windows 11 Home",
+26100-class) was host-applied and preloaded into a new IdbDisk to test whether
+the 25H2 HAL failure is build-specific. **It is not: 24H2 deadlocks in the HAL
+too.** Switching Windows 11 media therefore does not avoid the failure; the
+missing platform object has to be provided (or understood) in v64.
+
+### Getting a bootable 24H2 disk (two measured host-side pitfalls)
+
+- **mkntfs writes a stub VBR.** The `mkntfs` NTFS boot sector contains only an
+  error printer whose text is "This is not a bootable disk. Please insert a
+  bootable floppy and press any key to try again ..." — that message in the
+  24H2 screenshots is the *mkntfs stub*, not SeaBIOS. The real Windows VBR comes
+  from `bootsect /nt60`; the working LTSC disk's VBR (dumped from its IdbDisk)
+  was transplanted, after which the MBR → VBR chain runs.
+- **A fresh mkntfs+wimlib volume still fails the real VBR with "A disk read
+  error occurred".** With the real VBR, the LTSC MBR and correct hidden sectors
+  (2048), a freshly mkntfs'd, host-applied 24H2 volume failed in the VBR on both
+  q35/AHCI and i440fx/IDE, JIT and interpreter, while the working LTSC volume
+  with the *same* MBR/VBR/partition geometry boots. Moving `bootmgr` to a low
+  LBA (injecting the boot files before the WIM apply) did not help. Applying the
+  24H2 WIM **over a copy of the working LTSC volume** — keeping its
+  guest-written VBR, `\bootmgr`, `\Boot\BCD` and MFT — produced a bootable 24H2
+  disk. The exact MFT property that makes the fresh volume unbootable is not
+  yet isolated; the working volume's structure is the workaround.
+
+Reused boot structure: MBR chunk 0 from the LTSC IdbDisk (single active NTFS
+partition at LBA 2048, disk signature f14acc31), the LTSC disk's real VBR, its
+`\bootmgr` and its `\Boot\BCD` (entry `\Windows\system32\winload.exe`).
+`preload-disk.mjs --at-chunk 1` + `patch-idb-chunks.mjs --chunk 0`, then
+`run-fat.mjs --no-media --bios --machine q35 --cpus 2`.
+
+### Result
+
+24H2 reaches the Windows logo and then deadlocks like 25H2:
+
+- `TPR = 0xF0`, `IF = 0`, spinning in the HAL at a fixed address
+  (`0xfffff804d0a420ec`), `CR0 = 0x80050031`, paging on, `CR3 = 0x1aa000`.
+- The HAL watch hits are the same request/descriptor path as 25H2
+  (low-16 `0x4e94/0x4e9f/0x4ea4/0x4de5/0x4dea/0xd78c`).
+- **No `KeBugCheckEx` hit** (low-16 `0x9280`): 24H2 *hangs* in the HAL instead
+  of raising 25H2's `0x5C` bugcheck.
+
+Conclusion: the HAL device-configuration gap is a **Windows 11 24H2+ platform
+issue in v64**, not a 25H2-media problem. The next step remains identifying the
+device/namespace object the HAL expects (the id-`0xb`/flags-`0x220` entry and
+the never-run bit-`0x10` configuration path), now reproducible on two builds.
+
+Evidence: `/home/agent/.t3/tmp/win24/boot24-over/` (run log, canvas,
+result.json). Bootable-but-deadlocking disk in the lab profile:
+`v64-disk:win24-overltsc`.
