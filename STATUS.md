@@ -33,7 +33,8 @@ the tests cover.
 | One tab owns the persistent disk | Playwright “keeps the persistent disk to one tab” |
 | Portable `.wmi` machine definitions and containers | CLI tests: create/pack/inspect/unpack, tamper and path rejection, sidecar copy, boot from both forms. Ed25519 signatures: a changed manifest byte fails `verify` and `inspect`; unsigned images still inspect. Playwright loads a signed container and rejects a post-signing change in the browser loader. A named keyring (`wm key trust/list/untrust`) makes `verify --trusted` accept only a pinned signer and report its name, while an untrusted-but-valid signature is reported distinctly from an invalid one; `unpack`/`boot --require-trusted` refuse unsigned or untrusted images |
 | Browser loads a single-file `.wmi` and boots its embedded distro | Playwright “boots a single-file .wmi container loaded in the browser” (WebCrypto SHA-256, in-memory block device) |
-| Browser labels and pins `.wmi` signers (F6) | Per-origin IndexedDB trust store (`webmachine-trust`) keyed by SHA-256 SPKI; badge shows `unsigned`, `signed · untrusted` or `signed · trusted (<name>)`; trust panel pins/removes keys; `?requireTrusted=1` and the image-UI checkbox reject unsigned/untrusted uploads without touching the running machine. Playwright “trusts, labels and untrusts a signed .wmi signer in the browser” and “requireTrusted rejects an unsigned .wmi upload…”; Node tests in `apps/web/test/trust-store.test.ts` |
+| Browser labels and pins `.wmi` signers (F6) | Per-origin IndexedDB trust store (`webmachine-trust`) keyed by SHA-256 SPKI; badge shows `unsigned`, `signed · untrusted`, `signed · trusted (<name>)`, `signed · expired key (<name>)` or `signed · revoked key (<name>)`; trust panel pins/revokes/removes keys and shows each entry's status; `?requireTrusted=1` and the image-UI checkbox reject unsigned, untrusted, expired and revoked uploads without touching the running machine. Playwright “trusts, labels and untrusts a signed .wmi signer in the browser” and “requireTrusted rejects an unsigned .wmi upload…”; Node tests in `apps/web/test/trust-store.test.ts` |
+| `.wmi` key expiry, revocation and rotation (2026-12-04) | Keyring entries gain optional `expiresAt`, `revokedAt`/`revokedReason`, `rotatedTo` and a signed `rotation` record (`wm-trust/1`; older entries still load). `wm key trust --expires <ISO>` records a deadline enforced by `verify --trusted`, `unpack`/`boot --require-trusted` with reason `expired`; `wm key revoke <name> [--reason]` keeps a tombstone enforced with reason `revoked` (distinct from `untrust`, which deletes it); `wm key rotate <old> <new> <key> --old-private-key <pkcs8> [--revoke-old]` trusts the successor and preserves a rotation signature verified in `key list`. Unsigned/invalid/untrusted/expired/revoked stay distinguishable via stderr and JSON `reason`; `WM_NOW` moves the clock for tests. The browser store carries the same metadata and rejects expired/revoked signers under `requireTrusted`. ADR-0013; `packages/cli/test/trust.test.ts` (4 new tests) and `apps/web/test/{trust-store,wmi-container}.test.ts` |
 | Invalid `.wmi` upload is rejected without disturbing the machine | Playwright “rejects an invalid .wmi upload…” |
 | UI suspend/resume (in-memory snapshot) | Playwright “suspends and resumes a machine in memory” (guest file survives) |
 | Durable suspend across reload | Playwright “resumes a saved snapshot after a page reload” (chunk manifest + 12 × 256 KiB records for a 64 MiB guest; 2.93 MB container, reload + *resume saved*); “resumes a legacy single-record snapshot after a page reload” still reads the old `{ bytes }` record |
@@ -1169,8 +1170,13 @@ notes). F6 is closed by the browser trust store and F14 by the
   only checks the key embedded in the manifest, which does not prove
   authorship. A local named keyring (`--keyring`, `$WM_KEYRING`, else
   `$XDG_CONFIG_HOME/webmachine/trust`) pins author keys; trusting a key is
-  trust-on-first-use and revocation/rotation is manual (no CRL, expiry or
-  remote lookup). Inspect/unpack/boot decompress the archive into memory
+  trust-on-first-use. Entries can expire (`wm key trust --expires`), be
+  revoked as a durable tombstone (`wm key revoke`) or rotated to a successor
+  the old key signed (`wm key rotate`), and verification distinguishes
+  `untrusted`, `expired` and `revoked` (ADR-0013). There is still no CRL,
+  transparency log, remote lookup or automatic sync between machines or
+  between the CLI and browser stores: revocation/rotation is obtained out of
+  band. Inspect/unpack/boot decompress the archive into memory
   (capped at 2 GiB total, 1 GiB per layer) rather than streaming.
 - The `wm` CLI is intentionally minimal.
 - The packages are packed and clean-room installed locally but are **not
@@ -1261,9 +1267,11 @@ notes). F6 is closed by the browser trust store and F14 by the
      locally).
   1. `.wmi` trust follow-ups: the CLI keyring (`wm key trust`, `verify
      --trusted`, `--require-trusted`) and the browser's per-origin trust store
-     (`?requireTrusted=1`, signer badge/panel) are in place. Revocation, expiry
-     and rotation metadata are not implemented, and the two stores are not
-     shared or synced.
+     (`?requireTrusted=1`, signer badge/panel) are in place, and both now
+     carry key expiry, revocation tombstones and CLI rotation records
+     (ADR-0013, 2026-12-04). Still open: the two stores are not shared or
+     synced (no keyring import/export), revocation is per-store with no CRL
+     distribution, and the browser pin form has no expiry control.
   2. Hangover/ARM64EC/FEX is adopted (ADR-0005); x86-64 and i386 console PEs
      both run. A byte-checked **wined3d D3D9** device/frame now passes on Mesa
      **llvmpipe** (3/3) and now over browser **virgl** (3/3, byte-identical
@@ -1339,6 +1347,8 @@ notes). F6 is closed by the browser trust store and F14 by the
   F12/F13/F15/F16/F17 remain open.
 - `feat/browser-trust`: merged into `main`; per-origin IndexedDB keyring,
   signer badge/panel, `?requireTrusted=1` and an image-UI checkbox (F6).
+- `feat/wmi-revocation`: key expiry, revocation tombstones and signed key
+  rotation for the CLI keyring and the browser store; ADR-0013.
 - `feat/multi-machine`: merged into `main`; 2–4 isolated machines with a
   guest-memory budget (`/multi.html`, `pnpm test:multi`).
 - `feat/snapshot-chunks`: merged into `main`; durable snapshots are stored as
