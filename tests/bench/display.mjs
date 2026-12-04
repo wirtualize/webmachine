@@ -1,23 +1,28 @@
 #!/usr/bin/env node
 /**
- * Display benchmark: 2D canvas versus WebGPU presentation at 640x480.
+ * Display benchmark: 2D canvas versus WebGPU presentation.
  *
  *   node tests/bench/display.mjs [--frames 600] [--mode both|2d|webgpu]
+ *                                [--sizes 640x480,1280x720,1920x1080]
  *                                [--url http://127.0.0.1:4174] [--out bench/results]
  *
  * Boots Alpine with `glimmer` running, then times 600 rAF turns per path:
  *
  *   2d-reuse   machine.frame(reused) + new ImageData + putImageData
- *              (the demo's current fallback after the buffer-reuse change)
+ *              (whole-frame 2D, reusing the RGBA buffer)
  *   2d-alloc   machine.frame() + new ImageData + putImageData
- *              (the path measured in docs/research/webgpu.md: 1.24 ms)
- *   webgpu     machine.frameView() + queue.writeTexture + full-screen draw
+ *              (whole-frame 2D allocating a buffer each frame)
+ *   2d-damage  frameView() + damage rectangle + putImageData(x, y)
+ *   webgpu     frameView() + damage rectangle + queue.writeTexture + draw
+ *   webgpu-full  forced whole-frame writeTexture, no damage scan
  *
- * The median is the CPU work inside one frame, not the rAF interval; fps is
- * measured over wall time. Each run verifies pixels: the 2D canvas contents
- * must equal machine.frame() byte for byte, and the WebGPU offscreen readback
- * must equal machine.frame() with maxChannelDiff 0. No timing is hardcoded and
- * a failed verification exits nonzero.
+ * Then, for every `--sizes` entry, it drives a synthetic 64x64 block moving
+ * 3 px/frame through both paths with damage tracking and with forced
+ * whole-frame writes, so 640x480, 1280x720 and 1920x1080 are measured on the
+ * same harness. Each run verifies its own pixels: the 2D canvas must equal
+ * the expected RGBA, and the WebGPU offscreen readback plus accumulated source
+ * texture must equal the frame with maxChannelDiff 0. No timing is hardcoded
+ * and a failed verification exits nonzero.
  *
  * By default the adapter is SwiftShader (software): the numbers then measure
  * CPU upload/validation and software rasterisation, not GPU throughput. Set
@@ -58,6 +63,17 @@ const frames = Number(option("frames", 600));
 const requestedMode = option("mode", "both");
 const externalUrl = option("url", "");
 const outDir = join(root, option("out", "bench/results"));
+const sizes = option("sizes", "640x480,1280x720,1920x1080")
+	.split(",")
+	.map((entry) => entry.trim())
+	.filter(Boolean)
+	.map((entry) => {
+		const [width, height] = entry.split("x").map(Number);
+		if (!Number.isInteger(width) || !Number.isInteger(height) || width <= 0 || height <= 0) {
+			throw new Error(`bad --sizes entry ${entry}`);
+		}
+		return { width, height };
+	});
 const port = 4174;
 const baseURL = externalUrl || `http://127.0.0.1:${port}`;
 const alpinePath = join(root, "apps/web/public/distros/alpine.erofs");
@@ -103,6 +119,7 @@ const verification = {};
 const pageInfo = {};
 const notes = [];
 let damage;
+const synthetic = {};
 
 try {
 	await waitForServer(baseURL);
@@ -140,7 +157,7 @@ try {
 
 		const info = await page.evaluate(() => window.__webmachine.display.info());
 		pageInfo[mode] = info;
-		const variants = mode === "webgpu" ? [undefined, "full", "offscreen"] : ["reuse", "alloc"];
+		const variants = mode === "webgpu" ? [undefined, "full", "offscreen"] : ["reuse", "alloc", "damage"];
 		for (const variant of variants) {
 			const label =
 				mode === "webgpu"
@@ -246,6 +263,60 @@ try {
 			}
 		}
 
+		// 720p+ presentation: the same synthetic moving-block scene at each
+		// configured size on this mode's own path. The 640x480 entry also gives
+		// the 2D path a damage benchmark (the guest glimmer scene only runs at
+		// 640x480 and the WebGPU damage block above covers it there).
+		for (const { width, height } of sizes) {
+			for (const variant of ["partial", "full"]) {
+				const label = `${mode}-${width}x${height}-${variant}`;
+				const result = await page.evaluate(
+					([count, kind, w, h, how]) =>
+						window.__webmachine.display.benchSynthetic(count, {
+							path: kind === "webgpu" ? "webgpu" : "2d",
+							width: w,
+							height: h,
+							variant: how,
+						}),
+					[frames, mode, width, height, variant],
+				);
+				synthetic[label] = result;
+				const perFrame = result.stats.uploadedPixels / Math.max(1, result.frames);
+				const sourceDiff =
+					result.verification.sourceMaxByteDiff !== undefined
+						? `  sourceDiff ${result.verification.sourceMaxByteDiff}`
+						: "";
+				console.log(
+					`${label.padEnd(26)} median ${result.medianMs.toFixed(3)} ms  p95 ${result.p95Ms.toFixed(3)} ms  ` +
+						`${result.fps.toFixed(1)} fps  ${perFrame.toFixed(0)} px/frame (${((perFrame * 4) / 1024).toFixed(1)} KiB)  ` +
+						`partial ${result.stats.partialUploads}/${result.frames}  scan ${result.stats.medianDamageMs.toFixed(3)} ms  ` +
+						`maxChannelDiff ${result.verification.maxChannelDiff}${sourceDiff}`,
+				);
+				const area = width * height;
+				if (result.frames !== frames) notes.push(`${label}: completed ${result.frames}/${frames} frames`);
+				if (result.distinctHashes < 2) notes.push(`${label}: frame content did not change`);
+				if (!result.verification.ok || result.verification.maxChannelDiff !== 0) {
+					notes.push(`${label}: byte check failed: ${JSON.stringify(result.verification)}`);
+				}
+				if (result.verification.sourceMaxByteDiff !== undefined && result.verification.sourceMaxByteDiff !== 0) {
+					notes.push(`${label}: accumulated source texture differs from the last frame`);
+				}
+				if (variant === "partial") {
+					if (result.stats.partialUploads !== frames - 1) {
+						notes.push(`${label}: ${result.stats.partialUploads} partial uploads, expected ${frames - 1}`);
+					}
+					if (result.stats.uploadedPixels > result.stats.presentedPixels * 0.1) {
+						notes.push(`${label}: uploaded ${result.stats.uploadedPixels} px, expected < 10% of ${result.stats.presentedPixels}`);
+					}
+					if (result.stats.medianUploadPixels > area / 4) {
+						notes.push(`${label}: median upload ${result.stats.medianUploadPixels} px is not a small rectangle`);
+					}
+				} else if (result.stats.partialUploads !== 0 || result.stats.uploadedPixels !== result.stats.presentedPixels) {
+					notes.push(`${label}: forced full uploads must write every pixel`);
+				}
+			}
+		}
+
 		if (pageErrors.length) notes.push(`${mode}: page errors: ${pageErrors.join(" | ")}`);
 		await context.close();
 	}
@@ -278,10 +349,11 @@ try {
 		adapterNote: SOFTWARE_ADAPTER
 			? "SwiftShader via launch flags: software rasterisation, not GPU performance"
 			: "hardware adapter; launch flags in report.flags (no SwiftShader)",
-		config: { width: 640, height: 480, frames, mode: requestedMode },
+		config: { width: 640, height: 480, frames, mode: requestedMode, sizes },
 		results,
 		verification,
 		...(damage ? { damage } : {}),
+		...(Object.keys(synthetic).length ? { synthetic } : {}),
 		notes,
 		pass,
 	};
@@ -337,6 +409,30 @@ try {
 				`  upload ratio ${(perFrame(partial) / Math.max(1, perFrame(full))).toFixed(4)} px` +
 					`  time ratio ${(partial.medianMs / full.medianMs).toFixed(2)}x  scan ${partial.stats.medianDamageMs.toFixed(3)} ms/frame`,
 			);
+		}
+	}
+	if (Object.keys(synthetic).length) {
+		console.log("");
+		console.log("synthetic moving block: damage vs forced full, byte-exact per run");
+		console.log("path   size        variant   median ms   px/frame   upload%   time vs full");
+		for (const { width, height } of sizes) {
+			for (const mode of requestedMode === "both" ? ["2d", "webgpu"] : [requestedMode]) {
+				const partial = synthetic[`${mode}-${width}x${height}-partial`];
+				const full = synthetic[`${mode}-${width}x${height}-full`];
+				if (!partial || !full) continue;
+				const perFrame = (result) => result.stats.uploadedPixels / Math.max(1, result.frames);
+				const ratio = (perFrame(partial) / Math.max(1, perFrame(full))) * 100;
+				console.log(
+					`${mode.padEnd(6)} ${`${width}x${height}`.padEnd(11)} partial  ${partial.medianMs.toFixed(3).padStart(9)} ` +
+						`${perFrame(partial).toFixed(0).padStart(10)} ${ratio.toFixed(1).padStart(8)}% ` +
+						`${(partial.medianMs / full.medianMs).toFixed(2).padStart(12)}x`,
+				);
+				console.log(
+					`${"".padEnd(6)} ${"".padEnd(11)} full     ${full.medianMs.toFixed(3).padStart(9)} ` +
+						`${perFrame(full).toFixed(0).padStart(10)} ${(100).toFixed(1).padStart(8)}% ` +
+						`${(1).toFixed(2).padStart(12)}x`,
+				);
+			}
 		}
 	}
 	console.log("");

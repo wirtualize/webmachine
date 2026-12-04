@@ -19,6 +19,7 @@ import {
 } from "@wirtualize/webmachine";
 import { BTN_LEFT, BTN_MIDDLE, BTN_RIGHT, MemoryFs, createAudioOut, domCodeToLinux, type CowDisk } from "unkernel";
 import { WebGpuPresenter, type WebGpuPresenterStats } from "./present-webgpu";
+import { Canvas2dPresenter } from "./present-2d";
 import {
 	buildDiagnostics,
 	classifyError,
@@ -618,6 +619,7 @@ let bootRunningAt: number | undefined;
 type DisplayBackend = "2d" | "webgpu";
 type PresenterState = "off" | "starting" | "ready" | "active" | "failed";
 let presenter: WebGpuPresenter | undefined;
+let canvas2dPresenter: Canvas2dPresenter | undefined;
 let presenterState: PresenterState = webgpuRequested ? "starting" : "off";
 let presenterReason: string | undefined = webgpuRequested ? "not started" : "disabled (?webgpu=0)";
 let presenterGenerating = false;
@@ -712,8 +714,31 @@ async function startPresenter(): Promise<void> {
 	presenterReason = "awaiting first frame";
 }
 
-function drawFrame2d(current: WebMachine, now: number, reuse = true): boolean {
+/**
+ * Draw one 2D frame. `damage` uses `Canvas2dPresenter` over the borrowed
+ * `FrameView`: the damage scan + rectangle swizzle + `putImageData(x, y)` cost
+ * proportionally to the pixels that changed, and an unchanged frame does no
+ * conversion or canvas write at all. Without `damage` (or without a view, as
+ * in worker mode) it keeps the original `machine.frame()` + whole-canvas
+ * `putImageData` path, which is the benchmark's full-frame baseline.
+ */
+function drawFrame2d(current: WebMachine, now: number, reuse = true, damage = false): boolean {
 	if (!canvasContext) return false;
+	if (damage) {
+		const view = current.frameView();
+		if (view) {
+			if (!canvas2dPresenter) canvas2dPresenter = new Canvas2dPresenter(canvas, canvasContext);
+			try {
+				canvas2dPresenter.present(view);
+				lastFrameBytes = view.data;
+				displayFrames++;
+				return true;
+			} catch {
+				// Fall through to the copying path; the canvas still shows the
+				// previous frame, and the next one redraws it.
+			}
+		}
+	}
 	// Reuse the RGBA buffer and only wrap it in an ImageData descriptor each
 	// frame; this is the measured 2D fallback, unchanged in output.
 	const frame = current.frame(reuse ? frameBuffer : undefined);
@@ -762,10 +787,10 @@ function presentOneFrame(current: WebMachine): boolean {
 			return true;
 		} catch (error) {
 			fallBackTo2d(`present failed: ${error instanceof Error ? error.message : String(error)}`);
-			return drawFrame2d(current, performance.now());
+			return drawFrame2d(current, performance.now(), true, true);
 		}
 	}
-	return drawFrame2d(current, performance.now());
+	return drawFrame2d(current, performance.now(), true, true);
 }
 
 interface DisplayVerification {
@@ -848,7 +873,7 @@ async function verifyWebGpu(): Promise<DisplayVerification> {
 
 interface DisplayBenchResult {
 	path: DisplayBackend;
-	variant?: "alloc" | "reuse" | "offscreen" | "full";
+	variant?: "alloc" | "reuse" | "damage" | "offscreen" | "full";
 	frames: number;
 	medianMs: number;
 	p95Ms: number;
@@ -869,13 +894,19 @@ interface DisplayBenchResult {
 /** Run `frames` rAF turns of the active presentation path and time the work. */
 async function benchDisplay(
 	frames: number,
-	variant: "alloc" | "reuse" | "offscreen" | "full" = "reuse",
+	variant: "alloc" | "reuse" | "damage" | "offscreen" | "full" = "reuse",
 ): Promise<DisplayBenchResult> {
 	const current = machine;
 	if (!current) throw new Error("no machine");
 	stopDisplayLoop();
 	const startedBackend = displayBackend;
 	const statsBefore = presenter ? { ...presenter.stats } : undefined;
+	const twoD =
+		!presenter && canvasContext && variant === "damage"
+			? (canvas2dPresenter ??= new Canvas2dPresenter(canvas, canvasContext))
+			: undefined;
+	const twoDBefore = twoD ? { ...twoD.stats } : undefined;
+	twoD?.reset();
 	const samples: number[] = [];
 	let lastHash = -1;
 	let distinctHashes = 0;
@@ -901,7 +932,7 @@ async function benchDisplay(
 					? presentOffscreenFrom(view)
 					: view
 						? presentOneFrameFrom(view, variant === "full")
-						: drawFrame2d(current, now, variant !== "alloc");
+						: drawFrame2d(current, now, variant !== "alloc", variant === "damage");
 			const after = performance.now();
 			if (ok) {
 				samples.push(after - before);
@@ -955,6 +986,14 @@ async function benchDisplay(
 						uploadedPixels: statsAfter.uploadedPixels - statsBefore.uploadedPixels,
 						presentedPixels: statsAfter.presentedPixels - statsBefore.presentedPixels,
 					}
+			: {}),
+		...(twoDBefore && twoD
+			? {
+					partialUploads: twoD.stats.partialUploads - twoDBefore.partialUploads,
+					skippedUploads: twoD.stats.skippedUploads - twoDBefore.skippedUploads,
+					uploadedPixels: twoD.stats.uploadedPixels - twoDBefore.uploadedPixels,
+					presentedPixels: twoD.stats.presentedPixels - twoDBefore.presentedPixels,
+				}
 			: {}),
 	};
 
@@ -1079,40 +1118,6 @@ function syntheticScene(width: number, height: number, block: number, pad = 0): 
 	};
 }
 
-interface DamageBenchStats {
-	uploads: number;
-	partialUploads: number;
-	skippedUploads: number;
-	uploadedPixels: number;
-	presentedPixels: number;
-	medianUploadPixels: number;
-	medianUploadMs: number;
-	medianDamageMs: number;
-}
-
-interface DamageBenchResult {
-	path: DisplayBackend;
-	variant: "partial" | "full";
-	frames: number;
-	medianMs: number;
-	p95Ms: number;
-	maxMs: number;
-	fps: number;
-	distinctHashes: number;
-	block: { width: number; height: number; step: number };
-	stats: DamageBenchStats;
-	verification: {
-		ok: boolean;
-		reason?: string;
-		maxChannelDiff?: number;
-		channelsDifferent?: number;
-		transparentPixels?: number;
-		/** Bytes of the accumulated source texture that differ from the last frame. */
-		sourceMaxByteDiff?: number;
-		sourcePixelsDifferent?: number;
-	};
-}
-
 function median(samples: number[]): number {
 	if (samples.length === 0) return 0;
 	const sorted = samples.slice().sort((a, b) => a - b);
@@ -1150,26 +1155,90 @@ function sourceDiff(
 }
 
 /**
- * Time `frames` rAF turns of a synthetic 640x480 scene with one 64x64 block
- * moving 3 px per frame, byte-checked against the renderer's readback.
+ * Time `frames` rAF turns of a synthetic scene with one 64x64 block moving
+ * 3 px per frame, on either presentation path, byte-checked against that
+ * path's readback. `width`/`height` are arbitrary, so the same harness
+ * measures 640x480, 1280x720 and 1920x1080.
  *
  * variant "partial" presents normally (damage tracking decides the upload);
- * variant "full" forces a whole-frame `writeTexture` every frame and skips the
- * damage scan, which is the cost the tracking has to beat. Generation of the
- * next frame happens before the timer starts, and the timer covers
- * `present()` only (damage scan + writeTexture + encode/submit, no GPU wait),
- * exactly like `benchDisplay()`.
+ * variant "full" forces a whole-frame write every frame and skips the damage
+ * scan, which is the cost the tracking has to beat. Generation of the next
+ * frame happens before the timer starts, and the timer covers `present()` only
+ * (damage scan + write/convert, no GPU wait), exactly like `benchDisplay()`.
  */
-async function benchDamage(frames: number, variant: "partial" | "full" = "partial"): Promise<DamageBenchResult> {
-	const current = machine;
-	if (!current) throw new Error("no machine");
-	if (!presenter) throw new Error("no WebGPU presenter");
+type SyntheticPath = "2d" | "webgpu";
+
+interface SyntheticBenchOptions {
+	path: SyntheticPath;
+	width: number;
+	height: number;
+	variant: "partial" | "full";
+}
+
+interface SyntheticBenchStats {
+	uploads: number;
+	partialUploads: number;
+	skippedUploads: number;
+	uploadedPixels: number;
+	presentedPixels: number;
+	medianUploadPixels: number;
+	medianUploadMs: number;
+	medianDamageMs: number;
+}
+
+interface SyntheticBenchResult {
+	path: SyntheticPath;
+	width: number;
+	height: number;
+	variant: "partial" | "full";
+	frames: number;
+	medianMs: number;
+	p95Ms: number;
+	maxMs: number;
+	fps: number;
+	distinctHashes: number;
+	block?: { width: number; height: number; step: number };
+	stats: SyntheticBenchStats;
+	verification: {
+		ok: boolean;
+		reason?: string;
+		maxChannelDiff?: number;
+		channelsDifferent?: number;
+		transparentPixels?: number;
+		/** WebGPU only: bytes of the accumulated source texture that differ. */
+		sourceMaxByteDiff?: number;
+		sourcePixelsDifferent?: number;
+	};
+}
+
+interface PresenterStatsLike {
+	uploads: number;
+	partialUploads: number;
+	skippedUploads: number;
+	uploadedPixels: number;
+	presentedPixels: number;
+	lastUploadPixels: number;
+	lastUploadMs: number;
+	lastDamageMs: number;
+}
+
+async function benchSynthetic(frames: number, options: SyntheticBenchOptions): Promise<SyntheticBenchResult> {
+	const { path, width, height, variant } = options;
+	if (width <= 0 || height <= 0) throw new RangeError(`invalid bench size ${width}x${height}`);
 	stopDisplayLoop();
-	const mode = current.displayMode;
-	const width = mode?.width ?? 640;
-	const height = mode?.height ?? 480;
+
 	const scene = syntheticScene(width, height, DAMAGE_BLOCK);
-	const statsBefore = { ...presenter.stats };
+	if (path === "2d" && !canvasContext) throw new Error("no 2D context");
+	if (path === "webgpu" && !presenter) throw new Error("no WebGPU presenter");
+	const twoD = path === "2d" ? new Canvas2dPresenter(canvas, canvasContext!, { reuseScratch: true }) : undefined;
+	const gpu = path === "webgpu" ? presenter : undefined;
+	const active: PresenterStatsLike = gpu ? gpu.stats : twoD!.stats;
+	// A previous benchmark may have left the source texture holding the same
+	// synthetic scene at another block position; force the first frame of this
+	// run to be a whole-frame upload so the accounting is deterministic.
+	gpu?.resetDamage();
+	const statsBefore = { ...active };
+
 	const samples: number[] = [];
 	const uploadPixels: number[] = [];
 	const uploadTimes: number[] = [];
@@ -1184,12 +1253,16 @@ async function benchDamage(frames: number, variant: "partial" | "full" = "partia
 	let stepX = DAMAGE_STEP;
 	let stepY = DAMAGE_STEP;
 	scene.drawBlock(blockX, blockY);
-	const deadline = performance.now() + Math.max(30_000, frames * 100);
+	// Large synthetic frames are composited slowly under SwiftShader (the rAF
+	// rate, not the measured work, can fall to ~10 fps at 1080p), so the wall
+	// deadline has to scale with frames rather than the 100 ms/frame of the
+	// 640x480 guest loop.
+	const deadline = performance.now() + Math.max(60_000, frames * 500);
 
 	await new Promise<void>((resolve, reject) => {
 		const tick = (now: number): void => {
 			if (now > deadline) {
-				reject(new Error(`damage benchmark timed out after ${completed}/${frames} frames`));
+				reject(new Error(`synthetic benchmark timed out after ${completed}/${frames} frames`));
 				return;
 			}
 			if (completed === 0) firstNow = now;
@@ -1206,12 +1279,13 @@ async function benchDamage(frames: number, variant: "partial" | "full" = "partia
 			scene.drawBlock(blockX, blockY);
 
 			const before = performance.now();
-			presenter!.present(scene.view, variant === "full" ? { full: true } : undefined);
+			if (gpu) gpu.present(scene.view, variant === "full" ? { full: true } : undefined);
+			else twoD!.present(scene.view, variant === "full" ? { full: true } : undefined);
 			const after = performance.now();
 			samples.push(after - before);
-			uploadPixels.push(presenter!.stats.lastUploadPixels);
-			uploadTimes.push(presenter!.stats.lastUploadMs);
-			damageTimes.push(presenter!.stats.lastDamageMs);
+			uploadPixels.push(active.lastUploadPixels);
+			uploadTimes.push(active.lastUploadMs);
+			damageTimes.push(active.lastDamageMs);
 
 			let hash = 2166136261;
 			const bytes = scene.view.data;
@@ -1230,36 +1304,42 @@ async function benchDamage(frames: number, variant: "partial" | "full" = "partia
 		requestAnimationFrame(tick);
 	});
 
-	// Byte-exact check of the last frame through the offscreen readback. This
-	// uploads and draws once more, so it runs after the timing loop.
-	const verification: DamageBenchResult["verification"] = { ok: false };
+	// Byte-exact check of the last frame. This writes once more, so it runs
+	// after the timing loop.
+	const verification: SyntheticBenchResult["verification"] = { ok: false };
 	try {
-		// First read the source texture back: after N partial uploads it must
-		// hold exactly the last frame (compare the accumulated texture, not a
-		// fresh full upload).
-		const source = await presenter.readSource();
-		const accumulated = sourceDiff(scene.view, source);
-		verification.sourceMaxByteDiff = accumulated.maxByteDiff;
-		verification.sourcePixelsDifferent = accumulated.pixelsDifferent;
-
-		const readback = await presenter.verify(scene.view);
 		const expected = scene.expected();
+		let actual: Uint8Array | Uint8ClampedArray;
+		if (gpu) {
+			// The accumulated source texture must already hold the last frame;
+			// read it before `verify()` re-uploads the whole frame.
+			const source = await gpu.readSource();
+			const accumulated = sourceDiff(scene.view, source);
+			verification.sourceMaxByteDiff = accumulated.maxByteDiff;
+			verification.sourcePixelsDifferent = accumulated.pixelsDifferent;
+			actual = (await gpu.verify(scene.view)).data;
+			verification.ok = accumulated.maxByteDiff === 0;
+		} else {
+			actual = canvasContext!.getImageData(0, 0, width, height).data;
+			verification.ok = true;
+		}
 		let maxChannelDiff = 0;
 		let channelsDifferent = 0;
 		let transparentPixels = 0;
 		for (let index = 0; index < expected.length; index += 4) {
 			for (let channel = 0; channel < 4; channel++) {
-				const diff = Math.abs(expected[index + channel]! - readback.data[index + channel]!);
+				const diff = Math.abs(expected[index + channel]! - actual[index + channel]!);
 				if (diff > maxChannelDiff) maxChannelDiff = diff;
 				if (diff !== 0) channelsDifferent++;
 			}
-			if (readback.data[index + 3] === 0) transparentPixels++;
+			if (actual[index + 3] === 0) transparentPixels++;
 		}
-		verification.ok = maxChannelDiff === 0 && accumulated.maxByteDiff === 0;
 		verification.maxChannelDiff = maxChannelDiff;
 		verification.channelsDifferent = channelsDifferent;
 		verification.transparentPixels = transparentPixels;
+		verification.ok = verification.ok && maxChannelDiff === 0;
 	} catch (error) {
+		verification.ok = false;
 		verification.reason = error instanceof Error ? error.message : String(error);
 	}
 
@@ -1267,10 +1347,15 @@ async function benchDamage(frames: number, variant: "partial" | "full" = "partia
 	fpsWindowStart = performance.now();
 	displayRaf = requestAnimationFrame(renderDisplay);
 
-	const statsAfter = presenter.stats;
+	// The canvas now holds the synthetic scene, not the guest frame. Drop the
+	// app presenter's baseline so its next frame writes every pixel.
+	twoD?.destroy();
+	canvas2dPresenter?.reset();
 	const sorted = samples.slice().sort((a, b) => a - b);
 	return {
-		path: displayBackend,
+		path,
+		width,
+		height,
 		variant,
 		frames: completed,
 		medianMs: median(samples),
@@ -1278,19 +1363,30 @@ async function benchDamage(frames: number, variant: "partial" | "full" = "partia
 		maxMs: sorted[sorted.length - 1] ?? 0,
 		fps: lastNow > firstNow ? ((completed - 1) * 1000) / (lastNow - firstNow) : 0,
 		distinctHashes,
-		block: { width: DAMAGE_BLOCK, height: DAMAGE_BLOCK, step: DAMAGE_STEP },
+		...(path === "webgpu"
+			? { block: { width: DAMAGE_BLOCK, height: DAMAGE_BLOCK, step: DAMAGE_STEP } }
+			: {}),
 		stats: {
-			uploads: statsAfter.uploads - statsBefore.uploads,
-			partialUploads: statsAfter.partialUploads - statsBefore.partialUploads,
-			skippedUploads: statsAfter.skippedUploads - statsBefore.skippedUploads,
-			uploadedPixels: statsAfter.uploadedPixels - statsBefore.uploadedPixels,
-			presentedPixels: statsAfter.presentedPixels - statsBefore.presentedPixels,
+			uploads: active.uploads - statsBefore.uploads,
+			partialUploads: active.partialUploads - statsBefore.partialUploads,
+			skippedUploads: active.skippedUploads - statsBefore.skippedUploads,
+			uploadedPixels: active.uploadedPixels - statsBefore.uploadedPixels,
+			presentedPixels: active.presentedPixels - statsBefore.presentedPixels,
 			medianUploadPixels: median(uploadPixels),
 			medianUploadMs: median(uploadTimes),
 			medianDamageMs: median(damageTimes),
 		},
 		verification,
 	};
+}
+
+/** The synthetic moving-block benchmark at the current guest mode (WebGPU). */
+async function benchDamage(frames: number, variant: "partial" | "full" = "partial"): Promise<SyntheticBenchResult> {
+	if (!presenter) throw new Error("no WebGPU presenter");
+	const mode = machine?.displayMode;
+	const width = mode?.width ?? 640;
+	const height = mode?.height ?? 480;
+	return benchSynthetic(frames, { path: "webgpu", width, height, variant });
 }
 
 interface DamageStatsDelta {
@@ -1388,22 +1484,24 @@ async function damageProbe(): Promise<Record<string, unknown>> {
 }
 
 /**
- * Draw one 2D frame and compare the canvas to the exact RGBA buffer that was
- * passed to `putImageData`. Reading the canvas in a separate task would race
- * the live rAF loop and compare two different guest frames.
- */function verify2d(): Record<string, unknown> {
+ * Draw one 2D frame through the damage-aware path and compare the canvas to
+ * the SDK's exact RGBA reference for the same guest frame. Reading the canvas
+ * in a separate task would race the live rAF loop and compare two different
+ * guest frames.
+ */
+function verify2d(): Record<string, unknown> {
 	const current = machine;
 	if (!current || !canvasContext) return { ok: false, reason: "no machine or 2D context" };
 	stopDisplayLoop();
-	const drew = drawFrame2d(current, performance.now());
-	if (!drew || !frameBuffer) return { ok: false, reason: "no frame" };
+	const drew = drawFrame2d(current, performance.now(), true, true);
+	const reference = current.frame();
+	if (!drew || !reference) return { ok: false, reason: "no frame" };
 	const pixels = canvasContext.getImageData(0, 0, canvas.width, canvas.height).data;
-	const reference = frameBuffer;
-	if (pixels.length !== reference.length) return { ok: false, reason: "canvas size mismatch" };
+	if (pixels.length !== reference.data.length) return { ok: false, reason: "canvas size mismatch" };
 	let maxChannelDiff = 0;
 	let channelsDifferent = 0;
-	for (let index = 0; index < reference.length; index++) {
-		const diff = Math.abs(reference[index]! - pixels[index]!);
+	for (let index = 0; index < reference.data.length; index++) {
+		const diff = Math.abs(reference.data[index]! - pixels[index]!);
 		if (diff > maxChannelDiff) maxChannelDiff = diff;
 		if (diff) channelsDifferent++;
 	}
@@ -1422,6 +1520,7 @@ async function damageProbe(): Promise<Record<string, unknown>> {
 		channelsDifferent,
 		sampledColors: colors.size,
 		frameView: Boolean(current.frameView()),
+		damage: canvas2dPresenter ? { ...canvas2dPresenter.stats } : undefined,
 	};
 }
 
@@ -2890,6 +2989,7 @@ function attachMachine(created: WebMachine): void {
 			verify2d,
 			bench: benchDisplay,
 			benchDamage,
+			benchSynthetic,
 			damageProbe,
 			presentSameFrame,
 			loseDevice: loseWebGpuDevice,

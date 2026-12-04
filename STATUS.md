@@ -1,4 +1,4 @@
-# STATUS — 2026-12-02
+# STATUS — 2026-12-04
 
 ## Where the project stands
 
@@ -22,6 +22,7 @@ the tests cover.
 | Persistent disk across full reload | Playwright “persists guest files across a page reload” |
 | Framebuffer + evdev input, real 60 fps guest game | Playwright “runs a graphical guest program on the framebuffer” |
 | WebGPU framebuffer presentation (`?webgpu=1`) | Playwright “presents the guest framebuffer and matches the 2D reference byte for byte” (`maxChannelDiff` 0, offscreen readback) |
+| Rectangle damage on both display paths; 720p/1080p byte-exact (measured 2026-12-04) | The 2D fallback now uses the same `FrameDamageTracker` over `frameView()` and converts/writes only the damage rectangle (`apps/web/src/present-2d.ts`); WebGPU keeps damage-aware `writeTexture`. `pnpm bench:display` at 640×480, 1280×720 and 1920×1080 is byte-exact (`maxChannelDiff` 0, WebGPU source diff 0): the 2D damage path writes **0.4–1.6% of pixels** and is **1.7–2.4× faster** than its forced-full path (1080p 13.1 vs 23.9 ms); WebGPU damage writes the same pixels but is scan-bound under SwiftShader (1080p 18.3 ms vs 2.3 ms queued full write). Playwright “2D damage writes only the changed rectangle…” and “presents 1280x720 and 1920x1080 byte-exactly…” pass (9/9 WebGPU suite); `bench/results/2026-12-04T07-58-18Z-display-webgpu.json` |
 | Guest OpenGL on virglrenderer/WebGL2 (`gl: true`, `?gl=1`) | Optional gate `pnpm test:gl`: Debian 13.7 + Mesa 25.0.7, `eglinfo` renderer `virgl (ANGLE …)`, GLES 3.0, and a 64×64 draw whose 4096 read-back pixels are non-blank (`docs/guest-gl.md`) |
 | 2D fallback: no `navigator.gpu`, no adapter, runtime device loss | Playwright WebGPU display tests (3 fallback cases, canvas non-blank) |
 | Low-copy `machine.frameView()` | Node test “frameView lends the guest framebuffer without a copy” |
@@ -1085,14 +1086,21 @@ notes). F6 is closed by the browser trust store and F14 by the
 - Audio playback is implemented but only verified for one guest program;
   capture/microphone and multi-stream mixing are not supported. The display
   path is a 2D framebuffer with an optional WebGPU presenter. Uploads are
-  damage-driven: an unchanged frame draws from the existing texture
-  (`skippedUploads`), a small change uploads one bounding rectangle
-  (`partialUploads`, `uploadedPixels`), and a first frame, resize, unusual
-  layout or a change covering ≥50% of the frame uploads the whole frame. The
-  tracker compares two full framebuffers in JavaScript on every present (the
-  guest exposes no dirty region): at 640×480 that is 0.3–0.5 ms, so a
-  small-change scene is break-even against a full upload under SwiftShader
-  while a mostly static guest (`glimmer`) is 1.1–1.8× faster. Guest OpenGL is
+  damage-driven on **both** paths: an unchanged frame draws from the existing
+  texture/canvas (`skippedUploads`), a small change writes one bounding
+  rectangle (`partialUploads`, `uploadedPixels`), and a first frame, resize,
+  unusual layout or a change covering ≥50% of the frame writes the whole frame.
+  The 2D path converts and `putImageData`s only the rectangle; the WebGPU path
+  uses `writeTexture` with an origin. The tracker compares two full
+  framebuffers in JavaScript on every present (the guest exposes no dirty
+  region): 1.8 ms at 640×480, 5.7 ms at 720p and 11.5 ms at 1080p here. At
+  640×480–1920×1080 the 2D damage path is 1.7–2.4× faster than its own
+  full-frame path because it avoids the full RGBA swizzle. WebGPU saves the
+  same 0.4–1.6% pixel writes but is scan-bound under SwiftShader (the queued
+  full `writeTexture` measures cheaper in CPU time), so it wins mainly on a
+  mostly static guest and on any adapter where the copy is expensive. 720p+
+  is byte-exact but the Intel hardware path was not re-measured here (no system
+  Vulkan ICD; only bundled SwiftShader). Guest OpenGL is
   opt-in and readback-only via virgl on software WebGL2 here; it is not
   presented in the page, `gpu`/virtio scanout is unverified, and Vulkan is not
   wired. Worker/SMP mode still uses 2D.
@@ -1253,6 +1261,13 @@ notes). F6 is closed by the browser trust store and F14 by the
   0.748 ms at 640×480. Hardware run on `shard` (Intel UHD 620, ANGLE/Vulkan):
   adapter `intel/gen-9`, `pnpm test:webgpu` 6/6, 2d-reuse 3.505 ms vs WebGPU
   2.105 ms, byte-exact. Both hosts' numbers are kept in `bench/results/`.
+  **2026-12-04:** the 2D fallback gained the same rectangle damage
+  (`Canvas2dPresenter`), and both paths are measured byte-exactly at 640×480,
+  1280×720 and 1920×1080. On SwiftShader the 2D damage path writes 0.4–1.6% of
+  pixels and is 1.7–2.4× faster than a full-frame write; WebGPU damage saves
+  the same pixels but remains scan-bound in software. The Intel hardware path
+  was not re-measured (no system Vulkan ICD in this environment). Browser gate
+  9/9; `bench/results/2026-12-04T07-58-18Z-display-webgpu.json`.
 - Next implementation (in priority order):
   0. Windows follow-ups: the stripped tiny10 image is installed, first-boots,
      has a working e1000/Wisp NIC and reaches a local-account Explorer desktop
@@ -1283,12 +1298,15 @@ notes). F6 is closed by the browser trust store and F14 by the
      D3D11/DXVK only after a Vulkan 1.3 capability check.
   3. First-run cost: a prebuilt Hangover/Wine image or persistent 8 GiB disk
      so prefix/install time is not paid each session.
-  4. Partial (rectangle) damage and 720p+ presentation on the measured hardware path.
-     Full-frame skip of an unchanged upload is in `cb81ace`. Rectangle damage
-     tracking is in `main` (2026-11-29): a moving-block scene uploads 1.6% of
-     the pixels but is break-even in time under SwiftShader because the byte
-     scan costs as much as the copy it saves; `glimmer` frames are 1.2–1.8×
-     faster. 720p+/hardware presentation is still unmeasured.
+  4. ~~Partial (rectangle) damage and 720p+ presentation on the measured hardware
+     path.~~ **2026-12-04:** rectangle damage now covers the 2D fallback too, and
+      640×480, 1280×720 and 1920×1080 are byte-exact on both paths. The 2D damage
+      path writes 0.4–1.6% of pixels and is 1.7–2.4× faster than full-frame; the
+      WebGPU path is scan-bound under SwiftShader. The Intel hardware path could
+      not be re-measured here because this environment has no system Vulkan ICD
+      (only Chromium's bundled SwiftShader). Remaining: reduce or move the
+      full-frame scan (dirty-region hints, worker-side diff), and re-run on a
+      host with a hardware Vulkan ICD.
   5. Streaming or chunked snapshots (gzip storage is in ADR-0009);
      worker/SMP and custom-kernel disks.
   6. Guest-GL page presentation, context-loss recovery and `gpu`/virtio scanout.
@@ -1342,6 +1360,10 @@ notes). F6 is closed by the browser trust store and F14 by the
   clean-room offline install (`pnpm check:install`) and `docs/embedding.md`.
 - `feat/damage-rect`: merged into `main`; partial rectangle uploads with node
   tests, a byte-exact WebGPU gate and a moving-block benchmark.
+- `feat/present-720` (current, not yet merged): 2D rectangle damage via
+  `Canvas2dPresenter`, synthetic 720p/1080p benchmarks on both display paths,
+  a browser gate for 1280×720/1920×1080 byte-exactness, and the measured rows
+  above. Based on `a583a3f`.
 - `research/security-audit`: merged; `docs/research/security-audit.md` is the
   read-only audit (F1–F17).
 - `fix/security-findings`: merged into `main`; F1/F2/F3/F5/F7–F11/F14 closed,

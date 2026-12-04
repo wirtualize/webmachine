@@ -42,9 +42,14 @@ declare global {
 				info(): Record<string, unknown>;
 				verify(): Promise<unknown>;
 				verify2d(): Record<string, unknown>;
-				bench(frames: number, variant?: "alloc" | "reuse" | "offscreen"): Promise<unknown>;
+				bench(frames: number, variant?: "alloc" | "reuse" | "damage" | "offscreen"): Promise<unknown>;
 				/** Synthetic moving-block scenario for rectangle damage. */
 				benchDamage(frames: number, variant?: "partial" | "full"): Promise<unknown>;
+				/** Synthetic moving-block scenario at any size, on either path. */
+				benchSynthetic(
+					frames: number,
+					options: { path: "2d" | "webgpu"; width: number; height: number; variant?: "partial" | "full" },
+				): Promise<unknown>;
 				/** First-frame / 2x2-change / identical-frame damage probe. */
 				damageProbe(): Promise<Record<string, unknown>>;
 				presentSameFrame(): {

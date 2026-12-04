@@ -1,9 +1,10 @@
 # WebGPU display presentation
 
-Status: 2026-11-29. Implemented for the Unkernel `/dev/fb0` framebuffer with a
-2D canvas fallback. This is **framebuffer presentation only**: it does not
-accelerate guest OpenGL, Vulkan or the emulated CPU, and the app does not claim
-guest 3D or Windows acceleration.
+Status: 2026-12-04. Implemented for the Unkernel `/dev/fb0` framebuffer with a
+2D canvas fallback. Both paths now do rectangle damage tracking, and both are
+measured at 640×480, 1280×720 and 1920×1080. This is **framebuffer
+presentation only**: it does not accelerate guest OpenGL, Vulkan or the
+emulated CPU, and the app does not claim guest 3D or Windows acceleration.
 
 Design background, capability matrix and the original measurements are in
 [`docs/research/webgpu.md`](research/webgpu.md).
@@ -67,6 +68,16 @@ Design background, capability matrix and the original measurements are in
    and `renderOffscreen()` always upload the whole frame (their semantics are
    unchanged) and they re-commit the damage baseline, because they overwrite
    the same source texture that `present()` diffs against.
+
+   The **2D fallback** has a matching `Canvas2dPresenter`
+   (`apps/web/src/present-2d.ts`). It reuses the same `FrameDamageTracker` over
+   `frameView()`, but converts only the damage rectangle from the guest's
+   little-endian B, G, R, X bytes to RGBA and calls
+   `putImageData(image, rect.x, rect.y)` for that rectangle. An unchanged frame
+   does no conversion and no canvas write. The old whole-frame
+   `machine.frame()` + `putImageData(0, 0)` path remains for worker mode and as
+   the benchmark baseline. Both presenters expose the same
+   `uploads`/`partialUploads`/`skippedUploads`/`uploadedPixels` counters.
 
 4. **Statistics** (`display.info().stats`, all cumulative since creation):
 
@@ -240,6 +251,71 @@ Committed runs: `bench/results/2026-11-29T10-34-48Z-display-webgpu.json`,
 `...10-36-32Z-display-webgpu.json`, `...10-38-03Z-display-webgpu.json`,
 `...10-42-22Z-display-webgpu.json`.
 
+### 720p+ and 2D rectangle damage (measured 2026-12-04)
+
+`pnpm bench:display` now also runs the synthetic 64×64 moving block through
+both paths at 640×480, 1280×720 and 1920×1080, with damage tracking and with
+forced whole-frame writes. Every run byte-checks its own pixels: the WebGPU
+offscreen readback and the accumulated source texture, or the 2D canvas
+readback, must equal the expected RGBA with `maxChannelDiff = 0`. The guest
+`glimmer` loop additionally measures the 2D damage path (`2d-damage`) against
+the old whole-frame paths (`2d-reuse`, `2d-alloc`).
+
+Host: the same Linux host, Chromium 159.0.8154.6, `google/swiftshader`
+(software Vulkan; **no system Vulkan ICD is installed here, so the Intel UHD
+620 hardware path could not be re-measured**). Six hundred rAF turns per row,
+one run; the host is shared, so differences under ~0.2 ms are noise. The
+median is the CPU work inside one `present()`, not the rAF interval.
+
+Real guest (`glimmer`, 640×480, 92–99 distinct frames):
+
+| Path | Median | Pixels uploaded | Partial / skipped |
+| --- | ---: | ---: | ---: |
+| 2D, whole frame, reused buffer (`2d-reuse`) | 3.075 ms | 100% | — / — |
+| 2D, whole frame, allocating (`2d-alloc`) | 4.240 ms | 100% | — / — |
+| **2D, damage rectangle (`2d-damage`)** | **1.760 ms** | **1.8%** | 236 / 363 |
+| WebGPU, damage (`webgpu`) | 2.005 ms | 1.8% | 243 / 356 |
+| WebGPU, forced full (`webgpu-full`) | 1.775 ms | 100% | 0 / 0 |
+| WebGPU offscreen, no swapchain | 1.715 ms | 100% | — / — |
+
+Synthetic moving block (600 frames, first frame necessarily full):
+
+| Path | Size | Damage median | Uploaded px/frame | Uploaded % | Full median | Damage / full |
+| --- | --- | ---: | ---: | ---: | ---: | ---: |
+| 2D | 640×480 | 2.110 ms | 4 994 | 1.63% | 5.150 ms | **0.41×** |
+| 2D | 1280×720 | 6.365 ms | 6 018 | 0.65% | 10.990 ms | **0.58×** |
+| 2D | 1920×1080 | 13.145 ms | 7 938 | 0.38% | 23.895 ms | **0.55×** |
+| WebGPU | 640×480 | 2.515 ms | 4 994 | 1.63% | 1.745 ms | 1.44× |
+| WebGPU | 1280×720 | 9.565 ms | 6 018 | 0.65% | 5.500 ms | 1.74× |
+| WebGPU | 1920×1080 | 18.335 ms | 7 938 | 0.38% | 2.320 ms | 7.90× |
+
+Honest reading:
+
+- **The 2D fallback now wins clearly.** It writes 0.4–1.6% of the pixels and is
+  **1.7–2.4× faster** than its own forced-full path at every measured size.
+  The damage scan (1.8 ms at 640×480, 11.5 ms at 1080p) is cheaper than the
+  full-frame RGBA swizzle + `putImageData` it replaces (5.2 / 23.9 ms).
+- **The WebGPU path is still scan-bound in software.** A full `writeTexture` is
+  queued to SwiftShader and measured cheaply at the CPU (`2.32 ms` for a
+  1080p frame, though the compositor throttles the rAF loop to ~9 fps), while
+  the JavaScript compare that finds the rectangle costs 16.4 ms at the same
+  size. So the rectangle saves 260× of the uploaded bytes but is slower in
+  wall-clock terms for a scene that changes every frame. It still wins for a
+  mostly static guest, where ~60% of uploads are skipped entirely
+  (`2d-damage`/`webgpu` on `glimmer`).
+- **Why add 2D damage if WebGPU is scan-bound?** The fallback is the default
+  path and the only path in worker mode, and there the whole-frame work is a
+  CPU swizzle plus a canvas write, which damage tracking genuinely removes.
+- **Hardware remains unmeasured on this host.** The earlier Intel UHD 620
+  numbers in STATUS.md were recorded when a Vulkan ICD was present; this
+  environment has only Chromium's bundled SwiftShader ICD, and
+  `--enable-features=Vulkan` still reports `google/swiftshader`. No GPU
+  throughput claim is made from the numbers above.
+
+Committed run: `bench/results/2026-12-04T07-58-18Z-display-webgpu.json`
+(the pre-change full-frame baseline is
+`bench/results/2026-12-04T01-08-54Z-display-webgpu.json`).
+
 ## Limitations
 
 - **Software only here.** No hardware WebGPU adapter on this host. Firefox and
@@ -254,10 +330,18 @@ Committed runs: `bench/results/2026-11-29T10-34-48Z-display-webgpu.json`,
   readback, not the compositor. A headed GPU job is still required to prove
   compositor pixels.
 - **Damage tracking is a full-frame scan.** Every presented frame compares two
-  full framebuffers in JavaScript (0.3–0.5 ms at 640×480 on this host) because
-  the guest exposes no dirty information. Unchanged frames pay that scan to skip
-  the upload; the worst case for a scene with small changes is measured above.
-  The rectangle is a single bounding box: two distant changes merge into a large
-  box (and at 50% of the frame the presenter uploads the whole frame instead).
+  full framebuffers in JavaScript because the guest exposes no dirty
+  information (1.8 ms at 640×480, 5.7 ms at 720p and 11.5 ms at 1080p on this
+  host). Unchanged frames pay that scan to skip the upload; the worst case for
+  a scene with small changes is measured above. The rectangle is a single
+  bounding box: two distant changes merge into a large box (and at 50% of the
+  frame the presenter writes the whole frame instead). The 2D fallback uses the
+  same scan, where skipping the full-frame swizzle + `putImageData` more than
+  pays for it at 640×480–1920×1080.
+- **720p+ is measured, not a hardware claim.** 1280×720 and 1920×1080 are
+  byte-exact on both paths under SwiftShader. The WebGPU copy is queued in
+  software, so its CPU time understates the real GPU copy cost, and the
+  headless compositor throttles tall frames (~9–28 fps); on a hardware adapter
+  the scan/copy balance is unmeasured here.
 - **`frameView()` aliases guest memory.** Upload in the same synchronous turn;
   retaining it across an `await` can mix two guest frames.

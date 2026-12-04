@@ -417,6 +417,11 @@ export class WebGpuPresenter {
 		return this.device;
 	}
 
+	/** Drop the damage baseline; the next frame always uploads the whole frame. */
+	resetDamage(): void {
+		this.damage.reset();
+	}
+
 	private async initialize(): Promise<void> {
 		const context = this.canvas.getContext("webgpu");
 		if (!context) throw new Error("canvas.getContext('webgpu') returned null");
