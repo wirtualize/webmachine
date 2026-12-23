@@ -28,7 +28,6 @@ import {
 	checkSnapshotChunkOptions,
 	sha256Hex,
 	snapshotChunkLength,
-	snapshotChunkRoot,
 	validateSnapshotChunkManifest,
 	type SnapshotChunkManifest,
 } from "./snapshot-chunks.js";
@@ -94,7 +93,11 @@ export interface SnapshotChunkSink {
 	abort?(reason: unknown): void | Promise<void>;
 }
 
-/** Fetch chunk `index` for a streamed restore; undefined when it is missing. */
+/**
+ * Fetch chunk `index` for a streamed restore; undefined when it is missing.
+ * The previous chunk is no longer used once the next one is asked for, so a
+ * reader may free or reuse its buffer then.
+ */
 export type SnapshotChunkReader = (
 	index: number,
 ) => Uint8Array | ArrayBuffer | undefined | null | Promise<Uint8Array | ArrayBuffer | undefined | null>;
@@ -140,8 +143,9 @@ function makeYielder(): () => Promise<void> | undefined {
 
 /**
  * Push `source` through a transform and hand each output piece to `consume`,
- * with backpressure in both directions. Rejects with the first failure and
- * only after both sides have stopped, so no buffer is in use afterwards.
+ * with backpressure in both directions. A piece is freed when `consume` is done
+ * with it. Rejects with the first failure and only after both sides have
+ * stopped, so no buffer is in use afterwards.
  */
 async function pump(
 	pair: ReadableWritablePair<Uint8Array, Uint8Array>,
@@ -172,6 +176,9 @@ async function pump(
 			const { done, value } = await reader.read();
 			if (done || failure) return;
 			await consume(value);
+			// A few hundred megabytes can pass through here before a garbage
+			// collection; without this they would all be resident at once.
+			freeBytes(value);
 		}
 	})().catch(fail);
 	await Promise.all([feed, drain]);
@@ -366,7 +373,7 @@ async function encodeToSink(
 		(bytes) => chunks.push(bytes),
 	);
 	const sha256 = await chunks.finish();
-	const manifest: SnapshotChunkManifest = {
+	return {
 		format: SNAPSHOT_CHUNKS_FORMAT,
 		containerBytes: chunks.containerBytes,
 		chunkBytes,
@@ -376,8 +383,6 @@ async function encodeToSink(
 		rawBytes: totalRawBytes,
 		...(options.createdAt !== undefined ? { createdAt: options.createdAt } : {}),
 	};
-	manifest.chunkRootSha256 = await snapshotChunkRoot(manifest);
-	return manifest;
 }
 
 /* ---------- restore ---------- */
@@ -534,10 +539,9 @@ function isCount(value: unknown): value is number {
  *
  * Chunks are requested in index order, one at a time, and each is checked
  * against its length and SHA-256 before a byte of it is decompressed. The
- * manifest's root over the chunk hashes is checked before the first read; a
- * manifest without one (written by `splitSnapshotChunks()` or an older build)
- * has its whole-container SHA-256 checked at the end instead. Resolves only
- * after every check passed, so a damaged snapshot never reaches a machine.
+ * whole-container SHA-256, the gzip checksum and the page count follow at the
+ * end. Resolves only after every check passed, so although bytes are consumed
+ * before the last check, a damaged snapshot never reaches a machine.
  *
  * On top of the returned guest image this holds one chunk plus the
  * decompressor's queues. Most callers want `WebMachine.restoreFromChunks()`.
@@ -550,18 +554,9 @@ export async function readSnapshotChunks(
 	const manifest = validateSnapshotChunkManifest(manifestValue);
 	requireCompressionStreams();
 	throwIfAborted(options.signal);
-	if (manifest.chunkRootSha256 !== undefined) {
-		const root = await snapshotChunkRoot(manifest);
-		if (root !== manifest.chunkRootSha256) {
-			throw new Error(
-				`snapshot: the chunk manifest failed its own SHA-256 check (expected ${manifest.chunkRootSha256}, got ${root})`,
-			);
-		}
-	}
-	const whole = manifest.chunkRootSha256 === undefined ? new Sha256() : undefined;
-
+	const whole = new Sha256();
 	const first = await readVerifiedChunk(manifest, read, 0);
-	whole?.update(first);
+	whole.update(first);
 	const info = compressedSnapshotInfo(first);
 	if (!info) throw new Error("snapshot: the stored chunks are not a compressed snapshot container");
 	if (manifest.rawBytes !== undefined && manifest.rawBytes !== info.rawBytes) {
@@ -613,7 +608,7 @@ export async function readSnapshotChunks(
 					} catch (error) {
 						throw mine(error);
 					}
-					whole?.update(chunk);
+					whole.update(chunk);
 					containerBytes += chunk.byteLength;
 					chunksRead++;
 					report();
@@ -632,11 +627,9 @@ export async function readSnapshotChunks(
 		const reason = error instanceof Error ? error.message : String(error);
 		throw new Error(`snapshot: compressed snapshot is corrupt or truncated (gzip: ${reason || "decompression failed"})`);
 	}
-	if (whole) {
-		const digest = whole.digestHex();
-		if (digest !== manifest.sha256) {
-			throw new Error(`snapshot: container failed its SHA-256 check (expected ${manifest.sha256}, got ${digest})`);
-		}
+	const digest = whole.digestHex();
+	if (digest !== manifest.sha256) {
+		throw new Error(`snapshot: container failed its SHA-256 check (expected ${manifest.sha256}, got ${digest})`);
 	}
 	const snapshot = raw.finish();
 	report();
@@ -668,17 +661,20 @@ async function readVerifiedChunk(
 }
 
 /**
- * Give a guest image back at once instead of at some later garbage collection.
- * Only for an image nothing else can reach: its buffer is detached. Shared
- * memory (a guest of 2 GiB or more) and engines without
+ * Free a buffer now instead of at some later garbage collection. Only for bytes
+ * nothing else can reach: the buffer is detached. A view of part of a buffer,
+ * shared memory (a guest of 2 GiB or more) and engines without
  * `ArrayBuffer.prototype.transfer` are left to the collector.
  */
-export function releaseSnapshotMemory(snapshot: KernelSnapshot): void {
-	const { buffer } = snapshot.memory;
-	snapshot.memory = new Uint8Array(0);
-	const detachable = buffer as { transfer?: (length?: number) => ArrayBuffer };
+function freeBytes(bytes: Uint8Array): void {
+	const { buffer } = bytes;
 	// A detached buffer (handed to a worker) has length 0 and cannot be transferred again.
-	if (buffer instanceof ArrayBuffer && buffer.byteLength > 0 && typeof detachable.transfer === "function") {
-		detachable.transfer(0);
-	}
+	if (!(buffer instanceof ArrayBuffer) || buffer.byteLength === 0 || bytes.byteLength !== buffer.byteLength) return;
+	(buffer as { transfer?: (length: number) => ArrayBuffer }).transfer?.(0);
+}
+
+/** Free the guest image of a snapshot this SDK made and handed to nobody. */
+export function releaseSnapshotMemory(snapshot: KernelSnapshot): void {
+	freeBytes(snapshot.memory);
+	snapshot.memory = new Uint8Array(0);
 }

@@ -134,9 +134,8 @@ test("a streamed restore reproduces the snapshot, from streamed and from split c
 	assert.equal(decoded.fingerprint, snapshot.fingerprint);
 	assert.ok(same(decoded.input, snapshot.input));
 
-	// A manifest from the buffered path has no root; its whole hash is checked.
+	// Chunks of the buffered path, as older builds stored them.
 	const split = await splitSnapshotChunks(await compressSnapshotBytes(reference), { chunkBytes: CHUNK });
-	assert.equal(split.manifest.chunkRootSha256, undefined);
 	const old = await readSnapshotChunks(split.manifest, async (index) => split.chunks[index]);
 	assert.ok(same(encodeSnapshot(old), reference));
 	await assert.rejects(
@@ -185,16 +184,13 @@ test("damaged chunk sets are refused by index", async () => {
 		new RegExp(`chunk ${last} is 5 bytes`),
 	);
 
-	// The manifest itself: swapped hashes are caught before any chunk is read.
-	reads.length = 0;
+	// The manifest itself: a hash list in another order fits no chunk, and one
+	// that belongs to another container fails at the end.
 	const swapped = structuredClone(manifest);
 	[swapped.chunkSha256[1], swapped.chunkSha256[2]] = [swapped.chunkSha256[2]!, swapped.chunkSha256[1]!];
-	await assert.rejects(() => readSnapshotChunks(swapped, from(chunks)), /manifest failed its own SHA-256 check/);
-	assert.deepEqual(reads, []);
-	// Dropping the root does not weaken it: the whole-container hash takes over.
-	const { chunkRootSha256: _, ...rootless } = manifest;
+	await assert.rejects(() => readSnapshotChunks(swapped, from(chunks)), /chunk 1 failed its SHA-256 check/);
 	await assert.rejects(
-		() => readSnapshotChunks({ ...rootless, sha256: "0".repeat(64) }, from(chunks)),
+		() => readSnapshotChunks({ ...manifest, sha256: "0".repeat(64) }, from(chunks)),
 		/container failed its SHA-256 check/,
 	);
 });
