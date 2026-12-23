@@ -19,19 +19,23 @@ import {
 	type SnapshotChunkReader,
 	type SnapshotChunkSink,
 } from "@wirtualize/webmachine";
+import { DATABASE, LATEST, STORE, readChunkRun, type ChunkRun } from "./snapshot-records";
 
-const DATABASE = "webmachine-snapshots";
-const STORE = "snapshots";
-const LATEST = "latest";
+export { storedBytes } from "./snapshot-records";
+
 const SLOTS = ["latest:chunk:", "alternate:chunk:"] as const;
 type Slot = (typeof SLOTS)[number];
 /** Writers exclude each other and readers, across tabs. */
 const LOCK = "webmachine-snapshots";
 /**
- * How much one read transaction may fetch ahead of the decoder. Small chunks
- * then do not cost a transaction each, and memory stays bounded.
+ * Held (shared) by a tab whose suspended machine exists only as the published
+ * snapshot. Nobody may replace or delete it then.
  */
-const READ_AHEAD_BYTES = 16 * 1024 * 1024;
+const NEEDED = "webmachine-snapshots:needed";
+/** A container up to this size is read at once, on the page. */
+const DIRECT_READ_BYTES = 16 * 1024 * 1024;
+/** A larger one in runs of this size, each in a worker of its own. */
+const WORKER_READ_BYTES = 8 * 1024 * 1024;
 
 export interface SnapshotSaveStats {
 	/** IndexedDB transactions this save used. */
@@ -79,13 +83,6 @@ export function storedManifest(value: unknown): SnapshotChunkManifest | undefine
 	const nested = (value as { manifest?: unknown }).manifest;
 	if (isSnapshotChunkManifest(nested)) return nested;
 	return isSnapshotChunkManifest(value) ? value : undefined;
-}
-
-export function storedBytes(value: unknown): Uint8Array | undefined {
-	if (value instanceof Uint8Array) return value;
-	if (value instanceof ArrayBuffer) return new Uint8Array(value);
-	if (ArrayBuffer.isView(value)) return new Uint8Array(value.buffer, value.byteOffset, value.byteLength);
-	return undefined;
 }
 
 export class SnapshotStore {
@@ -142,14 +139,33 @@ export class SnapshotStore {
 		);
 	}
 
-	/** Delete the published snapshot and every chunk. */
+	/** Delete the published snapshot and every chunk, unless another tab needs it to resume. */
 	async clear(): Promise<void> {
 		await withLock("exclusive", false, () =>
-			this.run("readwrite", (store) => {
-				store.delete(LATEST);
-				for (const slot of SLOTS) store.delete(slotRange(slot));
-			}),
+			whenNotNeeded(() =>
+				this.run("readwrite", (store) => {
+					store.delete(LATEST);
+					for (const slot of SLOTS) store.delete(slotRange(slot));
+				}),
+			),
 		);
+	}
+
+	/**
+	 * Keep the published snapshot from being replaced or deleted until the
+	 * returned function is called or the tab goes away.
+	 */
+	private async need(): Promise<() => void> {
+		const locks = globalThis.navigator?.locks;
+		if (!locks?.request) return () => undefined;
+		return new Promise((resolve, reject) => {
+			const held = locks.request(
+				NEEDED,
+				{ mode: "shared" },
+				() => new Promise<void>((release) => resolve(() => release())),
+			);
+			held.catch(reject);
+		});
 	}
 
 	/**
@@ -157,13 +173,15 @@ export class SnapshotStore {
 	 * the data disk is sealed, for what to publish next to the manifest.
 	 *
 	 * On any failure the unpublished chunks are removed and the snapshot that
-	 * was published before stays as it was.
+	 * was published before stays as it was. Refused while another tab needs the
+	 * published one. Until the caller runs `release`, this tab does.
 	 */
 	async save(
 		fields: () => Record<string, unknown>,
 		stream: (sink: SnapshotChunkSink) => Promise<SnapshotChunkManifest>,
-	): Promise<{ manifest: SnapshotChunkManifest; stats: SnapshotSaveStats }> {
+	): Promise<{ record: unknown; manifest: SnapshotChunkManifest; stats: SnapshotSaveStats; release: () => void }> {
 		const stats: SnapshotSaveStats = { transactions: 0, writeMs: 0 };
+		let record: unknown;
 		const run = async (
 			body: (store: IDBObjectStore, tx: IDBTransaction) => void,
 			durability?: IDBTransactionDurability,
@@ -176,7 +194,7 @@ export class SnapshotStore {
 				stats.writeMs += performance.now() - started;
 			}
 		};
-		const manifest = await withLock("exclusive", false, async () => {
+		const publish = async (): Promise<SnapshotChunkManifest> => {
 			let slot: Slot = SLOTS[0];
 			await run((store) => {
 				const request = store.get(LATEST);
@@ -197,7 +215,8 @@ export class SnapshotStore {
 						count.onsuccess = () => {
 							stored = count.result;
 							if (stored !== manifest.chunks) return tx.abort();
-							store.put({ ...fields(), ...manifest, chunkSlot: slot }, LATEST);
+							record = { ...fields(), ...manifest, chunkSlot: slot };
+							store.put(record, LATEST);
 							for (const old of SLOTS) if (old !== slot) store.delete(slotRange(old));
 						};
 						// `strict`: on disk, not only in the browser, before the machine goes.
@@ -215,62 +234,47 @@ export class SnapshotStore {
 						if (published) store.delete(LATEST);
 					}),
 			});
+		};
+		return withLock("exclusive", false, async () => {
+			const manifest = await whenNotNeeded(publish);
+			if (!manifest) throw new Error("another tab is suspended and needs the stored snapshot to resume");
+			return { record, manifest, stats, release: await this.need() };
 		});
-		return { manifest, stats };
 	}
 
 	/**
 	 * Read the published chunks for a streamed restore. `use` gets the reader;
 	 * no other tab can replace the snapshot until it settles.
+	 *
+	 * Every value read from IndexedDB leaves a second copy in the browser's own
+	 * request objects until some later garbage collection, which a restore does
+	 * not live to see: measured, the page grew by the size of the container. So
+	 * a container of any size worth bounding is read by short-lived workers.
+	 * Terminating one frees everything it held.
 	 */
 	load<T>(record: unknown, use: (read: SnapshotChunkReader, stats: SnapshotLoadStats) => Promise<T>): Promise<T> {
 		const manifest = storedManifest(record);
 		if (!manifest) throw new Error("snapshot: the saved record has no chunk manifest");
-		const slot = slotOf(record);
+		const { chunks, chunkBytes, containerBytes } = manifest;
+		const direct = containerBytes <= DIRECT_READ_BYTES;
+		const run = { slot: slotOf(record), chunks, chunkBytes, budgetBytes: direct ? DIRECT_READ_BYTES : WORKER_READ_BYTES };
 		const stats: SnapshotLoadStats = { transactions: 0, readMs: 0 };
-		const ahead = new Map<number, Uint8Array | undefined>();
-		let given: Uint8Array | undefined;
+		let ahead: Array<Uint8Array<ArrayBuffer> | undefined> = [];
+		let given: Uint8Array<ArrayBuffer> | undefined;
 		const read: SnapshotChunkReader = async (index) => {
-			// Asking for the next chunk ends the use of the last one. Free it now:
-			// the whole container can pass through before a garbage collection.
+			// Asking for the next chunk ends the use of the last one: free it now.
 			(given?.buffer as { transfer?: (length: number) => unknown } | undefined)?.transfer?.(0);
 			given = undefined;
-			if (!ahead.has(index)) {
+			if (ahead.length === 0) {
 				const started = performance.now();
 				stats.transactions++;
-				await this.fetchAhead(slot, index, manifest, ahead);
+				ahead = await (direct ? readChunkRun(this.database, { ...run, first: index }) : readInWorker({ ...run, first: index }));
 				stats.readMs += performance.now() - started;
 			}
-			given = ahead.get(index);
-			ahead.delete(index);
+			given = ahead.shift();
 			return given;
 		};
 		return withLock("shared", false, () => use(read, stats));
-	}
-
-	private fetchAhead(
-		slot: Slot,
-		first: number,
-		manifest: SnapshotChunkManifest,
-		into: Map<number, Uint8Array | undefined>,
-	): Promise<void> {
-		return this.run("readonly", (store) => {
-			let held = 0;
-			const get = (index: number): void => {
-				const request = store.get(`${slot}${index}`);
-				request.onsuccess = () => {
-					const bytes = storedBytes(request.result);
-					// Older builds stored each chunk as a view that carries the whole
-					// container's buffer: keep only the piece.
-					const own = bytes && bytes.byteLength < bytes.buffer.byteLength ? bytes.slice() : bytes;
-					into.set(index, own);
-					if (!bytes) return;
-					held += bytes.buffer.byteLength;
-					if (index + 1 < manifest.chunks && held + manifest.chunkBytes <= READ_AHEAD_BYTES) get(index + 1);
-				};
-			};
-			get(first);
-		});
 	}
 
 	/** One transaction; resolves when it is complete and rejects with its error. */
@@ -289,11 +293,35 @@ export class SnapshotStore {
 	}
 }
 
+/** `readChunkRun()` in a worker that is gone, with its heap, when this settles. */
+async function readInWorker(run: ChunkRun): Promise<Array<Uint8Array<ArrayBuffer> | undefined>> {
+	const worker = new Worker(new URL("./snapshot-read-worker.ts", import.meta.url), { type: "module" });
+	try {
+		return await new Promise((resolve, reject) => {
+			worker.onerror = (event) => reject(new Error(`snapshot: the chunk reader failed: ${event.message || "it did not load"}`));
+			worker.onmessage = (event: MessageEvent<{ chunks?: Array<Uint8Array<ArrayBuffer> | undefined>; error?: string }>) => {
+				if (event.data.chunks) resolve(event.data.chunks);
+				else reject(new Error(`snapshot: reading the stored chunks failed: ${event.data.error}`));
+			};
+			worker.postMessage(run);
+		});
+	} finally {
+		worker.terminate();
+	}
+}
+
 /** `ifIdle` skips `task` instead of waiting. Without Web Locks (an insecure page) tabs do not exclude each other. */
 async function withLock<T>(mode: LockMode, ifIdle: false, task: () => Promise<T>): Promise<T>;
 async function withLock<T>(mode: LockMode, ifIdle: true, task: () => Promise<T>): Promise<T | undefined>;
 async function withLock<T>(mode: LockMode, ifIdle: boolean, task: () => Promise<T>): Promise<T | undefined> {
-	const locks = typeof navigator === "undefined" ? undefined : navigator.locks;
+	const locks = globalThis.navigator?.locks;
 	if (!locks?.request) return task();
 	return locks.request(LOCK, { mode, ifAvailable: ifIdle }, (lock) => (lock ? task() : undefined));
+}
+
+/** Run `task` unless some tab holds `NEEDED`. Call it with `LOCK` held, so none can take it meanwhile. */
+async function whenNotNeeded<T>(task: () => Promise<T>): Promise<T | undefined> {
+	const locks = globalThis.navigator?.locks;
+	if (!locks?.request) return task();
+	return locks.request(NEEDED, { mode: "exclusive", ifAvailable: true }, (lock) => (lock ? task() : undefined));
 }

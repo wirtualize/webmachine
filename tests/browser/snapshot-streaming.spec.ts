@@ -109,7 +109,7 @@ test("a file and a running process survive a streamed suspend, reload and resume
 	expect(Number(await guest(page, "cat /tmp/count"))).toBeGreaterThan(before);
 	const load = await page.evaluate(() => window.__wmSnapshotLoad);
 	expect(load?.chunks).toBe(saved.chunks);
-	// Read in bounded batches, not all at once.
+	// Read in bounded runs, not all at once.
 	expect(load?.transactions ?? 0).toBeGreaterThan(1);
 	expect(load?.transactions ?? 0).toBeLessThan(saved.chunks!);
 });
@@ -185,6 +185,31 @@ test("consecutive suspends alternate slots and another tab does not disturb a sa
 	expect([empty.latest, ...empty.first, ...empty.second]).toEqual([undefined]);
 });
 
+test("a suspended tab keeps the snapshot it needs when another tab suspends", async ({ page, context }) => {
+	await page.goto(PAGE);
+	await running(page);
+	await guest(page, "echo first tab > /tmp/marker");
+	const first = await suspend(page);
+	expect(first.chunked).toBe(true);
+
+	const other = await context.newPage();
+	await other.goto(PAGE);
+	await running(other);
+	await guest(other, "echo second tab > /tmp/marker");
+	// The store has room for one published snapshot and the first tab has
+	// nothing else to resume from, so the second keeps its own in memory.
+	expect((await suspend(other)).chunked).toBe(false);
+	expect((await readStore(page)).latest?.sha256).toBe(first.sha256);
+	await button(page, "resume").click();
+	await running(page);
+	expect(await guest(page, "cat /tmp/marker")).toBe("first tab");
+	await button(other, "resume").click();
+	await running(other);
+	expect(await guest(other, "cat /tmp/marker")).toBe("second tab");
+	// Once the first tab runs again, the second can store its machine.
+	expect((await suspend(other)).chunked).toBe(true);
+});
+
 test("corrupt, swapped, truncated and missing chunks are refused by index and start nothing", async ({ page }) => {
 	await page.goto(PAGE);
 	await running(page);
@@ -193,42 +218,41 @@ test("corrupt, swapped, truncated and missing chunks are refused by index and st
 	expect(saved.chunks ?? 0).toBeGreaterThan(4);
 
 	const damage = (kind: string) =>
-		page.evaluate(
-			(what) =>
-				new Promise<void>((resolve, reject) => {
-					const open = indexedDB.open("webmachine-snapshots", 1);
-					open.onerror = () => reject(open.error);
-					open.onsuccess = () => {
-						const tx = open.result.transaction("snapshots", "readwrite");
-						const store = tx.objectStore("snapshots");
-						const one = store.get("latest:chunk:1");
-						const two = store.get("latest:chunk:2");
-						two.onsuccess = () => {
-							const keep = window as unknown as { intact?: [Uint8Array, Uint8Array] };
-							const [a, b] = (keep.intact ??= [one.result as Uint8Array, two.result as Uint8Array]);
-							const put = (first: Uint8Array | undefined, second: Uint8Array | undefined) => {
-								for (const [key, value] of [["latest:chunk:1", first], ["latest:chunk:2", second]] as const) {
-									if (value) store.put(value, key);
-									else store.delete(key);
-								}
-							};
-							const flipped = b.slice();
-							flipped[1000]! ^= 1;
-							if (what === "corrupt") put(a, flipped);
-							else if (what === "swapped") put(b, a);
-							else if (what === "truncated") put(a, b.slice(0, -1));
-							else if (what === "missing") put(a, undefined);
-							else put(a, b);
-						};
-						tx.oncomplete = () => {
-							open.result.close();
-							resolve();
-						};
-						tx.onabort = () => reject(tx.error);
-					};
-				}),
-			kind,
-		);
+		page.evaluate(async (what) => {
+			const database = await new Promise<IDBDatabase>((resolve, reject) => {
+				const open = indexedDB.open("webmachine-snapshots", 1);
+				open.onsuccess = () => resolve(open.result);
+				open.onerror = () => reject(open.error);
+			});
+			const within = <T>(mode: IDBTransactionMode, body: (store: IDBObjectStore) => T) =>
+				new Promise<T>((resolve, reject) => {
+					const tx = database.transaction("snapshots", mode);
+					const result = body(tx.objectStore("snapshots"));
+					tx.oncomplete = () => resolve(result);
+					tx.onabort = () => reject(tx.error);
+				});
+			const keep = window as unknown as { intact?: [Uint8Array, Uint8Array] };
+			if (!keep.intact) {
+				const requests = await within("readonly", (store) => [store.get("latest:chunk:1"), store.get("latest:chunk:2")] as const);
+				keep.intact = [requests[0].result as Uint8Array, requests[1].result as Uint8Array];
+			}
+			const [a, b] = keep.intact;
+			const flipped = b.slice();
+			flipped[1000]! ^= 1;
+			const [first, second] = {
+				corrupt: [a, flipped],
+				swapped: [b, a],
+				truncated: [a, b.slice(0, -1)],
+				missing: [a, undefined],
+				repair: [a, b],
+			}[what] as [Uint8Array, Uint8Array | undefined];
+			await within("readwrite", (store) => {
+				store.put(first, "latest:chunk:1");
+				if (second) store.put(second, "latest:chunk:2");
+				else store.delete("latest:chunk:2");
+			});
+			database.close();
+		}, kind);
 
 	for (const [kind, message] of [
 		["corrupt", /chunk 2 failed its SHA-256/],

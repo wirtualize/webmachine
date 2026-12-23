@@ -260,7 +260,11 @@ async function restoreSaved(saved: SavedSnapshot, disk?: CowDisk): Promise<WebMa
 }
 
 /** Stream `current` into the store and stop it; the previous snapshot stays until the new one is complete. */
-async function suspendToStore(current: WebMachine): Promise<NonNullable<Window["__wmSuspend"]>> {
+async function suspendToStore(current: WebMachine): Promise<{
+	info: NonNullable<Window["__wmSuspend"]>;
+	saved: SavedSnapshot;
+	release: () => void;
+}> {
 	const store = await snapshotStore();
 	if (!store) throw new Error("IndexedDB is unavailable");
 	const persistence = current.persistence.enabled;
@@ -274,7 +278,7 @@ async function suspendToStore(current: WebMachine): Promise<NonNullable<Window["
 		...(currentDistroUrl ? { distroUrl: currentDistroUrl } : {}),
 		...(disk ? { diskGen: disk.gen, ...(disk.identity ? { diskIdentity: disk.identity } : {}) } : {}),
 	});
-	const { manifest, stats } = await store.save(
+	const { record, manifest, stats, release } = await store.save(
 		() => ({ ...fields() }),
 		(sink) =>
 			current.snapshotToChunks(sink, {
@@ -285,8 +289,8 @@ async function suspendToStore(current: WebMachine): Promise<NonNullable<Window["
 			}),
 	);
 	const ms = performance.now() - started;
-	savedSnapshot = savedSnapshotOf(await store.latest());
-	return {
+	const saved: SavedSnapshot = { ...savedSnapshotMeta(record), manifest, record };
+	const info = {
 		bytes: manifest.containerBytes,
 		rawBytes: manifest.rawBytes ?? 0,
 		compressed: true,
@@ -300,6 +304,7 @@ async function suspendToStore(current: WebMachine): Promise<NonNullable<Window["
 		transactions: stats.transactions,
 		...(disk ? { diskGen: disk.gen, diskIdentity: disk.identity } : {}),
 	};
+	return { info, saved, release };
 }
 
 /**
@@ -445,6 +450,8 @@ interface SuspendedMachine {
 	persistent: boolean;
 	/** Set when the snapshot exists only in this tab's memory. */
 	inMemory?: { bytes: number; compressed: boolean };
+	/** Otherwise: stop keeping other tabs from replacing the stored snapshot. */
+	release?: () => void;
 	restore: (spec: ReturnType<typeof restoreSpec>) => Promise<WebMachine>;
 }
 let suspended: SuspendedMachine | undefined;
@@ -2898,10 +2905,10 @@ async function toggleSuspend(): Promise<void> {
 		let info: NonNullable<Window["__wmSuspend"]>;
 		let durable = true;
 		try {
-			info = await suspendToStore(current);
-			const saved = savedSnapshot;
-			if (!saved) throw new Error("snapshot: the stored snapshot did not read back");
-			suspended = { ...held, restore: () => restoreSaved(saved, disk) };
+			const stored = await suspendToStore(current);
+			info = stored.info;
+			savedSnapshot = stored.saved;
+			suspended = { ...held, release: stored.release, restore: () => restoreSaved(stored.saved, disk) };
 		} catch (error) {
 			// The guest is held until the snapshot is stored, so a full or broken
 			// store leaves it running and it can still be suspended in memory.
@@ -2948,6 +2955,7 @@ async function resumeMachine(): Promise<void> {
 	try {
 		const created = await held.restore(restoreSpec(held.persistent, held.disk));
 		suspended = undefined;
+		held.release?.();
 		// The guest writes to its persistent disk from here on, so the stored
 		// snapshot can no longer match it. One without a disk stays valid.
 		if (held.persistent && savedSnapshot) await deleteSavedSnapshot();
@@ -2969,6 +2977,7 @@ async function resumeMachine(): Promise<void> {
 /** Forget the in-session suspend and close the disk it kept open. */
 async function dropSuspended(): Promise<void> {
 	const disk = suspended?.disk;
+	suspended?.release?.();
 	suspended = undefined;
 	await Promise.resolve(disk?.store?.close?.()).catch(() => undefined);
 }
