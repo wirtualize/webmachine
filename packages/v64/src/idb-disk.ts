@@ -20,6 +20,10 @@
  * so preload-disk.mjs, dump-idb-chunks.mjs and patch-idb-chunks.mjs keep
  * working.
  *
+ * Reads keep the most recently used committed chunks (READ_CACHE_CHUNKS).
+ * Windows reads 4-10 KiB at a time, and each of those used to structured-clone
+ * a whole 1 MiB record out of IndexedDB.
+ *
  * Limits: one IndexedDB database per disk name; get_buffer (whole-image
  * snapshots) is refused above SNAPSHOT_MAX because a multi-GiB copy is not
  * viable in a browser; a disk with dirty chunks refuses mark/get_state/
@@ -34,6 +38,8 @@ const DB_PREFIX = "v64-disk:";
 const DIRTY_LIMIT_BYTES = 32 * 1024 * 1024;
 /** Longest a written byte may stay only in memory without a guest flush. */
 const FLUSH_INTERVAL_MS = 1000;
+/** Committed 1 MiB chunks kept for reads (least recently used goes first). */
+const READ_CACHE_CHUNKS = 128;
 
 interface ChunkRecord {
 	index: number;
@@ -58,6 +64,10 @@ export class IdbDisk {
 	/** Dirty 1 MiB chunks, keyed by index; reads must prefer these. */
 	private dirty = new Map<number, Uint8Array>();
 	private dirtyBytes = 0;
+	/** Committed chunks in LRU order; `undefined` is a chunk that was never written. */
+	private clean = new Map<number, ChunkRecord | undefined>();
+	/** Chunk reads in flight. A commit drops its entry, so a read that started before it is not cached. */
+	private loading = new Map<number, Promise<ChunkRecord | undefined>>();
 	private flushTimer: ReturnType<typeof setInterval> | null = null;
 
 	constructor(sizeBytes: number, name: string) {
@@ -108,21 +118,56 @@ export class IdbDisk {
 		return this.db;
 	}
 
+	private remember(index: number, record: ChunkRecord | undefined): void {
+		this.clean.delete(index);
+		this.clean.set(index, record);
+		if (this.clean.size > READ_CACHE_CHUNKS) {
+			const oldest = this.clean.keys().next();
+			if (!oldest.done) this.clean.delete(oldest.value);
+		}
+	}
+
+	/** A committed chunk. Callers copy out of the record and never write to it. */
 	private readChunk(index: number): Promise<ChunkRecord | undefined> {
-		return new Promise((resolve, reject) => {
+		if (this.clean.has(index)) {
+			const record = this.clean.get(index);
+			this.remember(index, record);
+			return Promise.resolve(record);
+		}
+		const pending = this.loading.get(index);
+		if (pending) return pending;
+		const load = new Promise<ChunkRecord | undefined>((resolve, reject) => {
 			const request = this.requireDb().transaction("chunks", "readonly").objectStore("chunks").get(index);
 			request.onsuccess = () => resolve(request.result as ChunkRecord | undefined);
 			request.onerror = () => reject(request.error ?? new Error(`cannot read chunk ${index}`));
-		});
+		}).then(
+			(record) => {
+				if (this.loading.get(index) === load) {
+					this.loading.delete(index);
+					this.remember(index, record);
+				}
+				return record;
+			},
+			(error) => {
+				if (this.loading.get(index) === load) this.loading.delete(index);
+				throw error;
+			},
+		);
+		this.loading.set(index, load);
+		return load;
 	}
 
-	private writeChunk(record: ChunkRecord): Promise<void> {
-		return new Promise((resolve, reject) => {
+	private async writeChunk(record: ChunkRecord): Promise<void> {
+		this.loading.delete(record.index);
+		this.clean.delete(record.index);
+		await new Promise<void>((resolve, reject) => {
 			const tx = this.requireDb().transaction("chunks", "readwrite");
 			tx.objectStore("chunks").put(record);
 			tx.oncomplete = () => resolve();
 			tx.onerror = () => reject(tx.error ?? new Error(`cannot write chunk ${record.index}`));
 		});
+		this.loading.delete(record.index);
+		this.remember(record.index, record);
 	}
 
 	/** Serialise writes and flushes: IndexedDB transactions may otherwise interleave. */
@@ -268,6 +313,8 @@ export class IdbDisk {
 				(error) => fn?.(error),
 			)
 			.finally(() => {
+				this.clean.clear();
+				this.loading.clear();
 				this.db?.close();
 				this.db = null;
 			});

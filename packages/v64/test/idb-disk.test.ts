@@ -18,6 +18,7 @@ const CHUNK = 1024 * 1024;
 interface FakeStore {
 	records: Map<number, { index: number; data: ArrayBuffer }>;
 	puts: number;
+	gets: number;
 	failGets: boolean;
 }
 
@@ -49,7 +50,7 @@ function installFakeIndexedDb() {
 			return request(() => {
 				let store = stores.get(name);
 				if (!store) {
-					store = { records: new Map(), puts: 0, failGets: false };
+					store = { records: new Map(), puts: 0, gets: 0, failGets: false };
 					stores.set(name, store);
 				}
 				const active = store;
@@ -90,6 +91,7 @@ function installFakeIndexedDb() {
 							objectStore: () => ({
 								get: (index: number) =>
 									tx.op(() => {
+										active.gets++;
 										if (active.failGets) throw new Error("simulated read failure");
 										return active.records.get(index);
 									}),
@@ -231,4 +233,43 @@ test("close() commits dirty chunks before closing", async () => {
 	assert.equal(store.puts, 0);
 	await new Promise<void>((resolve) => disk.close(() => resolve()));
 	assert.ok(store.puts >= 1, "close() flushes");
+});
+
+test("repeated reads of a committed chunk hit IndexedDB once", async () => {
+	const disk = await freshDisk("read-cache");
+	const store = storeFor("read-cache");
+	store.records.set(2, { index: 2, data: new Uint8Array(CHUNK).fill(5).buffer });
+	const parts = await Promise.all([disk.get(2 * CHUNK, 4096), disk.get(2 * CHUNK + 8192, 4096)]);
+	parts.push(await disk.get(2 * CHUNK + 65536, 4096));
+	assert.ok(parts.every((part) => part.every((byte) => byte === 5)));
+	assert.equal(store.gets, 1, "one record load serves the concurrent and the later read");
+	disk.close();
+});
+
+test("a read that started before a write does not leave its old chunk in the cache", async () => {
+	const disk = await freshDisk("read-race");
+	storeFor("read-race").records.set(0, { index: 0, data: new Uint8Array(CHUNK).fill(1).buffer });
+	const early = disk.get(0, 1);
+	const write = disk.set(0, new Uint8Array([2]));
+	await Promise.all([early, write]);
+	await new Promise<void>((resolve) => disk.flush(() => resolve()));
+	assert.equal((await disk.get(0, 1))[0], 2, "the committed write is visible after the flush");
+	await disk.set(0, new Uint8Array([3]));
+	assert.equal((await disk.get(0, 1))[0], 3);
+	await new Promise<void>((resolve) => disk.flush(() => resolve()));
+	assert.deepEqual([...(await disk.get(0, 2))], [3, 1], "the cached chunk is the one that was committed");
+	disk.close();
+});
+
+test("the read cache is bounded", async () => {
+	const disk = new IdbDisk(300 * CHUNK, "read-bound");
+	await disk.load();
+	const store = storeFor("read-bound");
+	for (let index = 0; index < 200; index++) await disk.get(index * CHUNK, 1);
+	assert.equal(store.gets, 200);
+	await disk.get(199 * CHUNK, 1);
+	assert.equal(store.gets, 200, "a recent chunk is still cached");
+	await disk.get(0, 1);
+	assert.equal(store.gets, 201, "the least recently used chunk was evicted");
+	disk.close();
 });
