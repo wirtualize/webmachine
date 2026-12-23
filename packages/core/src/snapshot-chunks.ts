@@ -1,11 +1,11 @@
 /**
  * Chunked storage for a compressed snapshot container.
  *
- * Unkernel still encodes the whole machine into one buffer and ADR-0009 still
- * wraps that buffer in one `KWZIP01` gzip container. This module does not
- * encode, compress or stream the guest state; it only splits the finished
- * container into bounded pieces so durable storage does not have to write one
- * multi-megabyte IndexedDB record (and can resume a read piece by piece).
+ * The manifest format and its checks live here, together with the buffered
+ * helpers: `splitSnapshotChunks()` cuts a finished `KWZIP01` container into
+ * bounded pieces and `joinSnapshotChunks()` puts them back together. Both need
+ * the complete container in memory. `snapshot-stream.ts` produces and consumes
+ * the same format without ever holding the container.
  *
  * A split is described by a JSON manifest:
  *
@@ -28,9 +28,15 @@
  * missing piece and name its index; the whole-container hash catches a
  * manifest that was paired with chunks from another split.
  *
+ * `chunkRootSha256` is optional: a SHA-256 over the sizes and the ordered chunk
+ * hashes (`snapshotChunkRoot()`). Streamed saves add it so a restore can prove
+ * the chunk list is intact before it reads the first chunk.
+ *
  * Chunks are returned as views into the input container, not copies. Callers
- * that keep only some chunks must copy them (IndexedDB's structured clone
- * does this on write), otherwise the whole container stays reachable.
+ * that keep only some chunks must copy them, otherwise the whole container
+ * stays reachable. That includes IndexedDB: a structured clone of a view
+ * serializes its entire underlying buffer, so storing the views as they are
+ * writes the whole container once per chunk. Store `chunk.slice()`.
  */
 
 import { SNAPSHOT_COMPRESSED_MAGIC, compressedSnapshotInfo, isCompressedSnapshotBytes } from "./snapshot-compression.js";
@@ -72,6 +78,8 @@ export interface SnapshotChunkManifest {
 	rawBytes?: number;
 	/** ISO timestamp chosen by the caller (the split itself has no clock). */
 	createdAt?: string;
+	/** Lowercase hex `snapshotChunkRoot()` of this manifest; streamed saves write it. */
+	chunkRootSha256?: string;
 }
 
 /** One chunk presented to `joinSnapshotChunks()`. */
@@ -101,7 +109,7 @@ function startsWith(bytes: Uint8Array, prefix: Uint8Array): boolean {
 	return true;
 }
 
-function bytesOf(value: unknown): Uint8Array | undefined {
+export function bytesOf(value: unknown): Uint8Array | undefined {
 	if (value instanceof Uint8Array) return value;
 	if (value instanceof ArrayBuffer) return new Uint8Array(value);
 	if (ArrayBuffer.isView(value)) return new Uint8Array(value.buffer, value.byteOffset, value.byteLength);
@@ -114,7 +122,7 @@ function subtle(): SubtleCrypto {
 	return implementation;
 }
 
-async function sha256Hex(bytes: Uint8Array): Promise<string> {
+export async function sha256Hex(bytes: Uint8Array): Promise<string> {
 	const digest = new Uint8Array(
 		await subtle().digest("SHA-256", bytes as Uint8Array<ArrayBuffer>),
 	);
@@ -197,7 +205,40 @@ export function validateSnapshotChunkManifest(value: unknown): SnapshotChunkMani
 		if (Number.isNaN(Date.parse(record.createdAt))) fail("createdAt", "must be an ISO timestamp string");
 		manifest.createdAt = record.createdAt;
 	}
+	if (record.chunkRootSha256 !== undefined) {
+		if (typeof record.chunkRootSha256 !== "string" || !SHA256.test(record.chunkRootSha256)) {
+			fail("chunkRootSha256", "must be a lowercase hex SHA-256");
+		}
+		manifest.chunkRootSha256 = record.chunkRootSha256;
+	}
 	return manifest;
+}
+
+/** Length of chunk `index`: `chunkBytes`, or the remainder for the last one. */
+export function snapshotChunkLength(manifest: SnapshotChunkManifest, index: number): number {
+	return index === manifest.chunks - 1
+		? manifest.containerBytes - manifest.chunkBytes * (manifest.chunks - 1)
+		: manifest.chunkBytes;
+}
+
+/**
+ * SHA-256 over the container's sizes, its whole-container hash and the ordered
+ * chunk hashes: a one-level Merkle root. Each chunk is checked against its own
+ * hash as it is read, so a matching root plus matching chunks proves the same
+ * thing the whole-container hash does (every byte, their order and their
+ * count) without a second pass over the container.
+ */
+export async function snapshotChunkRoot(manifest: SnapshotChunkManifest): Promise<string> {
+	const text = [
+		`${SNAPSHOT_CHUNKS_FORMAT} root`,
+		manifest.containerBytes,
+		manifest.chunkBytes,
+		manifest.chunks,
+		manifest.rawBytes ?? "",
+		manifest.sha256,
+		...manifest.chunkSha256,
+	].join("\n");
+	return sha256Hex(encoder.encode(text));
 }
 
 /** True when `value` is a valid chunk manifest (never throws). */
@@ -207,6 +248,22 @@ export function isSnapshotChunkManifest(value: unknown): value is SnapshotChunkM
 		return true;
 	} catch {
 		return false;
+	}
+}
+
+/** Validate the caller's chunk size and timestamp. */
+export function checkSnapshotChunkOptions(chunkBytes: number, createdAt: string | undefined): void {
+	if (!Number.isSafeInteger(chunkBytes) || chunkBytes < SNAPSHOT_CHUNK_MIN_BYTES) {
+		throw new Error(`snapshot: chunkBytes must be an integer of at least ${SNAPSHOT_CHUNK_MIN_BYTES} bytes`);
+	}
+	if (chunkBytes > SNAPSHOT_CHUNK_MAX_BYTES) {
+		throw new Error(`snapshot: chunkBytes must be at most ${SNAPSHOT_CHUNK_MAX_BYTES} bytes`);
+	}
+	if (
+		createdAt !== undefined &&
+		(typeof createdAt !== "string" || createdAt.length > 64 || Number.isNaN(Date.parse(createdAt)))
+	) {
+		throw new Error("snapshot: createdAt must be an ISO timestamp string");
 	}
 }
 
@@ -246,33 +303,18 @@ export async function splitSnapshotChunks(
 	}
 
 	const chunkBytes = options.chunkBytes ?? SNAPSHOT_CHUNK_BYTES;
-	if (!Number.isSafeInteger(chunkBytes) || chunkBytes < SNAPSHOT_CHUNK_MIN_BYTES) {
-		throw new Error(`snapshot: chunkBytes must be an integer of at least ${SNAPSHOT_CHUNK_MIN_BYTES} bytes`);
-	}
-	if (chunkBytes > SNAPSHOT_CHUNK_MAX_BYTES) {
-		throw new Error(`snapshot: chunkBytes must be at most ${SNAPSHOT_CHUNK_MAX_BYTES} bytes`);
-	}
+	checkSnapshotChunkOptions(chunkBytes, options.createdAt);
 	const count = Math.ceil(bytes.byteLength / chunkBytes);
 	if (count > SNAPSHOT_CHUNK_MAX_CHUNKS) {
 		throw new Error(
 			`snapshot: ${count} chunks would exceed the ${SNAPSHOT_CHUNK_MAX_CHUNKS}-chunk limit; use a larger chunkBytes`,
 		);
 	}
-	if (options.createdAt !== undefined) {
-		if (
-			typeof options.createdAt !== "string" ||
-			options.createdAt.length > 64 ||
-			Number.isNaN(Date.parse(options.createdAt))
-		) {
-			throw new Error("snapshot: createdAt must be an ISO timestamp string");
-		}
-	}
-
 	const chunks: Uint8Array[] = [];
 	const chunkSha256: string[] = [];
 	for (let index = 0; index < count; index++) {
 		const start = index * chunkBytes;
-		// Views, not copies: storage clones the pieces it keeps.
+		// Views, not copies: a caller that stores a piece must slice() it.
 		const chunk = bytes.subarray(start, Math.min(start + chunkBytes, bytes.byteLength));
 		chunks.push(chunk);
 		chunkSha256.push(await sha256Hex(chunk));
@@ -356,10 +398,7 @@ export async function joinSnapshotChunks(
 				`snapshot: chunk ${expected} is missing or out of order (got chunk ${index} next)`,
 			);
 		}
-		const expectedLength =
-			index === manifest.chunks - 1
-				? manifest.containerBytes - manifest.chunkBytes * (manifest.chunks - 1)
-				: manifest.chunkBytes;
+		const expectedLength = snapshotChunkLength(manifest, index);
 		if (bytes.byteLength !== expectedLength) {
 			throw new Error(
 				`snapshot: chunk ${index} is ${bytes.byteLength} bytes but the manifest says ${expectedLength}`,
