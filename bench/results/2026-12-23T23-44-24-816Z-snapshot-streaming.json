@@ -1,0 +1,48 @@
+{
+	"benchmark": "snapshot-streaming",
+	"date": "2026-12-23T23:44:24.816Z",
+	"commit": "db80afb37dcd23d9bc78438da2a3acf77a5ebd7a",
+	"workingTreeClean": false,
+	"node": "v26.15.0",
+	"cpu": "Intel(R) Core(TM) i5-8365U CPU @ 1.60GHz",
+	"threads": 8,
+	"memoryBytes": 24394444800,
+	"loadAverageAtStart": [
+		10.03,
+		10.99,
+		10.1
+	],
+	"memoryMetric": "peak RSS (/proc/<pid>/statm, sampled) minus RSS before the operation, MB = 1e6 bytes",
+	"rows": [
+		{
+			"memoryMiB": 64,
+			"guest": "dirty",
+			"path": "buffered-views",
+			"fillMiB": 16,
+			"save": {
+				"ms": 2754,
+				"rendererPeakMB": 170.6,
+				"browserPeakMB": 185.4,
+				"samples": 766
+			},
+			"rawBytes": 31918494,
+			"containerBytes": 19723778,
+			"chunks": 5,
+			"storedBytes": 98625125,
+			"restore": {
+				"ms": 1446,
+				"rendererPeakMB": 335.2,
+				"browserPeakMB": 337.1,
+				"samples": 420,
+				"settledPageMB": 89.5
+			},
+			"guestDataVerified": true
+		}
+	],
+	"browser": "159.0.8154.6",
+	"loadAverageAtEnd": [
+		9.96,
+		10.94,
+		10.09
+	]
+}
