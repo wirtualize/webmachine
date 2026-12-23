@@ -1,0 +1,13 @@
+diff --git a/src/rust/x64/pagegen.rs b/src/rust/x64/pagegen.rs
+index b0d5cab..a29546e 100644
+--- a/src/rust/x64/pagegen.rs
++++ b/src/rust/x64/pagegen.rs
+@@ -6882,7 +6882,7 @@ impl Emitter<'_> {
+                 self.g(x);
+                 self.g(y);
+                 self.b.ltu_i64();
+-                if carry {
++                if carry && width != 64 {
+                     self.g(x);
+                     self.g(y);
+                     self.b.eq_i64();

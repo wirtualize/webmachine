@@ -71,6 +71,16 @@ export function float80(rng) {
 	}
 }
 
+/** Related values: operands that are equal, cancel, or carry through every bit */
+export function related(rng, value) {
+	switch (rng.below(5)) {
+		case 0: case 1: return value;
+		case 2: return BigInt.asUintN(64, ~value);
+		case 3: return BigInt.asUintN(64, -value);
+		default: return BigInt.asUintN(64, value + (rng.chance(0.5) ? 1n : -1n));
+	}
+}
+
 /** Status flags at random, IF as in any process, DF clear */
 export const status_flags = (rng) => 0x202 | (rng.u32() & (CF | PF | AF | ZF | SF | OF));
 
@@ -87,7 +97,7 @@ export function fill_lanes(rng, view, at, bytes, type) {
 
 /** The state every test starts from; a test then overwrites what it needs */
 export function base_input(record, rng, vector_type = "q") {
-	for (let i = 0; i < 16; i++) record.set_gpr(i, integer(rng));
+	for (let i = 0; i < 16; i++) record.set_gpr(i, i > 0 && rng.chance(0.3) ? related(rng, record.gpr(rng.below(i))) : integer(rng));
 	record.set_gpr(4, stack_pointer(rng));
 	record.rflags = status_flags(rng);
 	record.fcw = 0x37f;

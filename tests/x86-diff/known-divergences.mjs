@@ -24,14 +24,15 @@ const has_unsupported = (input) => {
 const st = (field) => /^st\d$/.test(field);
 const memory = (field) => field.startsWith("[");
 const value = (hex) => BigInt("0x" + hex);
-/** Only the sign bit of default NaNs differs */
-const nan_sign = ({ field, expected, actual }) => {
-	if (!st(field) && !memory(field)) return false;
+/** Only the sign bit of default NaNs differs, in a register or stored by FST */
+const nan_sign = (name, { field, expected, actual }) => {
+	if (!st(field) && !(memory(field) && /^fstp? m/.test(name))) return false;
 	const d = value(expected) ^ value(actual);
 	if (st(field)) return expected === "ffffc000000000000000" && actual === "7fffc000000000000000";
 	return memory(field) && (d & 0x8080808080808080n) === d;
 };
 
+const REGISTER = { rcx: 1, rsi: 6, rdi: 7 };
 const TRANSCENDENTAL = /^(fsin|fcos|fsincos|fptan|fpatan|fyl2x|fyl2xp1|f2xm1)$/;
 /** The distance of two 80-bit results in units of the last place */
 const ulps = ({ expected, actual }) => {
@@ -55,15 +56,15 @@ export const KNOWN = [
 		match: (d, f) => d.name === "enter/leave" && memory(f.field),
 	},
 	{
-		id: "rep-a32-upper", title: "REP with a 67h prefix keeps bits 32-63 of RCX, RSI and RDI when the count is zero or an iteration completes in bulk", verdict: "v64", severity: "low",
-		sdm: "REP: \"if 67H is used to override address size attribute, the count register is ECX\"; vol. 1, 3.4.1.1: 32-bit results are zero-extended",
-		source: "src/rust/x64/execute.rs, string and bulk_string", patch: "0001-integer.patch", group: "strings",
-		match: (d, f) => d.name.endsWith(" a32") && ["rcx", "rsi", "rdi"].includes(f.field) && (value(f.expected) & 0xffffffffn) === (value(f.actual) & 0xffffffffn),
+		id: "rep-a32-upper", title: "REP with a 67h prefix that completes no iteration (ECX = 0, or the first element faults): the processor clears bits 32-63 of RCX (for MOVS and STOS of the pointers too)", verdict: "hardware", severity: "low",
+		sdm: "REP: the upper halves are not mentioned; with an iteration they are cleared, in v64 too",
+		source: "src/rust/x64/execute.rs, string (returns before any register is written)", group: "strings",
+		match: (d, f) => d.name.endsWith(" a32") && ["rcx", "rsi", "rdi"].includes(f.field) && (value(f.actual) === d.input.gpr(REGISTER[f.field])) && ((d.input.gpr(1) & 0xffffffffn) === 0n || d.expected.vector === 14) && (value(f.expected) & 0xffffffffn) === (value(f.actual) & 0xffffffffn),
 	},
 	{
 		id: "rep-compare-fault-flags", title: "a faulting REPE/REPNE CMPS or SCAS leaves the last comparison's flags in the pushed RFLAGS", verdict: "v64", severity: "low",
 		sdm: "REP: \"the EFLAGS value is restored to the state prior to the execution of the instruction\"",
-		source: "src/rust/x64/execute.rs, string", patch: "0001-integer.patch", group: "strings",
+		source: "src/rust/x64/execute.rs, string (each iteration commits RFLAGS)", group: "strings",
 		match: (d, f) => /^rep(ne)? (cmps|scas)/.test(d.name) && d.expected.vector === 14 && f.field.startsWith("rflags."),
 	},
 	// ---- MMX and SSE ----
@@ -80,22 +81,22 @@ export const KNOWN = [
 		match: (d, f) => d.name === "emms" && (f.field === "fsw.TOP" || st(f.field)),
 	},
 	{
+		id: "dp-unmasked-order", title: "DPPS with an unmasked exception leaves other MXCSR flags: the processor stops after the multiplications and handles both 128-bit lanes at once", verdict: "hardware", severity: "low",
+		sdm: "DPPS: the pseudo-code checks for unmasked exceptions only after the first addition, as v64 does",
+		source: "src/rust/cpu/simd_fp.rs, dot_product", group: "avx-float",
+		match: (d, f) => /dpp[sd]/.test(d.name) && f.field.startsWith("mxcsr.") && d.expected.vector === 19 && d.actual.vector === 19,
+	},
+	{
 		id: "sse-unmasked-precision", title: "with underflow or overflow unmasked, PE is set for the denormal or infinite form of a result that is exact with an unbounded exponent", verdict: "v64", severity: "low",
 		sdm: "vol. 1, 4.9.1.5 and 4.9.1.6; IEEE 754 trapped results",
 		source: "src/rust/cpu/simd_fp.rs, Fp::lane", group: "fma",
 		match: (d, f) => f.field === "mxcsr.PE" && f.expected === "0" && d.expected.vector === 19 && (d.input.mxcsr & 0xc00) !== 0xc00,
 	},
 	{
-		id: "dp-unmasked-order", title: "DPPS goes on to its additions after a multiplication raised an unmasked exception", verdict: "v64", severity: "low",
-		sdm: "DPPS: \"if unmasked exception reported, execute exception handler\" after each step",
-		source: "src/rust/cpu/simd_fp.rs, dot product", group: "avx-float",
-		match: (d, f) => /dpp[sd]/.test(d.name) && f.field.startsWith("mxcsr.") && f.expected === "0" && d.expected.vector === 19,
-	},
-	{
-		id: "maskmov-cr2", title: "a faulting VMASKMOV or VPMASKMOV store reports the start of the page in CR2, not the first selected element on it", verdict: "v64", severity: "low",
+		id: "maskmov-cr2", title: "a faulting VMASKMOV or VPMASKMOV store reports an address of the page in CR2 that no selected element touches", verdict: "v64", severity: "low",
 		sdm: "vol. 3, 4.7: CR2 holds the linear address that generated the exception",
 		source: "src/rust/x64/vector.rs, masked stores", group: "avx-shuffle",
-		match: (d, f) => /maskmov/.test(d.name) && f.field === "cr2" && f.actual.endsWith("000") && value(f.expected) >> 12n === value(f.actual) >> 12n,
+		match: (d, f) => /maskmov/.test(d.name) && f.field === "cr2" && value(f.expected) >> 12n === value(f.actual) >> 12n,
 	},
 	// ---- x87 ----
 	{
@@ -126,7 +127,7 @@ export const KNOWN = [
 		id: "x87-indefinite", title: "the default NaN is positive", verdict: "v64", severity: "low",
 		sdm: "vol. 1, Table 4-3: the QNaN floating-point indefinite has sign 1",
 		source: "src/rust/softfloat.rs, F80::INDEFINITE_NAN", patch: "0003-x87.patch", group: "x87-arithmetic",
-		match: (d, f) => x87(d.name) && nan_sign(f),
+		match: (d, f) => x87(d.name) && nan_sign(d.name, f),
 	},
 	{
 		id: "x87-underflow-nan", title: "an operation with an empty register and a NaN returns the NaN instead of the indefinite", verdict: "v64", severity: "low",
@@ -183,6 +184,12 @@ export const KNOWN = [
 		match: (d, f) => /^fistt?p? m16$/.test(d.name) && f.field === "fsw.PE" && f.expected === "0" && (d.expected.fsw & 1) === 1,
 	},
 	{
+		id: "x87-fbstp-negative-zero", title: "FBSTP of a negative value that rounds to 0 stores +0; the processor stores -0", verdict: "hardware", severity: "low",
+		sdm: "FBSTP, -1 < F < -0: \"±0 or ±1, depending on the rounding mode\"",
+		source: "src/rust/x64/vector.rs, x87_memory (sign of the integer)", patch: "0003-x87.patch", group: "x87-transfer",
+		match: (d, f) => d.name === "fbstp" && memory(f.field) && value(f.actual) < value(f.expected) && ((v) => (v & (v - 1n)) === 0n && (v & 0x8080808080808080n) !== 0n)(value(f.expected) ^ value(f.actual)),
+	},
+	{
 		id: "x87-pseudo-denormal", title: "arithmetic on pseudo-denormals (exponent 0 with the integer bit set) treats them as half their value", verdict: "v64", severity: "low",
 		sdm: "vol. 1, 8.2.2: a pseudo-denormal is a valid operand, \"handled correctly when encountered as source operands\"",
 		source: "SoftFloat's extF80 add, subtract", group: "x87-arithmetic",
@@ -193,7 +200,8 @@ export const KNOWN = [
 		id: "x87-transcendental-f64", title: "FSIN, FCOS, FSINCOS, FPTAN, FPATAN, FYL2X, FYL2XP1 and F2XM1 are computed in double precision (documented by upstream)", verdict: "v64", severity: "low",
 		sdm: "vol. 1, 8.3.10: less than 1 ulp of error in double extended precision",
 		source: "src/rust/softfloat.rs, F80::sin, ln, two_pow, ...", group: "x87-transcendental",
-		match: (d, f) => TRANSCENDENTAL.test(d.name) && (f.field === "fsw.PE" || st(f.field) && ulps(f) <= 1n << 15n),
+		// (FYL2X of a value close to 1 also loses what rounding that value drops)
+		match: (d, f) => TRANSCENDENTAL.test(d.name) && (f.field === "fsw.PE" || st(f.field) && ulps(f) <= 1n << (d.name === "fyl2x" ? 32n : 15n)),
 	},
 	{
 		id: "x87-f2xm1-cancellation", title: "F2XM1 computes 2^x and subtracts 1, FYL2XP1 adds 1 and takes the logarithm: a small argument loses all but a few bits", verdict: "v64", severity: "medium",
@@ -209,6 +217,10 @@ export const KNOWN = [
 	},
 ];
 
+// check-variants.mjs tests a build with the proposed patches: what they fix
+// is no longer expected
+const ACTIVE = process.env.X86_DIFF_PROPOSED ? KNOWN.filter((k) => !k.patch) : KNOWN;
+
 /**
  * The entries that together explain a divergence, or null. `d` has name,
  * input, expected and actual (records) and fields.
@@ -216,7 +228,7 @@ export const KNOWN = [
 export function explain(d) {
 	const used = new Set();
 	for (const field of d.fields) {
-		const entry = KNOWN.find((k) => k.match(d, field));
+		const entry = ACTIVE.find((k) => k.match(d, field));
 		if (!entry) return null;
 		used.add(entry.id);
 	}

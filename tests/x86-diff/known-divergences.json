@@ -5,11 +5,11 @@
 		{
 			"id": "shrd16-count-16",
 			"name": "shrd16",
-			"bytes": "66450fadd6",
-			"text": "shrd r14w,r10w,cl",
+			"bytes": "66440fadcd",
+			"text": "shrd bp,r9w,cl",
 			"input": {
-				"rcx": "b06d70c610",
-				"r14": "b3"
+				"rcx": "10",
+				"rbp": "2d"
 			},
 			"differs": [
 				{
@@ -30,15 +30,16 @@
 		{
 			"id": "enter-nested-overlap",
 			"name": "enter/leave",
-			"bytes": "c8390002",
-			"text": "enter 0x39,0x2",
+			"bytes": "c81a0002",
+			"text": "enter 0x1a,0x2",
 			"input": {
-				"rbp": "1022000"
+				"rsp": "7a5adead1fe0",
+				"rbp": "7a5adead1fe0"
 			},
 			"differs": [
 				{
-					"field": "[1021ff0]",
-					"expected": "0000000001022000",
+					"field": "[1021fd0]",
+					"expected": "00007a5adead1fe0",
 					"actual": "0000000000000000"
 				}
 			],
@@ -54,13 +55,13 @@
 			"bytes": "67f3ac",
 			"text": "rep lods al,BYTE PTR [esi]",
 			"input": {
-				"rcx": "fcc3d20000000000"
+				"rcx": "9e61d30f00000000"
 			},
 			"differs": [
 				{
 					"field": "rcx",
 					"expected": "0000000000000000",
-					"actual": "fcc3d20000000000"
+					"actual": "9e61d30f00000000"
 				}
 			],
 			"mask": {
@@ -71,14 +72,15 @@
 		},
 		{
 			"id": "rep-compare-fault-flags",
-			"name": "repne cmps8",
-			"bytes": "f2a6",
-			"text": "repnz cmps BYTE PTR [rsi],BYTE PTR [rdi]",
+			"name": "repne cmps64",
+			"bytes": "f248a7",
+			"text": "repnz cmps QWORD PTR [rsi],QWORD PTR [rdi]",
 			"input": {
-				"rcx": "13",
-				"rsi": "7a5adead1fcb",
-				"rdi": "7a5adead2ffd",
-				"[1022ff8]": "3232323232323232"
+				"rcx": "3",
+				"rsi": "7a5adead1fa3",
+				"rdi": "7a5adead2ff0",
+				"[1022ff0]": "5555555555555555",
+				"[1022ff8]": "5555555555555555"
 			},
 			"differs": [
 				{
@@ -106,14 +108,26 @@
 		{
 			"id": "movntq-alignment",
 			"name": "movntq",
-			"bytes": "410fe7abbf2a1d2a",
-			"text": "movntq QWORD PTR [r11+0x2a1d2abf],mm5",
-			"input": {},
+			"bytes": "450fe72b",
+			"text": "rex.RB movntq QWORD PTR [r11],mm5",
+			"input": {
+				"r11": "1021fde"
+			},
 			"differs": [
 				{
 					"field": "vector",
-					"expected": "14",
+					"expected": "-1",
 					"actual": "13"
+				},
+				{
+					"field": "rflags.RF",
+					"expected": "0",
+					"actual": "10000"
+				},
+				{
+					"field": "ftw",
+					"expected": "ff",
+					"actual": "00"
 				}
 			],
 			"mask": {
@@ -136,37 +150,13 @@
 			"bytes": "0f77",
 			"text": "emms",
 			"input": {
-				"fsw": "2800"
+				"fsw": "2000"
 			},
 			"differs": [
 				{
 					"field": "fsw.TOP",
 					"expected": "0",
-					"actual": "2800"
-				}
-			],
-			"mask": {
-				"flags": 0,
-				"regs": [],
-				"reasons": []
-			}
-		},
-		{
-			"id": "sse-unmasked-precision",
-			"name": "vfnmsub231ss.128",
-			"bytes": "c4c201bf28",
-			"text": "vfnmsub231ss xmm5,xmm15,DWORD PTR [r8]",
-			"input": {
-				"r8": "7a5adead2054",
-				"mxcsr": "3780",
-				"xmm15": "80488285424a9e008080000000000200",
-				"[1022050]": "bcd86cf33f800000"
-			},
-			"differs": [
-				{
-					"field": "mxcsr.PE",
-					"expected": "0",
-					"actual": "20"
+					"actual": "2000"
 				}
 			],
 			"mask": {
@@ -177,14 +167,15 @@
 		},
 		{
 			"id": "dp-unmasked-order",
-			"name": "vdpps.128",
-			"bytes": "c46331406290b5",
-			"text": "vdpps xmm12,xmm9,XMMWORD PTR [rdx-0x70],0xb5",
+			"name": "vdppd.128",
+			"bytes": "c4c359415a37f8",
+			"text": "vdppd xmm3,xmm4,XMMWORD PTR [r10+0x37],0xf8",
 			"input": {
-				"rdx": "10220a0",
-				"mxcsr": "1e80",
-				"xmm9": "41b32ad87e76bcfcc28afc2f802c68df",
-				"[1022038]": "c1b32ad87e76bcfc"
+				"r10": "7a5adead1f57",
+				"mxcsr": "7e80",
+				"xmm4": "47ebe323fc66e4131d4be2bfc0045517",
+				"[1021f90]": "3690000000000001",
+				"[1021f98]": "db03d58b973906f"
 			},
 			"differs": [
 				{
@@ -195,20 +186,42 @@
 			]
 		},
 		{
-			"id": "maskmov-cr2",
-			"name": "vmaskmovpd s.128",
-			"bytes": "67c4c2312f4cdd00",
-			"text": "vmaskmovpd XMMWORD PTR [r13d+ebx*8+0x0],xmm9,xmm1",
+			"id": "sse-unmasked-precision",
+			"name": "vfnmsub231ss.128",
+			"bytes": "c44259bff7",
+			"text": "vfnmsub231ss xmm14,xmm4,xmm15",
 			"input": {
-				"rbx": "fffffffffffffbdc",
-				"r13": "7ea07a8101025114",
-				"xmm9": "8000000000000000ffffffff80000000"
+				"mxcsr": "3780",
+				"xmm4": "5f0000004b8000010000020000484508",
+				"xmm15": "cf00000133800000c430b09400800000"
+			},
+			"differs": [
+				{
+					"field": "mxcsr.PE",
+					"expected": "0",
+					"actual": "20"
+				}
+			],
+			"mask": {
+				"flags": 0,
+				"regs": [],
+				"reasons": []
+			}
+		},
+		{
+			"id": "maskmov-cr2",
+			"name": "vpmaskmovd s.256",
+			"bytes": "c4c20d8e64745b",
+			"text": "vpmaskmovd YMMWORD PTR [r12+rsi*2+0x5b],ymm14,ymm4",
+			"input": {
+				"r12": "7a5adead2f97",
+				"xmm14": "aeb6c9c3fffffc334d0b5b770000ffff"
 			},
 			"differs": [
 				{
 					"field": "cr2",
-					"expected": "0000000001023003",
-					"actual": "0000000001023000"
+					"expected": "00007a5adead3001",
+					"actual": "00007a5adead3000"
 				}
 			],
 			"mask": {
@@ -219,40 +232,26 @@
 		},
 		{
 			"id": "x87-unmasked-result",
-			"name": "faddp st(i), st",
-			"bytes": "dec19b",
-			"text": "faddp st(1),st; fwait",
+			"name": "fadd m32",
+			"bytes": "42d8843d9a0600009b",
+			"text": "fadd DWORD PTR [rbp+r15*1+0x69a]; fwait",
 			"input": {
-				"fcw": "35f",
-				"ftw": "f7",
-				"st0": "3fff8000000000000000",
-				"st1": "3ff3c05ae22e586ba7f9"
+				"rbp": "1020ee5",
+				"fcw": "c5f",
+				"fsw": "5a0f",
+				"ftw": "38",
+				"st0": "3ffbd6d27b469630e932"
 			},
 			"differs": [
 				{
-					"field": "fsw.TOP",
-					"expected": "800",
-					"actual": "0"
-				},
-				{
-					"field": "ftw",
-					"expected": "f6",
-					"actual": "f7"
+					"field": "fsw.C1",
+					"expected": "0",
+					"actual": "200"
 				},
 				{
 					"field": "st0",
-					"expected": "3fff800c05ae22e586ba",
-					"actual": "3fff8000000000000000"
-				},
-				{
-					"field": "st1",
-					"expected": "00000000000000000000",
-					"actual": "3ff3c05ae22e586ba7f9"
-				},
-				{
-					"field": "st7",
-					"expected": "3fff8000000000000000",
-					"actual": "00000000000000000000"
+					"expected": "4034da5a5a0000000000",
+					"actual": "3ffbd6d27b469630e932"
 				}
 			],
 			"mask": {
@@ -266,24 +265,23 @@
 		},
 		{
 			"id": "x87-unsupported",
-			"name": "fsubr m32",
-			"bytes": "65d8af9cf0ffff9b",
-			"text": "fsubr DWORD PTR gs:[rdi-0xf64]; fwait",
+			"name": "fsubr st, st(i)",
+			"bytes": "d8ee9b",
+			"text": "fsubr st,st(6); fwait",
 			"input": {
-				"rdi": "ffff85a522551fd5",
-				"ftw": "bf",
-				"st0": "60a33e34e3237e3a5609"
+				"ftw": "3e",
+				"st4": "52710e417bf118ceae6d"
 			},
 			"differs": [
 				{
-					"field": "fsw.IE",
-					"expected": "1",
-					"actual": "0"
+					"field": "ftw",
+					"expected": "3f",
+					"actual": "3e"
 				},
 				{
 					"field": "st0",
 					"expected": "ffffc000000000000000",
-					"actual": "e0a1f8d38c8df8e95824"
+					"actual": "7fffc000000000000000"
 				}
 			],
 			"mask": {
@@ -297,12 +295,12 @@
 		},
 		{
 			"id": "x87-c1",
-			"name": "fadd st(i), st",
-			"bytes": "dcc49b",
-			"text": "fadd st(4),st; fwait",
+			"name": "fmul st(i), st",
+			"bytes": "dccd9b",
+			"text": "fmul st(5),st; fwait",
 			"input": {
-				"fsw": "6f2f",
-				"ftw": "e7"
+				"fsw": "3700",
+				"ftw": "df"
 			},
 			"differs": [
 				{
@@ -322,13 +320,15 @@
 		},
 		{
 			"id": "x87-denormal",
-			"name": "fcom m32",
-			"bytes": "41d855009b",
-			"text": "fcom DWORD PTR [r13+0x0]; fwait",
+			"name": "fcomp m64",
+			"bytes": "6741dc5c96d39b",
+			"text": "fcomp QWORD PTR [r14d+edx*4-0x2d]; fwait",
 			"input": {
-				"r13": "7a5adead1f89",
-				"ftw": "e7",
-				"st0": "3571a623407b9c48"
+				"rdx": "4715a2d3692fbd",
+				"r14": "5025a411b35d60ff",
+				"fsw": "1a00",
+				"ftw": "18",
+				"[1021fc8]": "c851000de49d302b"
 			},
 			"differs": [
 				{
@@ -345,11 +345,11 @@
 		},
 		{
 			"id": "x87-indefinite",
-			"name": "fsubr st, st(i)",
-			"bytes": "d8ee9b",
-			"text": "fsubr st,st(6); fwait",
+			"name": "fsub st, st(i)",
+			"bytes": "d8e79b",
+			"text": "fsub st,st(7); fwait",
 			"input": {
-				"ftw": "83"
+				"ftw": "7"
 			},
 			"differs": [
 				{
@@ -369,19 +369,19 @@
 		},
 		{
 			"id": "x87-underflow-nan",
-			"name": "fsubr st, st(i)",
-			"bytes": "d8ed9b",
-			"text": "fsubr st,st(5); fwait",
+			"name": "fdivr st, st(i)",
+			"bytes": "d8fc9b",
+			"text": "fdivr st,st(4); fwait",
 			"input": {
-				"fsw": "4800",
-				"ftw": "e",
-				"st0": "7fffcfa05a8e96f78d46"
+				"fsw": "2000",
+				"ftw": "30",
+				"st0": "ffffdcde13d72f9ef473"
 			},
 			"differs": [
 				{
 					"field": "st0",
 					"expected": "ffffc000000000000000",
-					"actual": "7fffcfa05a8e96f78d46"
+					"actual": "ffffdcde13d72f9ef473"
 				}
 			],
 			"mask": {
@@ -395,21 +395,20 @@
 		},
 		{
 			"id": "x87-snan-qnan",
-			"name": "fadd m64",
-			"bytes": "41dc04ab9b",
-			"text": "fadd QWORD PTR [r11+rbp*4]; fwait",
+			"name": "fdiv m32",
+			"bytes": "41d834209b",
+			"text": "fdiv DWORD PTR [r8+riz*1]; fwait",
 			"input": {
-				"rbp": "8",
-				"r11": "1022fd8",
-				"ftw": "f3",
-				"st0": "ffff9588b78ef5522b17",
-				"[1022ff8]": "7ff0000012345678"
+				"r8": "1021f88",
+				"ftw": "c1",
+				"st0": "ffffb8b5acf60456a587",
+				"[1021f88]": "ffffffff7f812345"
 			},
 			"differs": [
 				{
 					"field": "st0",
-					"expected": "ffffd588b78ef5522b17",
-					"actual": "7fffc0000091a2b3c000"
+					"expected": "fffff8b5acf60456a587",
+					"actual": "7fffc123450000000000"
 				}
 			],
 			"mask": {
@@ -423,18 +422,18 @@
 		},
 		{
 			"id": "x87-empty-destination",
-			"name": "fsubr st(i), st",
-			"bytes": "dce59b",
-			"text": "fsubr st(5),st; fwait",
+			"name": "fdiv st(i), st",
+			"bytes": "dcff9b",
+			"text": "fdiv st(7),st; fwait",
 			"input": {},
 			"differs": [
 				{
 					"field": "ftw",
-					"expected": "20",
+					"expected": "80",
 					"actual": "00"
 				},
 				{
-					"field": "st5",
+					"field": "st7",
 					"expected": "ffffc000000000000000",
 					"actual": "7fffc000000000000000"
 				}
@@ -481,8 +480,8 @@
 			"bytes": "d9f59b",
 			"text": "fprem1; fwait",
 			"input": {
-				"ftw": "7",
-				"st1": "4002ff4649f97f960c65"
+				"ftw": "3",
+				"st1": "bff9ef61605b03d04217"
 			},
 			"differs": [
 				{
@@ -503,15 +502,20 @@
 			"bytes": "d9f49b",
 			"text": "fxtract; fwait",
 			"input": {
-				"fsw": "1500",
-				"ftw": "fd",
-				"st0": "bc00dbb284ab978a847b"
+				"fsw": "2a21",
+				"ftw": "e3",
+				"st0": "7fff8000000000000000"
 			},
 			"differs": [
 				{
 					"field": "st0",
-					"expected": "bfffdbb284ab978a847b",
-					"actual": "3fffdbb284ab978a847b"
+					"expected": "7fff8000000000000000",
+					"actual": "3fff8000000000000000"
+				},
+				{
+					"field": "st1",
+					"expected": "7fff8000000000000000",
+					"actual": "400d8000000000000000"
 				}
 			],
 			"mask": {
@@ -529,21 +533,20 @@
 			"bytes": "d9fd9b",
 			"text": "fscale; fwait",
 			"input": {
-				"fsw": "1400",
-				"ftw": "fd",
-				"st0": "1908d68648ca2dac2",
-				"st1": "c00c8000000000000401"
+				"fcw": "27f",
+				"ftw": "ff",
+				"st0": "400f80000000000003ff"
 			},
 			"differs": [
 				{
-					"field": "fsw.UE",
-					"expected": "10",
-					"actual": "0"
+					"field": "fsw.PE",
+					"expected": "0",
+					"actual": "20"
 				},
 				{
-					"field": "fsw.PE",
-					"expected": "20",
-					"actual": "0"
+					"field": "st0",
+					"expected": "400f80000000000003ff",
+					"actual": "400f8000000000000000"
 				}
 			],
 			"mask": {
@@ -561,9 +564,8 @@
 			"bytes": "d9e49b",
 			"text": "ftst; fwait",
 			"input": {
-				"fsw": "5c3e",
-				"ftw": "78",
-				"st0": "fffff8fba07d24309e73"
+				"ftw": "81",
+				"st0": "ffffd588a2ebce4e2cb6"
 			},
 			"differs": [
 				{
@@ -581,12 +583,12 @@
 		{
 			"id": "x87-fist16-precision",
 			"name": "fistp m16",
-			"bytes": "df997144e5709b",
-			"text": "fistp WORD PTR [rcx+0x70e54471]; fwait",
+			"bytes": "41df9b5e0100009b",
+			"text": "fistp WORD PTR [r11+0x15e]; fwait",
 			"input": {
-				"rcx": "7a5a6dc7dbfd",
-				"ftw": "ef",
-				"st0": "4010a34bea545e800000"
+				"r11": "1021ea4",
+				"ftw": "8f",
+				"st0": "c015d8a2334ad9693070"
 			},
 			"differs": [
 				{
@@ -602,6 +604,38 @@
 				"reasons": [
 					"x87-cc"
 				]
+			}
+		},
+		{
+			"id": "x87-fbstp-negative-zero",
+			"name": "fbstp",
+			"bytes": "41df75009b",
+			"text": "fbstp TBYTE PTR [r13+0x0]; fwait",
+			"input": {
+				"r13": "7a5adead2049",
+				"ftw": "c1",
+				"st0": "bff6a5bcd519e6d3c5f9"
+			},
+			"differs": [
+				{
+					"field": "[1022050]",
+					"expected": "0000000000800000",
+					"actual": "0000000000000000"
+				}
+			],
+			"mask": {
+				"flags": 0,
+				"regs": [],
+				"fsw": 17664,
+				"reasons": [
+					"x87-cc"
+				],
+				"on_fault": {
+					"memory": true,
+					"reasons": [
+						"m80-partial"
+					]
+				}
 			}
 		},
 		{
@@ -642,7 +676,7 @@
 			"input": {
 				"fsw": "1000",
 				"ftw": "3c",
-				"st1": "c005bccee113a2b34da1"
+				"st1": "bff3982cd948c20a28ba"
 			},
 			"differs": [
 				{
@@ -666,15 +700,15 @@
 			"bytes": "d9f09b",
 			"text": "f2xm1; fwait",
 			"input": {
-				"fsw": "1000",
-				"ftw": "3c",
-				"st0": "3fd8a3bdeb675a6f148b"
+				"fsw": "1800",
+				"ftw": "78",
+				"st0": "3fda9c8f7c51002a807c"
 			},
 			"differs": [
 				{
 					"field": "st0",
-					"expected": "3fd7e2fe9353b911c2a7",
-					"actual": "3fd7e300000000000000"
+					"expected": "3fd9d909f703a3177349",
+					"actual": "3fd9d90a000000000000"
 				}
 			],
 			"mask": {
@@ -692,9 +726,8 @@
 			"bytes": "d9fc9b",
 			"text": "frndint; fwait",
 			"input": {
-				"fsw": "1b00",
-				"ftw": "f9",
-				"st0": "400be17c0d48121633ae"
+				"ftw": "3",
+				"st0": "bf819a5edf840c296e34"
 			},
 			"differs": [
 				{

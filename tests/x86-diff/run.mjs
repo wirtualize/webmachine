@@ -89,16 +89,16 @@ async function run_batch({ seed, group, batch, features, slots: count = SLOTS })
 	const started = performance.now();
 	const r = await run_slots(slots, PASSES, { wasm });
 	const known = { interpreter: {}, jit: {} };
-	const unknown = [];
+	const unknown = [], unknown_by_kind = { interpreter: 0, jit: 0, "interpreter-jit": 0 };
 	for (const d of r.divergences) {
-		if (!d.known) unknown.push(d);
+		if (!d.known) { unknown.push(d); unknown_by_kind[d.kind]++; }
 		else for (const id of d.known) known[d.kind][id] = (known[d.kind][id] || 0) + 1;
 	}
 	const diverging = { interpreter: 0, jit: 0, "interpreter-jit": 0 };
 	for (const d of r.divergences) diverging[d.kind]++;
 	return {
 		group, batch, cases: r.cases, encodings: r.encodings, forms: [...new Set(slots.map((s) => s.name))], vectors: r.vectors, hidden: r.hidden,
-		known, diverging, unknown_count: unknown.length, unknown: unknown.slice(0, 20),
+		known, diverging, unknown_count: unknown.length, unknown_by_kind, unknown: unknown.slice(0, 20),
 		jit: { ledger: r.modes.jit.ledger, compiled_functions: r.modes.jit.compiled, rounds: r.modes.jit.rounds, stepped: tested_steps(r.modes.jit.steps, r.cases) },
 		interpreter: { ledger: r.modes.interpreter.ledger },
 		ms: performance.now() - started,
@@ -171,7 +171,7 @@ async function campaign(seed, batches, features) {
 			merge(s[mode].known, r.known[mode]);
 		}
 		s.interpreter_vs_jit += r.diverging["interpreter-jit"];
-		for (const d of r.unknown) if (d.kind !== "interpreter-jit") s[d.kind].unknown++;
+		for (const mode of MODES) s[mode].unknown += r.unknown_by_kind[mode];
 		merge(s.compiled, { functions: r.jit.compiled_functions, native: r.jit.ledger.native, stepped: r.jit.ledger.stepped, retried: r.jit.ledger.retried, interpreted: r.jit.ledger.interpreted });
 		merge(s.stepped_forms, r.jit.stepped);
 		for (const [what, count] of Object.entries(r.hidden)) {
@@ -216,7 +216,7 @@ async function check_known() {
 function print_summary(summary) {
 	console.log("group                cases  forms  interpreter        jit                i/j  native  exceptions");
 	for (const [name, s] of Object.entries(summary)) {
-		const mode = (m) => `${s[m].diverging} known ${s[m].unknown ? s[m].unknown + " NEW" : ""}`.padEnd(18);
+		const mode = (m) => `${s[m].diverging - s[m].unknown} known ${s[m].unknown ? s[m].unknown + " NEW" : ""}`.padEnd(18);
 		const c = s.compiled, total = c.native + c.stepped + c.retried + c.interpreted;
 		console.log(`${name.padEnd(18)} ${String(s.cases).padStart(7)} ${String(s.forms).padStart(6)}  ${mode("interpreter")} ${mode("jit")} ${String(s.interpreter_vs_jit).padStart(3)}  ${(100 * c.native / total).toFixed(0).padStart(5)}%  ${Object.entries(s.exceptions).map(([v, n]) => `${v}:${n}`).join(" ")}`);
 	}
@@ -303,7 +303,7 @@ if (flags.fuzz) {
 	const cases = Object.values(summary).reduce((a, s) => a + s.cases, 0);
 	const out = { kind: "fuzz", seed, ...about, cases, seconds: Math.round((performance.now() - started) / 1000), groups: summary, unknown: unknown.slice(0, 200) };
 	if (flags.out) fs.writeFileSync(flags.out, JSON.stringify(out, null, "\t") + "\n");
-	console.log(`${failures.length ? "FAIL" : "PASS"}: seed ${seed}, ${cases} cases in each mode, ${unknown.length} new divergences, ${out.seconds} s`);
+	console.log(`${failures.length ? "FAIL" : "PASS"}: seed ${seed}, ${cases} cases in each mode, ${Object.values(summary).reduce((n, s) => n + s.interpreter.unknown + s.jit.unknown, 0)} new divergences, ${out.seconds} s`);
 	for (const f of failures.slice(0, 40)) console.log("  " + f);
 	process.exit(failures.length ? 1 : 0);
 }

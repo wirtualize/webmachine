@@ -3,7 +3,7 @@
 // them, and half of the integer sequences loop. An undefined flag is never
 // consumed; those still undefined at the end are masked.
 import { encode, imm8, imm32 } from "../asm.mjs";
-import { base_input, integer, mxcsr } from "../values.mjs";
+import { base_input, integer, mxcsr, related } from "../values.mjs";
 import { FLAG, L } from "../layout.mjs";
 import { MAX_TEST_BYTES } from "../batch.mjs";
 import { TABLES } from "./vector.mjs";
@@ -86,6 +86,40 @@ function integer_sequence(rng) {
 		},
 	};
 }
+/**
+ * One instruction that writes flags and one that reads them, then sometimes
+ * one that overwrites them all. v64's page tier has two implementations of
+ * flags: a lazy record that a helper evaluates when compiled code is left,
+ * which every other group sees, and templates for exactly the flags that a
+ * later instruction of the same block needs, which only this shape reaches.
+ */
+function flag_use(rng) {
+	const pool = [0, 2, 3, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15];
+	const base = rng.pick(pool), rest = pool.filter((r) => r !== base);
+	const usable = [rng.pick(rest), rng.pick(rest)], target = rng.pick(rest.filter((r) => !usable.includes(r)));
+	let producer;
+	do producer = step(rng, usable, base); while (!producer.written);
+	const readable = (flags) => (flags & producer.undefined) === 0;
+	const bytes = [...producer.bytes];
+	const kind = rng.below(6), wide = rng.pick([0, 1]), cc = rng.pick(CONDITION.map((flags, i) => (readable(flags) ? i : -1)).filter((i) => i >= 0));
+	if (kind === 0) bytes.push(...encode({ rex: true, map: 1, op: 0x90 + cc, reg: 0, rm: target }));
+	else if (kind === 1) bytes.push(...encode({ w: wide, map: 1, op: 0x40 + cc, reg: target, rm: usable[0] }));
+	else if (kind === 2) { const skipped = encode({ w: 1, op: 0x01, reg: usable[0], rm: target }); bytes.push(0x70 + cc, skipped.length, ...skipped); }
+	else if (kind === 3) bytes.push(...encode({ w: wide, op: rng.pick([0x11, 0x19]), reg: usable[1], rm: target }));          // ADC, SBB
+	else if (kind === 4) bytes.push(...encode({ w: wide, op: 0xd1, reg: rng.pick([2, 3]), rm: target }));                    // RCL, RCR by 1
+	else bytes.push(...encode({ map: 1, op: 0x90 + cc, rm: target, rex: true }), ...encode({ w: 1, op: 0x11, reg: usable[0], rm: target }));
+	// (the last instruction that wrote flags decides what is undefined at the end)
+	let undef = kind === 3 || kind === 5 ? 0 : kind === 2 ? producer.undefined : kind === 4 ? producer.undefined & ~OF : producer.undefined;
+	if (rng.chance(0.5)) { bytes.push(...encode({ w: 1, op: 0x39, reg: usable[0], rm: target })); undef = 0; }
+	return {
+		name: "flag use", bytes, mask: { flags: undef, regs: [], reasons: ["sequence"] },
+		input(record, inputs) {
+			base_input(record, inputs);
+			record.set_gpr(base, (inputs.chance(0.5) ? L.WINDOW_HIGH : L.WINDOW_LOW) + L.WIN_A_OFFSET + 64 + 8 * inputs.below(15));
+			if (inputs.chance(0.5)) record.set_gpr(usable[1], related(inputs, record.gpr(usable[0])));
+		},
+	};
+}
 /** SSE or VEX instructions on four registers, every one defined to the last bit */
 function vector_sequence(rng) {
 	const vex = rng.chance(0.4), registers = Array.from({ length: 4 }, () => rng.below(16));
@@ -118,6 +152,7 @@ function vector_sequence(rng) {
 }
 
 export const GROUPS = {
+	"flag-use": (rng) => flag_use(rng),
 	"sequence-integer": (rng) => { let s; do s = integer_sequence(rng); while (!s.bytes.length || s.uses_carry_in); return s; },
 	"sequence-vector": (rng) => { let s; do s = vector_sequence(rng); while (!s.bytes.length); return s; },
 };
