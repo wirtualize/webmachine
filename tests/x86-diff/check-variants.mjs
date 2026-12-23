@@ -14,8 +14,8 @@ import { BUILD_DIR, HERE, V64_COMMIT } from "./lib/layout.mjs";
 const RUN = path.join(HERE, "run.mjs"), SEED = "20261223";
 // where each mutation must show, and the modes that run the broken handler
 const MUTATIONS = [
-	{ name: "interpreter-sbb-carry", groups: "alu,sequence-integer", modes: ["interpreter"] },
-	{ name: "jit-adc-carry", groups: "alu,sequence-integer", modes: ["jit"], only: true },
+	{ name: "interpreter-sbb-carry", groups: "alu,flag-use,sequence-integer", modes: ["interpreter"] },
+	{ name: "jit-adc-carry", groups: "alu,flag-use,sequence-integer", modes: ["jit"], only: true },
 	{ name: "pmulhrsw-rounding", groups: "sse-integer,avx-integer", modes: ["interpreter"] },
 ];
 const run = (args, env = {}) => new Promise((resolve) => {

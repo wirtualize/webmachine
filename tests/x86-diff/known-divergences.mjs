@@ -175,13 +175,15 @@ export const KNOWN = [
 		id: "x87-ftst-invalid", title: "FTST of a NaN does not raise #IA", verdict: "v64", severity: "low",
 		sdm: "FTST: #IA for a NaN of either kind",
 		source: "src/rust/cpu/fpu.rs, fpu_ftst", patch: "0003-x87.patch", group: "x87-other",
-		match: (d, f) => d.name === "ftst" && f.field === "fsw.IE" && f.actual === "0",
+		// (unmasked, it is then not delivered either)
+		match: (d, f) => d.name === "ftst" && (d.expected.fsw & 1) === 1 && (f.field === "fsw.IE" && f.actual === "0" || !(d.input.fcw & 1)),
 	},
 	{
 		id: "x87-fist16-precision", title: "FIST, FISTP and FISTTP m16 raise #P as well as #IA for a value outside 16 bits", verdict: "v64", severity: "low",
 		sdm: "vol. 1, 8.5.6 and 8.7: no post-computation exception once #IA is detected",
 		source: "src/rust/x64/vector.rs, x87_memory (width == 16)", patch: "0003-x87.patch", group: "x87-transfer",
-		match: (d, f) => /^fistt?p? m16$/.test(d.name) && f.field === "fsw.PE" && f.expected === "0" && (d.expected.fsw & 1) === 1,
+		// (unmasked, the #P is delivered and the store suppressed)
+		match: (d, f) => /^fistt?p? m16$/.test(d.name) && (d.expected.fsw & 0x21) === 1 && (f.field === "fsw.PE" || !(d.input.fcw & 0x20)),
 	},
 	{
 		id: "x87-fbstp-negative-zero", title: "FBSTP of a negative value that rounds to 0 stores +0; the processor stores -0", verdict: "hardware", severity: "low",

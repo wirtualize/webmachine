@@ -3,18 +3,18 @@
 	"date": "2026-12-23",
 	"mutations": {
 		"interpreter-sbb-carry": {
-			"interpreter": 16,
-			"jit": 7,
-			"interpreter-jit": 14
+			"interpreter": 52,
+			"jit": 13,
+			"interpreter-jit": 39
 		},
 		"jit-adc-carry": {
 			"interpreter": 0,
-			"jit": 0,
-			"interpreter-jit": 0
+			"jit": 6,
+			"interpreter-jit": 6
 		},
 		"pmulhrsw-rounding": {
-			"interpreter": 20,
-			"jit": 20,
+			"interpreter": 69,
+			"jit": 69,
 			"interpreter-jit": 0
 		}
 	},
@@ -24,7 +24,7 @@
 			"0002-mmx-sse.patch",
 			"0003-x87.patch"
 		],
-		"cases": 102400,
-		"unexplained": 60
+		"cases": 106496,
+		"unexplained": 0
 	}
 }
