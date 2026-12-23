@@ -177,6 +177,10 @@ const context = await chromium.launchPersistentContext(flags.profile ?? CHROMIUM
 		...(flags.cdp ? [`--remote-debugging-port=${flags.cdp}`] : [])],
 });
 const page = context.pages()[0] ?? await context.newPage();
+// The dev server reloads the page when a source file changes, which power-cycles
+// the guest: an edit in packages/ ended a 25H2 boot this way (2026-12-23). The
+// page gets a socket that never delivers Vite's update messages.
+await page.routeWebSocket((url) => url.port === new URL(server.base).port, () => undefined);
 
 // Binary UART capture (v64's WM-SERIAL-CAPTURE hook): kernel debugger packets
 // are binary and the serial textarea would mangle them as UTF-8. The reset
