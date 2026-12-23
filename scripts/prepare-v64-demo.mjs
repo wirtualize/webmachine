@@ -13,6 +13,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { createHash } from "node:crypto";
 import { fileURLToPath } from "node:url";
+import { loadPatchSet, patchRecords, samePatches } from "./v64-patches.mjs";
 
 const ROOT = path.dirname(path.dirname(fileURLToPath(import.meta.url)));
 const CACHE = path.join(ROOT, "experiments/v64/.cache");
@@ -109,6 +110,11 @@ async function main() {
 	}
 	const v64 = artifacts.v64;
 	if (!v64?.commit) fail("artifacts.json does not contain the pinned v64 commit");
+	const patches = patchRecords(loadPatchSet({ diagnostics: v64.diagnostics === true }));
+	if (!samePatches(v64.patches, patches)) {
+		fail("the v64 build was not made from the current patches/v64 series.\n" +
+			"Rerun `pnpm setup:v64`, then `pnpm setup:v64-demo`.");
+	}
 
 	const files = [];
 	const add = (sourceRelative, targetRelative, record, label) => {
@@ -160,6 +166,8 @@ async function main() {
 			commit: v64.commit,
 			repo: v64.repo ?? null,
 			license: v64.license ?? null,
+			patches,
+			...(v64.diagnostics === true ? { diagnostics: true } : {}),
 		},
 		iso: {
 			name: iso.name,
