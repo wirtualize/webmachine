@@ -1,0 +1,2171 @@
+{
+	"kind": "gate",
+	"seed": 20261223,
+	"v64": {
+		"commit": "bc033e209fe7add85f6f66a0b29d8c23ea896eeb",
+		"modified": [],
+		"wasm_sha256": "7021ea5928d8f33b11c8d3bd005807335ef2e08fccf7be5a144ebeb38e214367"
+	},
+	"reference": "Intel(R) Core(TM) i5-8365U CPU @ 1.60GHz",
+	"features": {
+		"tested": [
+			"SSSE3",
+			"FMA",
+			"SSE4.1",
+			"SSE4.2",
+			"MOVBE",
+			"POPCNT",
+			"XSAVE",
+			"AVX",
+			"F16C",
+			"BMI1",
+			"AVX2",
+			"BMI2",
+			"LZCNT"
+		],
+		"not_advertised_by_v64": [
+			"PCLMULQDQ",
+			"AES",
+			"SHA",
+			"ADX"
+		],
+		"advertised_but_not_on_host": []
+	},
+	"node": "v26.15.0",
+	"date": "2026-12-23",
+	"cases": 102400,
+	"seconds": 31,
+	"self_test": {
+		"injected": 44,
+		"caught": 44
+	},
+	"known_divergences": 27,
+	"groups": {
+		"alu": {
+			"cases": 4096,
+			"encodings": 512,
+			"forms": 87,
+			"exceptions": {
+				"12": 5,
+				"13": 31,
+				"14": 44
+			},
+			"interpreter": {
+				"compared": 4096,
+				"diverging": 0,
+				"unknown": 0,
+				"known": {}
+			},
+			"jit": {
+				"compared": 4096,
+				"diverging": 0,
+				"unknown": 0,
+				"known": {}
+			},
+			"interpreter_vs_jit": 0,
+			"compiled": {
+				"functions": 21,
+				"native": 302895,
+				"stepped": 24540,
+				"retried": 1,
+				"interpreted": 2203
+			},
+			"stepped_forms": {
+				"8F /0": 4015,
+				"retry 38": 5,
+				"retry 66 F7 /3": 5,
+				"retry 3B": 4,
+				"retry 66 F7 /2": 4,
+				"retry 85": 3,
+				"retry REX.W F7 /3": 3
+			},
+			"masked": {}
+		},
+		"shift": {
+			"cases": 4096,
+			"encodings": 512,
+			"forms": 38,
+			"exceptions": {
+				"12": 6,
+				"13": 29,
+				"14": 42
+			},
+			"interpreter": {
+				"compared": 4096,
+				"diverging": 1,
+				"unknown": 0,
+				"known": {
+					"shrd16-count-16": 1
+				}
+			},
+			"jit": {
+				"compared": 4096,
+				"diverging": 1,
+				"unknown": 0,
+				"known": {
+					"shrd16-count-16": 1
+				}
+			},
+			"interpreter_vs_jit": 0,
+			"compiled": {
+				"functions": 22,
+				"native": 302201,
+				"stepped": 25238,
+				"retried": 1,
+				"interpreted": 2076
+			},
+			"stepped_forms": {
+				"8F /0": 4019,
+				"66 0F A4": 96,
+				"0F AD": 88,
+				"66 0F AC": 72,
+				"REX.W 0F A5": 64,
+				"REX.W 0F AD": 64,
+				"66 0F AD": 56,
+				"0F A5": 48,
+				"66 0F A5": 48,
+				"REX.W C1 /2": 40,
+				"REX.W D1 /3": 32,
+				"REX.W D3 /3": 32,
+				"REX.W D1 /2": 24,
+				"REX.W D3 /2": 16,
+				"REX.W C1 /3": 16,
+				"66 REX.W 0F AD": 8,
+				"66 REX.W D1 /2": 8,
+				"retry D1 /0": 6,
+				"retry C0 /0": 3,
+				"retry C1 /2": 3,
+				"retry 66 D3 /0": 3,
+				"retry 66 C1 /1": 3,
+				"retry 66 C1 /6": 3,
+				"retry 66 D3 /6": 3
+			},
+			"masked": {
+				"shift-af+shift-of: rflags": {
+					"interpreter": 553,
+					"jit": 553
+				},
+				"shift-af+shift-of+shift-cf: rflags": {
+					"interpreter": 166,
+					"jit": 166
+				},
+				"dshift-af: rflags": {
+					"interpreter": 11,
+					"jit": 11
+				},
+				"rotate-of: rflags": {
+					"interpreter": 435,
+					"jit": 435
+				},
+				"dshift-af+shift-of: rflags": {
+					"interpreter": 491,
+					"jit": 491
+				},
+				"shift-af: rflags": {
+					"interpreter": 297,
+					"jit": 297
+				},
+				"dshift-size: rflags": {
+					"interpreter": 103,
+					"jit": 103
+				},
+				"dshift-size: memory": {
+					"interpreter": 42,
+					"jit": 42
+				},
+				"dshift-size: rbp": {
+					"interpreter": 4,
+					"jit": 4
+				},
+				"dshift-size: r12": {
+					"interpreter": 16,
+					"jit": 16
+				},
+				"dshift-size: r13": {
+					"interpreter": 8,
+					"jit": 8
+				},
+				"dshift-size: r9": {
+					"interpreter": 2,
+					"jit": 2
+				},
+				"dshift-size: r11": {
+					"interpreter": 4,
+					"jit": 4
+				},
+				"dshift-size: rcx": {
+					"interpreter": 2,
+					"jit": 2
+				},
+				"dshift-size: r14": {
+					"interpreter": 5,
+					"jit": 5
+				},
+				"dshift-size: rbx": {
+					"interpreter": 4,
+					"jit": 4
+				},
+				"dshift-size: r10": {
+					"interpreter": 3,
+					"jit": 3
+				},
+				"dshift-size: rsi": {
+					"interpreter": 1,
+					"jit": 1
+				}
+			}
+		},
+		"muldiv": {
+			"cases": 4096,
+			"encodings": 512,
+			"forms": 22,
+			"exceptions": {
+				"0": 557,
+				"12": 3,
+				"13": 29,
+				"14": 46
+			},
+			"interpreter": {
+				"compared": 4096,
+				"diverging": 0,
+				"unknown": 0,
+				"known": {}
+			},
+			"jit": {
+				"compared": 4096,
+				"diverging": 0,
+				"unknown": 0,
+				"known": {}
+			},
+			"interpreter_vs_jit": 0,
+			"compiled": {
+				"functions": 21,
+				"native": 313588,
+				"stepped": 25662,
+				"retried": 285,
+				"interpreted": 3082
+			},
+			"stepped_forms": {
+				"8F /0": 3461,
+				"F6 /6": 264,
+				"F6 /7": 256,
+				"retry REX.W F7 /6": 226,
+				"66 F7 /7": 224,
+				"66 F7 /6": 208,
+				"F6 /4": 160,
+				"retry REX.W F7 /7": 148,
+				"F6 /5": 128,
+				"66 F7 /4": 128,
+				"66 F7 /5": 120,
+				"retry F7 /7": 73,
+				"retry F7 /6": 66,
+				"retry 0F AF": 7,
+				"retry F7 /4": 6,
+				"retry 69": 5,
+				"retry 6B": 4,
+				"retry REX.W F7 /4": 3
+			},
+			"masked": {
+				"mul-flags: rflags": {
+					"interpreter": 1954,
+					"jit": 1954
+				}
+			}
+		},
+		"bits": {
+			"cases": 4096,
+			"encodings": 512,
+			"forms": 59,
+			"exceptions": {
+				"12": 5,
+				"13": 30,
+				"14": 52
+			},
+			"interpreter": {
+				"compared": 4096,
+				"diverging": 0,
+				"unknown": 0,
+				"known": {}
+			},
+			"jit": {
+				"compared": 4096,
+				"diverging": 0,
+				"unknown": 0,
+				"known": {}
+			},
+			"interpreter_vs_jit": 0,
+			"compiled": {
+				"functions": 21,
+				"native": 302250,
+				"stepped": 25273,
+				"retried": 1,
+				"interpreted": 2203
+			},
+			"stepped_forms": {
+				"8F /0": 4009,
+				"F3 66 0F BD": 200,
+				"F3 66 0F BC": 168,
+				"F2 0F38 F0": 136,
+				"F2 0F38 F1": 120,
+				"F2 66 0F38 F1": 80,
+				"F2 REX.W 0F38 F1": 48,
+				"retry 0F BC": 8,
+				"retry F3 REX.W 0F B8": 8,
+				"retry F3 REX.W 0F BC": 7,
+				"retry F3 0F BD": 6,
+				"retry F3 66 0F B8": 5,
+				"retry 0F BA /4": 4,
+				"retry F3 REX.W 0F BD": 4,
+				"retry 0F BD": 3,
+				"retry 66 REX.W 0F BC": 3
+			},
+			"masked": {
+				"tzcnt-flags: rflags": {
+					"interpreter": 417,
+					"jit": 417
+				},
+				"bsf-flags: rflags": {
+					"interpreter": 638,
+					"jit": 638
+				},
+				"bsf-flags+bsf-zero: rflags": {
+					"interpreter": 94,
+					"jit": 94
+				}
+			}
+		},
+		"bmi": {
+			"cases": 4096,
+			"encodings": 512,
+			"forms": 26,
+			"exceptions": {
+				"12": 6,
+				"13": 38,
+				"14": 65
+			},
+			"interpreter": {
+				"compared": 4096,
+				"diverging": 0,
+				"unknown": 0,
+				"known": {}
+			},
+			"jit": {
+				"compared": 4096,
+				"diverging": 0,
+				"unknown": 0,
+				"known": {}
+			},
+			"interpreter_vs_jit": 0,
+			"compiled": {
+				"functions": 21,
+				"native": 302104,
+				"stepped": 25998,
+				"retried": 1,
+				"interpreted": 2031
+			},
+			"stepped_forms": {
+				"8F /0": 3987,
+				"VEX.128.F3.0F38.W1 F5": 232,
+				"VEX.128.F2.0F38.W1 F6": 224,
+				"VEX.128.F2.0F38 F6": 200,
+				"VEX.128.0F38.W1 F7": 200,
+				"VEX.128.F2.0F38 F5": 176,
+				"VEX.128.F2.0F38.W1 F5": 168,
+				"VEX.128.F3.0F38 F5": 152,
+				"VEX.128.0F38 F7": 144,
+				"retry VEX.128.0F38.W1 F3 /3": 10,
+				"retry VEX.128.F2.0F3A.W1 F0": 6,
+				"retry VEX.128.0F38.W1 F3 /2": 6,
+				"retry VEX.128.0F38.W1 F5": 5,
+				"retry VEX.128.66.0F38.W1 F7": 5,
+				"retry VEX.128.0F38.W1 F3 /1": 5,
+				"retry VEX.128.F2.0F3A F0": 4,
+				"retry VEX.128.0F38.W1 F2": 4,
+				"retry VEX.128.0F38 F2": 3,
+				"retry VEX.128.0F38 F5": 3,
+				"retry VEX.128.0F38 F3 /1": 3,
+				"retry VEX.128.0F38 F3 /2": 3,
+				"retry VEX.128.F3.0F38.W1 F7": 3
+			},
+			"masked": {
+				"bextr-flags: rflags": {
+					"interpreter": 321,
+					"jit": 321
+				},
+				"bmi-af-pf: rflags": {
+					"interpreter": 1118,
+					"jit": 1118
+				}
+			}
+		},
+		"moves": {
+			"cases": 4096,
+			"encodings": 512,
+			"forms": 115,
+			"exceptions": {
+				"12": 4,
+				"13": 31,
+				"14": 33
+			},
+			"interpreter": {
+				"compared": 4096,
+				"diverging": 0,
+				"unknown": 0,
+				"known": {}
+			},
+			"jit": {
+				"compared": 4096,
+				"diverging": 0,
+				"unknown": 0,
+				"known": {}
+			},
+			"interpreter_vs_jit": 0,
+			"compiled": {
+				"functions": 21,
+				"native": 302742,
+				"stepped": 24568,
+				"retried": 1,
+				"interpreted": 2052
+			},
+			"stepped_forms": {
+				"8F /0": 4028,
+				"66 0F38 F1": 16,
+				"66 0F38 F0": 8,
+				"retry 63": 6,
+				"retry 0F B6": 6,
+				"retry 0F BF": 4,
+				"retry 0F38 F1": 4,
+				"retry 86": 3,
+				"retry 0F38 F0": 3,
+				"retry C7 /0": 3,
+				"retry REX.W 63": 3
+			},
+			"masked": {}
+		},
+		"atomic": {
+			"cases": 4096,
+			"encodings": 512,
+			"forms": 20,
+			"exceptions": {
+				"12": 4,
+				"13": 81,
+				"14": 68
+			},
+			"interpreter": {
+				"compared": 4096,
+				"diverging": 0,
+				"unknown": 0,
+				"known": {}
+			},
+			"jit": {
+				"compared": 4096,
+				"diverging": 0,
+				"unknown": 0,
+				"known": {}
+			},
+			"interpreter_vs_jit": 0,
+			"compiled": {
+				"functions": 21,
+				"native": 304605,
+				"stepped": 24542,
+				"retried": 1,
+				"interpreted": 2170
+			},
+			"stepped_forms": {
+				"8F /0": 3943,
+				"retry 0F C7 /1": 35,
+				"retry REX.W 0F C7 /1": 32,
+				"retry 66 0F B1": 16,
+				"retry 0F B1": 15,
+				"retry 0F B0": 13,
+				"retry REX.W 0F B1": 10,
+				"retry 0F C1": 9,
+				"retry 66 0F C1": 9,
+				"retry 0F C0": 6,
+				"retry REX.W 0F C1": 6
+			},
+			"masked": {}
+		},
+		"strings": {
+			"cases": 4096,
+			"encodings": 512,
+			"forms": 77,
+			"exceptions": {
+				"14": 279
+			},
+			"interpreter": {
+				"compared": 4096,
+				"diverging": 105,
+				"unknown": 0,
+				"known": {
+					"rep-a32-upper": 84,
+					"rep-compare-fault-flags": 21
+				}
+			},
+			"jit": {
+				"compared": 4096,
+				"diverging": 105,
+				"unknown": 0,
+				"known": {
+					"rep-a32-upper": 84,
+					"rep-compare-fault-flags": 21
+				}
+			},
+			"interpreter_vs_jit": 0,
+			"compiled": {
+				"functions": 36,
+				"native": 307170,
+				"stepped": 27491,
+				"retried": 1,
+				"interpreted": 3287
+			},
+			"stepped_forms": {
+				"8F /0": 3817,
+				"F3 AC": 3049,
+				"F3 AD": 1362,
+				"F3 66 AD": 990,
+				"F3 REX.W AD": 805,
+				"F3 AF": 313,
+				"F3 66 AF": 269,
+				"F3 AE": 268,
+				"F3 66 A7": 221,
+				"BC": 211,
+				"E8": 211,
+				"REX.W 89": 211,
+				"F2 A7": 181,
+				"F3 A7": 176,
+				"F3 REX.W AB": 173,
+				"F2 66 AF": 160,
+				"F3 A6": 140,
+				"F3 A5": 137,
+				"F3 AB": 137,
+				"F2 AE": 122,
+				"F3 66 AB": 117,
+				"F3 A4": 102,
+				"F3 66 A5": 92,
+				"F3 AA": 91,
+				"F2 AF": 89,
+				"AC": 72,
+				"F3 REX.W A7": 71,
+				"F2 A6": 70,
+				"REX.W AD": 64,
+				"A6": 56,
+				"AF": 56,
+				"F2 REX.W A7": 53,
+				"66 AF": 48,
+				"REX.W A7": 48,
+				"F3 REX.W AF": 42,
+				"A7": 40,
+				"66 A7": 40,
+				"66 AD": 40,
+				"REX.W AF": 40,
+				"F2 REX.W AF": 36,
+				"AD": 32,
+				"AE": 32,
+				"F2 66 A7": 25,
+				"F3 66 REX.W AB": 17,
+				"REX.W A5": 16,
+				"F3 66 REX.W AF": 16,
+				"retry REX.W AB": 9,
+				"66 REX.W AF": 8,
+				"retry A5": 7,
+				"retry A4": 5,
+				"retry 66 AB": 5,
+				"retry 66 A5": 4,
+				"retry REX.W A5": 4,
+				"retry AA": 3
+			},
+			"masked": {}
+		},
+		"control": {
+			"cases": 4096,
+			"encodings": 512,
+			"forms": 41,
+			"exceptions": {
+				"12": 2,
+				"13": 19,
+				"14": 14
+			},
+			"interpreter": {
+				"compared": 4096,
+				"diverging": 8,
+				"unknown": 0,
+				"known": {
+					"enter-nested-overlap": 8
+				}
+			},
+			"jit": {
+				"compared": 4096,
+				"diverging": 8,
+				"unknown": 0,
+				"known": {
+					"enter-nested-overlap": 8
+				}
+			},
+			"interpreter_vs_jit": 0,
+			"compiled": {
+				"functions": 32,
+				"native": 300545,
+				"stepped": 26710,
+				"retried": 1,
+				"interpreted": 1754
+			},
+			"stepped_forms": {
+				"9D": 272,
+				"8F /0": 4268,
+				"BC": 276,
+				"E8": 276,
+				"REX.W 89": 276,
+				"C8": 136,
+				"E0": 136,
+				"E1": 80,
+				"E3": 72,
+				"E2": 64,
+				"66 9C": 56,
+				"66 8F /0": 56,
+				"66 FF /6": 48,
+				"66 9D": 40,
+				"66 68": 32,
+				"66 50": 24,
+				"66 54": 24,
+				"66 6A": 24,
+				"retry FF /6": 17,
+				"66 51": 16,
+				"66 52": 16,
+				"66 5D": 16,
+				"66 55": 8,
+				"66 57": 8,
+				"66 58": 8,
+				"66 5B": 8
+			},
+			"masked": {}
+		},
+		"sse-float": {
+			"cases": 4096,
+			"encodings": 512,
+			"forms": 52,
+			"exceptions": {
+				"12": 4,
+				"13": 44,
+				"14": 22,
+				"19": 62
+			},
+			"interpreter": {
+				"compared": 4096,
+				"diverging": 0,
+				"unknown": 0,
+				"known": {}
+			},
+			"jit": {
+				"compared": 4096,
+				"diverging": 0,
+				"unknown": 0,
+				"known": {}
+			},
+			"interpreter_vs_jit": 0,
+			"compiled": {
+				"functions": 21,
+				"native": 303573,
+				"stepped": 25131,
+				"retried": 1372,
+				"interpreted": 6220
+			},
+			"stepped_forms": {
+				"8F /0": 3964,
+				"66 0F3A 40": 96,
+				"66 0F3A 41": 88,
+				"retry 66 0F 59": 85,
+				"66 0F 7D": 80,
+				"F2 0F 7C": 80,
+				"retry 0F 51": 78,
+				"retry 0F 58": 77,
+				"66 0F 7C": 72,
+				"retry 0F 5F": 67,
+				"retry F2 0F 5E": 65,
+				"66 0F D0": 64,
+				"F2 0F 7D": 64,
+				"F2 0F D0": 64,
+				"retry 0F 5C": 57,
+				"retry 66 0F3A 0A": 54,
+				"retry 66 0F3A 08": 53,
+				"retry 0F 5D": 51,
+				"retry F3 0F 5E": 49,
+				"retry 0F 5E": 47,
+				"retry 0F 59": 46,
+				"retry 66 0F3A 09": 46,
+				"retry F2 0F 51": 46,
+				"retry F3 0F 59": 43,
+				"retry F3 0F 51": 42,
+				"retry 66 0F 5F": 39,
+				"retry 66 0F 2E": 37,
+				"retry 66 0F 51": 37,
+				"retry 66 0F 5D": 37,
+				"retry F3 0F 5D": 36,
+				"retry F2 0F 5F": 36,
+				"retry F3 0F 5F": 35,
+				"retry 0F 2F": 34,
+				"retry F2 0F 59": 33,
+				"retry 66 0F 5E": 31,
+				"retry 66 0F 58": 30,
+				"retry F3 0F 5C": 27,
+				"retry 0F 2E": 24,
+				"retry F3 0F 58": 23,
+				"retry F2 0F 5D": 23,
+				"retry 66 0F3A 0B": 22,
+				"retry 66 0F 2F": 21,
+				"retry 66 0F 5C": 13,
+				"retry F2 0F 5C": 13,
+				"retry F2 0F 58": 11,
+				"retry F3 0F C2": 5,
+				"retry 0F C2": 3,
+				"retry F2 0F C2": 3
+			},
+			"masked": {}
+		},
+		"sse-convert": {
+			"cases": 4096,
+			"encodings": 512,
+			"forms": 22,
+			"exceptions": {
+				"12": 2,
+				"13": 51,
+				"14": 31,
+				"19": 59
+			},
+			"interpreter": {
+				"compared": 4096,
+				"diverging": 1,
+				"unknown": 0,
+				"known": {
+					"sse-unmasked-precision": 1
+				}
+			},
+			"jit": {
+				"compared": 4096,
+				"diverging": 1,
+				"unknown": 0,
+				"known": {
+					"sse-unmasked-precision": 1
+				}
+			},
+			"interpreter_vs_jit": 0,
+			"compiled": {
+				"functions": 21,
+				"native": 303094,
+				"stepped": 25669,
+				"retried": 1867,
+				"interpreted": 7853
+			},
+			"stepped_forms": {
+				"8F /0": 3952,
+				"66 0F 2C": 256,
+				"0F 2C": 216,
+				"retry 66 0F 5B": 194,
+				"0F 2A": 192,
+				"66 0F 2A": 176,
+				"retry 66 0F E6": 175,
+				"retry F2 0F E6": 171,
+				"0F 2D": 168,
+				"retry 66 0F 5A": 162,
+				"66 0F 2D": 152,
+				"retry F3 0F 5B": 146,
+				"retry F2 0F 5A": 140,
+				"retry F3 0F 5A": 124,
+				"retry 0F 5A": 108,
+				"retry F2 0F 2D": 108,
+				"retry F3 REX.W 0F 2C": 76,
+				"retry F2 0F 2C": 72,
+				"retry F2 REX.W 0F 2C": 66,
+				"retry F2 REX.W 0F 2A": 57,
+				"retry F3 REX.W 0F 2D": 55,
+				"retry F2 REX.W 0F 2D": 54,
+				"retry F3 0F 2D": 50,
+				"retry F3 0F 2A": 48,
+				"retry F3 0F 2C": 48,
+				"retry 0F 5B": 43,
+				"retry F2 0F 2A": 40,
+				"retry F3 REX.W 0F 2A": 38
+			},
+			"masked": {
+				"mmx-fault: fsw": {
+					"interpreter": 6,
+					"jit": 6
+				}
+			}
+		},
+		"sse-integer": {
+			"cases": 4096,
+			"encodings": 512,
+			"forms": 114,
+			"exceptions": {
+				"12": 3,
+				"13": 59,
+				"14": 4
+			},
+			"interpreter": {
+				"compared": 4096,
+				"diverging": 0,
+				"unknown": 0,
+				"known": {}
+			},
+			"jit": {
+				"compared": 4096,
+				"diverging": 0,
+				"unknown": 0,
+				"known": {}
+			},
+			"interpreter_vs_jit": 0,
+			"compiled": {
+				"functions": 22,
+				"native": 301486,
+				"stepped": 25575,
+				"retried": 1,
+				"interpreted": 2203
+			},
+			"stepped_forms": {
+				"8F /0": 4029,
+				"66 0F38 06": 72,
+				"66 0F38 21": 72,
+				"66 0F38 35": 64,
+				"66 0F38 28": 56,
+				"66 0F38 1C": 48,
+				"66 0F38 32": 48,
+				"66 0F38 03": 40,
+				"66 0F38 04": 40,
+				"66 0F38 0A": 40,
+				"66 0F38 24": 40,
+				"66 0F38 33": 40,
+				"66 0F38 02": 32,
+				"66 0F38 09": 32,
+				"66 0F38 17": 32,
+				"66 0F38 1D": 32,
+				"66 0F38 22": 32,
+				"66 0F38 23": 32,
+				"66 0F38 30": 32,
+				"66 0F38 41": 32,
+				"66 0F38 01": 24,
+				"66 0F38 07": 24,
+				"66 0F38 08": 24,
+				"66 0F38 0B": 24,
+				"66 0F38 20": 24,
+				"66 0F38 31": 24,
+				"66 0F38 34": 24,
+				"66 0F3A 42": 24,
+				"66 0F38 05": 16,
+				"66 0F38 25": 16,
+				"66 0F38 1E": 8,
+				"retry 66 0F 65": 4,
+				"retry 66 0F F9": 4,
+				"retry 66 0F FB": 4,
+				"retry 66 0F 74": 3,
+				"retry 66 0F D5": 3
+			},
+			"masked": {}
+		},
+		"sse-shuffle": {
+			"cases": 4096,
+			"encodings": 512,
+			"forms": 27,
+			"exceptions": {
+				"12": 3,
+				"13": 56,
+				"14": 13
+			},
+			"interpreter": {
+				"compared": 4096,
+				"diverging": 0,
+				"unknown": 0,
+				"known": {}
+			},
+			"jit": {
+				"compared": 4096,
+				"diverging": 0,
+				"unknown": 0,
+				"known": {}
+			},
+			"interpreter_vs_jit": 0,
+			"compiled": {
+				"functions": 22,
+				"native": 301833,
+				"stepped": 25345,
+				"retried": 1,
+				"interpreted": 2203
+			},
+			"stepped_forms": {
+				"8F /0": 4024,
+				"66 0F3A 21": 216,
+				"F3 0F 12": 184,
+				"F2 0F 12": 160,
+				"F3 0F 16": 136,
+				"0F 70": 128,
+				"retry 66 0F38 14": 6,
+				"retry 0F 14": 5,
+				"retry 0F 54": 5,
+				"retry 0F 15": 4,
+				"retry 66 0F 70": 4,
+				"retry 66 0F 15": 3,
+				"retry 66 0F3A 0C": 3,
+				"retry 66 0F3A 0D": 3,
+				"retry F2 0F 70": 3
+			},
+			"masked": {}
+		},
+		"sse-move": {
+			"cases": 4096,
+			"encodings": 512,
+			"forms": 40,
+			"exceptions": {
+				"12": 4,
+				"13": 42,
+				"14": 36
+			},
+			"interpreter": {
+				"compared": 4096,
+				"diverging": 64,
+				"unknown": 0,
+				"known": {
+					"movntq-alignment": 64
+				}
+			},
+			"jit": {
+				"compared": 4096,
+				"diverging": 64,
+				"unknown": 0,
+				"known": {
+					"movntq-alignment": 64
+				}
+			},
+			"interpreter_vs_jit": 0,
+			"compiled": {
+				"functions": 21,
+				"native": 302164,
+				"stepped": 26417,
+				"retried": 1,
+				"interpreted": 2115
+			},
+			"stepped_forms": {
+				"8F /0": 3950,
+				"66 0F3A 17": 144,
+				"0F 16": 112,
+				"0F E7": 104,
+				"0F 7F": 96,
+				"66 0F3A 20": 96,
+				"F3 0F D6": 80,
+				"66 0F 17": 80,
+				"66 0F C4": 80,
+				"0F 7E": 72,
+				"66 0F3A 14": 72,
+				"F2 0F D6": 72,
+				"0F 12": 64,
+				"0F 17": 64,
+				"66 0F 12": 64,
+				"66 0F 13": 64,
+				"66 0F C5": 64,
+				"0F 13": 56,
+				"66 0F F7": 56,
+				"66 0F38 2A": 56,
+				"F2 0F F0": 56,
+				"0F 6F": 48,
+				"66 0F 16": 48,
+				"66 0F3A 15": 48,
+				"REX.W 0F 7E": 48,
+				"VEX.128.66.0F F7": 40,
+				"REX.W 0F 6E": 40,
+				"66 REX.W 0F3A 16": 40,
+				"0F 6E": 32,
+				"66 0F3A 16": 32,
+				"66 REX.W 0F3A 22": 32,
+				"66 0F3A 22": 24,
+				"retry 66 0F 2B": 6,
+				"retry 0F AE /3": 5,
+				"retry 66 0F 7F": 4,
+				"retry 0F AE /2": 3,
+				"retry 66 0F E7": 3,
+				"retry F2 0F 11": 3
+			},
+			"masked": {
+				"mmx-fault: fsw": {
+					"interpreter": 2,
+					"jit": 2
+				}
+			}
+		},
+		"mmx": {
+			"cases": 4096,
+			"encodings": 512,
+			"forms": 80,
+			"exceptions": {
+				"12": 6,
+				"13": 30,
+				"14": 31
+			},
+			"interpreter": {
+				"compared": 4096,
+				"diverging": 92,
+				"unknown": 0,
+				"known": {
+					"emms-top": 92
+				}
+			},
+			"jit": {
+				"compared": 4096,
+				"diverging": 92,
+				"unknown": 0,
+				"known": {
+					"emms-top": 92
+				}
+			},
+			"interpreter_vs_jit": 0,
+			"compiled": {
+				"functions": 21,
+				"native": 298278,
+				"stepped": 28566,
+				"retried": 1,
+				"interpreted": 2227
+			},
+			"stepped_forms": {
+				"8F /0": 4028,
+				"0F 77": 208,
+				"0F DC": 88,
+				"0F DD": 88,
+				"0F E8": 80,
+				"0F38 01": 80,
+				"0F38 07": 80,
+				"0F D1": 72,
+				"0F EA": 72,
+				"0F ED": 72,
+				"0F EF": 72,
+				"0F38 09": 72,
+				"0F 72 /2": 72,
+				"0F 73 /2": 72,
+				"0F 60": 64,
+				"0F 63": 64,
+				"0F 65": 64,
+				"0F 68": 64,
+				"0F D9": 64,
+				"0F DE": 64,
+				"0F DF": 64,
+				"0F F3": 64,
+				"0F F6": 64,
+				"0F F8": 64,
+				"0F FD": 64,
+				"0F38 03": 64,
+				"0F 61": 56,
+				"0F 6B": 56,
+				"0F E0": 56,
+				"0F E5": 56,
+				"0F EE": 56,
+				"0F F2": 56,
+				"0F F5": 56,
+				"0F38 02": 56,
+				"0F38 04": 56,
+				"0F38 08": 56,
+				"0F38 1E": 56,
+				"0F 73 /6": 56,
+				"0F 76": 55,
+				"0F 62": 48,
+				"0F E4": 48,
+				"0F F1": 48,
+				"0F FB": 48,
+				"0F FE": 48,
+				"0F38 05": 48,
+				"0F38 0A": 48,
+				"0F3A 0F": 48,
+				"0F 72 /4": 48,
+				"0F 71 /6": 48,
+				"0F 72 /6": 48,
+				"0F 64": 40,
+				"0F D4": 40,
+				"0F D5": 40,
+				"0F D8": 40,
+				"0F DA": 40,
+				"0F DB": 40,
+				"0F F4": 40,
+				"0F FA": 40,
+				"0F FC": 40,
+				"0F38 1C": 40,
+				"0F E1": 39,
+				"0F 67": 32,
+				"0F 75": 32,
+				"0F D3": 32,
+				"0F E9": 32,
+				"0F38 00": 32,
+				"0F38 06": 32,
+				"0F38 0B": 32,
+				"0F 71 /2": 32,
+				"0F 66": 24,
+				"0F 69": 24,
+				"0F 6A": 24,
+				"0F 74": 24,
+				"0F E3": 24,
+				"0F EB": 24,
+				"0F EC": 24,
+				"0F F9": 24,
+				"0F D2": 16,
+				"0F38 1D": 16,
+				"0F 71 /4": 16,
+				"0F E2": 8
+			},
+			"masked": {}
+		},
+		"avx-float": {
+			"cases": 4096,
+			"encodings": 512,
+			"forms": 105,
+			"exceptions": {
+				"6": 8,
+				"12": 6,
+				"13": 23,
+				"14": 41,
+				"19": 67
+			},
+			"interpreter": {
+				"compared": 4096,
+				"diverging": 1,
+				"unknown": 1,
+				"known": {}
+			},
+			"jit": {
+				"compared": 4096,
+				"diverging": 1,
+				"unknown": 1,
+				"known": {}
+			},
+			"interpreter_vs_jit": 0,
+			"compiled": {
+				"functions": 21,
+				"native": 302791,
+				"stepped": 26072,
+				"retried": 1046,
+				"interpreted": 5188
+			},
+			"stepped_forms": {
+				"8F /0": 3951,
+				"VEX.128.66.0F3A 41": 80,
+				"retry VEX.128.F2.0F 5A": 67,
+				"VEX.128.66.0F 7D": 64,
+				"VEX.256.66.0F3A 08": 64,
+				"VEX.256.0F 5A": 56,
+				"VEX.128.66.0F 7C": 48,
+				"VEX.128.F2.0F E6": 48,
+				"VEX.256.0F 58": 48,
+				"VEX.256.0F 59": 48,
+				"retry VEX.128.F3.0F 5E": 48,
+				"retry VEX.128.0F 59": 45,
+				"retry VEX.128.66.0F3A 0A": 44,
+				"retry VEX.128.0F 5F": 42,
+				"retry VEX.128.F3.0F 59": 41,
+				"VEX.128.0F 5B": 40,
+				"VEX.128.66.0F 5A": 40,
+				"VEX.128.66.0F 5B": 40,
+				"VEX.128.66.0F38 13": 40,
+				"VEX.128.66.0F3A 40": 40,
+				"VEX.256.0F 53": 40,
+				"VEX.256.66.0F 58": 40,
+				"VEX.256.66.0F 5E": 40,
+				"VEX.256.66.0F 5F": 40,
+				"retry VEX.128.F2.0F 2D": 40,
+				"VEX.256.0F 5F": 39,
+				"retry VEX.128.F2.0F 5E": 37,
+				"retry VEX.128.F2.0F 5F": 34,
+				"VEX.128.66.0F E6": 32,
+				"VEX.256.0F 51": 32,
+				"VEX.256.66.0F 7D": 32,
+				"VEX.256.66.0F C2": 32,
+				"VEX.256.66.0F3A 09": 32,
+				"VEX.256.F2.0F 7D": 32,
+				"VEX.256.F2.0F D0": 32,
+				"retry VEX.128.66.0F 2E": 32,
+				"retry VEX.128.66.0F 51": 32,
+				"retry VEX.128.0F 2E": 30,
+				"retry VEX.128.66.0F 5E": 30,
+				"retry VEX.128.F3.0F 2D": 30,
+				"retry VEX.128.0F 51": 29,
+				"retry VEX.128.0F 5D": 28,
+				"retry VEX.128.F2.0F 51": 28,
+				"retry VEX.128.F2.0F 2C": 27,
+				"retry VEX.128.0F 2F": 26,
+				"retry VEX.128.F3.0F 5D": 26,
+				"VEX.128.F3.0F 5B": 24,
+				"VEX.128.F2.0F 7C": 24,
+				"VEX.128.F2.0F 7D": 24,
+				"VEX.256.0F 52": 24,
+				"VEX.256.0F 5C": 24,
+				"VEX.256.0F 5D": 24,
+				"VEX.256.66.0F 5A": 24,
+				"VEX.256.66.0F 5B": 24,
+				"VEX.256.66.0F 5C": 24,
+				"VEX.256.66.0F3A 1D": 24,
+				"VEX.256.66.0F3A 40": 24,
+				"VEX.256.F3.0F 5B": 24,
+				"VEX.256.F2.0F 7C": 24,
+				"VEX.256.F2.0F E6": 24,
+				"retry VEX.128.F3.0F 2A": 23,
+				"retry VEX.128.F2.0F 2A": 22,
+				"retry VEX.128.66.0F3A 08": 21,
+				"retry VEX.128.F3.0F.W1 2D": 21,
+				"retry VEX.128.66.0F 59": 20,
+				"retry VEX.128.F2.0F 58": 20,
+				"retry VEX.128.F2.0F.W1 2D": 20,
+				"retry VEX.128.66.0F 58": 19,
+				"retry VEX.128.66.0F3A 09": 19,
+				"retry VEX.128.F3.0F 58": 18,
+				"retry VEX.128.66.0F3A 0B": 17,
+				"VEX.128.0F 5A": 16,
+				"VEX.128.F2.0F D0": 16,
+				"VEX.256.0F 5B": 16,
+				"VEX.256.0F C2": 16,
+				"VEX.256.66.0F 7C": 16,
+				"VEX.256.66.0F D0": 16,
+				"VEX.256.66.0F E6": 16,
+				"VEX.256.66.0F38 13": 16,
+				"VEX.256.F3.0F E6": 16,
+				"retry VEX.128.F2.0F 5C": 16,
+				"retry VEX.128.F3.0F 2C": 15,
+				"retry VEX.128.F3.0F 5F": 14,
+				"retry VEX.128.F2.0F.W1 2C": 14,
+				"retry VEX.128.0F 5C": 13,
+				"retry VEX.128.F2.0F 59": 13,
+				"retry VEX.128.F2.0F 5D": 12,
+				"retry VEX.128.F2.0F.W1 2A": 12,
+				"retry VEX.128.F3.0F 51": 11,
+				"retry VEX.128.F3.0F 5C": 11,
+				"retry VEX.128.66.0F 2F": 10,
+				"retry VEX.128.66.0F 5D": 10,
+				"retry VEX.128.F3.0F 5A": 9,
+				"VEX.128.66.0F D0": 8,
+				"VEX.128.66.0F3A 1D": 8,
+				"VEX.128.F3.0F E6": 8,
+				"VEX.256.66.0F 51": 8,
+				"VEX.256.66.0F 59": 8,
+				"retry VEX.128.0F 5E": 5,
+				"retry VEX.128.66.0F 5C": 5,
+				"retry VEX.128.66.0F 5F": 4,
+				"retry VEX.128.F3.0F.W1 2A": 3
+			},
+			"masked": {}
+		},
+		"avx-integer": {
+			"cases": 4096,
+			"encodings": 512,
+			"forms": 196,
+			"exceptions": {
+				"6": 24,
+				"12": 9,
+				"13": 30,
+				"14": 37
+			},
+			"interpreter": {
+				"compared": 4096,
+				"diverging": 0,
+				"unknown": 0,
+				"known": {}
+			},
+			"jit": {
+				"compared": 4096,
+				"diverging": 0,
+				"unknown": 0,
+				"known": {}
+			},
+			"interpreter_vs_jit": 0,
+			"compiled": {
+				"functions": 21,
+				"native": 302084,
+				"stepped": 25556,
+				"retried": 1,
+				"interpreted": 2294
+			},
+			"stepped_forms": {
+				"8F /0": 3995,
+				"VEX.256.66.0F38 0A": 48,
+				"VEX.128.66.0F38 05": 40,
+				"VEX.256.66.0F38 1D": 40,
+				"VEX.256.66.0F38 30": 40,
+				"VEX.128.66.0F38 1D": 32,
+				"VEX.256.66.0F E2": 32,
+				"VEX.256.66.0F38 05": 32,
+				"VEX.256.66.0F38 0B": 32,
+				"VEX.256.66.0F38 20": 32,
+				"VEX.256.66.0F38 23": 32,
+				"VEX.256.66.0F3A 0E": 32,
+				"VEX.128.66.0F38 07": 24,
+				"VEX.128.66.0F38 25": 24,
+				"VEX.128.66.0F38 34": 24,
+				"VEX.128.66.0F3A 42": 24,
+				"VEX.256.66.0F E1": 24,
+				"VEX.256.66.0F F3": 24,
+				"VEX.256.66.0F38 24": 24,
+				"VEX.256.66.0F38 32": 24,
+				"VEX.256.66.0F38 35": 24,
+				"VEX.128.66.0F38 02": 16,
+				"VEX.128.66.0F38 08": 16,
+				"VEX.128.66.0F38 0B": 16,
+				"VEX.128.66.0F38 17": 16,
+				"VEX.128.66.0F38 1C": 16,
+				"VEX.128.66.0F38 1E": 16,
+				"VEX.128.66.0F38 20": 16,
+				"VEX.128.66.0F38 28": 16,
+				"VEX.128.66.0F38 30": 16,
+				"VEX.128.66.0F38 31": 16,
+				"VEX.128.66.0F38 32": 16,
+				"VEX.128.66.0F38 33": 16,
+				"VEX.256.66.0F F2": 16,
+				"VEX.256.66.0F38 02": 16,
+				"VEX.256.66.0F38 04": 16,
+				"VEX.256.66.0F38 08": 16,
+				"VEX.256.66.0F38 17": 16,
+				"VEX.256.66.0F38 25": 16,
+				"VEX.256.66.0F38 31": 16,
+				"VEX.128.66.0F38 04": 8,
+				"VEX.128.66.0F38 06": 8,
+				"VEX.128.66.0F38 09": 8,
+				"VEX.128.66.0F38 21": 8,
+				"VEX.128.66.0F38 22": 8,
+				"VEX.128.66.0F38 23": 8,
+				"VEX.128.66.0F38 24": 8,
+				"VEX.128.66.0F38 35": 8,
+				"VEX.128.66.0F38 41": 8,
+				"VEX.128.66.0F3A 60": 8,
+				"VEX.256.66.0F D2": 8,
+				"VEX.256.66.0F D3": 8,
+				"VEX.256.66.0F38 07": 8,
+				"VEX.256.66.0F38 09": 8,
+				"VEX.256.66.0F38 1C": 8,
+				"VEX.256.66.0F38 21": 8,
+				"VEX.256.66.0F38 22": 8,
+				"VEX.256.66.0F38 33": 8,
+				"VEX.256.66.0F38 34": 8,
+				"retry VEX.256.66.0F 69": 3,
+				"retry VEX.256.66.0F DE": 3,
+				"retry VEX.256.66.0F F6": 3
+			},
+			"masked": {}
+		},
+		"avx-shuffle": {
+			"cases": 4096,
+			"encodings": 512,
+			"forms": 166,
+			"exceptions": {
+				"6": 80,
+				"12": 3,
+				"13": 40,
+				"14": 42
+			},
+			"interpreter": {
+				"compared": 4096,
+				"diverging": 1,
+				"unknown": 1,
+				"known": {}
+			},
+			"jit": {
+				"compared": 4096,
+				"diverging": 1,
+				"unknown": 1,
+				"known": {}
+			},
+			"interpreter_vs_jit": 0,
+			"compiled": {
+				"functions": 21,
+				"native": 301806,
+				"stepped": 27074,
+				"retried": 1,
+				"interpreted": 2215
+			},
+			"stepped_forms": {
+				"8F /0": 3931,
+				"VEX.128.66.0F3A 21": 144,
+				"VEX.256.66.0F38 90": 64,
+				"VEX.256.66.0F38 16": 56,
+				"VEX.128.66.0F38.W1 8E": 56,
+				"VEX.128.66.0F3A 05": 48,
+				"VEX.256.66.0F38 91": 48,
+				"VEX.256.66.0F3A 4C": 48,
+				"VEX.256.66.0F38.W1 45": 48,
+				"VEX.128.66.0F38 2C": 40,
+				"VEX.128.F3.0F 12": 40,
+				"VEX.256.66.0F 14": 40,
+				"VEX.256.66.0F38 0F": 40,
+				"VEX.256.66.0F38 1A": 40,
+				"VEX.256.66.0F38 36": 40,
+				"VEX.256.66.0F3A 19": 40,
+				"VEX.256.66.0F3A 39": 40,
+				"VEX.128.66.0F38.W1 90": 40,
+				"VEX.128.0F 12": 32,
+				"VEX.128.0F 17": 32,
+				"VEX.128.66.0F38 0F": 32,
+				"VEX.128.66.0F38 45": 32,
+				"VEX.128.66.0F38 46": 32,
+				"VEX.128.66.0F38 90": 32,
+				"VEX.128.66.0F38 92": 32,
+				"VEX.128.66.0F3A 17": 32,
+				"VEX.256.0F 57": 32,
+				"VEX.256.66.0F 55": 32,
+				"VEX.256.66.0F C6": 32,
+				"VEX.256.66.0F38 0C": 32,
+				"VEX.256.66.0F38 2E": 32,
+				"VEX.256.66.0F38 46": 32,
+				"VEX.256.66.0F38 47": 32,
+				"VEX.256.66.0F38 8C": 32,
+				"VEX.256.F3.0F 16": 32,
+				"VEX.128.66.0F38.W1 93": 32,
+				"VEX.256.66.0F38.W1 8E": 32,
+				"VEX.256.66.0F38.W1 92": 32,
+				"VEX.256.66.0F3A.W1 01": 32,
+				"VEX.128.0F 16": 24,
+				"VEX.128.66.0F 12": 24,
+				"VEX.128.66.0F 13": 24,
+				"VEX.128.66.0F38 2A": 24,
+				"VEX.128.66.0F38 2D": 24,
+				"VEX.128.66.0F38 93": 24,
+				"VEX.128.66.0F3A 14": 24,
+				"VEX.128.F3.0F 10": 24,
+				"VEX.128.F2.0F 12": 24,
+				"VEX.256.0F 15": 24,
+				"VEX.256.0F 55": 24,
+				"VEX.256.0F 56": 24,
+				"VEX.256.66.0F38 5A": 24,
+				"VEX.256.66.0F38 8E": 24,
+				"VEX.256.66.0F38 92": 24,
+				"VEX.256.66.0F38 93": 24,
+				"VEX.128.66.0F38.W1 8C": 24,
+				"VEX.128.66.0F38.W1 92": 24,
+				"VEX.256.66.0F38.W1 47": 24,
+				"VEX.256.66.0F3A.W1 00": 24,
+				"VEX.128.0F 13": 16,
+				"VEX.128.66.0F 16": 16,
+				"VEX.128.66.0F C4": 16,
+				"VEX.128.66.0F C5": 16,
+				"VEX.128.66.0F38 0D": 16,
+				"VEX.128.66.0F38 2F": 16,
+				"VEX.128.66.0F38 8C": 16,
+				"VEX.128.66.0F38 8E": 16,
+				"VEX.128.66.0F3A 02": 16,
+				"VEX.128.66.0F3A 04": 16,
+				"VEX.128.66.0F3A 22": 16,
+				"VEX.128.F3.0F 11": 16,
+				"VEX.128.F3.0F 16": 16,
+				"VEX.128.F2.0F F0": 16,
+				"VEX.256.0F 54": 16,
+				"VEX.256.66.0F 54": 16,
+				"VEX.256.66.0F 57": 16,
+				"VEX.256.66.0F38 0D": 16,
+				"VEX.256.66.0F38 2F": 16,
+				"VEX.256.66.0F3A 04": 16,
+				"VEX.256.66.0F3A 05": 16,
+				"VEX.256.66.0F3A 0D": 16,
+				"VEX.256.66.0F3A 4A": 16,
+				"VEX.256.F3.0F 12": 16,
+				"VEX.128.66.0F3A.W1 16": 16,
+				"VEX.256.66.0F38.W1 90": 16,
+				"VEX.256.66.0F38.W1 91": 16,
+				"VEX.256.66.0F38.W1 93": 16,
+				"VEX.128.0F 11": 8,
+				"VEX.128.66.0F 17": 8,
+				"VEX.128.66.0F38 0C": 8,
+				"VEX.128.66.0F38 0E": 8,
+				"VEX.128.66.0F38 18": 8,
+				"VEX.128.66.0F38 47": 8,
+				"VEX.128.66.0F3A 15": 8,
+				"VEX.128.66.0F3A 16": 8,
+				"VEX.128.66.0F3A 20": 8,
+				"VEX.128.F2.0F 11": 8,
+				"VEX.256.0F 14": 8,
+				"VEX.256.0F C6": 8,
+				"VEX.256.66.0F 15": 8,
+				"VEX.256.66.0F 56": 8,
+				"VEX.256.66.0F38 0E": 8,
+				"VEX.256.66.0F38 2D": 8,
+				"VEX.256.66.0F3A 02": 8,
+				"VEX.256.66.0F3A 0C": 8,
+				"VEX.256.66.0F3A 4B": 8,
+				"VEX.256.F2.0F 12": 8,
+				"VEX.256.F2.0F 70": 8,
+				"VEX.256.F2.0F F0": 8,
+				"VEX.128.66.0F38.W1 45": 8,
+				"VEX.128.66.0F38.W1 91": 8,
+				"VEX.128.66.0F3A.W1 22": 8,
+				"VEX.256.66.0F38.W1 8C": 8,
+				"retry VEX.256.66.0F38 19": 3
+			},
+			"masked": {}
+		},
+		"fma": {
+			"cases": 4096,
+			"encodings": 512,
+			"forms": 95,
+			"exceptions": {
+				"12": 2,
+				"13": 27,
+				"14": 43,
+				"19": 98
+			},
+			"interpreter": {
+				"compared": 4096,
+				"diverging": 2,
+				"unknown": 0,
+				"known": {
+					"sse-unmasked-precision": 2
+				}
+			},
+			"jit": {
+				"compared": 4096,
+				"diverging": 2,
+				"unknown": 0,
+				"known": {
+					"sse-unmasked-precision": 2
+				}
+			},
+			"interpreter_vs_jit": 0,
+			"compiled": {
+				"functions": 21,
+				"native": 303719,
+				"stepped": 25785,
+				"retried": 1,
+				"interpreted": 2038
+			},
+			"stepped_forms": {
+				"8F /0": 3926,
+				"VEX.256.66.0F38 A6": 96,
+				"VEX.256.66.0F38 B6": 56,
+				"VEX.256.66.0F38 B8": 56,
+				"VEX.256.66.0F38.W1 9A": 56,
+				"VEX.256.66.0F38.W1 B8": 56,
+				"VEX.256.66.0F38 A8": 48,
+				"VEX.256.66.0F38 AC": 48,
+				"VEX.256.66.0F38 BC": 48,
+				"VEX.256.66.0F38.W1 98": 48,
+				"VEX.256.66.0F38.W1 A8": 48,
+				"VEX.256.66.0F38.W1 BC": 48,
+				"VEX.256.66.0F38 96": 40,
+				"VEX.256.66.0F38 9C": 40,
+				"VEX.256.66.0F38 9E": 40,
+				"VEX.256.66.0F38 BA": 40,
+				"VEX.256.66.0F38.W1 97": 40,
+				"VEX.256.66.0F38.W1 9C": 40,
+				"VEX.256.66.0F38 97": 32,
+				"VEX.256.66.0F38 AA": 32,
+				"VEX.256.66.0F38.W1 96": 32,
+				"VEX.256.66.0F38.W1 A6": 32,
+				"VEX.256.66.0F38.W1 AA": 32,
+				"VEX.256.66.0F38.W1 AE": 32,
+				"VEX.256.66.0F38.W1 B7": 32,
+				"VEX.256.66.0F38 AE": 24,
+				"VEX.256.66.0F38 B7": 24,
+				"VEX.256.66.0F38 BE": 24,
+				"VEX.256.66.0F38.W1 9E": 24,
+				"VEX.256.66.0F38.W1 A7": 24,
+				"VEX.256.66.0F38.W1 AC": 24,
+				"VEX.256.66.0F38.W1 BA": 24,
+				"VEX.256.66.0F38 9A": 16,
+				"VEX.256.66.0F38 A7": 16,
+				"VEX.256.66.0F38.W1 B6": 16,
+				"VEX.256.66.0F38.W1 BE": 16,
+				"retry VEX.128.66.0F38 9F": 6,
+				"retry VEX.128.66.0F38 AE": 5,
+				"retry VEX.128.66.0F38 AF": 5,
+				"retry VEX.128.66.0F38 BF": 5,
+				"retry VEX.128.66.0F38 98": 4,
+				"retry VEX.128.66.0F38 97": 3,
+				"retry VEX.128.66.0F38 9E": 3,
+				"retry VEX.128.66.0F38 AB": 3,
+				"retry VEX.128.66.0F38 B7": 3,
+				"retry VEX.128.66.0F38 B9": 3,
+				"retry VEX.128.66.0F38 BE": 3,
+				"retry VEX.128.66.0F38.W1 A7": 3,
+				"retry VEX.128.66.0F38.W1 B6": 3,
+				"retry VEX.128.66.0F38.W1 B8": 3
+			},
+			"masked": {}
+		},
+		"x87-arithmetic": {
+			"cases": 4096,
+			"encodings": 512,
+			"forms": 52,
+			"exceptions": {
+				"12": 6,
+				"13": 59,
+				"14": 46,
+				"16": 66
+			},
+			"interpreter": {
+				"compared": 4096,
+				"diverging": 2369,
+				"unknown": 0,
+				"known": {
+					"x87-c1": 1151,
+					"x87-denormal": 339,
+					"x87-unsupported": 454,
+					"x87-indefinite": 495,
+					"x87-empty-destination": 412,
+					"x87-underflow-nan": 41,
+					"x87-unmasked-result": 24
+				}
+			},
+			"jit": {
+				"compared": 4096,
+				"diverging": 2369,
+				"unknown": 0,
+				"known": {
+					"x87-c1": 1151,
+					"x87-denormal": 339,
+					"x87-unsupported": 454,
+					"x87-indefinite": 495,
+					"x87-empty-destination": 412,
+					"x87-underflow-nan": 41,
+					"x87-unmasked-result": 24
+				}
+			},
+			"interpreter_vs_jit": 0,
+			"compiled": {
+				"functions": 21,
+				"native": 300354,
+				"stepped": 32459,
+				"retried": 1,
+				"interpreted": 2179
+			},
+			"stepped_forms": {
+				"9B": 3985,
+				"8F /0": 3930,
+				"DC /1": 224,
+				"DC /4": 208,
+				"DC /0": 192,
+				"DE /1": 192,
+				"DE /6": 192,
+				"DE /7": 192,
+				"DC /7": 176,
+				"DE /4": 168,
+				"D8 /0": 160,
+				"D8 /4": 152,
+				"D8 /5": 152,
+				"DC /6": 152,
+				"D8 /7": 152,
+				"DE /0": 144,
+				"D8 /2": 136,
+				"D8 /1": 128,
+				"DC /5": 128,
+				"DA /7": 128,
+				"D8 /3": 112,
+				"DC /3": 112,
+				"DA /5": 96,
+				"DE /5": 96,
+				"D8 /6": 96,
+				"DA /6": 96,
+				"DE /2": 88,
+				"DA /2": 72,
+				"DA /0": 64,
+				"DA /1": 64,
+				"DE /3": 64,
+				"DC /2": 56,
+				"DA /4": 56,
+				"DA /3": 48
+			},
+			"masked": {}
+		},
+		"x87-transfer": {
+			"cases": 4096,
+			"encodings": 512,
+			"forms": 25,
+			"exceptions": {
+				"12": 8,
+				"13": 69,
+				"14": 82,
+				"16": 40
+			},
+			"interpreter": {
+				"compared": 4096,
+				"diverging": 1472,
+				"unknown": 0,
+				"known": {
+					"x87-c1": 1015,
+					"x87-unsupported": 226,
+					"x87-indefinite": 141,
+					"x87-unmasked-result": 25,
+					"x87-denormal": 73,
+					"x87-empty-destination": 33,
+					"x87-fist16-precision": 3
+				}
+			},
+			"jit": {
+				"compared": 4096,
+				"diverging": 1472,
+				"unknown": 0,
+				"known": {
+					"x87-c1": 1015,
+					"x87-unsupported": 226,
+					"x87-indefinite": 141,
+					"x87-unmasked-result": 25,
+					"x87-denormal": 73,
+					"x87-empty-destination": 33,
+					"x87-fist16-precision": 3
+				}
+			},
+			"interpreter_vs_jit": 0,
+			"compiled": {
+				"functions": 21,
+				"native": 301046,
+				"stepped": 32376,
+				"retried": 1,
+				"interpreted": 2113
+			},
+			"stepped_forms": {
+				"9B": 3936,
+				"8F /0": 3897,
+				"D9 /0": 416,
+				"DD /3": 328,
+				"DD /0": 248,
+				"DB /3": 240,
+				"DF /5": 240,
+				"DD /2": 239,
+				"DB /0": 224,
+				"D9 /2": 216,
+				"DB /5": 216,
+				"DF /2": 200,
+				"DF /0": 199,
+				"D9 /3": 176,
+				"DB /7": 168,
+				"DB /2": 152,
+				"DF /3": 136,
+				"DF /6": 128,
+				"DF /7": 128,
+				"DB /1": 120,
+				"DF /4": 96,
+				"D9 /1": 88,
+				"DD /1": 80,
+				"DF /1": 56
+			},
+			"masked": {
+				"x87-cc: memory": {
+					"interpreter": 3,
+					"jit": 3
+				}
+			}
+		},
+		"x87-other": {
+			"cases": 4096,
+			"encodings": 512,
+			"forms": 33,
+			"exceptions": {
+				"12": 1,
+				"13": 10,
+				"14": 18,
+				"16": 22
+			},
+			"interpreter": {
+				"compared": 4096,
+				"diverging": 1605,
+				"unknown": 0,
+				"known": {
+					"x87-constants": 636,
+					"x87-frndint-precision": 43,
+					"x87-c1": 344,
+					"x87-unsupported": 211,
+					"x87-fprem": 194,
+					"x87-denormal": 79,
+					"x87-indefinite": 96,
+					"x87-empty-destination": 25,
+					"x87-fxtract": 63,
+					"x87-ftst-invalid": 13,
+					"x87-fscale": 22,
+					"x87-snan-qnan": 20,
+					"x87-underflow-nan": 1,
+					"x87-unmasked-result": 1
+				}
+			},
+			"jit": {
+				"compared": 4096,
+				"diverging": 1605,
+				"unknown": 0,
+				"known": {
+					"x87-constants": 636,
+					"x87-frndint-precision": 43,
+					"x87-c1": 344,
+					"x87-unsupported": 211,
+					"x87-fprem": 194,
+					"x87-denormal": 79,
+					"x87-indefinite": 96,
+					"x87-empty-destination": 25,
+					"x87-fxtract": 63,
+					"x87-ftst-invalid": 13,
+					"x87-fscale": 22,
+					"x87-snan-qnan": 20,
+					"x87-underflow-nan": 1,
+					"x87-unmasked-result": 1
+				}
+			},
+			"interpreter_vs_jit": 0,
+			"compiled": {
+				"functions": 21,
+				"native": 298102,
+				"stepped": 32647,
+				"retried": 1,
+				"interpreted": 2125
+			},
+			"stepped_forms": {
+				"9B": 4067,
+				"8F /0": 4044,
+				"D9 /5": 1056,
+				"D9 /7": 744,
+				"D9 /4": 592,
+				"D9 /6": 528,
+				"DD /0": 192,
+				"DB /4": 136,
+				"DD /7": 96,
+				"D9 /2": 88,
+				"DB /6": 72,
+				"DF /4": 64,
+				"DF /6": 64,
+				"DA /3": 56,
+				"DE /3": 56,
+				"DD /4": 40,
+				"DA /5": 40,
+				"DB /5": 40,
+				"DD /5": 40,
+				"DF /5": 40,
+				"DB /0": 32,
+				"DA /1": 32,
+				"DB /3": 32,
+				"DA /0": 24,
+				"DB /1": 24,
+				"DA /2": 8
+			},
+			"masked": {
+				"x87-cc-all: fsw": {
+					"interpreter": 92,
+					"jit": 92
+				},
+				"fcomi-unmasked: rflags": {
+					"interpreter": 1,
+					"jit": 1
+				}
+			}
+		},
+		"x87-transcendental": {
+			"cases": 4096,
+			"encodings": 512,
+			"forms": 8,
+			"exceptions": {},
+			"interpreter": {
+				"compared": 4096,
+				"diverging": 4092,
+				"unknown": 0,
+				"known": {
+					"x87-f2xm1-cancellation": 1368,
+					"x87-transcendental-f64": 2724
+				}
+			},
+			"jit": {
+				"compared": 4096,
+				"diverging": 4092,
+				"unknown": 0,
+				"known": {
+					"x87-f2xm1-cancellation": 1368,
+					"x87-transcendental-f64": 2724
+				}
+			},
+			"interpreter_vs_jit": 0,
+			"compiled": {
+				"functions": 18,
+				"native": 298970,
+				"stepped": 32772,
+				"retried": 0,
+				"interpreted": 148
+			},
+			"stepped_forms": {
+				"9B": 4095,
+				"8F /0": 4095,
+				"D9 /6": 2520,
+				"D9 /7": 1575
+			},
+			"masked": {
+				"x87-approx: fsw": {
+					"interpreter": 2089,
+					"jit": 2089
+				}
+			}
+		},
+		"sequence-integer": {
+			"cases": 4096,
+			"encodings": 512,
+			"forms": 2,
+			"exceptions": {},
+			"interpreter": {
+				"compared": 4096,
+				"diverging": 0,
+				"unknown": 0,
+				"known": {}
+			},
+			"jit": {
+				"compared": 4096,
+				"diverging": 0,
+				"unknown": 0,
+				"known": {}
+			},
+			"interpreter_vs_jit": 0,
+			"compiled": {
+				"functions": 18,
+				"native": 365346,
+				"stepped": 24583,
+				"retried": 0,
+				"interpreted": 152
+			},
+			"stepped_forms": {
+				"8F /0": 4095
+			},
+			"masked": {
+				"sequence: rflags": {
+					"interpreter": 316,
+					"jit": 316
+				}
+			}
+		},
+		"sequence-vector": {
+			"cases": 4096,
+			"encodings": 512,
+			"forms": 4,
+			"exceptions": {},
+			"interpreter": {
+				"compared": 4096,
+				"diverging": 0,
+				"unknown": 0,
+				"known": {}
+			},
+			"jit": {
+				"compared": 4096,
+				"diverging": 0,
+				"unknown": 0,
+				"known": {}
+			},
+			"interpreter_vs_jit": 0,
+			"compiled": {
+				"functions": 18,
+				"native": 312205,
+				"stepped": 28564,
+				"retried": 1914,
+				"interpreted": 7423
+			},
+			"stepped_forms": {
+				"8F /0": 4095,
+				"F2 0F 12": 145,
+				"66 0F3A 21": 142,
+				"F3 0F 12": 128,
+				"F3 0F 16": 120,
+				"VEX.128.F2.0F 12": 100,
+				"retry F2 0F E6": 90,
+				"retry 66 0F 5A": 82,
+				"F2 0F 7D": 78,
+				"VEX.256.0F 55": 71,
+				"VEX.128.F2.0F 7C": 66,
+				"VEX.256.66.0F 54": 64,
+				"66 0F38 23": 64,
+				"retry 0F 5C": 61,
+				"VEX.256.66.0F3A 0C": 59,
+				"retry 0F 51": 57,
+				"VEX.128.66.0F38 21": 56,
+				"66 0F38 21": 56,
+				"VEX.128.0F 5A": 55,
+				"retry 66 0F 5E": 55,
+				"retry 0F 59": 53,
+				"VEX.256.66.0F3A 0D": 51,
+				"66 0F 7D": 51,
+				"VEX.256.F3.0F 12": 49,
+				"VEX.256.0F 57": 48,
+				"VEX.256.66.0F 57": 48,
+				"66 0F38 32": 48,
+				"66 0F38 33": 48,
+				"F2 0F 7C": 48,
+				"retry F3 0F 5B": 47,
+				"retry 66 0F 51": 47,
+				"VEX.128.66.0F3A 21": 46,
+				"retry 66 0F E6": 46,
+				"VEX.256.0F C6": 43,
+				"VEX.256.66.0F 55": 43,
+				"VEX.128.66.0F D0": 42,
+				"retry 66 0F 5B": 42,
+				"VEX.256.0F 14": 41,
+				"VEX.256.F3.0F 16": 40,
+				"retry 0F 58": 40,
+				"retry 0F 5D": 40,
+				"66 0F38 06": 40,
+				"66 0F38 0A": 40,
+				"VEX.256.66.0F 56": 39,
+				"F2 0F D0": 39,
+				"retry VEX.128.F2.0F 5A": 38,
+				"retry F3 0F 5A": 38,
+				"VEX.128.66.0F 5B": 37,
+				"66 0F D0": 37,
+				"VEX.256.F2.0F E6": 36,
+				"VEX.256.66.0F C6": 35,
+				"retry 0F 5E": 35,
+				"retry F2 0F 5A": 34,
+				"VEX.256.0F 56": 33,
+				"VEX.128.66.0F E6": 32,
+				"VEX.128.66.0F38 30": 32,
+				"VEX.128.66.0F38 31": 32,
+				"VEX.128.F3.0F E6": 32,
+				"VEX.256.66.0F 5A": 32,
+				"VEX.256.66.0F 5B": 32,
+				"retry 0F 5B": 32,
+				"retry F3 0F 51": 32,
+				"66 0F38 09": 32,
+				"66 0F38 17": 32,
+				"66 0F38 22": 32,
+				"66 0F38 24": 32,
+				"66 0F38 31": 32,
+				"66 0F38 34": 32,
+				"66 0F38 41": 32,
+				"retry 0F 5F": 31,
+				"retry F3 0F 59": 31,
+				"retry 66 0F3A 08": 31,
+				"VEX.256.66.0F 15": 30,
+				"retry 66 0F 59": 30,
+				"retry VEX.128.66.0F 59": 29,
+				"retry VEX.128.0F 2E": 27,
+				"retry F2 0F 51": 27,
+				"VEX.128.F2.0F 7D": 26,
+				"VEX.256.0F 5C": 26,
+				"VEX.256.66.0F 51": 26,
+				"retry VEX.128.F3.0F 51": 26,
+				"VEX.128.0F 5B": 25,
+				"VEX.256.66.0F 5F": 25,
+				"retry VEX.128.0F 58": 25,
+				"retry VEX.128.0F 59": 25,
+				"retry VEX.128.F2.0F 59": 25,
+				"retry VEX.128.F2.0F 5E": 25,
+				"VEX.128.66.0F38 05": 24,
+				"VEX.128.66.0F38 32": 24,
+				"VEX.128.66.0F38 33": 24,
+				"VEX.128.F3.0F 12": 24,
+				"VEX.256.0F 5D": 24,
+				"VEX.256.66.0F F2": 24,
+				"VEX.256.66.0F38 02": 24,
+				"VEX.256.66.0F38 05": 24,
+				"VEX.256.66.0F38 08": 24,
+				"VEX.256.66.0F38 1D": 24,
+				"VEX.256.66.0F38 28": 24,
+				"retry VEX.128.66.0F 51": 24,
+				"retry VEX.128.F3.0F 5E": 24,
+				"66 0F38 01": 24,
+				"66 0F38 07": 24,
+				"66 0F38 1D": 24,
+				"66 0F38 20": 24,
+				"66 0F38 28": 24,
+				"66 0F3A 42": 24,
+				"retry 66 0F 58": 24,
+				"retry VEX.128.66.0F3A 0B": 23,
+				"retry 66 0F3A 09": 23,
+				"retry F2 0F 59": 22,
+				"VEX.128.66.0F 7C": 21,
+				"VEX.256.0F 5E": 21,
+				"retry VEX.128.0F 51": 21,
+				"retry VEX.128.66.0F 5D": 21,
+				"retry VEX.128.F3.0F 5A": 21,
+				"retry 0F 5A": 20,
+				"retry VEX.128.F3.0F 58": 20,
+				"retry VEX.128.F2.0F 5D": 20,
+				"retry F3 0F 5E": 20,
+				"retry 66 0F 2E": 20,
+				"VEX.256.0F 15": 19,
+				"retry VEX.128.0F 5C": 19,
+				"retry VEX.128.F2.0F 51": 19,
+				"retry F3 0F 5D": 19,
+				"VEX.128.F2.0F E6": 18,
+				"VEX.256.66.0F 5D": 18,
+				"retry VEX.128.66.0F3A 08": 18,
+				"retry 66 0F 5C": 18,
+				"retry 66 0F 5D": 18,
+				"retry 66 0F3A 0A": 18,
+				"VEX.256.66.0F 7C": 17,
+				"VEX.256.66.0F E6": 17,
+				"retry VEX.128.66.0F 2F": 17,
+				"retry F3 0F 5C": 17,
+				"retry 66 0F 5F": 17,
+				"VEX.128.66.0F38 08": 16,
+				"VEX.128.66.0F38 23": 16,
+				"VEX.128.66.0F38 41": 16,
+				"VEX.256.0F 51": 16,
+				"VEX.256.0F 59": 16,
+				"VEX.256.0F 5F": 16,
+				"VEX.256.66.0F 58": 16,
+				"VEX.256.66.0F38 04": 16,
+				"VEX.256.66.0F38 09": 16,
+				"VEX.256.66.0F38 0B": 16,
+				"VEX.256.66.0F3A 08": 16,
+				"VEX.256.66.0F3A 09": 16,
+				"VEX.256.F2.0F 7C": 16,
+				"retry VEX.128.F3.0F 59": 16,
+				"66 0F38 02": 16,
+				"66 0F38 03": 16,
+				"66 0F38 04": 16,
+				"66 0F38 08": 16,
+				"66 0F38 0B": 16,
+				"66 0F38 1E": 16,
+				"VEX.128.66.0F 7D": 15,
+				"VEX.128.F3.0F 5B": 15,
+				"66 0F 7C": 15,
+				"retry F2 0F 5E": 15,
+				"VEX.128.66.0F 5A": 14,
+				"VEX.256.0F C2": 14,
+				"VEX.256.66.0F 7D": 14,
+				"VEX.256.66.0F 59": 13,
+				"VEX.256.F3.0F 5B": 13,
+				"retry F2 0F 5D": 13,
+				"retry 0F 2F": 12,
+				"retry VEX.128.F3.0F 5D": 12,
+				"retry VEX.128.F3.0F 5F": 11,
+				"VEX.128.F3.0F 16": 10,
+				"VEX.256.F2.0F 7D": 10,
+				"retry VEX.128.66.0F 5E": 10,
+				"retry VEX.128.66.0F3A 09": 10,
+				"retry VEX.128.66.0F3A 0A": 10,
+				"retry 66 0F 2F": 10,
+				"retry F2 0F 5F": 10,
+				"VEX.256.66.0F 5E": 9,
+				"retry VEX.128.0F 2F": 9,
+				"VEX.128.66.0F38 07": 8,
+				"VEX.128.66.0F38 0A": 8,
+				"VEX.128.66.0F38 0B": 8,
+				"VEX.128.66.0F38 17": 8,
+				"VEX.128.66.0F38 1C": 8,
+				"VEX.128.66.0F38 1D": 8,
+				"VEX.128.66.0F38 34": 8,
+				"VEX.128.66.0F38 35": 8,
+				"VEX.128.66.0F3A 42": 8,
+				"VEX.128.F2.0F D0": 8,
+				"VEX.256.0F 54": 8,
+				"VEX.256.0F 5B": 8,
+				"VEX.256.66.0F 14": 8,
+				"VEX.256.66.0F C2": 8,
+				"VEX.256.66.0F D0": 8,
+				"VEX.256.66.0F E2": 8,
+				"VEX.256.66.0F F1": 8,
+				"VEX.256.66.0F F3": 8,
+				"VEX.256.66.0F38 03": 8,
+				"VEX.256.66.0F38 06": 8,
+				"VEX.256.66.0F38 0A": 8,
+				"VEX.256.66.0F3A 0E": 8,
+				"VEX.256.66.0F3A 42": 8,
+				"VEX.256.F2.0F D0": 8,
+				"retry 0F 2E": 8,
+				"retry VEX.128.0F 5F": 8,
+				"retry VEX.128.66.0F 2E": 8,
+				"retry VEX.128.66.0F 58": 8,
+				"retry VEX.128.F2.0F 5C": 8,
+				"retry F3 0F 5F": 8,
+				"66 0F38 05": 8,
+				"66 0F38 1C": 8,
+				"66 0F38 25": 8,
+				"66 0F38 30": 8,
+				"66 0F38 35": 8,
+				"retry VEX.128.0F 5D": 7,
+				"retry VEX.128.F3.0F 5C": 7,
+				"retry VEX.128.F2.0F 5F": 7,
+				"retry VEX.128.66.0F 5F": 5,
+				"retry VEX.128.F2.0F 58": 5,
+				"retry F2 0F 5C": 5,
+				"VEX.256.66.0F 5C": 4,
+				"retry VEX.128.66.0F 5C": 4
+			},
+			"masked": {}
+		}
+	}
+}

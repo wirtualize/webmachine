@@ -1,0 +1,716 @@
+{
+	"about": "One instruction and one input for each entry of known-divergences.mjs (run.mjs --minimise). Fields not listed have the defaults of lib/cases.mjs. differs: host, then v64.",
+	"v64": "bc033e209fe7add85f6f66a0b29d8c23ea896eeb",
+	"cases": [
+		{
+			"id": "shrd16-count-16",
+			"name": "shrd16",
+			"bytes": "66450fadd6",
+			"text": "shrd r14w,r10w,cl",
+			"input": {
+				"rcx": "b06d70c610",
+				"r14": "b3"
+			},
+			"differs": [
+				{
+					"field": "rflags.CF",
+					"expected": "0",
+					"actual": "1"
+				}
+			],
+			"mask": {
+				"flags": 2064,
+				"regs": [],
+				"reasons": [
+					"dshift-af",
+					"shift-of"
+				]
+			}
+		},
+		{
+			"id": "enter-nested-overlap",
+			"name": "enter/leave",
+			"bytes": "c8390002",
+			"text": "enter 0x39,0x2",
+			"input": {
+				"rbp": "1022000"
+			},
+			"differs": [
+				{
+					"field": "[1021ff0]",
+					"expected": "0000000001022000",
+					"actual": "0000000000000000"
+				}
+			],
+			"mask": {
+				"flags": 0,
+				"regs": [],
+				"reasons": []
+			}
+		},
+		{
+			"id": "rep-a32-upper",
+			"name": "rep lods8 a32",
+			"bytes": "67f3ac",
+			"text": "rep lods al,BYTE PTR [esi]",
+			"input": {
+				"rcx": "fcc3d20000000000"
+			},
+			"differs": [
+				{
+					"field": "rcx",
+					"expected": "0000000000000000",
+					"actual": "fcc3d20000000000"
+				}
+			],
+			"mask": {
+				"flags": 0,
+				"regs": [],
+				"reasons": []
+			}
+		},
+		{
+			"id": "rep-compare-fault-flags",
+			"name": "repne cmps8",
+			"bytes": "f2a6",
+			"text": "repnz cmps BYTE PTR [rsi],BYTE PTR [rdi]",
+			"input": {
+				"rcx": "13",
+				"rsi": "7a5adead1fcb",
+				"rdi": "7a5adead2ffd",
+				"[1022ff8]": "3232323232323232"
+			},
+			"differs": [
+				{
+					"field": "rflags.CF",
+					"expected": "0",
+					"actual": "1"
+				},
+				{
+					"field": "rflags.AF",
+					"expected": "0",
+					"actual": "10"
+				},
+				{
+					"field": "rflags.SF",
+					"expected": "0",
+					"actual": "80"
+				}
+			],
+			"mask": {
+				"flags": 0,
+				"regs": [],
+				"reasons": []
+			}
+		},
+		{
+			"id": "movntq-alignment",
+			"name": "movntq",
+			"bytes": "410fe7abbf2a1d2a",
+			"text": "movntq QWORD PTR [r11+0x2a1d2abf],mm5",
+			"input": {},
+			"differs": [
+				{
+					"field": "vector",
+					"expected": "14",
+					"actual": "13"
+				}
+			],
+			"mask": {
+				"flags": 0,
+				"regs": [],
+				"reasons": [
+					"mmx-fault"
+				],
+				"on_fault": {
+					"x87_transition": true,
+					"reasons": [
+						"mmx-fault"
+					]
+				}
+			}
+		},
+		{
+			"id": "emms-top",
+			"name": "emms",
+			"bytes": "0f77",
+			"text": "emms",
+			"input": {
+				"fsw": "2800"
+			},
+			"differs": [
+				{
+					"field": "fsw.TOP",
+					"expected": "0",
+					"actual": "2800"
+				}
+			],
+			"mask": {
+				"flags": 0,
+				"regs": [],
+				"reasons": []
+			}
+		},
+		{
+			"id": "sse-unmasked-precision",
+			"name": "vfnmsub231ss.128",
+			"bytes": "c4c201bf28",
+			"text": "vfnmsub231ss xmm5,xmm15,DWORD PTR [r8]",
+			"input": {
+				"r8": "7a5adead2054",
+				"mxcsr": "3780",
+				"xmm15": "80488285424a9e008080000000000200",
+				"[1022050]": "bcd86cf33f800000"
+			},
+			"differs": [
+				{
+					"field": "mxcsr.PE",
+					"expected": "0",
+					"actual": "20"
+				}
+			],
+			"mask": {
+				"flags": 0,
+				"regs": [],
+				"reasons": []
+			}
+		},
+		{
+			"id": "dp-unmasked-order",
+			"name": "vdpps.128",
+			"bytes": "c46331406290b5",
+			"text": "vdpps xmm12,xmm9,XMMWORD PTR [rdx-0x70],0xb5",
+			"input": {
+				"rdx": "10220a0",
+				"mxcsr": "1e80",
+				"xmm9": "41b32ad87e76bcfcc28afc2f802c68df",
+				"[1022038]": "c1b32ad87e76bcfc"
+			},
+			"differs": [
+				{
+					"field": "mxcsr.PE",
+					"expected": "0",
+					"actual": "20"
+				}
+			]
+		},
+		{
+			"id": "maskmov-cr2",
+			"name": "vmaskmovpd s.128",
+			"bytes": "67c4c2312f4cdd00",
+			"text": "vmaskmovpd XMMWORD PTR [r13d+ebx*8+0x0],xmm9,xmm1",
+			"input": {
+				"rbx": "fffffffffffffbdc",
+				"r13": "7ea07a8101025114",
+				"xmm9": "8000000000000000ffffffff80000000"
+			},
+			"differs": [
+				{
+					"field": "cr2",
+					"expected": "0000000001023003",
+					"actual": "0000000001023000"
+				}
+			],
+			"mask": {
+				"flags": 0,
+				"regs": [],
+				"reasons": []
+			}
+		},
+		{
+			"id": "x87-unmasked-result",
+			"name": "faddp st(i), st",
+			"bytes": "dec19b",
+			"text": "faddp st(1),st; fwait",
+			"input": {
+				"fcw": "35f",
+				"ftw": "f7",
+				"st0": "3fff8000000000000000",
+				"st1": "3ff3c05ae22e586ba7f9"
+			},
+			"differs": [
+				{
+					"field": "fsw.TOP",
+					"expected": "800",
+					"actual": "0"
+				},
+				{
+					"field": "ftw",
+					"expected": "f6",
+					"actual": "f7"
+				},
+				{
+					"field": "st0",
+					"expected": "3fff800c05ae22e586ba",
+					"actual": "3fff8000000000000000"
+				},
+				{
+					"field": "st1",
+					"expected": "00000000000000000000",
+					"actual": "3ff3c05ae22e586ba7f9"
+				},
+				{
+					"field": "st7",
+					"expected": "3fff8000000000000000",
+					"actual": "00000000000000000000"
+				}
+			],
+			"mask": {
+				"flags": 0,
+				"regs": [],
+				"fsw": 17664,
+				"reasons": [
+					"x87-cc"
+				]
+			}
+		},
+		{
+			"id": "x87-unsupported",
+			"name": "fsubr m32",
+			"bytes": "65d8af9cf0ffff9b",
+			"text": "fsubr DWORD PTR gs:[rdi-0xf64]; fwait",
+			"input": {
+				"rdi": "ffff85a522551fd5",
+				"ftw": "bf",
+				"st0": "60a33e34e3237e3a5609"
+			},
+			"differs": [
+				{
+					"field": "fsw.IE",
+					"expected": "1",
+					"actual": "0"
+				},
+				{
+					"field": "st0",
+					"expected": "ffffc000000000000000",
+					"actual": "e0a1f8d38c8df8e95824"
+				}
+			],
+			"mask": {
+				"flags": 0,
+				"regs": [],
+				"fsw": 17664,
+				"reasons": [
+					"x87-cc"
+				]
+			}
+		},
+		{
+			"id": "x87-c1",
+			"name": "fadd st(i), st",
+			"bytes": "dcc49b",
+			"text": "fadd st(4),st; fwait",
+			"input": {
+				"fsw": "6f2f",
+				"ftw": "e7"
+			},
+			"differs": [
+				{
+					"field": "fsw.C1",
+					"expected": "0",
+					"actual": "200"
+				}
+			],
+			"mask": {
+				"flags": 0,
+				"regs": [],
+				"fsw": 17664,
+				"reasons": [
+					"x87-cc"
+				]
+			}
+		},
+		{
+			"id": "x87-denormal",
+			"name": "fcom m32",
+			"bytes": "41d855009b",
+			"text": "fcom DWORD PTR [r13+0x0]; fwait",
+			"input": {
+				"r13": "7a5adead1f89",
+				"ftw": "e7",
+				"st0": "3571a623407b9c48"
+			},
+			"differs": [
+				{
+					"field": "fsw.DE",
+					"expected": "2",
+					"actual": "0"
+				}
+			],
+			"mask": {
+				"flags": 0,
+				"regs": [],
+				"reasons": []
+			}
+		},
+		{
+			"id": "x87-indefinite",
+			"name": "fsubr st, st(i)",
+			"bytes": "d8ee9b",
+			"text": "fsubr st,st(6); fwait",
+			"input": {
+				"ftw": "83"
+			},
+			"differs": [
+				{
+					"field": "st0",
+					"expected": "ffffc000000000000000",
+					"actual": "7fffc000000000000000"
+				}
+			],
+			"mask": {
+				"flags": 0,
+				"regs": [],
+				"fsw": 17664,
+				"reasons": [
+					"x87-cc"
+				]
+			}
+		},
+		{
+			"id": "x87-underflow-nan",
+			"name": "fsubr st, st(i)",
+			"bytes": "d8ed9b",
+			"text": "fsubr st,st(5); fwait",
+			"input": {
+				"fsw": "4800",
+				"ftw": "e",
+				"st0": "7fffcfa05a8e96f78d46"
+			},
+			"differs": [
+				{
+					"field": "st0",
+					"expected": "ffffc000000000000000",
+					"actual": "7fffcfa05a8e96f78d46"
+				}
+			],
+			"mask": {
+				"flags": 0,
+				"regs": [],
+				"fsw": 17664,
+				"reasons": [
+					"x87-cc"
+				]
+			}
+		},
+		{
+			"id": "x87-snan-qnan",
+			"name": "fadd m64",
+			"bytes": "41dc04ab9b",
+			"text": "fadd QWORD PTR [r11+rbp*4]; fwait",
+			"input": {
+				"rbp": "8",
+				"r11": "1022fd8",
+				"ftw": "f3",
+				"st0": "ffff9588b78ef5522b17",
+				"[1022ff8]": "7ff0000012345678"
+			},
+			"differs": [
+				{
+					"field": "st0",
+					"expected": "ffffd588b78ef5522b17",
+					"actual": "7fffc0000091a2b3c000"
+				}
+			],
+			"mask": {
+				"flags": 0,
+				"regs": [],
+				"fsw": 17664,
+				"reasons": [
+					"x87-cc"
+				]
+			}
+		},
+		{
+			"id": "x87-empty-destination",
+			"name": "fsubr st(i), st",
+			"bytes": "dce59b",
+			"text": "fsubr st(5),st; fwait",
+			"input": {},
+			"differs": [
+				{
+					"field": "ftw",
+					"expected": "20",
+					"actual": "00"
+				},
+				{
+					"field": "st5",
+					"expected": "ffffc000000000000000",
+					"actual": "7fffc000000000000000"
+				}
+			],
+			"mask": {
+				"flags": 0,
+				"regs": [],
+				"fsw": 17664,
+				"reasons": [
+					"x87-cc"
+				]
+			}
+		},
+		{
+			"id": "x87-constants",
+			"name": "fldl2t",
+			"bytes": "d9e99b",
+			"text": "fldl2t; fwait",
+			"input": {},
+			"differs": [
+				{
+					"field": "fsw.PE",
+					"expected": "0",
+					"actual": "20"
+				},
+				{
+					"field": "st0",
+					"expected": "4000d49a784bcd1b8afe",
+					"actual": "4000d49a784bcd1b92a3"
+				}
+			],
+			"mask": {
+				"flags": 0,
+				"regs": [],
+				"fsw": 17664,
+				"reasons": [
+					"x87-cc"
+				]
+			}
+		},
+		{
+			"id": "x87-fprem",
+			"name": "fprem1",
+			"bytes": "d9f59b",
+			"text": "fprem1; fwait",
+			"input": {
+				"ftw": "7",
+				"st1": "4002ff4649f97f960c65"
+			},
+			"differs": [
+				{
+					"field": "fsw.PE",
+					"expected": "0",
+					"actual": "20"
+				}
+			],
+			"mask": {
+				"flags": 0,
+				"regs": [],
+				"reasons": []
+			}
+		},
+		{
+			"id": "x87-fxtract",
+			"name": "fxtract",
+			"bytes": "d9f49b",
+			"text": "fxtract; fwait",
+			"input": {
+				"fsw": "1500",
+				"ftw": "fd",
+				"st0": "bc00dbb284ab978a847b"
+			},
+			"differs": [
+				{
+					"field": "st0",
+					"expected": "bfffdbb284ab978a847b",
+					"actual": "3fffdbb284ab978a847b"
+				}
+			],
+			"mask": {
+				"flags": 0,
+				"regs": [],
+				"fsw": 17664,
+				"reasons": [
+					"x87-cc"
+				]
+			}
+		},
+		{
+			"id": "x87-fscale",
+			"name": "fscale",
+			"bytes": "d9fd9b",
+			"text": "fscale; fwait",
+			"input": {
+				"fsw": "1400",
+				"ftw": "fd",
+				"st0": "1908d68648ca2dac2",
+				"st1": "c00c8000000000000401"
+			},
+			"differs": [
+				{
+					"field": "fsw.UE",
+					"expected": "10",
+					"actual": "0"
+				},
+				{
+					"field": "fsw.PE",
+					"expected": "20",
+					"actual": "0"
+				}
+			],
+			"mask": {
+				"flags": 0,
+				"regs": [],
+				"fsw": 17664,
+				"reasons": [
+					"x87-cc"
+				]
+			}
+		},
+		{
+			"id": "x87-ftst-invalid",
+			"name": "ftst",
+			"bytes": "d9e49b",
+			"text": "ftst; fwait",
+			"input": {
+				"fsw": "5c3e",
+				"ftw": "78",
+				"st0": "fffff8fba07d24309e73"
+			},
+			"differs": [
+				{
+					"field": "fsw.IE",
+					"expected": "1",
+					"actual": "0"
+				}
+			],
+			"mask": {
+				"flags": 0,
+				"regs": [],
+				"reasons": []
+			}
+		},
+		{
+			"id": "x87-fist16-precision",
+			"name": "fistp m16",
+			"bytes": "df997144e5709b",
+			"text": "fistp WORD PTR [rcx+0x70e54471]; fwait",
+			"input": {
+				"rcx": "7a5a6dc7dbfd",
+				"ftw": "ef",
+				"st0": "4010a34bea545e800000"
+			},
+			"differs": [
+				{
+					"field": "fsw.PE",
+					"expected": "0",
+					"actual": "20"
+				}
+			],
+			"mask": {
+				"flags": 0,
+				"regs": [],
+				"fsw": 17664,
+				"reasons": [
+					"x87-cc"
+				]
+			}
+		},
+		{
+			"id": "x87-pseudo-denormal",
+			"name": "fadd st, st(i)",
+			"bytes": "d8c09b",
+			"input": {
+				"ftw": "1",
+				"st0": "aa82341c6984edfb"
+			},
+			"text": "fadd st,st(0); fwait",
+			"differs": [
+				{
+					"field": "fsw.DE",
+					"expected": "2",
+					"actual": "0"
+				},
+				{
+					"field": "st0",
+					"expected": "0002aa82341c6984edfb",
+					"actual": "000055046838d309dbf6"
+				}
+			],
+			"mask": {
+				"flags": 0,
+				"regs": [],
+				"fsw": 17664,
+				"reasons": [
+					"x87-cc"
+				]
+			}
+		},
+		{
+			"id": "x87-transcendental-f64",
+			"name": "fpatan",
+			"bytes": "d9f39b",
+			"text": "fpatan; fwait",
+			"input": {
+				"fsw": "1000",
+				"ftw": "3c",
+				"st1": "c005bccee113a2b34da1"
+			},
+			"differs": [
+				{
+					"field": "st0",
+					"expected": "bfffc90fdaa22168c235",
+					"actual": "bfffc90fdaa22168c000"
+				}
+			],
+			"mask": {
+				"flags": 0,
+				"regs": [],
+				"fsw": 18176,
+				"reasons": [
+					"x87-approx"
+				]
+			}
+		},
+		{
+			"id": "x87-f2xm1-cancellation",
+			"name": "f2xm1",
+			"bytes": "d9f09b",
+			"text": "f2xm1; fwait",
+			"input": {
+				"fsw": "1000",
+				"ftw": "3c",
+				"st0": "3fd8a3bdeb675a6f148b"
+			},
+			"differs": [
+				{
+					"field": "st0",
+					"expected": "3fd7e2fe9353b911c2a7",
+					"actual": "3fd7e300000000000000"
+				}
+			],
+			"mask": {
+				"flags": 0,
+				"regs": [],
+				"fsw": 18176,
+				"reasons": [
+					"x87-approx"
+				]
+			}
+		},
+		{
+			"id": "x87-frndint-precision",
+			"name": "frndint",
+			"bytes": "d9fc9b",
+			"text": "frndint; fwait",
+			"input": {
+				"fsw": "1b00",
+				"ftw": "f9",
+				"st0": "400be17c0d48121633ae"
+			},
+			"differs": [
+				{
+					"field": "fsw.PE",
+					"expected": "20",
+					"actual": "0"
+				}
+			],
+			"mask": {
+				"flags": 0,
+				"regs": [],
+				"fsw": 17664,
+				"reasons": [
+					"x87-cc"
+				]
+			}
+		}
+	]
+}
