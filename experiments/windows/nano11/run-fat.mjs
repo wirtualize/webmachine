@@ -44,6 +44,11 @@
  *   --keep-media       keep the server-side media image after it is loaded
  *                      (the default deletes it once it is in guest memory)
  *   --fresh            delete the target IdbDisk before booting
+ *   --cdp PORT         expose Chromium's DevTools port on 127.0.0.1 so a second
+ *                      process (live-probe.mjs) can inspect the running guest
+ *
+ * Creating OUT/stop ends the run early through the normal path (final snapshot,
+ * disk sync, browser close), which a SIGTERM would skip.
  */
 
 import { spawn } from "node:child_process";
@@ -94,6 +99,7 @@ function parseArgs(argv) {
 			case "--no-smpjit": out.noSmpJit = true; break;
 			case "--no-jit": out.noJit = true; break;
 			case "--no-reset": out.noReset = true; break;
+			case "--cdp": out.cdp = Number(next()); break;
 			default: throw new Error(`unknown flag: ${flag}`);
 		}
 	}
@@ -167,7 +173,8 @@ logLine(`page: ${url}`);
 const context = await chromium.launchPersistentContext(flags.profile ?? CHROMIUM_PROFILE, {
 	headless: true,
 	viewport: { width: 1440, height: 1000 },
-	args: ["--disable-dev-shm-usage", "--no-sandbox-arg-needed", "--disable-gpu"],
+	args: ["--disable-dev-shm-usage", "--no-sandbox-arg-needed", "--disable-gpu",
+		...(flags.cdp ? [`--remote-debugging-port=${flags.cdp}`] : [])],
 });
 const page = context.pages()[0] ?? await context.newPage();
 
@@ -427,6 +434,10 @@ while (Date.now() - started < limitMs) {
 	}
 	if (checkpoint.state === "failed") {
 		logLine(`[+${elapsed}s] machine failed: ${checkpoint.error}`);
+		break;
+	}
+	if (existsSync(path.join(OUT, "stop"))) {
+		logLine(`[+${elapsed}s] stop file found`);
 		break;
 	}
 	await delay(intervalMs);
