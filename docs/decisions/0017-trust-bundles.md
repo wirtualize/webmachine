@@ -122,9 +122,50 @@ successor is pinned without its rotation record.
   refused bundle or keyring error and 2 for usage.
 - Browser: the panel lists every item first; cancel writes nothing. Apply runs
   in one IndexedDB transaction and fails if the store changed since the review.
-  The loaded image's badge is re-evaluated, and with `requireTrusted` on, an
-  image whose signer is no longer trusted is not booted or resumed again. A
-  machine already running is left alone: the policy governs what gets started.
+  The loaded image's badge is re-evaluated. What `requireTrusted` then does to
+  things already loaded or saved is described below.
+
+## Trust withdrawn after a load
+
+A suspended machine is the image's code, so resuming it is running it again.
+With `requireTrusted` on:
+
+- the loaded image is booted again (restart, or the reboot after **reset
+  disk**, which is refused before the disk is cleared) only if its signer is
+  still trusted;
+- **resume** and **resume saved** are judged the same way, on the same page and
+  after a reload, before the current machine is stopped. A refusal keeps the
+  suspended machine and the stored snapshot, and turning the policy off
+  resumes them.
+
+A machine already running is left alone: the policy governs what gets started.
+
+The image need not be loaded when a session is resumed, so the snapshot record
+carries where the machine came from, captured when it booted:
+
+```json
+"origin": { "kind": "image", "name": "lab", "fingerprint": "<signer>" }
+```
+
+`{ "kind": "builtin" }` means a distro URL or the base shell; an image without
+`fingerprint` was unsigned and never resumes under the policy. The field is
+published with the chunk manifest in ADR-0015's single transaction, and a
+machine resumed from a session keeps the session's origin.
+
+The image's distro disk is not stored in the snapshot, so a session of an image
+resumes only while that image (same name and signer) is loaded; after a reload
+it has to be opened again. This is checked before the current machine is
+stopped, with the policy on or off, so another image's disk is never attached
+to the session.
+
+Records written before the field existed:
+
+- with a `distroUrl`, they are treated as `builtin`: an image boot did not
+  record one (older builds could, if a file was opened while a boot was still
+  in progress);
+- without one, they may be the base shell or an image, so they are refused with
+  an explanation and kept. Unticking **require trusted** resumes them; the next
+  suspend still records no origin.
 
 ## No signature on the bundle
 
@@ -162,6 +203,8 @@ key into either store.
   revoke for distrust that should travel.
 - A bundle is a snapshot with no sequence number. An old bundle cannot undo
   anything, but it can offer a key that has since been removed locally.
+- The origin in a snapshot record is as trustworthy as the page origin, like
+  the trust store beside it: script that can edit IndexedDB can change both.
 - The private-key check is a screen against accidents (PEM markers, the
   Ed25519 PKCS#8 base64 prefix, the exact SPKI shape), not a detector of
   arbitrary secrets typed into a revocation reason.
@@ -183,4 +226,7 @@ key into either store.
   exit status, permissions, and CLI-side boot with an imported key.
 - `tests/browser/trust-bundle.spec.ts`: CLI revocation imported in the browser
   refuses the image there; browser pin exported and imported lets `wm` accept
-  it; cancel applies nothing.
+  it; cancel applies nothing; a revoked image's session is refused by both
+  resume buttons and after a reload, and unaffected sessions still resume.
+- `apps/web/test/snapshot-origin.test.ts`: which records name an origin and
+  which may resume.

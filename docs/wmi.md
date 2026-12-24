@@ -416,8 +416,11 @@ every embedded layer's size and SHA-256 is still checked against the manifest,
 trusted signer or not.
 
 Trust can also be withdrawn after an image was loaded. With trusted signers
-required, the page will not boot or resume that image again; a machine already
-running is left alone.
+required, the page will not boot that image again, and will not resume a
+suspended or saved session of it, including after a reload; a machine already
+running is left alone. Sessions saved before their origin was recorded are kept
+but not resumed unless they name a distro
+([ADR-0017](decisions/0017-trust-bundles.md#trust-withdrawn-after-a-load)).
 
 There is no revocation list, transparency log or key server in either store.
 Revocation and rotation reach another machine or origin only when someone
