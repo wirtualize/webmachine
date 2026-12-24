@@ -18,6 +18,8 @@
  *   wm key rotate <old> <new> <new-public-key> --old-private-key <pkcs8> [--revoke-old]
  *   wm key untrust <name>
  *   wm key list
+ *   wm key export [--out <bundle.json>] [--force]
+ *   wm key import <bundle.json> [--dry-run] [--trust <fp,…>] [--extend <fp,…>] [--rename <fp>=<name>,…]
  *
  * `wm image pack` writes a single-file gzip+ustar container; `inspect`,
  * `unpack` and `boot --image` accept both containers and plain JSON manifests.
@@ -28,7 +30,9 @@
  * `--require-trusted` on unpack/boot) matches the signer against that keyring.
  * Trusted keys may carry an expiry, may be revoked (a durable tombstone) and
  * may be rotated to a successor the old key signed; an expired or revoked key
- * keeps its signature valid but no longer satisfies trust.
+ * keeps its signature valid but no longer satisfies trust. `wm key export` and
+ * `import` move the keyring to and from another machine or the browser as a
+ * trust bundle (ADR-0017): importing can only reduce trust on its own.
  * Without a command `wm boot` gives an interactive console on stdin/stdout.
  */
 import { createHash, randomBytes } from "node:crypto";
@@ -53,15 +57,21 @@ import process from "node:process";
 import {
 	WebMachine,
 	VERSION,
+	createTrustBundle,
 	createWmiManifest,
 	generateEd25519KeyPair,
 	importEd25519PrivateKey,
+	parseTrustBundle,
 	parseWmiManifest,
+	planTrustImport,
 	serializeWmiManifest,
 	signWmiManifest,
 	verifyWmiManifestSignature,
 	decodeBase64,
 	encodeBase64,
+	TRUST_BUNDLE_MAX_BYTES,
+	type TrustImportPlan,
+	type TrustRecord,
 	type WmiLayer,
 	type WmiManifest,
 } from "@wirtualize/webmachine";
@@ -75,6 +85,8 @@ import {
 } from "./container.js";
 import { loadPublicKey, loadSigningKey, writeKeyPair, type KeyFiles, type SigningKey } from "./keys.js";
 import {
+	applyTrustWrites,
+	assertKeyringName,
 	findTrustedKeyStatus,
 	keyringDirectory,
 	keyStatus,
@@ -119,6 +131,8 @@ Usage:
                                 Rotate to a successor the old key signed
   wm key untrust <name>         Remove the entry entirely
   wm key list                   List keys, fingerprints and status
+  wm key export [--out <file>]  Write a trust bundle of public keys
+  wm key import <file>          Merge a trust bundle (see --dry-run)
   wm --version                  Print the version
 
 Boot options:
@@ -173,6 +187,15 @@ Key commands:
                                 --revoke-old also revokes the old key
   wm key untrust <name>         Remove the entry entirely
   wm key list                   Print names, fingerprints, status and path
+  wm key export                 Write the keyring as a trust bundle to stdout,
+                                or to --out <file> (--force replaces it)
+  wm key import <bundle>        Merge a bundle. Revocations and earlier
+                                expiries apply; everything else must be named:
+                                --trust <fingerprint,…>   trust these new keys
+                                --extend <fingerprint,…>  accept later expiries
+                                --rename <fp>=<name>,…    resolve name conflicts
+                                --dry-run                 change nothing
+                                Exit 3: applied, but some items still wait
 
 Examples:
   wm boot -- uname -a
@@ -191,11 +214,18 @@ Examples:
 
 interface Parsed {
 	flags: Map<string, string>;
+	/** Every value of each flag, for the ones that may repeat. */
+	values: Map<string, string[]>;
 	command: string[];
 }
 
 function parse(args: string[]): Parsed {
 	const flags = new Map<string, string>();
+	const values = new Map<string, string[]>();
+	const set = (key: string, value: string): void => {
+		flags.set(key, value);
+		values.set(key, [...(values.get(key) ?? []), value]);
+	};
 	const command: string[] = [];
 	for (let index = 0; index < args.length; index++) {
 		const arg = args[index]!;
@@ -209,18 +239,18 @@ function parse(args: string[]): Parsed {
 		}
 		const [key, inline] = arg.slice(2).split("=", 2);
 		if (inline !== undefined) {
-			flags.set(key!, inline);
+			set(key!, inline);
 		} else {
 			const next = args[index + 1];
 			if (next !== undefined && !next.startsWith("--")) {
-				flags.set(key!, next);
+				set(key!, next);
 				index++;
 			} else {
-				flags.set(key!, "true");
+				set(key!, "true");
 			}
 		}
 	}
-	return { flags, command };
+	return { flags, values, command };
 }
 
 /**
@@ -354,12 +384,12 @@ function isRemoteLayer(path: string): boolean {
 }
 
 /** Write a file by creating a sibling temp file and renaming it into place. */
-async function writeFileAtomic(path: string, data: string | Uint8Array): Promise<void> {
+async function writeFileAtomic(path: string, data: string | Uint8Array, mode = 0o644): Promise<void> {
 	const directory = dirname(resolve(path));
 	await mkdir(directory, { recursive: true });
 	const temporary = join(directory, `.${basename(path)}.${randomBytes(8).toString("hex")}.tmp`);
 	try {
-		await writeFile(temporary, data, { flag: "wx", mode: 0o644 });
+		await writeFile(temporary, data, { flag: "wx", mode });
 		await rename(temporary, path);
 	} catch (error) {
 		await rm(temporary, { force: true }).catch(() => undefined);
@@ -1629,6 +1659,178 @@ async function keyList(parsed: Parsed): Promise<number> {
 	}
 }
 
+/**
+ * Refuse misspelt or valued switches before anything is written: a `--dry-run`
+ * that swallowed the file name, or `--dryrun`, must not turn into a real import.
+ */
+function checkFlags(parsed: Parsed, switches: string[], valued: string[]): string | undefined {
+	for (const [flag, value] of parsed.flags) {
+		if (switches.includes(flag)) {
+			if (value !== "true") return `--${flag} takes no value (put the file name first)`;
+		} else if (!valued.includes(flag)) {
+			return `unknown option --${flag}`;
+		} else if (value === "true") {
+			return `--${flag} needs a value`;
+		}
+	}
+	return undefined;
+}
+
+function listValues(parsed: Parsed, flag: string): string[] {
+	return (parsed.values.get(flag) ?? []).flatMap((value) => value.split(",")).filter(Boolean);
+}
+
+/** A full fingerprint, or a unique prefix of at least 16 characters, of a key in the bundle. */
+function resolveFingerprint(bundle: readonly TrustRecord[], value: string): string {
+	const wanted = value.trim().toLowerCase();
+	if (!/^[0-9a-f]{16,64}$/.test(wanted)) {
+		throw new Error(`"${safeText(value)}" is not a key fingerprint (16 to 64 hex characters)`);
+	}
+	const matches = bundle.filter((entry) => entry.fingerprint.startsWith(wanted));
+	if (matches.length !== 1) {
+		throw new Error(`${matches.length === 0 ? "no key" : "more than one key"} in the bundle matches ${wanted}`);
+	}
+	return matches[0]!.fingerprint;
+}
+
+/** Read at most one byte over the bundle limit, from a regular file only. */
+async function readBundleFile(path: string): Promise<Buffer> {
+	const info = await stat(path);
+	if (!info.isFile()) throw new Error(`not a regular file: ${safeText(path)}`);
+	if (info.size > TRUST_BUNDLE_MAX_BYTES) {
+		throw new Error(`invalid trust bundle: larger than ${TRUST_BUNDLE_MAX_BYTES} bytes`);
+	}
+	return readFile(path);
+}
+
+async function keyExport(parsed: Parsed): Promise<number> {
+	const usage = checkFlags(parsed, ["force"], ["out", "keyring"]) ?? (parsed.command.length ? "key export takes no arguments" : undefined);
+	if (usage) {
+		console.error(`wm: ${usage}`);
+		return 2;
+	}
+	const directory = resolve(keyringDirectory(parsed.flags.get("keyring")));
+	const out = parsed.flags.get("out");
+	try {
+		const { text, entries, warnings } = await createTrustBundle(await listTrustedKeys(directory));
+		for (const warning of warnings) console.error(`wm: warning: ${safeText(warning)}`);
+		if (!out) {
+			process.stdout.write(text);
+			return 0;
+		}
+		const target = resolve(out);
+		if (dirname(target) === directory) {
+			throw new Error("refusing to write the bundle into the keyring directory");
+		}
+		if (parsed.flags.get("force") !== "true" && (await lstatIfExists(target))) {
+			throw new Error(`target exists: ${target} (use --force)`);
+		}
+		// Public keys only, but the list of whom you trust is still private.
+		await writeFileAtomic(target, text, 0o600);
+		console.log(
+			JSON.stringify(
+				{
+					keyring: directory,
+					written: target,
+					entries: entries.length,
+					revoked: entries.filter((entry) => entry.revokedAt !== undefined).length,
+					bytes: Buffer.byteLength(text),
+					sha256: sha256Bytes(Buffer.from(text)),
+					warnings,
+				},
+				null,
+				2,
+			),
+		);
+		return 0;
+	} catch (error) {
+		console.error(`wm: ${error instanceof Error ? error.message : String(error)}`);
+		return 1;
+	}
+}
+
+/** Exit status 3: the import is incomplete until the user decides the rest. */
+const IMPORT_PENDING = 3;
+
+function pendingHint(plan: TrustImportPlan): string[] {
+	return plan.items
+		.filter((item) => item.status !== "apply")
+		.map((item) => {
+			const what = `${item.action} "${item.name}" ${item.fingerprint}`;
+			if (item.status === "needs-name") return `${what}: the name is taken; --rename ${item.fingerprint}=<name> --trust ${item.fingerprint}`;
+			return `${what}: ${item.action === "add" ? "--trust" : "--extend"} ${item.fingerprint}`;
+		});
+}
+
+async function keyImport(parsed: Parsed): Promise<number> {
+	const file = parsed.command[0];
+	const usage =
+		checkFlags(parsed, ["dry-run"], ["trust", "extend", "rename", "keyring"]) ??
+		(parsed.command.length === 1 ? undefined : "key import needs one <bundle.json>");
+	if (usage || !file) {
+		console.error(`wm: ${usage ?? "key import needs one <bundle.json>"}`);
+		return 2;
+	}
+	const directory = resolve(keyringDirectory(parsed.flags.get("keyring")));
+	const dryRun = parsed.flags.get("dry-run") === "true";
+
+	let bytes: Buffer;
+	let bundle: TrustRecord[];
+	try {
+		bytes = await readBundleFile(file);
+		bundle = await parseTrustBundle(bytes);
+	} catch (error) {
+		// Parser messages can quote the file, which is untrusted.
+		console.error(`wm: ${safeText(error instanceof Error ? error.message : String(error))}`);
+		return 1;
+	}
+
+	let trust: string[];
+	let extend: string[];
+	const rename = new Map<string, string>();
+	try {
+		trust = listValues(parsed, "trust").map((value) => resolveFingerprint(bundle, value));
+		extend = listValues(parsed, "extend").map((value) => resolveFingerprint(bundle, value));
+		for (const value of listValues(parsed, "rename")) {
+			const separator = value.indexOf("=");
+			if (separator < 0) throw new Error(`--rename needs <fingerprint>=<name>, got "${safeText(value)}"`);
+			const name = value.slice(separator + 1);
+			assertKeyringName(name);
+			rename.set(resolveFingerprint(bundle, value.slice(0, separator)), name);
+		}
+	} catch (error) {
+		console.error(`wm: ${error instanceof Error ? error.message : String(error)}`);
+		return 2;
+	}
+
+	try {
+		const plan = await planTrustImport(await listTrustedKeys(directory), bundle, { trust, extend, rename }, nowMilliseconds());
+		if (!dryRun) await applyTrustWrites(directory, plan.writes);
+		console.log(
+			JSON.stringify(
+				{
+					keyring: directory,
+					bundle: { file: resolve(file), sha256: sha256Bytes(bytes), entries: bundle.length },
+					dryRun,
+					changes: plan.items,
+					notes: plan.notes,
+					applied: dryRun ? 0 : plan.items.filter((item) => item.status === "apply").length,
+					pending: plan.pending,
+				},
+				null,
+				2,
+			),
+		);
+		if (plan.pending === 0) return 0;
+		console.error(`wm: ${plan.pending} change(s) need your decision and were not made:`);
+		for (const line of pendingHint(plan)) console.error(`wm:   ${line}`);
+		return IMPORT_PENDING;
+	} catch (error) {
+		console.error(`wm: ${error instanceof Error ? error.message : String(error)}`);
+		return 1;
+	}
+}
+
 async function key(args: string[]): Promise<number> {
 	const [subcommand, ...rest] = args;
 	switch (subcommand) {
@@ -1642,6 +1844,10 @@ async function key(args: string[]): Promise<number> {
 			return keyUntrust(parse(rest));
 		case "list":
 			return keyList(parse(rest));
+		case "export":
+			return keyExport(parse(rest));
+		case "import":
+			return keyImport(parse(rest));
 		case undefined:
 		case "help":
 			console.log(HELP);

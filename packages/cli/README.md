@@ -69,8 +69,20 @@ wm image unpack dev.wmi --out ./dev --require-trusted
 
 `verify --key` pins a public key. Without it, verification only checks the key
 embedded in the manifest, which does not prove authorship. `wm key trust` is
-trust-on-first-use; revocation and rotation are manual. The full container
-format and trust model are in
+trust-on-first-use; revocation and rotation are manual.
+
+Trust moves between machines, and to the browser demo, as a trust bundle of
+public keys:
+
+```sh
+wm key export --out trust-bundle.json
+wm key import trust-bundle.json --dry-run
+wm key import trust-bundle.json --trust <fingerprint>
+```
+
+Revocations and earlier expiries apply on import; new keys and later expiries
+only when named. Exit status 3 means items still wait for a decision. The full
+container format and trust model are in
 [`docs/wmi.md`](https://github.com/wirtualize/webmachine/blob/main/docs/wmi.md).
 
 ## Limits
