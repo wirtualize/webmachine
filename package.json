@@ -25,6 +25,7 @@
     "bench:snapshot": "node tests/bench/snapshot-compression.mjs",
     "bench:snapshot:alpine": "node tests/bench/snapshot-compression.mjs --alpine",
     "bench:chunks": "node tests/bench/snapshot-chunks.mjs",
+    "bench:snapshot:stream": "node tests/bench/snapshot-streaming.mjs",
     "demo:record": "node scripts/record-demo.mjs",
     "probe:webgpu": "node scripts/probe-webgpu.mjs",
     "test:webgpu": "playwright test --project=chromium-webgpu",

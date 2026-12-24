@@ -137,6 +137,9 @@ and a read can fetch pieces independently.
    value (compressed or raw) is read unchanged, and the next save replaces it
    with the chunked form. Deleting a saved snapshot removes `latest` and the
    whole `latest:chunk:*` range.
+   *Superseded by ADR-0015*: the demo stored views of the container, and a
+   structured clone of a view carries its whole buffer, so the records written
+   here were not bounded. The overwrite in place is gone too.
 5. This is storage chunking, not a new encoder or a streaming encoder.
    Unkernel still produces one encoded buffer, ADR-0009 still compresses it
    into one container, and `joinSnapshotChunks` needs the complete container

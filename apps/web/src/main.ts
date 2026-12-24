@@ -5,21 +5,19 @@ import {
 	VERSION,
 	WebMachine,
 	boot as bootMachine,
-	compressedSnapshotInfo,
-	isSnapshotChunkManifest,
-	joinSnapshotChunks,
 	SNAPSHOT_CHUNK_BYTES as DEFAULT_SNAPSHOT_CHUNK_BYTES,
 	SNAPSHOT_CHUNK_MAX_BYTES,
 	SNAPSHOT_CHUNK_MIN_BYTES,
-	splitSnapshotChunks,
 	type BootProgress,
 	type MachineDisplayMode,
 	type MachineState,
 	type SnapshotChunkManifest,
+	type SnapshotStreamProgress,
 } from "@wirtualize/webmachine";
 import { BTN_LEFT, BTN_MIDDLE, BTN_RIGHT, MemoryFs, createAudioOut, domCodeToLinux, type CowDisk } from "unkernel";
 import { WebGpuPresenter, type WebGpuPresenterStats } from "./present-webgpu";
 import { Canvas2dPresenter } from "./present-2d";
+import { SnapshotStore, storedBytes, storedManifest } from "./snapshot-store";
 import {
 	buildDiagnostics,
 	classifyError,
@@ -140,15 +138,9 @@ let currentDir = "/";
 let filesToken = 0;
 let filesDropActive = false;
 
-const SNAPSHOT_DB = "webmachine-snapshots";
-const SNAPSHOT_STORE = "snapshots";
-const SNAPSHOT_LATEST_KEY = "latest";
-/** Deterministic key of a chunk written under the same store as `latest`. */
-const SNAPSHOT_CHUNK_KEY_PREFIX = "latest:chunk:";
 /**
- * Durable snapshots are split into 4 MiB pieces by default so no single
- * IndexedDB record has to hold a whole guest memory image. `?chunkKiB=` lowers
- * it for tests and small stores; the split helper enforces the bounds.
+ * Durable snapshots are stored in 4 MiB pieces by default (snapshot-store.ts).
+ * `?chunkKiB=` lowers it for tests and small stores; the SDK enforces the bounds.
  */
 const snapshotChunkKiB = Number(params.get("chunkKiB"));
 const SNAPSHOT_CHUNK_SIZE =
@@ -171,75 +163,26 @@ interface LegacySavedSnapshot extends SavedSnapshotMeta {
 	bytes: Uint8Array;
 }
 
-/** A manifest under `latest` plus chunk records under `latest:chunk:<index>`. */
+/** A manifest under `latest` plus one record per chunk (see snapshot-store.ts). */
 interface ChunkedSavedSnapshot extends SavedSnapshotMeta {
 	manifest: SnapshotChunkManifest;
+	/** The stored record itself: it also says where its chunks are. */
+	record: unknown;
 }
 
 type SavedSnapshot = LegacySavedSnapshot | ChunkedSavedSnapshot;
 
-interface DurableWriteInfo {
-	chunks: number;
-	chunkBytes: number;
-	containerBytes: number;
-	sha256: string;
-	splitMs: number;
-	writeMs: number;
-	transactions: number;
-}
+let snapshotStoreRequest: Promise<SnapshotStore | undefined> | undefined;
 
-function openSnapshotDb(): Promise<IDBDatabase | undefined> {
-	return new Promise((resolve) => {
-		if (typeof indexedDB === "undefined") return resolve(undefined);
-		const request = indexedDB.open(SNAPSHOT_DB, 1);
-		request.onupgradeneeded = () => {
-			if (!request.result.objectStoreNames.contains(SNAPSHOT_STORE)) {
-				request.result.createObjectStore(SNAPSHOT_STORE);
-			}
-		};
-		request.onsuccess = () => resolve(request.result);
-		request.onerror = () => {
-			console.error("[webmachine] snapshot IndexedDB open failed", request.error);
-			resolve(undefined);
-		};
-	});
-}
-
-function snapshotBytesOf(value: unknown): Uint8Array | undefined {
-	if (value instanceof Uint8Array) return value;
-	if (value instanceof ArrayBuffer) return new Uint8Array(value);
-	if (ArrayBuffer.isView(value)) return new Uint8Array(value.buffer, value.byteOffset, value.byteLength);
-	return undefined;
-}
-
-function chunkKey(index: number): string {
-	return `${SNAPSHOT_CHUNK_KEY_PREFIX}${index}`;
-}
-
-function chunkIndexFromKey(key: IDBValidKey): number | undefined {
-	if (typeof key !== "string" || !key.startsWith(SNAPSHOT_CHUNK_KEY_PREFIX)) return undefined;
-	const rest = key.slice(SNAPSHOT_CHUNK_KEY_PREFIX.length);
-	if (!/^(0|[1-9][0-9]*)$/.test(rest)) return undefined;
-	const index = Number(rest);
-	return Number.isSafeInteger(index) ? index : undefined;
-}
-
-/**
- * The stored value may be our metadata record with a `manifest` field, or the
- * bare manifest (the format is detected, not assumed), or the legacy record
- * with `bytes`. Invalid manifests are ignored rather than treated as bytes.
- */
-function chunkManifestOf(value: unknown): SnapshotChunkManifest | undefined {
-	if (typeof value !== "object" || value === null) return undefined;
-	const record = value as Record<string, unknown>;
-	if (isSnapshotChunkManifest(record.manifest)) return record.manifest;
-	if (isSnapshotChunkManifest(value)) return value as SnapshotChunkManifest;
-	return undefined;
+/** The page's one connection to the snapshot store, opened on first use. */
+function snapshotStore(): Promise<SnapshotStore | undefined> {
+	snapshotStoreRequest ??= SnapshotStore.open();
+	return snapshotStoreRequest;
 }
 
 function savedSnapshotMeta(value: unknown): SavedSnapshotMeta {
 	const record = (typeof value === "object" && value !== null ? value : {}) as Record<string, unknown>;
-	const manifest = chunkManifestOf(value);
+	const manifest = storedManifest(value);
 	const createdAt =
 		typeof record.createdAt === "string"
 			? record.createdAt
@@ -261,62 +204,25 @@ function savedSnapshotMeta(value: unknown): SavedSnapshotMeta {
 	};
 }
 
-function readLatest(database: IDBDatabase): Promise<unknown> {
-	return new Promise((resolve) => {
-		const request = database
-			.transaction(SNAPSHOT_STORE, "readonly")
-			.objectStore(SNAPSHOT_STORE)
-			.get(SNAPSHOT_LATEST_KEY);
-		request.onsuccess = () => resolve(request.result);
-		request.onerror = () => resolve(undefined);
-	});
-}
-
-function allSnapshotKeys(database: IDBDatabase): Promise<IDBValidKey[] | undefined> {
-	return new Promise((resolve) => {
-		const request = database.transaction(SNAPSHOT_STORE, "readonly").objectStore(SNAPSHOT_STORE).getAllKeys();
-		request.onsuccess = () => resolve(request.result);
-		request.onerror = () => {
-			console.error("[webmachine] snapshot key listing failed", request.error);
-			resolve(undefined);
-		};
-	});
-}
-
-function putSnapshotValue(database: IDBDatabase, value: unknown, key: IDBValidKey): Promise<boolean> {
-	return new Promise((resolve) => {
-		const tx = database.transaction(SNAPSHOT_STORE, "readwrite");
-		tx.objectStore(SNAPSHOT_STORE).put(value, key);
-		tx.oncomplete = () => resolve(true);
-		tx.onerror = () => resolve(false);
-		tx.onabort = () => resolve(false);
-	});
-}
-
-function deleteSnapshotKeys(database: IDBDatabase, keys: IDBValidKey[]): Promise<boolean> {
-	return new Promise((resolve) => {
-		const tx = database.transaction(SNAPSHOT_STORE, "readwrite");
-		const store = tx.objectStore(SNAPSHOT_STORE);
-		for (const key of keys) store.delete(key);
-		tx.oncomplete = () => resolve(true);
-		tx.onerror = () => resolve(false);
-		tx.onabort = () => resolve(false);
-	});
+function savedSnapshotOf(value: unknown): SavedSnapshot | undefined {
+	if (value === undefined || value === null) return undefined;
+	const meta = savedSnapshotMeta(value);
+	const manifest = storedManifest(value);
+	if (manifest) return { ...meta, manifest, record: value };
+	const bytes = storedBytes((value as Record<string, unknown>).bytes) ?? storedBytes(value);
+	return bytes?.byteLength ? { ...meta, bytes } : undefined;
 }
 
 async function loadSavedSnapshot(): Promise<void> {
-	const database = await openSnapshotDb();
-	if (!database) return;
-	const value = await readLatest(database);
-	if (value === undefined) return;
-	const manifest = chunkManifestOf(value);
-	const meta = savedSnapshotMeta(value);
-	if (manifest) {
-		savedSnapshot = { ...meta, manifest };
-		return;
+	const store = await snapshotStore();
+	if (!store) return;
+	try {
+		// A tab closed in the middle of a suspend leaves chunks nothing points to.
+		await store.sweep();
+		savedSnapshot = savedSnapshotOf(await store.latest());
+	} catch (error) {
+		console.error("[webmachine] saved snapshot", error);
 	}
-	const bytes = snapshotBytesOf((value as Record<string, unknown>).bytes) ?? snapshotBytesOf(value);
-	if (bytes?.byteLength) savedSnapshot = { ...meta, bytes };
 }
 
 function savedSnapshotAvailable(saved: SavedSnapshot): boolean {
@@ -326,175 +232,137 @@ function savedSnapshotAvailable(saved: SavedSnapshot): boolean {
 	return saved.distroUrl === currentDistroUrl;
 }
 
-/**
- * Read every chunk in one read-only transaction and join it into the original
- * `KWZIP01` container. A missing key or a failed hash is reported by index;
- * the snapshot is never resumed partially.
- */
-async function joinSavedSnapshotChunks(manifest: SnapshotChunkManifest): Promise<Uint8Array> {
-	const database = await openSnapshotDb();
-	if (!database) throw new Error("snapshot: IndexedDB is unavailable, so the saved chunks cannot be read");
-	const readStart = performance.now();
-	const store = database.transaction(SNAPSHOT_STORE, "readonly").objectStore(SNAPSHOT_STORE);
-	const values = await Promise.all(
-		Array.from({ length: manifest.chunks }, (_, index) => {
-			const key = chunkKey(index);
-			return new Promise<Uint8Array | undefined>((resolve) => {
-				const request = store.get(key);
-				request.onsuccess = () => resolve(snapshotBytesOf(request.result));
-				request.onerror = () => resolve(undefined);
-			});
-		}),
-	);
-	const readMs = performance.now() - readStart;
-	const entries = values.map((bytes, index) => {
-		if (!bytes) {
-			throw new Error(
-				`snapshot: chunk ${index} is missing from IndexedDB (key ${JSON.stringify(chunkKey(index))}); the saved snapshot cannot be resumed`,
-			);
-		}
-		return { index, bytes };
+/** Resume the stored snapshot, one verified chunk at a time. */
+async function restoreSaved(saved: SavedSnapshot, disk?: CowDisk): Promise<WebMachine> {
+	const spec = restoreSpec(saved.persistence, disk);
+	if ("bytes" in saved) return WebMachine.restoreBytes(saved.bytes, spec);
+	const store = await snapshotStore();
+	if (!store) throw new Error("snapshot: IndexedDB is unavailable, so the saved chunks cannot be read");
+	const { manifest } = saved;
+	return store.load(saved.record, (read, stats) => {
+		const started = performance.now();
+		return WebMachine.restoreFromChunks(manifest, read, spec, {
+			onSnapshotProgress: (progress) => {
+				showSnapshotProgress(progress);
+				if (progress.rawBytes < progress.totalRawBytes) return;
+				const totalMs = performance.now() - started;
+				window.__wmSnapshotLoad = {
+					chunks: progress.chunks,
+					containerBytes: progress.containerBytes,
+					readMs: stats.readMs,
+					joinMs: totalMs - stats.readMs,
+					totalMs,
+					transactions: stats.transactions,
+				};
+			},
+		});
 	});
-	const joinStart = performance.now();
-	const container = await joinSnapshotChunks(manifest, entries);
-	const joinMs = performance.now() - joinStart;
-	window.__wmSnapshotLoad = {
-		chunks: manifest.chunks,
-		containerBytes: container.byteLength,
-		readMs,
-		joinMs,
-		totalMs: performance.now() - readStart,
-		transactions: 1,
-	};
-	return container;
 }
 
-async function loadSavedSnapshotBytes(saved: SavedSnapshot): Promise<Uint8Array> {
-	if ("bytes" in saved) return saved.bytes;
-	return joinSavedSnapshotChunks(saved.manifest);
-}
-
-async function saveSavedSnapshot(
-	bytes: Uint8Array,
-	persistence: boolean,
-	disk?: CowDisk,
-): Promise<DurableWriteInfo | undefined> {
+/** Stream `current` into the store and stop it; the previous snapshot stays until the new one is complete. */
+async function suspendToStore(current: WebMachine): Promise<{
+	info: NonNullable<Window["__wmSuspend"]>;
+	saved: SavedSnapshot;
+	release: () => void;
+}> {
+	const store = await snapshotStore();
+	if (!store) throw new Error("IndexedDB is unavailable");
+	const persistence = current.persistence.enabled;
+	const disk = current.dataDisk;
 	const createdAt = new Date().toISOString();
-	const meta: SavedSnapshotMeta = {
+	const started = performance.now();
+	const fields = (): SavedSnapshotMeta => ({
 		createdAt,
-		memoryMiB: machine?.memoryMiB ?? Number(params.get("mem") ?? 256),
+		memoryMiB: current.memoryMiB,
 		persistence,
 		...(currentDistroUrl ? { distroUrl: currentDistroUrl } : {}),
 		...(disk ? { diskGen: disk.gen, ...(disk.identity ? { diskIdentity: disk.identity } : {}) } : {}),
+	});
+	const { record, manifest, stats, release } = await store.save(
+		() => ({ ...fields() }),
+		(sink) =>
+			current.snapshotToChunks(sink, {
+				stop: true,
+				chunkBytes: SNAPSHOT_CHUNK_SIZE,
+				createdAt,
+				onProgress: showSnapshotProgress,
+			}),
+	);
+	const ms = performance.now() - started;
+	const saved: SavedSnapshot = { ...savedSnapshotMeta(record), manifest, record };
+	const info = {
+		bytes: manifest.containerBytes,
+		rawBytes: manifest.rawBytes ?? 0,
+		compressed: true,
+		ms,
+		persistence,
+		chunked: true,
+		chunks: manifest.chunks,
+		chunkBytes: manifest.chunkBytes,
+		sha256: manifest.sha256,
+		writeMs: stats.writeMs,
+		transactions: stats.transactions,
+		...(disk ? { diskGen: disk.gen, diskIdentity: disk.identity } : {}),
 	};
-	const database = await openSnapshotDb();
-	if (!database) {
-		console.error("[webmachine] durable snapshot: IndexedDB unavailable");
-		return undefined;
-	}
+	return { info, saved, release };
+}
 
-	const splitStart = performance.now();
-	let split: Awaited<ReturnType<typeof splitSnapshotChunks>>;
-	try {
-		split = await splitSnapshotChunks(bytes, { chunkBytes: SNAPSHOT_CHUNK_SIZE, createdAt });
-	} catch (error) {
-		console.error("[webmachine] snapshot chunking", error);
-		return undefined;
+/**
+ * Without a usable store the machine can still be suspended for this session.
+ * The chunks are kept in memory: compressed, but not bounded.
+ */
+async function suspendToMemory(current: WebMachine): Promise<{
+	info: NonNullable<Window["__wmSuspend"]>;
+	restore: SuspendedMachine["restore"];
+}> {
+	const disk = current.dataDisk;
+	const persistence = current.persistence.enabled;
+	const started = performance.now();
+	const finish = (bytes: number, rawBytes: number, compressed: boolean): NonNullable<Window["__wmSuspend"]> => ({
+		bytes,
+		rawBytes,
+		compressed,
+		ms: performance.now() - started,
+		persistence,
+		chunked: false,
+		...(disk ? { diskGen: disk.gen, diskIdentity: disk.identity } : {}),
+	});
+	if (!current.capabilities.snapshotCompression) {
+		const bytes = await current.snapshotBytes({ stop: true });
+		return {
+			info: finish(bytes.byteLength, bytes.byteLength, false),
+			restore: (spec) => WebMachine.restoreBytes(bytes, spec),
+		};
 	}
-	const splitMs = performance.now() - splitStart;
-	const existing = await allSnapshotKeys(database);
-	if (!existing) {
-		console.error("[webmachine] durable snapshot: could not list existing keys");
-		return undefined;
-	}
-
-	const writeStart = performance.now();
-	let transactions = 1;
-	try {
-		// Chunks first, manifest last: a reader never sees a manifest that points
-		// at pieces this save did not write.
-		for (const [index, chunk] of split.chunks.entries()) {
-			const stored = await putSnapshotValue(database, chunk, chunkKey(index));
-			transactions++;
-			if (!stored) throw new Error(`could not store chunk ${index}`);
-		}
-		// `latest` is the manifest itself; the demo's metadata fields sit alongside
-		// its format fields (the validator ignores extra fields).
-		const record = { ...meta, ...split.manifest };
-		const stored = await putSnapshotValue(database, record, SNAPSHOT_LATEST_KEY);
-		transactions++;
-		if (!stored) throw new Error("could not store the chunk manifest");
-
-		// The new manifest is in place; remove chunk keys left over from an
-		// older, larger snapshot (and malformed chunk keys).
-		const stale = existing.filter((key) => {
-			if (typeof key !== "string" || !key.startsWith(SNAPSHOT_CHUNK_KEY_PREFIX)) return false;
-			const index = chunkIndexFromKey(key);
-			return index === undefined || index >= split.chunks.length;
-		});
-		if (stale.length > 0) {
-			const removed = await deleteSnapshotKeys(database, stale);
-			transactions++;
-			if (!removed) throw new Error("could not delete superseded chunks");
-		}
-
-		// Verify the commit before promising a reload-safe snapshot: the
-		// manifest, its chunk count and every deterministic key must be present.
-		const verifiedValue = await readLatest(database);
-		const verifiedManifest = chunkManifestOf(verifiedValue);
-		const keys = await allSnapshotKeys(database);
-		transactions += 2;
-		if (
-			!verifiedManifest ||
-			verifiedManifest.sha256 !== split.manifest.sha256 ||
-			verifiedManifest.chunks !== split.manifest.chunks ||
-			(verifiedValue as Record<string, unknown> | undefined)?.createdAt !== createdAt ||
-			!keys
-		) {
-			throw new Error("the stored chunk manifest did not read back as written");
-		}
-		const indices = new Set(keys.map(chunkIndexFromKey).filter((index): index is number => index !== undefined));
-		if (indices.size !== split.chunks.length) {
-			throw new Error(
-				`the store has ${indices.size} chunk keys but the manifest needs ${split.chunks.length}`,
-			);
-		}
-		for (let index = 0; index < split.chunks.length; index++) {
-			if (!indices.has(index)) throw new Error(`chunk ${index} is absent after the write`);
-		}
-	} catch (error) {
-		console.error("[webmachine] durable snapshot", error);
-		savedSnapshot = undefined;
-		await deleteSavedSnapshot();
-		return undefined;
-	}
-	const writeMs = performance.now() - writeStart;
-	savedSnapshot = { ...meta, manifest: split.manifest };
+	const chunks: Uint8Array[] = [];
+	const manifest = await current.snapshotToChunks(
+		{ write: (_, bytes) => void chunks.push(bytes.slice()), commit: () => undefined },
+		{ stop: true, chunkBytes: SNAPSHOT_CHUNK_SIZE, onProgress: showSnapshotProgress },
+	);
 	return {
-		chunks: split.manifest.chunks,
-		chunkBytes: split.manifest.chunkBytes,
-		containerBytes: split.manifest.containerBytes,
-		sha256: split.manifest.sha256,
-		splitMs,
-		writeMs,
-		transactions,
+		info: finish(manifest.containerBytes, manifest.rawBytes ?? 0, true),
+		restore: (spec) =>
+			WebMachine.restoreFromChunks(manifest, (index) => chunks[index], spec, {
+				onSnapshotProgress: showSnapshotProgress,
+			}),
 	};
 }
 
-async function deleteSavedSnapshot(): Promise<void> {
-	const database = await openSnapshotDb();
-	if (!database) return;
-	await new Promise<void>((resolve) => {
-		const tx = database.transaction(SNAPSHOT_STORE, "readwrite");
-		const store = tx.objectStore(SNAPSHOT_STORE);
-		store.delete(SNAPSHOT_LATEST_KEY);
-		// All chunk keys share the prefix; UTF-16 ordering places the decimal
-		// suffixes below U+FFFF, so this range is exactly `latest:chunk:*`.
-		store.delete(IDBKeyRange.bound(SNAPSHOT_CHUNK_KEY_PREFIX, `${SNAPSHOT_CHUNK_KEY_PREFIX}\uffff`));
-		tx.oncomplete = () => resolve();
-		tx.onerror = () => resolve();
-		tx.onabort = () => resolve();
+function showSnapshotProgress(progress: SnapshotStreamProgress): void {
+	showBootProgress({
+		stage: progress.phase === "save" ? "suspend" : "resume",
+		loadedBytes: progress.rawBytes,
+		totalBytes: progress.totalRawBytes,
 	});
+}
+
+async function deleteSavedSnapshot(): Promise<void> {
+	savedSnapshot = undefined;
+	try {
+		await (await snapshotStore())?.clear();
+	} catch (error) {
+		console.error("[webmachine] delete saved snapshot", error);
+	}
 }
 
 async function initSharedFolder(): Promise<void> {
@@ -576,10 +444,17 @@ let machine: WebMachine | undefined;
 let generation = 0;
 let booting = false;
 let activeTab: "tty" | "display" = "tty";
-let suspendedSnapshot: Uint8Array | undefined;
-/** The exact CowDisk the snapshot sealed, kept for an in-session resume. */
-let suspendedDisk: CowDisk | undefined;
-let suspendedPersistent = false;
+interface SuspendedMachine {
+	/** The exact CowDisk the snapshot sealed, kept for an in-session resume. */
+	disk?: CowDisk;
+	persistent: boolean;
+	/** Set when the snapshot exists only in this tab's memory. */
+	inMemory?: { bytes: number; compressed: boolean };
+	/** Otherwise: stop keeping other tabs from replacing the stored snapshot. */
+	release?: () => void;
+	restore: (spec: ReturnType<typeof restoreSpec>) => Promise<WebMachine>;
+}
+let suspended: SuspendedMachine | undefined;
 let savedSnapshot: SavedSnapshot | undefined;
 let currentDistroUrl: string | undefined;
 let imageDisk: DistroSource | undefined;
@@ -1664,8 +1539,10 @@ const STAGE_LABELS: Record<string, string> = {
 	kernel: "loading kernel",
 	network: "attaching network",
 	"persistence-unavailable": "disk unavailable",
+	resume: "resuming",
 	run: "starting linux",
 	start: "starting linux",
+	suspend: "saving snapshot",
 };
 
 function stageLabel(stage: string): string {
@@ -2407,13 +2284,8 @@ function snapshotDiagnostics(): NonNullable<DiagnosticsInput["snapshot"]> {
 			...(saved.diskIdentity ? { diskIdentity: saved.diskIdentity } : {}),
 		};
 	}
-	if (suspendedSnapshot) {
-		return {
-			state: "in-memory",
-			bytes: suspendedSnapshot.byteLength,
-			compressed: compressedSnapshotInfo(suspendedSnapshot) !== undefined,
-			persistence: suspendedPersistent,
-		};
+	if (suspended?.inMemory) {
+		return { state: "in-memory", ...suspended.inMemory, persistence: suspended.persistent };
 	}
 	return { state: "none" };
 }
@@ -3012,7 +2884,7 @@ function restoreSpec(persistent = false, disk?: CowDisk) {
 }
 
 async function toggleSuspend(): Promise<void> {
-	if (suspendedSnapshot) return resumeMachine();
+	if (suspended) return resumeMachine();
 	const current = machine;
 	if (!current || current.state !== "running") return;
 	if (current.persistence.enabled && current.persistence.snapshot !== true) {
@@ -3022,47 +2894,38 @@ async function toggleSuspend(): Promise<void> {
 		return;
 	}
 	suspendBtn.disabled = true;
+	// The guest is held while it is stored; restarting it now would race that.
+	restartBtn.disabled = true;
+	resetBtn.disabled = true;
 	suspendRequested = true;
 	try {
 		const disk = current.dataDisk;
-		const started = performance.now();
-		// Durable snapshots are stored compressed (gzip container); runtimes
-		// without CompressionStream keep the raw encoding. `restoreBytes()`
-		// accepts both, including raw snapshots stored by older builds.
-		const bytes = current.capabilities.snapshotCompression
-			? await current.snapshotCompressedBytes({ stop: true })
-			: await current.snapshotBytes({ stop: true });
-		const elapsed = performance.now() - started;
-		const compression = compressedSnapshotInfo(bytes);
-		suspendedSnapshot = bytes;
-		suspendedDisk = disk;
-		suspendedPersistent = current.persistence.enabled;
-		const durable = await saveSavedSnapshot(bytes, suspendedPersistent, disk);
-		window.__wmSuspend = {
-			bytes: bytes.byteLength,
-			rawBytes: compression?.rawBytes ?? bytes.byteLength,
-			compressed: compression !== undefined,
-			ms: elapsed,
-			persistence: suspendedPersistent,
-			chunked: durable !== undefined,
-			...(durable
-				? {
-						chunks: durable.chunks,
-						chunkBytes: durable.chunkBytes,
-						sha256: durable.sha256,
-						splitMs: durable.splitMs,
-						writeMs: durable.writeMs,
-						transactions: durable.transactions,
-					}
-				: {}),
-			...(disk ? { diskGen: disk.gen, diskIdentity: disk.identity } : {}),
-		};
-		if (!durable && savedSnapshot) {
-			// The disk moved past the old stored snapshot. Do not leave it to be
-			// offered after a reload; only the in-memory copy is valid now.
-			savedSnapshot = undefined;
-			await deleteSavedSnapshot();
+		const persistent = current.persistence.enabled;
+		const held = { persistent, ...(disk ? { disk } : {}) };
+		let info: NonNullable<Window["__wmSuspend"]>;
+		let durable = true;
+		try {
+			const stored = await suspendToStore(current);
+			info = stored.info;
+			savedSnapshot = stored.saved;
+			suspended = { ...held, release: stored.release, restore: () => restoreSaved(stored.saved, disk) };
+		} catch (error) {
+			// The guest is held until the snapshot is stored, so a full or broken
+			// store leaves it running and it can still be suspended in memory.
+			if (current.state !== "running") throw error;
+			console.error("[webmachine] durable snapshot", error);
+			durable = false;
+			const memory = await suspendToMemory(current);
+			info = memory.info;
+			suspended = {
+				...held,
+				inMemory: { bytes: info.bytes, compressed: info.compressed },
+				restore: memory.restore,
+			};
+			// The persistent disk moved past any older stored snapshot of it.
+			if (persistent && savedSnapshot) await deleteSavedSnapshot();
 		}
+		window.__wmSuspend = info;
 		if (machine === current) machine = undefined;
 		setState("stopped");
 		if (stateLabel) stateLabel.textContent = "suspended";
@@ -3071,29 +2934,31 @@ async function toggleSuspend(): Promise<void> {
 		suspendBtn.hidden = false;
 		suspendBtn.textContent = "resume";
 		suspendBtn.disabled = false;
-		resumeSavedBtn.hidden = !durable;
+		resumeSavedBtn.hidden = !savedSnapshot;
 		toast(durable ? "machine suspended; it can be resumed after a reload" : "machine suspended in memory only");
 	} catch (error) {
 		recordFailure(error, "suspend");
 		toast(`suspend failed: ${error instanceof Error ? error.message : String(error)}`);
 		suspendBtn.disabled = false;
+		setState(current.state);
 	} finally {
+		hideBootProgress();
 		suspendRequested = false;
 	}
 }
 
 async function resumeMachine(): Promise<void> {
-	const snapshot = suspendedSnapshot;
-	if (!snapshot) return;
+	const held = suspended;
+	if (!held) return;
 	suspendBtn.disabled = true;
+	resumeSavedBtn.disabled = true;
 	try {
-		const created = await WebMachine.restoreBytes(
-			snapshot,
-			restoreSpec(suspendedPersistent, suspendedDisk),
-		);
-		suspendedSnapshot = undefined;
-		suspendedDisk = undefined;
-		suspendedPersistent = false;
+		const created = await held.restore(restoreSpec(held.persistent, held.disk));
+		suspended = undefined;
+		held.release?.();
+		// The guest writes to its persistent disk from here on, so the stored
+		// snapshot can no longer match it. One without a disk stays valid.
+		if (held.persistent && savedSnapshot) await deleteSavedSnapshot();
 		attachMachine(created);
 		terminal.write("\r\n\x1b[38;5;150m[resumed]\x1b[0m\r\n");
 		toast("machine resumed");
@@ -3103,7 +2968,18 @@ async function resumeMachine(): Promise<void> {
 		suspendBtn.disabled = false;
 		suspendBtn.textContent = "resume";
 		console.error("[webmachine] resume", error);
+	} finally {
+		hideBootProgress();
+		resumeSavedBtn.disabled = false;
 	}
+}
+
+/** Forget the in-session suspend and close the disk it kept open. */
+async function dropSuspended(): Promise<void> {
+	const disk = suspended?.disk;
+	suspended?.release?.();
+	suspended = undefined;
+	await Promise.resolve(disk?.store?.close?.()).catch(() => undefined);
 }
 
 async function resumeSaved(): Promise<void> {
@@ -3124,15 +3000,8 @@ async function resumeSaved(): Promise<void> {
 			await machine.closeDataDisk().catch(() => undefined);
 			machine = undefined;
 		}
-		if (suspendedDisk) {
-			await Promise.resolve(suspendedDisk.store?.close?.()).catch(() => undefined);
-			suspendedDisk = undefined;
-		}
-		suspendedSnapshot = undefined;
-		suspendedPersistent = false;
-		const bytes = await loadSavedSnapshotBytes(saved);
-		const created = await WebMachine.restoreBytes(bytes, restoreSpec(saved.persistence));
-		savedSnapshot = undefined;
+		await dropSuspended();
+		const created = await restoreSaved(saved);
 		await deleteSavedSnapshot();
 		attachMachine(created);
 		resumeSavedBtn.hidden = true;
@@ -3143,6 +3012,7 @@ async function resumeSaved(): Promise<void> {
 		toast(`resume saved failed: ${error instanceof Error ? error.message : String(error)}`);
 		console.error("[webmachine] resume saved", error);
 	} finally {
+		hideBootProgress();
 		resumeSavedBtn.disabled = false;
 	}
 }
@@ -3162,7 +3032,6 @@ async function showSavedSession(): Promise<void> {
 	currentDistroUrl = await resolveDistro();
 	if (!savedSnapshotAvailable(saved)) {
 		toast("the saved session cannot be resumed with this page's options; starting a fresh machine");
-		savedSnapshot = undefined;
 		await deleteSavedSnapshot();
 		await start();
 		return;
@@ -3191,16 +3060,10 @@ async function start(): Promise<void> {
 	showBootProgress({ stage: "boot" });
 	setState("booting");
 	resetDisplay();
-	suspendedSnapshot = undefined;
-	suspendedPersistent = false;
-	if (suspendedDisk) {
-		await Promise.resolve(suspendedDisk.store?.close?.()).catch(() => undefined);
-		suspendedDisk = undefined;
-	}
+	await dropSuspended();
 	// Booting the persistent disk writes to it, so a snapshot of the same
 	// store can no longer match. Do not leave a button that must fail.
 	if (savedSnapshot?.persistence && params.get("persist") !== "0") {
-		savedSnapshot = undefined;
 		await deleteSavedSnapshot();
 	}
 	suspendBtn.hidden = true;

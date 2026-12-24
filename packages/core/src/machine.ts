@@ -28,6 +28,7 @@ import type {
 	SoundState,
 	Subprocess,
 	SupportReport,
+	WorkerOption,
 } from "unkernel";
 import { frameViewOf, type FrameView } from "./frame-view.js";
 import {
@@ -36,6 +37,16 @@ import {
 	decompressSnapshotBytes,
 	isCompressedSnapshotBytes,
 } from "./snapshot-compression.js";
+import type { SnapshotChunkManifest } from "./snapshot-chunks.js";
+import {
+	readSnapshotChunks,
+	releaseSnapshotMemory,
+	writeSnapshotChunks,
+	type SnapshotChunkReader,
+	type SnapshotChunkSink,
+	type SnapshotStreamProgress,
+	type WriteSnapshotChunksOptions,
+} from "./snapshot-stream.js";
 import type {
 	BackendId,
 	BootOptions,
@@ -57,6 +68,12 @@ export const SPEC_VERSION = "0.1";
 
 const CONSOLE_HISTORY_CHARS = 256 * 1024;
 const PERSISTENCE_LOCK = "kwdisk:kwdata";
+/**
+ * How long a stopping streamed save may take before the machine is resumed.
+ * Unkernel's own default (30 s) is meant for writing a finished buffer; this
+ * covers compressing a full guest on a slow machine.
+ */
+const SNAPSHOT_COMMIT_TIMEOUT_MS = 10 * 60_000;
 
 interface HeldLock {
 	release(): void;
@@ -118,6 +135,24 @@ export interface MachineEventMap {
 }
 
 type Listener<K extends keyof MachineEventMap> = MachineEventMap[K];
+
+export interface SnapshotToChunksOptions extends WriteSnapshotChunksOptions {
+	/**
+	 * Stop the machine once the snapshot is stored. The guest is held at the
+	 * snapshot point while the chunks are written; if storing fails, it runs on
+	 * and nothing is lost. Default false: the guest runs on during the write.
+	 */
+	stop?: boolean;
+	/** With `stop`: give up and let the guest run on after this long. Default 10 minutes. */
+	commitTimeoutMs?: number;
+	/** Drop the guest's clean file cache first. Default: true with `stop`. */
+	dropCaches?: boolean;
+}
+
+export interface RestoreFromChunksOptions extends BootOptions {
+	/** Progress of reading and decoding, before `onProgress` reports the boot. */
+	onSnapshotProgress?: (progress: SnapshotStreamProgress) => void;
+}
 
 export interface UnkernelMachineOptions extends MachineSpec {
 	backend?: "unkernel";
@@ -199,6 +234,14 @@ function makeInput(evdev: Evdev): MachineInput {
 	};
 }
 
+function checkRestoreSpec(spec: MachineSpec): void {
+	if (spec.persistence && spec.worker) {
+		throw new Error(
+			"restore with persistence in worker mode is not supported: the worker builds the data disk from a spec, so the SDK cannot retain or verify it",
+		);
+	}
+}
+
 export class WebMachine {
 	static readonly version = VERSION;
 
@@ -241,6 +284,9 @@ export class WebMachine {
 	private readonly decoder = new TextDecoder();
 	private outputReader: ReadableStreamDefaultReader<Uint8Array> | undefined;
 	private restoreSnapshot: KernelSnapshot | undefined;
+	private ownsRestoreSnapshot = false;
+	/** The machine was resumed, and the snapshot it came from was let go. */
+	private resumed = false;
 	private persistenceLock: HeldLock | undefined;
 	private dataDiskValue: CowDisk | undefined;
 	private kernelModule: WebAssembly.Module | undefined;
@@ -313,6 +359,89 @@ export class WebMachine {
 	}
 
 	/**
+	 * Take a snapshot and stream it, compressed, into `sink` in bounded chunks.
+	 *
+	 * The result is the same `KWZIP01` container and `wmsnap-chunks/1` manifest
+	 * as `splitSnapshotChunks(await snapshotCompressedBytes())`, but neither the
+	 * raw encoding nor the container ever exists in memory. What remains is
+	 * Unkernel's own copy of the guest's used pages (released when this
+	 * settles) plus a fixed window of about one chunk.
+	 *
+	 * With `stop: true` the guest is held until `sink.commit()` has completed
+	 * and only then given up. A sink that fails, a timeout or an aborted
+	 * `signal` rejects, runs `sink.abort()`, and leaves the machine running.
+	 */
+	async snapshotToChunks(
+		sink: SnapshotChunkSink,
+		options: SnapshotToChunksOptions = {},
+	): Promise<SnapshotChunkManifest> {
+		const { stop = false, commitTimeoutMs = SNAPSHOT_COMMIT_TIMEOUT_MS, dropCaches, signal, ...write } = options;
+		const handle = this.requireHandle();
+		let image: KernelSnapshot | undefined;
+		let writing: Promise<SnapshotChunkManifest> | undefined;
+		const store = (snapshot: KernelSnapshot, signals: Array<AbortSignal | undefined>) => {
+			image = snapshot;
+			const given = signals.filter((entry) => entry !== undefined);
+			writing = writeSnapshotChunks(snapshot, sink, {
+				...write,
+				...(given.length > 0 ? { signal: AbortSignal.any(given) } : {}),
+			});
+			return writing;
+		};
+		try {
+			if (signal?.aborted) throw signal.reason ?? new Error("snapshot: aborted");
+			if (!stop) return await store(await handle.snapshot({ dropCaches }), [signal]);
+			await handle.snapshot({
+				dropCaches,
+				commitTimeoutMs,
+				commit: (snapshot, deadline) => store(snapshot, [signal, deadline]),
+			});
+			if (!writing) throw new Error("snapshot: the backend did not hand over a snapshot to store");
+			return await writing;
+		} catch (error) {
+			// Nothing was written, so writeSnapshotChunks() did not run abort().
+			if (!writing) await Promise.resolve(sink.abort?.(error)).catch(() => undefined);
+			throw error;
+		} finally {
+			// After a timeout the writer may still be reading the image.
+			await writing?.catch(() => undefined);
+			if (image) releaseSnapshotMemory(image);
+		}
+	}
+
+	/**
+	 * Resume a snapshot from its chunks without joining them.
+	 *
+	 * `read(index)` is called in order for one chunk at a time. Every chunk is
+	 * verified before it is used and the machine is created only after the last
+	 * check passed, so a missing, reordered, truncated or corrupt chunk rejects
+	 * with its index and never yields a machine. Accepts manifests written by
+	 * `snapshotToChunks()` and by `splitSnapshotChunks()`.
+	 *
+	 * Memory: Unkernel resumes only from a complete guest image, so one exists
+	 * until the machine is up and is then released; on top of it there is one
+	 * chunk plus the decompressor's queues.
+	 */
+	static async restoreFromChunks(
+		manifest: unknown,
+		read: SnapshotChunkReader,
+		spec: MachineSpec = {},
+		options: RestoreFromChunksOptions = {},
+	): Promise<WebMachine> {
+		const { onSnapshotProgress, ...boot } = options;
+		checkRestoreSpec(spec);
+		const snapshot = await readSnapshotChunks(manifest, read, {
+			...(onSnapshotProgress ? { onProgress: onSnapshotProgress } : {}),
+			...(boot.signal ? { signal: boot.signal } : {}),
+		});
+		try {
+			return await this.resume(snapshot, spec, boot, true);
+		} finally {
+			releaseSnapshotMemory(snapshot);
+		}
+	}
+
+	/**
 	 * Resume a snapshot encoded by `snapshotBytes()`. Compressed containers
 	 * from `snapshotCompressedBytes()` are detected by their magic and
 	 * decompressed, so this accepts both formats (including snapshots stored
@@ -361,16 +490,23 @@ export class WebMachine {
 		spec: MachineSpec = {},
 		options: BootOptions = {},
 	): Promise<WebMachine> {
-		if (spec.persistence && spec.worker) {
-			throw new Error(
-				"restore with persistence in worker mode is not supported: the worker builds the data disk from a spec, so the SDK cannot retain or verify it",
-			);
-		}
+		return this.resume(snapshot, spec, options, false);
+	}
+
+	/** `owned`: the image is used once, so a worker may take it instead of copying it. */
+	private static async resume(
+		snapshot: KernelSnapshot,
+		spec: MachineSpec,
+		options: BootOptions,
+		owned: boolean,
+	): Promise<WebMachine> {
+		checkRestoreSpec(spec);
 		const machine = new WebMachine({
 			...spec,
 			persistence: spec.persistence ?? spec.dataDisk !== undefined,
 		});
 		machine.restoreSnapshot = snapshot;
+		machine.ownsRestoreSnapshot = owned;
 		await machine.start(options);
 		return machine;
 	}
@@ -534,6 +670,9 @@ export class WebMachine {
 		if (this.currentState === "running" || this.currentState === "booting") {
 			throw new Error(`machine is already ${this.currentState}`);
 		}
+		if (this.resumed) {
+			throw new Error("this machine was resumed from a snapshot it no longer holds; restore the snapshot again");
+		}
 		this.setState("booting");
 		this.startedAt = performance.now();
 		try {
@@ -549,6 +688,14 @@ export class WebMachine {
 			if (options.signal?.aborted) throw options.signal.reason ?? new Error("boot aborted");
 			const handle = await createKernel(kernelOptions as CreateKernelOptions);
 			this.handle = handle;
+			if (kernelOptions.restore) {
+				// The guest runs from its own memory now, but the kernel keeps its
+				// options, and with them a second copy of that memory, for as long
+				// as it lives. The options object is ours; the caller's is not touched.
+				kernelOptions.restore.memory = new Uint8Array(0);
+				this.restoreSnapshot = undefined;
+				this.resumed = true;
+			}
 			if (this.spec.gl && !handle.gl) {
 				// No WebGL2 on this platform (Node) or the backend ignored `gl`:
 				// do not keep claiming a renderer this machine does not have.
@@ -713,7 +860,7 @@ export class WebMachine {
 	private buildKernelOptions(
 		disks: Array<DiskSpec | unknown>,
 		options: BootOptions,
-	): Partial<CreateKernelOptions> & { worker?: boolean } {
+	): Partial<CreateKernelOptions> & { worker?: boolean | WorkerOption } {
 		const cpus = this.spec.cpus ?? 1;
 		if (!Number.isInteger(cpus) || cpus < 1 || cpus > 16) {
 			throw new RangeError(`cpus must be an integer between 1 and 16, got ${this.spec.cpus}`);
@@ -721,9 +868,9 @@ export class WebMachine {
 		if (cpus > 1 && isBrowser() && !this.spec.worker) {
 			throw new Error("cpus > 1 requires worker: true (the browser page thread cannot block on another CPU)");
 		}
-		const kernel: Partial<CreateKernelOptions> & { worker?: boolean; cpus?: number } = {
+		const kernel: Partial<CreateKernelOptions> & { worker?: boolean | WorkerOption; cpus?: number } = {
 			jit: this.spec.jit,
-			worker: this.spec.worker,
+			worker: this.spec.worker && this.ownsRestoreSnapshot ? { transferRestore: true } : this.spec.worker,
 			...(cpus > 1 ? { cpus } : {}),
 			...(this.kernelModule
 				? { kernel: this.kernelModule }
@@ -736,7 +883,7 @@ export class WebMachine {
 			...(this.spec.gl ? { gl: true } : {}),
 			...(this.spec.gpu ? { gpu: true } : {}),
 			...(this.spec.sound !== undefined ? { sound: this.spec.sound } : {}),
-			...(this.restoreSnapshot ? { restore: this.restoreSnapshot } : {}),
+			...(this.restoreSnapshot ? { restore: { ...this.restoreSnapshot } } : {}),
 			onDisplay: (mode) => {
 				this.displayModeValue = mode ? toDisplayMode(mode) : null;
 				this.displaySeqValue++;

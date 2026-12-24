@@ -18,10 +18,10 @@
  * ```
  *
  * The magic differs from the raw `KWSNAP` prefix at byte 2, so the two
- * formats cannot be confused by a byte-prefix check. Decompression is not
- * streamed: it needs the complete compressed buffer and allocates the whole
- * raw snapshot (the same memory the raw path already needs). Compression is
- * CPU-bound and runs on the calling thread through `CompressionStream`, which
+ * formats cannot be confused by a byte-prefix check. The helpers here work on
+ * complete buffers: decompression needs the whole container and allocates the
+ * whole raw snapshot. `snapshot-stream.ts` reads and writes the same container
+ * without either. Compression is CPU-bound and runs on the calling thread through `CompressionStream`, which
  * exists in browsers and Node; no `node:zlib` dependency is used.
  */
 
@@ -105,7 +105,20 @@ function readHeader(bytes: Uint8Array): number {
 	return rawBytes;
 }
 
-function requireCompressionStreams(): void {
+/** The container header for a raw snapshot of `rawBytes` bytes. */
+export function compressedSnapshotHeader(rawBytes: number): Uint8Array {
+	if (rawBytes > 0xffff_ffff) {
+		throw new Error(`snapshot: raw snapshot is too large for the compressed container (${rawBytes} bytes)`);
+	}
+	const out = new Uint8Array(SNAPSHOT_COMPRESSED_HEADER_BYTES);
+	out.set(magicBytes, 0);
+	out[magicBytes.byteLength] = SNAPSHOT_COMPRESSED_VERSION;
+	out[magicBytes.byteLength + 1] = SNAPSHOT_COMPRESSED_CODEC_GZIP;
+	new DataView(out.buffer).setUint32(magicBytes.byteLength + 2, rawBytes, true);
+	return out;
+}
+
+export function requireCompressionStreams(): void {
 	if (typeof CompressionStream !== "function" || typeof DecompressionStream !== "function") {
 		throw new Error(
 			"snapshot: compressed snapshots need CompressionStream and DecompressionStream (gzip); this runtime has neither",
@@ -129,11 +142,11 @@ function byteStream(bytes: Uint8Array): ReadableStream<Uint8Array> {
  * `Uint8Array` stream is the runtime contract in browsers and Node, so narrow
  * the pair once instead of spreading casts through the callers.
  */
-function gzipPair(): ReadableWritablePair<Uint8Array, Uint8Array> {
+export function gzipPair(): ReadableWritablePair<Uint8Array, Uint8Array> {
 	return new CompressionStream("gzip") as unknown as ReadableWritablePair<Uint8Array, Uint8Array>;
 }
 
-function gunzipPair(): ReadableWritablePair<Uint8Array, Uint8Array> {
+export function gunzipPair(): ReadableWritablePair<Uint8Array, Uint8Array> {
 	return new DecompressionStream("gzip") as unknown as ReadableWritablePair<Uint8Array, Uint8Array>;
 }
 
@@ -199,16 +212,11 @@ export async function compressSnapshotBytes(raw: Uint8Array): Promise<Uint8Array
 			"snapshot: not an encoded snapshot (the raw KWSNAP magic is missing); take one with WebMachine.snapshotBytes()",
 		);
 	}
-	if (raw.byteLength > 0xffff_ffff) {
-		throw new Error(`snapshot: raw snapshot is too large for the compressed container (${raw.byteLength} bytes)`);
-	}
+	const header = compressedSnapshotHeader(raw.byteLength);
 	requireCompressionStreams();
 	const payload = await gzip(raw);
 	const out = new Uint8Array(SNAPSHOT_COMPRESSED_HEADER_BYTES + payload.byteLength);
-	out.set(magicBytes, 0);
-	out[magicBytes.byteLength] = SNAPSHOT_COMPRESSED_VERSION;
-	out[magicBytes.byteLength + 1] = SNAPSHOT_COMPRESSED_CODEC_GZIP;
-	new DataView(out.buffer).setUint32(magicBytes.byteLength + 2, raw.byteLength, true);
+	out.set(header, 0);
 	out.set(payload, SNAPSHOT_COMPRESSED_HEADER_BYTES);
 	return out;
 }

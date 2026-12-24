@@ -30,6 +30,14 @@ export type {
 	SplitSnapshotChunkOptions,
 	SplitSnapshotChunks,
 } from "./snapshot-chunks.js";
+export { readSnapshotChunks, writeSnapshotChunks } from "./snapshot-stream.js";
+export type {
+	SnapshotChunkReader,
+	SnapshotChunkSink,
+	SnapshotStreamOptions,
+	SnapshotStreamProgress,
+	WriteSnapshotChunksOptions,
+} from "./snapshot-stream.js";
 export {
 	createWmiManifest,
 	isWmiManifest,
@@ -56,7 +64,7 @@ export {
 	verifyWmiManifestSignature,
 } from "./signature.js";
 export { decodeBase64, encodeBase64, isBase64 } from "./base64.js";
-export type { MachineEventMap, UnkernelMachineOptions } from "./machine.js";
+export type { MachineEventMap, SnapshotToChunksOptions, UnkernelMachineOptions } from "./machine.js";
 export type { FrameFormat, FrameView } from "./frame-view.js";
 export type {
 	BackendId,

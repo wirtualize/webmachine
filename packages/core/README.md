@@ -84,31 +84,65 @@ codec, raw length), never the raw `KWSNAP1\n` magic.
 `WebMachine.restoreCompressedBytes()` is strict and rejects raw bytes;
 `restoreBytes()` detects and decompresses either format.
 `machine.capabilities.snapshotCompression` says whether this runtime has
-`CompressionStream`/`DecompressionStream`. Compression is CPU-bound and swaps
-the whole raw encoding for a smaller buffer on the calling thread;
-decompression needs the complete container, allocates the full raw snapshot,
-and a restore still requires the same kernel build and devices.
+`CompressionStream`/`DecompressionStream`. Compression is CPU-bound and runs on
+the calling thread. These calls hold the raw encoding and the container in
+memory; the streaming calls below do not. A restore always requires the same
+kernel build and devices.
 
-For storage that should not hold one large value, split the finished container
-into bounded chunks with a manifest (storage chunking, not a streaming encoder):
+### Streaming to storage
+
+For durable storage, stream the snapshot instead of building it first:
+
+```ts
+const manifest = await machine.snapshotToChunks(
+  {
+    // Called in order, one chunk at a time. `bytes` is reused afterwards:
+    // copy it if you keep it. IndexedDB put() clones it for you.
+    write: (index, bytes) => storage.put(`new/${index}`, bytes),
+    // Called once, last. Publish the manifest here and drop the old snapshot.
+    commit: (manifest) => storage.publish(manifest, "new"),
+    // Called instead when anything failed. Remove what was written.
+    abort: () => storage.deleteAll("new"),
+  },
+  { stop: true, onProgress: ({ rawBytes, totalRawBytes }) => {} },
+);
+
+const resumed = await WebMachine.restoreFromChunks(
+  manifest,
+  (index) => storage.get(`new/${index}`),
+  { persistence: true },
+);
+```
+
+With `stop: true` the guest is held at the snapshot point until `commit()` has
+completed. If the store fails, the call rejects and **the machine runs on**.
+
+`restoreFromChunks()` checks each chunk's length and SHA-256 before using it and
+the whole container's SHA-256 at the end. It creates the machine only after the
+last check, so a missing, reordered, truncated or corrupt chunk rejects with its
+index and never yields a machine.
+
+Memory: neither call holds the raw encoding or the container; they add a window
+of a few chunks. One copy of the guest's used memory is not avoidable with this
+Unkernel version, on a save and on a restore. Both are freed when the call
+settles. See ADR-0015 for measurements.
+
+The container and manifest are the ones the buffered helpers use, so either side
+can read the other's output:
 
 ```ts
 import { joinSnapshotChunks, splitSnapshotChunks } from "@wirtualize/webmachine";
 
 const { manifest, chunks } = await splitSnapshotChunks(stored, { chunkBytes: 4 * 1024 * 1024 });
-// Store `manifest` (JSON) and chunks[index] under your own keys.
 const bytes = await joinSnapshotChunks(manifest, chunks);
-const resumed = await WebMachine.restoreBytes(bytes, { persistence: true });
 ```
 
-Chunk `i` is a contiguous slice of the same `KWZIP01` container, so a join
-reproduces it byte for byte. The manifest records the container size, chunk
-size/count, a SHA-256 of the whole container and one per chunk; a missing,
-reordered, duplicated or damaged chunk is rejected with its index. The default
-chunk size is 4 MiB (4 KiB–64 MiB allowed). Chunking does not reduce the
-encoder's peak memory: Unkernel still encodes the whole machine and gzip still
-compresses the whole container before the split, and a join needs the complete
-container. A missing chunk invalidates the snapshot.
+`chunks` are views of one buffer. Store `chunk.slice()`: a structured clone of a
+view (IndexedDB, `postMessage`) copies the whole buffer behind it.
+
+Chunk `i` is a contiguous slice of the `KWZIP01` container. The manifest records
+the container size, chunk size and count, a SHA-256 of the whole container and
+one per chunk. The default chunk size is 4 MiB (4 KiB-64 MiB allowed).
 
 With `persistence: true` and no `dataDisk`, Unkernel's own check rejects a
 disk that changed after the snapshot; the SDK surfaces that error rather than

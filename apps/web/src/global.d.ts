@@ -90,30 +90,30 @@ declare global {
 			rawBytes: number;
 			/** True when the stored bytes are the `KWZIP01` gzip container. */
 			compressed: boolean;
-			/** suspend duration in ms, disk save and gzip included. */
+			/** Suspend duration in ms: disk seal, gzip, hashing and storage together. */
 			ms: number;
 			persistence: boolean;
 			/** True when the durable copy is a manifest plus chunk records. */
 			chunked?: boolean;
-			/** Number of chunk records written under `latest:chunk:<index>`. */
+			/** Number of chunk records written (see snapshot-store.ts for their keys). */
 			chunks?: number;
 			chunkBytes?: number;
 			/** SHA-256 of the whole stored container. */
 			sha256?: string;
-			/** Time spent hashing and slicing the container into chunks. */
-			splitMs?: number;
-			/** Time spent writing chunks and the manifest to IndexedDB. */
+			/** Time spent waiting for IndexedDB, within `ms`. */
 			writeMs?: number;
 			/** IndexedDB transactions used by the durable save (reads included). */
 			transactions?: number;
 			diskGen?: number;
 			diskIdentity?: string;
 		};
-		/** Diagnostics for the chunked read/join path used by *resume saved*. */
+		/** Diagnostics of the latest streamed restore, boot excluded. */
 		__wmSnapshotLoad?: {
 			chunks: number;
 			containerBytes: number;
+			/** Time spent waiting for IndexedDB. */
 			readMs: number;
+			/** The rest of `totalMs`: hashing, decompressing, filling guest memory. */
 			joinMs: number;
 			totalMs: number;
 			transactions: number;
