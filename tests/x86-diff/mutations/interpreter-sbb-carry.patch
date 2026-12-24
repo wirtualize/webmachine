@@ -1,0 +1,13 @@
+diff --git a/src/rust/x64/execute.rs b/src/rust/x64/execute.rs
+index 65e0766..61d6eef 100644
+--- a/src/rust/x64/execute.rs
++++ b/src/rust/x64/execute.rs
+@@ -49,7 +49,7 @@ pub fn alu(op: u8, a: u64, b: u64, w: u8, flags: u64) -> (u64, u64) {
+             let r = a.wrapping_sub(b).wrapping_sub(carry) & mask(w);
+             (
+                 r,
+-                (a as u128) < sub,
++                (a as u128) < sub - carry as u128,
+                 ((a ^ b) & (a ^ r)) >> (w - 1) != 0,
+                 (a ^ b ^ r) & 16 != 0,
+             )

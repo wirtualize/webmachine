@@ -55,10 +55,10 @@ const PACKAGES = [
 		kind: "aosp-utils",
 	},
 	{
-		name: "libandroid-stub_30-3_aarch64.deb",
-		url: "https://packages-cf.termux.dev/apt/termux-main/pool/main/liba/libandroid-stub/libandroid-stub_30-3_aarch64.deb",
-		bytes: 27348,
-		sha256: "88c7f4ba78a5eb57eafc2f1102ceea562a156fe7346528ca35c771eb0927fefc",
+		name: "libandroid-stub_30-4_aarch64.deb",
+		url: "https://packages-cf.termux.dev/apt/termux-main/pool/main/liba/libandroid-stub/libandroid-stub_30-4_aarch64.deb",
+		bytes: 27368,
+		sha256: "fc4be1b4b3ec9ccc190268c3fcdb2b56703231372f3e7d00984a55f835d4ee9f",
 		kind: "libandroid-stub",
 	},
 ];
@@ -89,6 +89,12 @@ async function download(pinned) {
 	}
 	console.log(`[android-bundle] downloading ${pinned.name} (${pinned.bytes} bytes)`);
 	const response = await fetch(pinned.url, { redirect: "follow" });
+	if (response.status === 404) {
+		throw new Error(
+			`${pinned.url}: HTTP 404. Termux deletes a package file when it publishes a rebuild; ` +
+				"pin the current version, size and SHA-256 from dists/stable/main/binary-aarch64/Packages",
+		);
+	}
 	if (!response.ok) throw new Error(`${pinned.url}: HTTP ${response.status}`);
 	const bytes = new Uint8Array(await response.arrayBuffer());
 	if (bytes.byteLength !== pinned.bytes) {

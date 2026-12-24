@@ -158,7 +158,7 @@ behind the same contract.
 | --- | --- | --- |
 | CPU | wasm kernel + aarch64 JIT | x86-64 via v64 (SDK MVP) / direct translation |
 | Memory | wasm linear memory + SAB | snapshots, shared arenas |
-| Storage | IndexedDB data disks, OPFS/IndexedDB shared folder, `.wmi` images | OPFS-backed images, streaming snapshots |
+| Storage | IndexedDB data disks, OPFS/IndexedDB shared folder, `.wmi` images | OPFS-backed images |
 | Display | ANSI terminal + `/dev/fb0` canvas; optional WebGPU presenter | virgl/guest 3D, headed GPU validation |
 | Network | opt-in Wisp relay (e1000 on v64); no inbound/UDP/IPv6 | WebTransport |
 | Runtime | TypeScript SDK, runtime package and `wm` CLI | Rust/WASM devices |

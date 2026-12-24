@@ -48,8 +48,12 @@ interactive, persistent and programmable.
 - [x] Chunked durable snapshots: the unchanged gzip container is stored as a
   manifest plus 4 MiB records with per-chunk SHA-256; a missing/corrupt chunk
   is refused by index and legacy whole records still restore (ADR-0009).
-- [ ] Streaming snapshots (gzip storage and chunked storage are in ADR-0009);
-  worker/SMP and custom-kernel persistent-disk snapshots.
+- [x] Streaming snapshots: suspend and resume run through bounded chunks and a
+  crash-safe store, so the SDK and storage share of peak memory no longer grows
+  with the guest (ADR-0015).
+- [ ] Remove the backend's own guest image from suspend/resume (needs Unkernel to
+  lend the held memory on commit and to fill new memory through a loader on
+  restore); worker/SMP and custom-kernel persistent-disk snapshots.
 - [x] Package the SDK and CLI as installable npm tarballs; document embedding
   and hosting headers (`docs/embedding.md`, `pnpm pack:check`).
 - [x] SMP machine with 2 CPUs (SMP kernel bundle + workers); measured
@@ -67,7 +71,7 @@ interactive, persistent and programmable.
   (boot, commands, file I/O, suspend/resume); a longer walkthrough waits on
   recordable UI flows.
 
-Next immediate work: streaming snapshots, a longer demo recording, and the
+Next immediate work: guest GL presentation, a longer demo recording, and the
 remaining Windows/v64 follow-ups (non-stripped media, stability matrix).
 
 ## Phase 2 — Runtime infrastructure
@@ -151,12 +155,19 @@ Research complete; decision in ADR-0002.
     installer-screen compatibility only, no installation.
   - [x] Declared boot budget: `V64_BOOT_BUDGET_MS` (180 s) is asserted by the
     SDK proof and documented in `packages/v64/README.md`.
+  - [x] Committed, verified v64 patch set applied by `pnpm setup:v64`, with the
+    non-legacy HPET that Windows 11 24H2/25H2 needs (ADR-0014).
+  - [ ] Upstream or replace v64 patch 0001 (QEMU-style legacy route with a MADT
+    override); re-run Windows 11 25H2 on the default patched build.
   - [ ] Snapshot/restore for the v64 SDK.
 - [ ] Stage 2: legacy 32-bit Windows/DOS images with documented recipes.
 - [ ] box64 inside Unkernel for x86-64 Linux user binaries, measured against
   the v64 path before investing further.
-- [ ] Differential instruction tests against a reference CPU model; SIMD,
-  atomics, threads, floating-point edge cases.
+- [x] Differential instruction tests against a real x86-64 CPU: 64-bit
+  user-mode integer, SSE–SSE4.2, AVX/AVX2, FMA, MMX and x87 (`tests/x86-diff`).
+- [ ] Extend them to compatibility and 32-bit modes, system instructions, and
+  multi-core atomics and memory ordering; adopt the proposed v64 fixes into
+  `patches/v64/` (0003-x87 only after 32-bit coverage).
 - [ ] AOT translation and persistent compilation caches; profile hot paths.
 - [x] Comparative evaluation of v64, v86_64, v86, Aero, QEMU-wasm (measured;
   see `docs/research/x86-strategy.md`).

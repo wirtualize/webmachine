@@ -66,6 +66,8 @@ wrapper and tests are WebMachine code (MIT):
 
 - v64: https://github.com/speedyHKjournalist/v64, BSD-2-Clause, copyright the
   v86/v64 contributors. The spike harness and server are WebMachine code.
+  `patches/v64/` contains WebMachine's modifications to v64, offered under the
+  same BSD-2-Clause terms (text in `patches/v64/LICENSE.v64`).
 - SeaBIOS and SeaVGABIOS: LGPLv3, from the v64 `bios/` directory.
 - OVMF/edk2 (including the Secure Boot build): BSD-2-Clause-Patent, from the
   v64 `bios/` directory. `ovmf-vars-ms.fd` also carries Microsoft's Secure

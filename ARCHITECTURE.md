@@ -159,9 +159,10 @@ when a second backend or a Rust/WASM device implementation requires it.
   per-origin browser store) are implemented (ADR-0008).
 - Demo suspend/resume: in-memory, durable after reload, compressed into a gzip
   `KWZIP01` container and stored as a chunk manifest with per-chunk SHA-256
-  (ADR-0009). The shared folder is OPFS-first with an IndexedDB fallback and
+  (ADR-0009). Both directions stream through one chunk at a time, and a new
+  snapshot replaces the old one in a single transaction (ADR-0015). The shared folder is OPFS-first with an IndexedDB fallback and
   cross-tab Web Locks (ADR-0010).
-- **Planned**: OPFS-backed distro images, streaming snapshots, disk size
+- **Planned**: OPFS-backed distro images, disk size
   management.
 
 ## 5. Browser constraints and how they shape the design

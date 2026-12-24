@@ -1,0 +1,13 @@
+diff --git a/src/rust/cpu/simd_int.rs b/src/rust/cpu/simd_int.rs
+index 18cc955..4f51e2c 100644
+--- a/src/rust/cpu/simd_int.rs
++++ b/src/rust/cpu/simd_int.rs
+@@ -81,7 +81,7 @@ pub fn ssse3<const N: usize>(op: u8, destination: [u8; N], source: [u8; N]) -> [
+         0x0B => {
+             for i in 0..N / 2 {
+                 let product = lane(&destination, 2, i) * lane(&source, 2, i);
+-                put(&mut result, 2, i, ((product >> 14) + 1) >> 1);
++                put(&mut result, 2, i, product >> 15);
+             }
+         },
+         // of the source; the most negative number becomes its unsigned magnitude

@@ -39,9 +39,14 @@ jobs:
         uses: actions/cache@v5
         with:
           path: experiments/v64/.cache
-          key: v64-bc033e2-alpine-3.24.0-${{ runner.os }}
+          # The build is the pin plus patches/v64: a changed series (or changed
+          # apply logic) must not restore a cache built without it. No
+          # restore-keys, so a miss is always a clean build.
+          key: v64-bc033e2-alpine-3.24.0-${{ runner.os }}-${{ hashFiles('patches/v64/**', 'scripts/fetch-v64.mjs', 'scripts/v64-patches.mjs') }}
       - name: Fetch/build v64 and ISO
         run: pnpm setup:v64
+      - name: v64 patch set and patched HPET
+        run: pnpm test:v64-patches
       - name: Install Chromium
         run: pnpm exec playwright install --with-deps chromium
       - name: v64 SDK proof

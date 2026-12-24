@@ -1,0 +1,30 @@
+{
+	"v64": "bc033e209fe7add85f6f66a0b29d8c23ea896eeb",
+	"date": "2026-12-24",
+	"mutations": {
+		"interpreter-sbb-carry": {
+			"interpreter": 52,
+			"jit": 13,
+			"interpreter-jit": 39
+		},
+		"jit-adc-carry": {
+			"interpreter": 0,
+			"jit": 6,
+			"interpreter-jit": 6
+		},
+		"pmulhrsw-rounding": {
+			"interpreter": 69,
+			"jit": 69,
+			"interpreter-jit": 0
+		}
+	},
+	"proposed": {
+		"patches": [
+			"0001-integer.patch",
+			"0002-mmx-sse.patch",
+			"0003-x87.patch"
+		],
+		"cases": 106496,
+		"unexplained": 0
+	}
+}
