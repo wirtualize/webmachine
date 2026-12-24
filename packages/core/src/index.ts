@@ -64,6 +64,7 @@ export {
 	verifyWmiManifestSignature,
 } from "./signature.js";
 export { decodeBase64, encodeBase64, isBase64 } from "./base64.js";
+export * from "./trust-bundle.js";
 export type { MachineEventMap, SnapshotToChunksOptions, UnkernelMachineOptions } from "./machine.js";
 export type { FrameFormat, FrameView } from "./frame-view.js";
 export type {
