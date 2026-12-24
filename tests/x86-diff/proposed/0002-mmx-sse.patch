@@ -1,0 +1,24 @@
+diff --git a/src/rust/x64/vector.rs b/src/rust/x64/vector.rs
+index bbec4c5..3ba429e 100644
+--- a/src/rust/x64/vector.rs
++++ b/src/rust/x64/vector.rs
+@@ -1047,9 +1047,7 @@ unsafe fn moves(d: &Decoded) -> Result<bool, Fault> {
+         },
+         0x0F7F | 0x0FE7 => {
+             guard(false)?;
+-            if b == 0xE7 && address(d).0 & 7 != 0 {
+-                return Err(Fault::gp());
+-            }
++            // (MOVNTQ has no alignment check, unlike MOVNTPS and MOVNTDQ)
+             store(d, 64, cpu::read_mmx64s((r & 7) as i32) as u128, false, true)?;
+             cpu::transition_fpu_to_mmx();
+         },
+@@ -1128,6 +1126,8 @@ unsafe fn moves(d: &Decoded) -> Result<bool, Fault> {
+         0x0F77 => {
+             guard(false)?;
+             *gp::fpu_stack_empty = 0xFF;
++            // (as for every MMX instruction; the SDM's EMMS only names the tags)
++            *gp::fpu_stack_ptr = 0;
+         },
+         0x0F52 | 0x0F53 | 0xF30F52 | 0xF30F53 => {
+             guard(true)?;
