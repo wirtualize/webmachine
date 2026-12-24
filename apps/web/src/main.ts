@@ -678,6 +678,7 @@ function presentScanout(current: WebMachine): boolean {
 /** Give the canvas back to the framebuffer presenters. */
 function endScanout(): void {
 	scanoutPresenter?.end();
+	scanoutNotice.hidden = true;
 	// The canvas holds the scanout's last frame, not the guest framebuffer.
 	canvas2dPresenter?.reset();
 	displayBackend = presenter && presenterState === "active" ? "webgpu" : "2d";
@@ -1554,6 +1555,8 @@ function renderDisplay(now: number): void {
 
 function onDisplayMode(mode: MachineDisplayMode | null): void {
 	if (!mode) {
+		// The render loop stops with the tab, so it cannot notice this itself.
+		if (displayBackend === "scanout") endScanout();
 		displayTab.hidden = true;
 		if (activeTab === "display") setTab("tty");
 		displayModeEl.textContent = "";
