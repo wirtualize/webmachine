@@ -1,0 +1,232 @@
+diff --git a/gen/state_layout.js b/gen/state_layout.js
+index cf4c1b6..078ac2f 100644
+--- a/gen/state_layout.js
++++ b/gen/state_layout.js
+@@ -369,7 +369,7 @@ export const STATICS = {
+         tlb_data: "cache", valid_tlb_entries: "cache", valid_tlb_entries_count: "cache",
+         // active TSC offset lives in context.rs across switches; old interpolation slots remain for test hooks
+         tsc_last_extra: "machine", tsc_last_value: "machine", tsc_number_of_same_readings: "machine",
+-        tsc_offset: "core", tsc_resolution: "machine", tsc_speed: "machine",
++        tsc_offset: "core", tsc_reset_offset: "machine", tsc_resolution: "machine", tsc_speed: "machine",
+     },
+     "cpu/exceptions.rs": { DELIVERING: "scratch", EXTERNAL: "scratch", SHUTDOWN: "core", BSP_RESET: "machine" },
+     "cpu/context.rs": { CONTEXTS: "core" },
+@@ -381,7 +381,7 @@ export const STATICS = {
+     "cpu/fpu.rs": { X87_JIT_CACHE: "machine" },
+     // (IOAPIC_LOCK guards it while cores run in workers; UNUSED stands in for it in the normal build)
+     "cpu/ioapic.rs": { IOAPIC: "machine", IOAPIC_LOCK: "machine", UNUSED: "machine" },
+-    "cpu/instructions_0f.rs": { X64_TEST_CAPABILITIES: "machine", X64_ARCH_CAPABILITIES: "machine" },
++    "cpu/instructions_0f.rs": { X64_TEST_CAPABILITIES: "machine", X64_ARCH_CAPABILITIES: "machine", CPUID_VMWARE: "machine" },
+     // the CPU features of docs/plan/simd-xsave-plan.md this machine has;
+     // TEST_FEATURES replaces them per thread under cargo test
+     "cpu/features.rs": { FEATURES: "machine", TEST_FEATURES: "debug" },
+diff --git a/src/browser/starter.js b/src/browser/starter.js
+index 36b6bf0..bec1d3d 100644
+--- a/src/browser/starter.js
++++ b/src/browser/starter.js
+@@ -674,6 +674,7 @@ V86.prototype.continue_init = async function(emulator, options)
+     settings.preserve_mac_from_state_image = options.preserve_mac_from_state_image;
+     settings.mac_address_translation = options.mac_address_translation;
+     settings.cpuid_level = options.cpuid_level;
++    settings["cpuid_vmware"] = options["cpuid_vmware"];
+     settings.virtio_balloon = options.virtio_balloon;
+     settings.virtio_console = !!options.virtio_console;
+ 
+diff --git a/src/cpu.js b/src/cpu.js
+index 324634a..82341c8 100644
+--- a/src/cpu.js
++++ b/src/cpu.js
+@@ -3059,6 +3059,7 @@ CPU.prototype.init = function(settings, device_bus)
+     // The x86-64 CPU profile (CPUID long mode, NX, SYSCALL, CX16, ...) is
+     // opt-in while x64 support is experimental
+     this.wm.exports["set_x64_test_capabilities"](settings["cpu_type"] === "x86_64");
++    if(settings["cpuid_vmware"] === false) this.wm.exports["set_cpuid_vmware"](false);
+     this.wm.exports["set_x87_fast_math"]?.(settings["x87_fast_math"] !== false);
+     this.wm.exports["set_x87_jit_cache"]?.(settings["x87_jit_cache"] !== false);
+     this.create_memory(
+diff --git a/src/machine_options.js b/src/machine_options.js
+index b05d408..ebb16ed 100644
+--- a/src/machine_options.js
++++ b/src/machine_options.js
+@@ -116,7 +116,7 @@ export const FIRMWARE_TYPES = ["seabios", "uefi"];
+ /** Options of the PC machines that the virt machine rejects */
+ export const PC_ONLY = ["bzimage", "bzimage_initrd_from_filesystem", "multiboot", "bios", "vga_bios", "fda", "fdb", "cdrom",
+     "hpet", "smbus", "pcie_root_ports", "qemu_compatible", "uart1", "uart2", "uart3", "parallel1", "modem",
+-    "cpuid_level", "x87_fast_math", "x87_jit_cache", "high_memory_size", "cpu_features", "audio_device", "audio_device_path", "usb", "firmware", "tpm"];
++    "cpuid_level", "cpuid_vmware", "x87_fast_math", "x87_jit_cache", "high_memory_size", "cpu_features", "audio_device", "audio_device_path", "usb", "firmware", "tpm"];
+ 
+ /** Options of the virt machine that the PC machines reject */
+ export const VIRT_ONLY = ["kernel", "dtb", "virtio_disks", "virtio_rng", "virtio_transport", "virtio_input", "virtio_vsock",
+diff --git a/src/rust/cpu/context.rs b/src/rust/cpu/context.rs
+index d379d24..fcff436 100644
+--- a/src/rust/cpu/context.rs
++++ b/src/rust/cpu/context.rs
+@@ -83,6 +83,7 @@ pub unsafe fn context_reset_all() {
+         CONTEXTS[core as usize].tsc_offset = offset;
+     }
+     cpu::tsc_offset = offset;
++    cpu::tsc_reset_offset = offset;
+ }
+ #[no_mangle]
+ pub unsafe fn context_capture() {
+diff --git a/src/rust/cpu/cpu.rs b/src/rust/cpu/cpu.rs
+index 8bfcc6f..7ff06f7 100644
+--- a/src/rust/cpu/cpu.rs
++++ b/src/rust/cpu/cpu.rs
+@@ -323,6 +323,8 @@ pub static mut tsc_speed: u64 = 1;
+ 
+ // used for restoring the state
+ pub static mut tsc_offset: u64 = 0;
++/// Every core's tsc_offset at the last machine reset, where IA32_TSC_ADJUST is 0
++pub static mut tsc_reset_offset: u64 = 0;
+ 
+ /// Set by PAUSE when the machine has more than one core: the active core ends
+ /// its slice so that another one can run, e.g. to release a spinlock the
+@@ -4919,6 +4921,16 @@ pub unsafe fn set_tsc(low: u32, high: u32) {
+     tsc_offset = current_value.wrapping_sub(new_value);
+ }
+ 
++/// IA32_TSC_ADJUST (MSR 0x3B): the sum of this core's TSC adjustments since the
++/// reset. A write of the TSC moves both by the same amount. (Not in snapshots:
++/// a restored machine counts from its own reset.)
++pub unsafe fn read_tsc_adjust() -> u64 {
++    (*crate::parallel::machine(&raw mut tsc_reset_offset)).wrapping_sub(tsc_offset)
++}
++pub unsafe fn write_tsc_adjust(value: u64) {
++    tsc_offset = (*crate::parallel::machine(&raw mut tsc_reset_offset)).wrapping_sub(value);
++}
++
+ #[no_mangle]
+ pub unsafe fn read_tsc() -> u64 { ((js::microtick() * TSC_RATE) as u64).wrapping_sub(tsc_offset) }
+ 
+diff --git a/src/rust/cpu/instructions_0f.rs b/src/rust/cpu/instructions_0f.rs
+index 10deeed..868d8c8 100644
+--- a/src/rust/cpu/instructions_0f.rs
++++ b/src/rust/cpu/instructions_0f.rs
+@@ -3353,16 +3353,23 @@ pub unsafe fn instr32_0FA1() {
+ static mut X64_TEST_CAPABILITIES: bool = false;
+ /// IA32_ARCH_CAPABILITIES in the x64 profile (on by default there).
+ static mut X64_ARCH_CAPABILITIES: bool = true;
++/// CPUID says that a VMware hypervisor is present (leaf 1 ECX bit 31, leaf
++/// 0x40000000). Windows takes its performance counter from the HPET instead of
++/// the TSC under any hypervisor whose interface it does not know.
++static mut CPUID_VMWARE: bool = config::VMWARE_HYPERVISOR_PORT;
+ 
+ #[no_mangle]
+ pub unsafe fn set_x64_test_capabilities(enabled: bool) { X64_TEST_CAPABILITIES = enabled; }
+ #[no_mangle]
+ pub unsafe fn set_x64_arch_capabilities(enabled: bool) { X64_ARCH_CAPABILITIES = enabled; }
++#[no_mangle]
++pub unsafe fn set_cpuid_vmware(enabled: bool) { CPUID_VMWARE = enabled; }
+ /// A worker's cores report the machine's CPU profile (crate::parallel)
+ pub unsafe fn copy_cpu_profile() {
+     use crate::parallel::machine;
+     X64_TEST_CAPABILITIES = *machine(&raw mut X64_TEST_CAPABILITIES);
+     X64_ARCH_CAPABILITIES = *machine(&raw mut X64_ARCH_CAPABILITIES);
++    CPUID_VMWARE = *machine(&raw mut CPUID_VMWARE);
+     crate::cpu::features::copy_from_machine();
+ }
+ 
+@@ -3413,6 +3420,12 @@ fn apply_x64_test_capabilities(enabled: bool, leaf: u32, registers: &mut [u32; 4
+             registers[2] |= 1; // LAHF/SAHF in long mode
+             registers[3] |= (1 << 11) | (1 << 20) | (1 << 27) | (1 << 29); // SYSCALL, NX, RDTSCP, LM
+         },
++        // Invariant TSC: read_tsc() is the machine clock times a constant, the
++        // same for every core and unaffected by HLT. Without the bit Windows
++        // keeps the HPET as its performance counter, so that every
++        // KeQueryPerformanceCounter is an MMIO exit (and a system call for
++        // QueryPerformanceCounter in user mode).
++        0x8000_0007 => registers[3] |= 1 << 8,
+         0x8000_0008 => registers[0] = 36 | 48 << 8, // physical / linear address bits
+         _ => {},
+     }
+@@ -3424,7 +3437,7 @@ mod x64_cpuid_tests {
+ 
+     #[test]
+     fn internal_profile_is_opt_in_and_has_only_implemented_extensions() {
+-        for leaf in [1, 7, 0x8000_0000, 0x8000_0001, 0x8000_0008] {
++        for leaf in [1, 7, 0x8000_0000, 0x8000_0001, 0x8000_0007, 0x8000_0008] {
+             let original = [0x1234, 0x5678, 0xABCD, 0xEF00];
+             let mut result = original;
+             apply_x64_test_capabilities(false, leaf, &mut result);
+@@ -3446,6 +3459,7 @@ mod x64_cpuid_tests {
+                 0x8000_0001,
+                 [0, 0, 1, (1 << 11) | (1 << 20) | (1 << 27) | (1 << 29)],
+             ),
++            (0x8000_0007, [0, 0, 0, 1 << 8]),
+             (0x8000_0008, [36 | 48 << 8, 0, 0, 0]),
+         ] {
+             let mut result = [0; 4];
+@@ -3488,7 +3502,7 @@ pub unsafe fn instr_0FA2() {
+             ebx = (crate::cpu::apic::current_core() as i32) << 24 | 1 << 16 | 8 << 8;
+             ecx = 1 << 0 | 1 << 23 | 1 << 30; // sse3, popcnt, rdrand
+             let vme = 0 << 1;
+-            if config::VMWARE_HYPERVISOR_PORT {
++            if CPUID_VMWARE {
+                 ecx |= 1 << 31
+             }; // hypervisor
+             edx = (if true /* have fpu */ { 1 } else {  0 }) |      // fpu
+@@ -3547,6 +3561,11 @@ pub unsafe fn instr_0FA2() {
+             if read_reg32(ECX) == 0 {
+                 eax = 0; // maximum supported sub-level
+                 ebx = 1 << 9; // enhanced REP MOVSB/STOSB
++                if X64_TEST_CAPABILITIES {
++                    // IA32_TSC_ADJUST: leaf 0x15 and the invariant TSC describe an
++                    // always running timer, which Windows reads as TSC - TSC_ADJUST
++                    ebx |= 1 << 1;
++                }
+                 ecx = 0;
+                 edx = 0;
+             }
+@@ -3560,7 +3579,7 @@ pub unsafe fn instr_0FA2() {
+ 
+         0x40000000 => {
+             // hypervisor
+-            if config::VMWARE_HYPERVISOR_PORT {
++            if CPUID_VMWARE {
+                 // h("Ware".split("").reduce((a, c, i) => a | c.charCodeAt(0) << i * 8, 0))
+                 ebx = 0x61774D56 | 0; // VMwa
+                 ecx = 0x4D566572 | 0; // reVM
+diff --git a/src/rust/x64/system.rs b/src/rust/x64/system.rs
+index aa709f1..9f9f7f7 100644
+--- a/src/rust/x64/system.rs
++++ b/src/rust/x64/system.rs
+@@ -203,6 +203,7 @@ pub unsafe fn write_msr(index: u32, value: u64) -> Result<bool, Fault> {
+         },
+         0x8B => {}, // no microcode revision; CPUID leaves the signature zero
+         0x10 => cpu::set_tsc(value as u32, (value >> 32) as u32),
++        0x3B => cpu::write_tsc_adjust(value),
+         0x1B => {
+             // xAPIC only: the address and BSP bit are fixed by the machine.
+             if value & !0x900 != 0xFEE00000 {
+@@ -245,6 +246,7 @@ pub unsafe fn read_msr(index: u32) -> Result<Option<u64>, Fault> {
+         0x176 => *gp::sysenter_eip as u32 as u64 | (*gp::x64_sysenter_eip_hi as u64) << 32,
+         0x8B => 0,
+         0x10 => cpu::read_tsc(),
++        0x3B => cpu::read_tsc_adjust(),
+         0x1B => {
+             0xFEE00000
+                 | if *gp::apic_enabled { 0x800 } else { 0 }
+@@ -944,6 +946,22 @@ unsafe fn port_instruction(d: &Decoded) -> Result<(), Fault> {
+ #[cfg(test)]
+ mod tests {
+     use super::*;
++    #[test]
++    fn tsc_adjust_follows_the_tsc_offset_since_the_reset() {
++        unsafe {
++            let saved = (cpu::tsc_offset, cpu::tsc_reset_offset);
++            cpu::tsc_reset_offset = 1000;
++            cpu::tsc_offset = 1000;
++            assert_eq!(cpu::read_tsc_adjust(), 0);
++            // a write of the MSR moves the TSC (host time - offset) by as much
++            cpu::write_tsc_adjust(50);
++            assert_eq!((cpu::tsc_offset, cpu::read_tsc_adjust()), (950, 50));
++            // and a write of the TSC, which sets the offset, shows up in the MSR
++            cpu::tsc_offset = 1010;
++            assert_eq!(cpu::read_tsc_adjust() as i64, -10);
++            (cpu::tsc_offset, cpu::tsc_reset_offset) = saved;
++        }
++    }
+     fn initial() -> ControlState {
+         ControlState {
+             cr0: PE | 16,

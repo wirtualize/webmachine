@@ -48,6 +48,9 @@
  *                      build/v86-parallel.wasm + vcpu-worker.js staged next to
  *                      v86.wasm). The SDK has no option for it, so the runner
  *                      adds the fields at the V86 constructor. Needs --cpus 2+.
+ *   --bare-metal       do not report v64's VMware hypervisor leaf in CPUID
+ *                      (patches/v64-cpuid-vmware.patch): with it, Windows uses
+ *                      the HPET instead of the TSC as its performance counter
  *   --cdp PORT         expose Chromium's DevTools port on 127.0.0.1 so a second
  *                      process (live-probe.mjs) can inspect the running guest
  *
@@ -104,6 +107,7 @@ function parseArgs(argv) {
 			case "--no-jit": out.noJit = true; break;
 			case "--no-reset": out.noReset = true; break;
 			case "--parallel": out.parallel = true; break;
+			case "--bare-metal": out.bareMetal = true; break;
 			case "--cdp": out.cdp = Number(next()); break;
 			default: throw new Error(`unknown flag: ${flag}`);
 		}
@@ -218,8 +222,8 @@ await context.addInitScript((suppressReset) => {
 	};
 }, Boolean(flags.noReset));
 
-if (flags.parallel) {
-	await context.addInitScript(() => {
+if (flags.parallel || flags.bareMetal) {
+	await context.addInitScript(({ parallel, bareMetal }) => {
 		let wrapped;
 		Object.defineProperty(window, "V86", {
 			configurable: true,
@@ -228,14 +232,17 @@ if (flags.parallel) {
 				wrapped = new Proxy(constructor, {
 					construct: (target, [options]) => new target({
 						...options,
-						parallel: true,
-						parallel_wasm_path: "/v64/build/v86-parallel.wasm",
-						vcpu_worker_url: new URL("/v64/build/vcpu-worker.js", location.href).href,
+						...(bareMetal ? { cpuid_vmware: false } : {}),
+						...(parallel ? {
+							parallel: true,
+							parallel_wasm_path: "/v64/build/v86-parallel.wasm",
+							vcpu_worker_url: new URL("/v64/build/vcpu-worker.js", location.href).href,
+						} : {}),
 					}),
 				});
 			},
 		});
-	});
+	}, { parallel: Boolean(flags.parallel), bareMetal: Boolean(flags.bareMetal) });
 }
 
 if (flags.fakeTime) {
@@ -312,6 +319,7 @@ const summary = {
 		cpus: flags.cpus ?? 2,
 		smpJit: !flags.noSmpJit && (flags.cpus ?? 2) > 1,
 		parallel: Boolean(flags.parallel),
+		bareMetal: Boolean(flags.bareMetal),
 		memoryMiB: flags.mem ?? 2048,
 		diskMiB: flags.disk ?? 40960,
 		diskName: flags.diskname ?? "nano11-hdb",

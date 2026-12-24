@@ -45,10 +45,10 @@ index 13647aa..1265f30 100644
      default:
          dbg_log("port 64: Unimplemented command byte: " + h(write_byte), LOG_PS2);
 diff --git a/src/rust/cpu/exceptions.rs b/src/rust/cpu/exceptions.rs
-index 11c3f8c..e047acb 100644
+index 11c3f8c..d251f09 100644
 --- a/src/rust/cpu/exceptions.rs
 +++ b/src/rust/cpu/exceptions.rs
-@@ -3,6 +3,172 @@
+@@ -3,6 +3,177 @@
  //! architectural per-core state; the board resets on BSP shutdown only.
  use crate::cpu::{apic, cpu, global_pointers::*};
  
@@ -65,9 +65,10 @@ index 11c3f8c..e047acb 100644
 +    cs: u16,
 +    cpl: u8,
 +    opcode: u64,
++    rcx: u64,
 +}
 +const WM_RING: usize = 32;
-+static mut WM_RING_BUF: [Trace; WM_RING] = [Trace { vector: 0, code: 0, rip: 0, cs: 0, cpl: 0, opcode: 0 }; WM_RING];
++static mut WM_RING_BUF: [Trace; WM_RING] = [Trace { vector: 0, code: 0, rip: 0, cs: 0, cpl: 0, opcode: 0, rcx: 0 }; WM_RING];
 +static mut WM_RING_HEAD: usize = 0;
 +static mut WM_RING_TOTAL: u64 = 0;
 +
@@ -93,7 +94,7 @@ index 11c3f8c..e047acb 100644
 +        }
 +    }
 +    let head = WM_RING_HEAD;
-+    WM_RING_BUF[head] = Trace { vector, code: code.unwrap_or(0), rip, cs, cpl: cpl_v, opcode };
++    WM_RING_BUF[head] = Trace { vector, code: code.unwrap_or(0), rip, cs, cpl: cpl_v, opcode, rcx: crate::x64::state::read_gpr(1) };
 +    WM_RING_HEAD = (head + 1) % WM_RING;
 +    WM_RING_TOTAL += 1;
 +}
@@ -107,17 +108,21 @@ index 11c3f8c..e047acb 100644
 +        let j = (head + WM_RING - 1 - i) % WM_RING;
 +        let t = WM_RING_BUF[j];
 +        s += &format!(
-+            "  fault #{:06} vec={:#04x} code={:#06x} rip={:#014x} cs={:#06x} cpl={} opcode={:#018x}\n",
++            "  fault #{:06} vec={:#04x} code={:#06x} rip={:#014x} cs={:#06x} cpl={} opcode={:#018x} rcx={:#x}\n",
 +            total - i as u64,
 +            t.vector,
 +            t.code,
 +            t.rip,
 +            t.cs,
 +            t.cpl,
-+            t.opcode
++            t.opcode,
++            t.rcx
 +        );
 +    }
++    #[cfg(not(test))]
 +    crate::dbg::console_log_to_js_console(s);
++    #[cfg(test)]
++    let _ = s;
 +}
 +
 +// WM-READ-CODE (webmachine diagnostics, 2026-12-02): translate a virtual RIP
@@ -221,7 +226,15 @@ index 11c3f8c..e047acb 100644
  #[derive(Clone, Copy, PartialEq, Debug)]
  enum Class {
      Benign,
-@@ -73,6 +239,9 @@ pub unsafe fn fault(vector: i32, code: Option<i32>) {
+@@ -65,6 +236,7 @@ pub unsafe fn fault(vector: i32, code: Option<i32>) {
+         // (the step profile's #NM count, docs/plan/jit-unification-plan.md P4.0)
+         crate::step_profile::note_event(crate::step_profile::event::NM, 0);
+     }
++    wm_record(vector, code);
+     let old = DELIVERING;
+     let action = escalation(old.unwrap_or(Class::Benign), class(vector));
+     if action == Action::Shutdown {
+@@ -73,6 +245,9 @@ pub unsafe fn fault(vector: i32, code: Option<i32>) {
      }
      let code = if EXTERNAL && matches!(vector, 10..=13) { code.map(|code| code | 1) } else { code };
      let (vector, code) = if action == Action::Double { (8, Some(0)) } else { (vector, code) };
@@ -231,7 +244,7 @@ index 11c3f8c..e047acb 100644
      DELIVERING = Some(class(vector));
      cpu::deliver_interrupt(vector, false, code);
      DELIVERING = old;
-@@ -80,6 +249,7 @@ pub unsafe fn fault(vector: i32, code: Option<i32>) {
+@@ -80,6 +255,7 @@ pub unsafe fn fault(vector: i32, code: Option<i32>) {
  /// The shutdown state: a triple fault, or RSM to invalid state; the
  /// chipset resets the machine for the BSP
  pub unsafe fn shutdown() {
