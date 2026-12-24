@@ -48,8 +48,12 @@ interactive, persistent and programmable.
 - [x] Chunked durable snapshots: the unchanged gzip container is stored as a
   manifest plus 4 MiB records with per-chunk SHA-256; a missing/corrupt chunk
   is refused by index and legacy whole records still restore (ADR-0009).
-- [ ] Streaming snapshots (gzip storage and chunked storage are in ADR-0009);
-  worker/SMP and custom-kernel persistent-disk snapshots.
+- [x] Streaming snapshots: suspend and resume run through bounded chunks and a
+  crash-safe store, so the SDK and storage share of peak memory no longer grows
+  with the guest (ADR-0015).
+- [ ] Remove the backend's own guest image from suspend/resume (needs Unkernel to
+  lend the held memory on commit and to fill new memory through a loader on
+  restore); worker/SMP and custom-kernel persistent-disk snapshots.
 - [x] Package the SDK and CLI as installable npm tarballs; document embedding
   and hosting headers (`docs/embedding.md`, `pnpm pack:check`).
 - [x] SMP machine with 2 CPUs (SMP kernel bundle + workers); measured
@@ -67,7 +71,7 @@ interactive, persistent and programmable.
   (boot, commands, file I/O, suspend/resume); a longer walkthrough waits on
   recordable UI flows.
 
-Next immediate work: streaming snapshots, a longer demo recording, and the
+Next immediate work: guest GL presentation, a longer demo recording, and the
 remaining Windows/v64 follow-ups (non-stripped media, stability matrix).
 
 ## Phase 2 — Runtime infrastructure
