@@ -34,7 +34,7 @@
 	"node": "v26.15.0",
 	"date": "2026-12-24",
 	"cases": 1597440,
-	"seconds": 479,
+	"seconds": 324,
 	"groups": {
 		"alu": {
 			"cases": 61440,
@@ -2041,76 +2041,74 @@
 				"12": 89,
 				"13": 632,
 				"14": 819,
-				"16": 878
+				"16": 867
 			},
 			"interpreter": {
 				"compared": 61440,
-				"diverging": 35969,
+				"diverging": 33699,
 				"unknown": 0,
 				"known": {
-					"x87-c1": 16496,
-					"x87-unsupported": 7183,
-					"x87-denormal": 5155,
-					"x87-empty-destination": 6674,
-					"x87-indefinite": 8242,
-					"x87-underflow-nan": 595,
-					"x87-unmasked-result": 329,
-					"x87-snan-qnan": 8,
-					"x87-pseudo-denormal": 3
+					"x87-c1": 19065,
+					"x87-empty-destination": 8324,
+					"x87-indefinite": 10307,
+					"x87-denormal": 5665,
+					"x87-underflow-nan": 777,
+					"x87-unmasked-result": 412,
+					"x87-exact-underflow": 7,
+					"x87-snan-qnan": 11
 				}
 			},
 			"jit": {
 				"compared": 61440,
-				"diverging": 35969,
+				"diverging": 33699,
 				"unknown": 0,
 				"known": {
-					"x87-c1": 16496,
-					"x87-unsupported": 7183,
-					"x87-denormal": 5155,
-					"x87-empty-destination": 6674,
-					"x87-indefinite": 8242,
-					"x87-underflow-nan": 595,
-					"x87-unmasked-result": 329,
-					"x87-snan-qnan": 8,
-					"x87-pseudo-denormal": 3
+					"x87-c1": 19065,
+					"x87-empty-destination": 8324,
+					"x87-indefinite": 10307,
+					"x87-denormal": 5665,
+					"x87-underflow-nan": 777,
+					"x87-unmasked-result": 412,
+					"x87-exact-underflow": 7,
+					"x87-snan-qnan": 11
 				}
 			},
 			"interpreter_vs_jit": 0,
 			"compiled": {
-				"functions": 317,
-				"native": 4501154,
-				"stepped": 487179,
+				"functions": 318,
+				"native": 4503443,
+				"stepped": 487045,
 				"retried": 15,
-				"interpreted": 32815
+				"interpreted": 32834
 			},
 			"stepped_forms": {
-				"9B": 59898,
+				"9B": 59892,
 				"DE /6": 2696,
-				"D8 /5": 2512,
 				"DC /7": 2672,
-				"DC /4": 2392,
+				"D8 /5": 2511,
+				"DC /4": 2391,
 				"DC /6": 2520,
-				"DE /1": 2591,
-				"D8 /4": 2439,
-				"DE /4": 2543,
+				"DE /1": 2592,
+				"D8 /4": 2440,
+				"DE /4": 2544,
 				"DC /5": 2392,
-				"DE /7": 2792,
-				"DC /0": 2424,
+				"DE /7": 2791,
+				"DC /0": 2423,
 				"D8 /1": 2056,
-				"DE /5": 2520,
-				"D8 /6": 2104,
+				"DE /5": 2519,
+				"D8 /6": 2103,
 				"D8 /0": 2136,
-				"DC /1": 2656,
+				"DC /1": 2655,
 				"D8 /3": 2056,
 				"DE /0": 2304,
 				"DA /1": 1224,
 				"D8 /2": 2088,
 				"DA /3": 1096,
-				"D8 /7": 2056,
-				"DA /0": 1087,
+				"D8 /7": 2055,
+				"DA /0": 1088,
 				"DC /2": 1048,
 				"DA /6": 1328,
-				"DE /2": 1032,
+				"DE /2": 1031,
 				"DC /3": 1144,
 				"DA /5": 984,
 				"DA /2": 1120,
@@ -2129,66 +2127,64 @@
 				"12": 145,
 				"13": 1031,
 				"14": 1386,
-				"16": 550
+				"16": 640
 			},
 			"interpreter": {
 				"compared": 61440,
-				"diverging": 22278,
+				"diverging": 21539,
 				"unknown": 0,
 				"known": {
-					"x87-unsupported": 3307,
-					"x87-c1": 15712,
-					"x87-fbstp-negative-zero": 210,
-					"x87-empty-destination": 408,
-					"x87-indefinite": 1934,
-					"x87-unmasked-result": 307,
-					"x87-denormal": 840,
-					"x87-fist16-precision": 133
+					"x87-c1": 17869,
+					"x87-denormal": 799,
+					"x87-fbstp-negative-zero": 223,
+					"x87-empty-destination": 507,
+					"x87-indefinite": 2467,
+					"x87-unmasked-result": 409,
+					"x87-fist16-precision": 160
 				}
 			},
 			"jit": {
 				"compared": 61440,
-				"diverging": 22278,
+				"diverging": 21539,
 				"unknown": 0,
 				"known": {
-					"x87-unsupported": 3307,
-					"x87-c1": 15712,
-					"x87-fbstp-negative-zero": 210,
-					"x87-empty-destination": 408,
-					"x87-indefinite": 1934,
-					"x87-unmasked-result": 307,
-					"x87-denormal": 840,
-					"x87-fist16-precision": 133
+					"x87-c1": 17869,
+					"x87-denormal": 799,
+					"x87-fbstp-negative-zero": 223,
+					"x87-empty-destination": 507,
+					"x87-indefinite": 2467,
+					"x87-unmasked-result": 409,
+					"x87-fist16-precision": 160
 				}
 			},
 			"interpreter_vs_jit": 0,
 			"compiled": {
 				"functions": 316,
-				"native": 4518185,
-				"stepped": 485344,
+				"native": 4519627,
+				"stepped": 485243,
 				"retried": 15,
-				"interpreted": 32032
+				"interpreted": 32513
 			},
 			"stepped_forms": {
-				"9B": 58871,
+				"9B": 58872,
 				"D9 /0": 6383,
 				"DB /0": 3224,
-				"DF /7": 3015,
-				"DD /3": 3919,
-				"DD /0": 2928,
+				"DD /3": 3920,
+				"DF /7": 3016,
 				"DF /0": 3080,
-				"DD /2": 4120,
+				"DD /0": 2927,
+				"DD /2": 4119,
 				"D9 /3": 3319,
-				"DF /5": 3104,
-				"DB /2": 3175,
-				"DF /3": 3047,
-				"DB /5": 3079,
-				"DB /7": 2944,
-				"D9 /2": 3096,
-				"DB /3": 3144,
+				"DF /5": 3103,
+				"DB /2": 3176,
+				"DF /3": 3048,
+				"DB /5": 3080,
+				"DB /7": 2943,
+				"D9 /2": 3095,
+				"DB /3": 3143,
 				"DF /2": 2888,
 				"DD /1": 992,
-				"DF /6": 1486,
+				"DF /6": 1488,
 				"D9 /1": 1104,
 				"DB /1": 920,
 				"DF /4": 1496,
@@ -2196,8 +2192,8 @@
 			},
 			"masked": {
 				"x87-cc: memory": {
-					"interpreter": 46,
-					"jit": 46
+					"interpreter": 49,
+					"jit": 49
 				}
 			},
 			"templated_share": 0
@@ -2210,71 +2206,69 @@
 				"12": 16,
 				"13": 161,
 				"14": 192,
-				"16": 365
+				"16": 278
 			},
 			"interpreter": {
 				"compared": 61440,
-				"diverging": 23237,
+				"diverging": 22487,
 				"unknown": 0,
 				"known": {
-					"x87-unsupported": 2833,
-					"x87-fxtract": 1084,
-					"x87-constants": 9058,
-					"x87-ftst-invalid": 129,
-					"x87-fscale": 356,
-					"x87-c1": 4468,
-					"x87-indefinite": 1720,
-					"x87-denormal": 1445,
-					"x87-empty-destination": 393,
-					"x87-fprem": 3137,
-					"x87-snan-qnan": 247,
-					"x87-frndint-precision": 817,
-					"x87-unmasked-result": 40,
+					"x87-fxtract": 1227,
+					"x87-constants": 9320,
+					"x87-ftst-invalid": 163,
+					"x87-fprem": 3783,
+					"x87-fscale": 721,
+					"x87-c1": 4995,
+					"x87-indefinite": 2194,
+					"x87-denormal": 1557,
+					"x87-frndint-precision": 932,
+					"x87-empty-destination": 317,
+					"x87-snan-qnan": 49,
+					"x87-unmasked-result": 16,
 					"x87-underflow-nan": 10
 				}
 			},
 			"jit": {
 				"compared": 61440,
-				"diverging": 23237,
+				"diverging": 22487,
 				"unknown": 0,
 				"known": {
-					"x87-unsupported": 2833,
-					"x87-fxtract": 1084,
-					"x87-constants": 9058,
-					"x87-ftst-invalid": 129,
-					"x87-fscale": 356,
-					"x87-c1": 4468,
-					"x87-indefinite": 1720,
-					"x87-denormal": 1445,
-					"x87-empty-destination": 393,
-					"x87-fprem": 3137,
-					"x87-snan-qnan": 247,
-					"x87-frndint-precision": 817,
-					"x87-unmasked-result": 40,
+					"x87-fxtract": 1227,
+					"x87-constants": 9320,
+					"x87-ftst-invalid": 163,
+					"x87-fprem": 3783,
+					"x87-fscale": 721,
+					"x87-c1": 4995,
+					"x87-indefinite": 2194,
+					"x87-denormal": 1557,
+					"x87-frndint-precision": 932,
+					"x87-empty-destination": 317,
+					"x87-snan-qnan": 49,
+					"x87-unmasked-result": 16,
 					"x87-underflow-nan": 10
 				}
 			},
 			"interpreter_vs_jit": 0,
 			"compiled": {
-				"functions": 321,
-				"native": 4471764,
-				"stepped": 489755,
-				"retried": 15,
-				"interpreted": 32723
+				"functions": 310,
+				"native": 4485209,
+				"stepped": 490411,
+				"retried": 5,
+				"interpreted": 14275
 			},
 			"stepped_forms": {
-				"9B": 61065,
-				"D9 /5": 16614,
-				"D9 /7": 10672,
-				"D9 /6": 8062,
+				"9B": 61063,
+				"D9 /5": 16612,
+				"D9 /7": 10667,
+				"D9 /6": 8063,
 				"D9 /4": 8032,
-				"DD /0": 2976,
-				"DB /4": 1888,
+				"DD /0": 2975,
+				"DB /4": 1886,
 				"DD /7": 1464,
 				"DF /4": 1640,
 				"DB /5": 712,
-				"DD /5": 792,
-				"DB /6": 847,
+				"DD /5": 791,
+				"DB /6": 848,
 				"DF /5": 728,
 				"DE /3": 616,
 				"DA /5": 872,
@@ -2286,7 +2280,7 @@
 				"D9 /2": 968,
 				"DA /2": 448,
 				"DB /1": 392,
-				"DB /2": 359,
+				"DB /2": 360,
 				"DA /1": 360,
 				"DA /3": 344
 			},
@@ -2296,8 +2290,8 @@
 					"jit": 1479
 				},
 				"fcomi-unmasked: rflags": {
-					"interpreter": 37,
-					"jit": 37
+					"interpreter": 38,
+					"jit": 38
 				}
 			},
 			"templated_share": 0
@@ -2312,8 +2306,8 @@
 				"diverging": 61361,
 				"unknown": 0,
 				"known": {
-					"x87-transcendental-f64": 40621,
-					"x87-f2xm1-cancellation": 20748
+					"x87-transcendental-f64": 39575,
+					"x87-f2xm1-cancellation": 21794
 				}
 			},
 			"jit": {
@@ -2321,8 +2315,8 @@
 				"diverging": 61361,
 				"unknown": 0,
 				"known": {
-					"x87-transcendental-f64": 40621,
-					"x87-f2xm1-cancellation": 20748
+					"x87-transcendental-f64": 39575,
+					"x87-f2xm1-cancellation": 21794
 				}
 			},
 			"interpreter_vs_jit": 0,
