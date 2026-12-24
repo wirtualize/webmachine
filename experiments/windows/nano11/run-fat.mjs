@@ -349,6 +349,7 @@ let lastResetCount = 0;
 let probeLogged = false;
 let watchLogged = false;
 let lastHpetKey = null;
+let lastFrame = null;
 const clicks = (flags.clicks ?? []).map((entry) => {
 	const [at, spec] = splitFirst(entry, "=");
 	const [x, y, button] = spec.split(",");
@@ -431,7 +432,7 @@ while (Date.now() - started < limitMs) {
 	}
 	// Write after every checkpoint so an operator stop or a crash keeps the run.
 	writeFileSync(path.join(OUT, "result.json"), JSON.stringify(summary, null, 2) + "\n");
-	if (checkpoint.canvasLit !== null && checkpoint.canvasLit > 1000 && checkpoint.screenshot) {
+	if (checkpoint.canvasLit !== null && checkpoint.screenshot) {
 		logLine(
 			`[+${elapsed}s] state=${checkpoint.state} canvas=${checkpoint.canvasWidth}x${checkpoint.canvasHeight} lit=${checkpoint.canvasLit} colours=${checkpoint.canvasColours} serial=${checkpoint.serialBytes}B instr=${checkpoint.instructions} eip=${checkpoint.cpu ? checkpoint.cpu.eip : null} cs=${checkpoint.cpu ? checkpoint.cpu.csBase : null}`,
 		);
@@ -940,8 +941,10 @@ async function snapshot(page, elapsed) {
 		});
 		if (diagnostics.screenshot) {
 			const png = Buffer.from(diagnostics.screenshot.split(",")[1], "base64");
-			const name = `canvas-${String(elapsed).padStart(6, "0")}.png`;
-			writeFileSync(path.join(OUT, name), png);
+			// An unchanged screen is not written again: a desktop frame is ~1 MB.
+			const name = lastFrame && lastFrame.png.equals(png) ? lastFrame.name : `canvas-${String(elapsed).padStart(6, "0")}.png`;
+			if (name !== lastFrame?.name) writeFileSync(path.join(OUT, name), png);
+			lastFrame = { name, png };
 			checkpoint.screenshot = name;
 			const image = await page.evaluate(() => {
 				const canvas = document.querySelector("#screen_container canvas");
