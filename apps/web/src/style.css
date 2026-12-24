@@ -1100,6 +1100,79 @@ body {
 	font-size: 9.5px !important;
 }
 
+.trust-bundle-section {
+	border-top: 1px solid var(--line);
+}
+
+.trust-bundle-section p.trust-status {
+	margin-top: 8px;
+	color: var(--warn);
+}
+
+.trust-review-list {
+	margin: 0 0 8px;
+	padding: 0;
+	list-style: none;
+	display: flex;
+	flex-direction: column;
+	gap: 6px;
+}
+
+.trust-review-list li {
+	display: flex;
+	flex-direction: column;
+	gap: 3px;
+	padding: 6px 8px;
+	border: 1px solid var(--line);
+	border-left: 2px solid var(--line-strong);
+	border-radius: 2px;
+	background: var(--bg-inset);
+	font-size: 10px;
+	overflow-wrap: anywhere;
+}
+
+.trust-review-list li[data-action="revoke"],
+.trust-review-list li[data-action="add-revoked"] {
+	border-left-color: var(--danger, #f36a6a);
+}
+
+.trust-review-list li[data-status^="needs"] {
+	border-left-color: var(--warn);
+}
+
+.trust-review-list strong {
+	font-weight: 600;
+	font-size: 11px;
+	color: var(--text);
+}
+
+.trust-review-fp {
+	color: var(--dim);
+	font-size: 9.5px;
+}
+
+.trust-review-detail {
+	color: var(--muted);
+	line-height: 1.4;
+}
+
+.trust-review-list input[type="text"] {
+	border: 1px solid var(--line-strong);
+	border-radius: 2px;
+	background: var(--bg);
+	color: var(--text);
+	font: inherit;
+	padding: 3px 6px;
+}
+
+.trust-review-choice {
+	display: flex;
+	align-items: center;
+	gap: 6px;
+	color: var(--text);
+	cursor: pointer;
+}
+
 /* ---------- diagnostics drawer ---------- */
 
 .topbar-diagnostics {

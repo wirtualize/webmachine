@@ -35,6 +35,7 @@ import {
 	type TrustedKey,
 	type TrustStore,
 } from "./trust-store";
+import { initTrustPanel } from "./trust-panel";
 import {
 	MemoryBackend,
 	SharedFolder,
@@ -1849,6 +1850,28 @@ trustExpires.addEventListener("input", () => trustExpires.setCustomValidity(""))
 trustForm.addEventListener("submit", trustCurrentSigner);
 void updateSignerBadge();
 void readyTrustStore();
+initTrustPanel({
+	openStore: readyTrustStore,
+	openPanel: openTrustPanel,
+	toast,
+	async trustChanged() {
+		await updateSignerBadge();
+		await updateSignerPanel();
+		const refusal = await imageTrustRefusal();
+		if (refusal) toast(refusal);
+	},
+});
+
+/**
+ * `requireTrusted` is checked at upload, but trust can be withdrawn afterwards.
+ * The loaded image must still pass before it is booted or restored again.
+ */
+async function imageTrustRefusal(): Promise<string | undefined> {
+	const signer = imageSigner;
+	if (!requireTrusted || !signer) return undefined;
+	if (signer.present && (await resolveTrust(signer))?.status === "trusted") return undefined;
+	return `${imageName ?? "the loaded image"} is no longer signed by a trusted key; it will not be booted again while trusted signers are required`;
+}
 
 function showError(error: unknown): void {
 	const message = error instanceof Error ? `${error.name}: ${error.message}` : String(error);
@@ -2953,6 +2976,8 @@ async function resumeMachine(): Promise<void> {
 	suspendBtn.disabled = true;
 	resumeSavedBtn.disabled = true;
 	try {
+		const refusal = await imageTrustRefusal();
+		if (refusal) throw new Error(refusal);
 		const created = await held.restore(restoreSpec(held.persistent, held.disk));
 		suspended = undefined;
 		held.release?.();
@@ -3048,6 +3073,12 @@ async function showSavedSession(): Promise<void> {
 async function start(): Promise<void> {
 	if (booting) return;
 	booting = true;
+	const refusal = await imageTrustRefusal();
+	if (refusal) {
+		booting = false;
+		toast(refusal);
+		return;
+	}
 	const gen = ++generation;
 	bootStartedAt = performance.now();
 	bootRunningAt = undefined;
