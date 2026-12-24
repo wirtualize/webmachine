@@ -1,0 +1,260 @@
+diff --git a/src/pci.js b/src/pci.js
+index 3611999..f03915c 100644
+--- a/src/pci.js
++++ b/src/pci.js
+@@ -286,7 +286,17 @@ export function PCI(cpu, options)
+         if(rst_cpu_rising)
+         {
+             dbg_log("CPU reboot via PIIX reset control register");
+-            cpu.reboot_internal("cf9");
++            // WM-RESET-TRACE (diagnostics)
++            if(typeof console !== "undefined")
++            {
++                console.error("[wm] reset via port 0xcf9, value=0x" + (value & 0xff).toString(16));
++                if(typeof globalThis !== "undefined" && typeof globalThis.wm_reset_probe === "function") globalThis.wm_reset_probe(cpu);
++            }
++            // WM-RESET-SUPPRESS: diagnostics keep the guest alive to inspect it
++            if(typeof globalThis === "undefined" || !globalThis.__wmSuppressReset)
++            {
++                cpu.reboot_internal("cf9");
++            }
+         }
+     });
+ 
+diff --git a/src/ps2.js b/src/ps2.js
+index 13647aa..1265f30 100644
+--- a/src/ps2.js
++++ b/src/ps2.js
+@@ -859,7 +859,17 @@ PS2.prototype.port64_write = function(write_byte)
+         break;
+     case 0xFE:
+         dbg_log("CPU reboot via PS2");
+-        this.cpu.reboot_internal("8042");
++        // WM-RESET-TRACE (diagnostics)
++        if(typeof console !== "undefined")
++        {
++            console.error("[wm] reset via the 8042 (port 0x64 command 0xfe)");
++            if(typeof globalThis !== "undefined" && typeof globalThis.wm_reset_probe === "function") globalThis.wm_reset_probe(this.cpu);
++        }
++        // WM-RESET-SUPPRESS: diagnostics keep the guest alive to inspect it
++        if(typeof globalThis === "undefined" || !globalThis.__wmSuppressReset)
++        {
++            this.cpu.reboot_internal("8042");
++        }
+         break;
+     default:
+         dbg_log("port 64: Unimplemented command byte: " + h(write_byte), LOG_PS2);
+diff --git a/src/rust/cpu/exceptions.rs b/src/rust/cpu/exceptions.rs
+index 11c3f8c..e047acb 100644
+--- a/src/rust/cpu/exceptions.rs
++++ b/src/rust/cpu/exceptions.rs
+@@ -3,6 +3,172 @@
+ //! architectural per-core state; the board resets on BSP shutdown only.
+ use crate::cpu::{apic, cpu, global_pointers::*};
+ 
++// WM-FAULT-TRACE (webmachine diagnostics, 2026-12-02): a ring buffer of the
++// last 32 CPU faults (vector, error code, faulting RIP, CS, CPL and 8 opcode
++// bytes at the RIP), dumped to the JS console on every double fault and every
++// shutdown (triple fault). Release builds included; off-switch: delete the
++// record() call in fault().
++#[derive(Clone, Copy)]
++struct Trace {
++    vector: i32,
++    code: i32,
++    rip: u64,
++    cs: u16,
++    cpl: u8,
++    opcode: u64,
++}
++const WM_RING: usize = 32;
++static mut WM_RING_BUF: [Trace; WM_RING] = [Trace { vector: 0, code: 0, rip: 0, cs: 0, cpl: 0, opcode: 0 }; WM_RING];
++static mut WM_RING_HEAD: usize = 0;
++static mut WM_RING_TOTAL: u64 = 0;
++
++unsafe fn wm_record(vector: i32, code: Option<i32>) {
++    let rip = crate::x64::state::read_rip();
++    let cs = *sreg.offset(crate::cpu::cpu::CS as isize) as u16;
++    let cpl_v = *cpl as u8;
++    let mut opcode = 0u64;
++    // long mode only: translate the RIP and snapshot 8 instruction bytes
++    if crate::x64::state::mode().is_long() {
++        if let Ok(phys) = crate::x64::memory::translate(
++            rip,
++            crate::x64::paging::Access::Execute,
++            false,
++            true,
++        ) {
++            let phys = phys as u32;
++            let mut bytes = [0u8; 8];
++            for (i, b) in bytes.iter_mut().enumerate() {
++                *b = crate::cpu::memory::read8(phys.wrapping_add(i as u32)) as u8;
++            }
++            opcode = u64::from_le_bytes(bytes);
++        }
++    }
++    let head = WM_RING_HEAD;
++    WM_RING_BUF[head] = Trace { vector, code: code.unwrap_or(0), rip, cs, cpl: cpl_v, opcode };
++    WM_RING_HEAD = (head + 1) % WM_RING;
++    WM_RING_TOTAL += 1;
++}
++
++unsafe fn wm_dump(tag: &str) {
++    let total = WM_RING_TOTAL;
++    let head = WM_RING_HEAD;
++    let mut s = format!("WM-FAULT-TRACE {tag} total_faults={total}\n");
++    let shown = WM_RING.min(total as usize);
++    for i in 0..shown {
++        let j = (head + WM_RING - 1 - i) % WM_RING;
++        let t = WM_RING_BUF[j];
++        s += &format!(
++            "  fault #{:06} vec={:#04x} code={:#06x} rip={:#014x} cs={:#06x} cpl={} opcode={:#018x}\n",
++            total - i as u64,
++            t.vector,
++            t.code,
++            t.rip,
++            t.cs,
++            t.cpl,
++            t.opcode
++        );
++    }
++    crate::dbg::console_log_to_js_console(s);
++}
++
++// WM-READ-CODE (webmachine diagnostics, 2026-12-02): translate a virtual RIP
++// and copy up to 64 instruction bytes into a buffer the page can read. Used to
++// disassemble the spin loop reported by the WM-LONG-RIP ring.
++static mut WM_CODE_BUF: [u8; 64] = [0; 64];
++#[no_mangle]
++pub unsafe fn wm_read_code(rip: u64) -> u32 {
++    for byte in WM_CODE_BUF.iter_mut() {
++        *byte = 0;
++    }
++    if crate::x64::state::mode().is_long() {
++        if let Ok(phys) = crate::x64::memory::translate(
++            rip,
++            crate::x64::paging::Access::Execute,
++            false,
++            true,
++        ) {
++            let phys = phys as u32;
++            for (i, byte) in WM_CODE_BUF.iter_mut().enumerate() {
++                *byte = crate::cpu::memory::read8(phys.wrapping_add(i as u32)) as u8;
++            }
++        }
++    }
++    WM_CODE_BUF.as_ptr() as u32
++}
++
++// WM-CAPTURE-STACK (webmachine diagnostics, 2026-12-02): copy 512 bytes of
++// guest virtual memory at RSP into a buffer the page can read. The return
++// address chain tells which function is executing (or interrupted) when a
++// guest wedges at HIGH_LEVEL.
++static mut WM_STACK_BUF: [u8; 4096] = [0; 4096];
++#[no_mangle]
++pub unsafe fn wm_capture_stack() -> u32 {
++    for byte in WM_STACK_BUF.iter_mut() {
++        *byte = 0;
++    }
++    if crate::x64::state::mode().is_long() {
++        let rsp = crate::x64::state::read_gpr(4);
++        if let Ok(phys) = crate::x64::memory::translate(rsp, crate::x64::paging::Access::Read, true, true) {
++            let phys = phys as u32;
++            for (i, byte) in WM_STACK_BUF.iter_mut().enumerate() {
++                *byte = crate::cpu::memory::read8(phys.wrapping_add(i as u32)) as u8;
++            }
++        }
++    }
++    WM_STACK_BUF.as_ptr() as u32
++}
++
++// WM-READ-VIRT (webmachine diagnostics, 2026-12-02): translate an arbitrary
++// guest virtual address and copy 64 bytes into a buffer the page can read
++// (used to read KiBugCheckData, whose RVA is 0xf45f20 in 25H2's ntoskrnl).
++static mut WM_VIRT_BUF: [u8; 64] = [0; 64];
++static mut WM_VIRT_PHYS: u32 = 0;
++#[no_mangle]
++pub unsafe fn wm_read_virt(addr: u64) -> u32 {
++    for byte in WM_VIRT_BUF.iter_mut() {
++        *byte = 0;
++    }
++    WM_VIRT_PHYS = 0;
++    if crate::x64::state::mode().is_long() {
++        if let Ok(phys) = crate::x64::memory::translate(addr, crate::x64::paging::Access::Read, false, true) {
++            let phys = phys as u32;
++            WM_VIRT_PHYS = phys;
++            for (i, byte) in WM_VIRT_BUF.iter_mut().enumerate() {
++                *byte = crate::cpu::memory::read8(phys.wrapping_add(i as u32)) as u8;
++            }
++        }
++    }
++    WM_VIRT_BUF.as_ptr() as u32
++}
++#[no_mangle]
++pub unsafe fn wm_last_virt_phys() -> u32 { WM_VIRT_PHYS }
++
++// WM-READ-PHYS32 (webmachine diagnostics, 2026-12-04): a physical 32-bit read
++// that is allowed to reach MMIO, for the HPET state at 0xFED00000 from the
++// page (the HAL's virtual mapping needs the KASLR base, this does not). Used to
++// distinguish "comparator not armed" from "armed but no interrupt delivered"
++// in the Windows 11 25H2 clock-timer deadlock.
++#[no_mangle]
++pub unsafe fn wm_read_phys32(addr_lo: u32, addr_hi: u32) -> u32 {
++    let addr = addr_lo as u64 | ((addr_hi as u64) << 32);
++    match crate::x64::physical::read32(addr) {
++        Ok(value) => value,
++        Err(_) => 0xffff_ffff,
++    }
++}
++
++// WM-WRITE-PHYS32 (webmachine diagnostics, 2026-12-04): the matching physical
++// MMIO write, used to select an I/O APIC register (0xFEC00000) before reading
++// its window (0xFEC00010). Returns 0 on success, 1 on a bus error.
++#[no_mangle]
++pub unsafe fn wm_write_phys32(addr_lo: u32, addr_hi: u32, value: u32) -> u32 {
++    let addr = addr_lo as u64 | ((addr_hi as u64) << 32);
++    match crate::x64::physical::write32(addr, value) {
++        Ok(()) => 0,
++        Err(_) => 1,
++    }
++}
++
+ #[derive(Clone, Copy, PartialEq, Debug)]
+ enum Class {
+     Benign,
+@@ -73,6 +239,9 @@ pub unsafe fn fault(vector: i32, code: Option<i32>) {
+     }
+     let code = if EXTERNAL && matches!(vector, 10..=13) { code.map(|code| code | 1) } else { code };
+     let (vector, code) = if action == Action::Double { (8, Some(0)) } else { (vector, code) };
++    if action == Action::Double {
++        wm_dump("double");
++    }
+     DELIVERING = Some(class(vector));
+     cpu::deliver_interrupt(vector, false, code);
+     DELIVERING = old;
+@@ -80,6 +249,7 @@ pub unsafe fn fault(vector: i32, code: Option<i32>) {
+ /// The shutdown state: a triple fault, or RSM to invalid state; the
+ /// chipset resets the machine for the BSP
+ pub unsafe fn shutdown() {
++    wm_dump("shutdown");
+     let core = apic::current_core();
+     (*crate::parallel::machine(&raw mut SHUTDOWN))[core] = if *nmi_blocked { 2 } else { 1 };
+     if core == 0 {
+diff --git a/src/uart.js b/src/uart.js
+index ee00f93..cdc5404 100644
+--- a/src/uart.js
++++ b/src/uart.js
+@@ -407,6 +407,14 @@ UART.prototype.write_data = function(out_byte)
+ 
+     this.ThrowInterrupt(UART_IIR_THRI);
+ 
++    // WM-SERIAL-CAPTURE (diagnostics): record every guest byte written to the
++    // UART when the page asked for it (window.__wmSerialCapture = []), so a
++    // binary stream such as the kernel debugger's can be decoded offline.
++    if(typeof globalThis !== "undefined" && globalThis.__wmSerialCapture)
++    {
++        globalThis.__wmSerialCapture.push(out_byte & 0xFF);
++    }
++
+     if(this.modem_control & UART_MCR_LOOPBACK) {
+         this.data_received(out_byte);
+     } else {
