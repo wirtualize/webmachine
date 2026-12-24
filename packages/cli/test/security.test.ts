@@ -271,3 +271,93 @@ test("boot --image removes its temp directory on SIGTERM", async (t) => {
 	}
 	assert.deepEqual(remaining, []);
 });
+
+/**
+ * Preload for the child CLI: deliver SIGTERM at a chosen worst moment in the
+ * life of its temp directory. "create": the directory exists but the caller has
+ * not seen its path. "remove": removal has been requested but not done. Either
+ * way an async call stays pending long enough for the signal to be handled.
+ */
+const SIGNAL_HOOK = `
+import fs from "node:fs";
+import fsp from "node:fs/promises";
+import { syncBuiltinESMExports } from "node:module";
+const moment = process.env.WM_TEST_SIGNAL_AT;
+const strike = async () => {
+	process.kill(process.pid, "SIGTERM");
+	await new Promise((resolve) => setTimeout(resolve, 2000));
+};
+const { mkdtemp, rm } = fsp;
+const { mkdtempSync } = fs;
+fsp.mkdtemp = async (...args) => {
+	const directory = await mkdtemp(...args);
+	if (moment === "create") await strike();
+	return directory;
+};
+fs.mkdtempSync = (...args) => {
+	const directory = mkdtempSync(...args);
+	if (moment === "create") process.kill(process.pid, "SIGTERM");
+	return directory;
+};
+fsp.rm = async (path, options) => {
+	if (moment === "remove" && String(path).includes("wm-wmi-")) await strike();
+	return rm(path, options);
+};
+syncBuiltinESMExports();
+`;
+
+async function bootWithSignal(dir: string, image: string, moment: "create" | "remove"): Promise<string[]> {
+	const hook = join(dir, "signal-hook.mjs");
+	await writeFile(hook, SIGNAL_HOOK);
+	// A private TMPDIR: whatever is left in it came from this one child.
+	const scratch = join(dir, `tmp-${moment}`);
+	await mkdir(scratch);
+	const child = spawn(
+		process.execPath,
+		["--import", hook, cli, "boot", "--image", image, "--quiet", "--", "true"],
+		{ stdio: "ignore", env: { ...process.env, TMPDIR: scratch, WM_TEST_SIGNAL_AT: moment } },
+	);
+	const [code, signal] = await once(child, "exit");
+	assert.ok(signal === "SIGTERM" || code === 143, `unexpected exit code ${String(code)} signal ${String(signal)}`);
+	return readdir(scratch);
+}
+
+/** A sidecar manifest with one remote layer that is served by `url`. */
+async function remoteManifest(dir: string, url: string): Promise<string> {
+	const manifest = join(dir, "remote.wmi");
+	const layer = { role: "distro", path: url, size: 4, sha256: sha256(Buffer.from("data")) };
+	await writeFile(manifest, sidecarManifest("remote-signal", [layer]));
+	return manifest;
+}
+
+test("SIGTERM while a container's temp directory is being created leaves nothing behind", async (t) => {
+	const dir = await tempDir(t);
+	const container = await createContainer(dir, "signal-create", false);
+	assert.deepEqual(await bootWithSignal(dir, container, "create"), []);
+});
+
+test("SIGTERM while a remote layer's temp directory is being created leaves nothing behind", async (t) => {
+	const dir = await tempDir(t);
+	// Accepts the request and never answers, so the download stays pending.
+	const server = createServer(() => undefined);
+	await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));
+	t.after(() => {
+		server.closeAllConnections();
+		server.close();
+	});
+	const address = server.address();
+	assert.ok(address && typeof address === "object");
+	const manifest = await remoteManifest(dir, `http://127.0.0.1:${address.port}/layer.erofs`);
+	assert.deepEqual(await bootWithSignal(dir, manifest, "create"), []);
+});
+
+test("SIGTERM while a temp directory is being removed leaves nothing behind", async (t) => {
+	const dir = await tempDir(t);
+	// A refused download ends the boot and goes straight to the cleanup.
+	const manifest = await remoteManifest(dir, "http://127.0.0.1:9/layer.erofs");
+	assert.deepEqual(await bootWithSignal(dir, manifest, "remove"), []);
+	const container = await createContainer(dir, "signal-remove", false);
+	const sub = join(dir, "container");
+	await mkdir(sub);
+	assert.deepEqual(await bootWithSignal(sub, container, "remove"), []);
+});

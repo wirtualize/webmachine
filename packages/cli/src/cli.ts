@@ -32,13 +32,12 @@
  * Without a command `wm boot` gives an interactive console on stdin/stdout.
  */
 import { createHash, randomBytes } from "node:crypto";
-import { constants, rmSync } from "node:fs";
+import { constants, mkdtempSync, rmSync } from "node:fs";
 import {
 	access,
 	copyFile,
 	lstat,
 	mkdir,
-	mkdtemp,
 	open,
 	readFile,
 	realpath,
@@ -250,6 +249,18 @@ function safeText(value: string): string {
 const trackedTemporaryDirectories = new Set<string>();
 let temporaryExitHookInstalled = false;
 
+/**
+ * Create a private temp directory that is already registered for cleanup.
+ * Synchronous on purpose: with `await mkdtemp()` a SIGINT/SIGTERM handled
+ * while the call was pending ran cleanup before the path was known, and left
+ * the directory behind.
+ */
+function createTemporaryDirectory(): string {
+	const directory = mkdtempSync(join(tmpdir(), "wm-wmi-"));
+	trackTemporaryDirectory(directory);
+	return directory;
+}
+
 function trackTemporaryDirectory(directory: string): void {
 	trackedTemporaryDirectories.add(directory);
 	if (temporaryExitHookInstalled) return;
@@ -257,7 +268,12 @@ function trackTemporaryDirectory(directory: string): void {
 	process.once("exit", cleanupTrackedTemporaries);
 }
 
-function untrackTemporaryDirectory(directory: string): void {
+/**
+ * Remove a tracked directory. It stays registered until it is gone, so a signal
+ * that arrives while the removal is pending still cleans it up.
+ */
+async function removeTemporaryDirectory(directory: string): Promise<void> {
+	await rm(directory, { recursive: true, force: true }).catch(() => undefined);
 	trackedTemporaryDirectories.delete(directory);
 }
 
@@ -960,8 +976,7 @@ async function bootContainer(parsed: Parsed, archive: OpenedContainer): Promise<
 	}
 	// Unkernel opens layer files lazily, so the extracted tree must outlive
 	// runMachine(). Remove it on every path, including boot and exec failures.
-	const temporary = await mkdtemp(join(tmpdir(), "wm-wmi-"));
-	trackTemporaryDirectory(temporary);
+	const temporary = createTemporaryDirectory();
 	try {
 		await extractEntries(temporary, containerEntries(archive), true);
 		const layerPath = (role: "distro" | "kernel"): string | undefined => {
@@ -984,8 +999,7 @@ async function bootContainer(parsed: Parsed, archive: OpenedContainer): Promise<
 			parsed.command,
 		);
 	} finally {
-		untrackTemporaryDirectory(temporary);
-		await rm(temporary, { recursive: true, force: true }).catch(() => undefined);
+		await removeTemporaryDirectory(temporary);
 	}
 }
 
@@ -1049,10 +1063,7 @@ async function bootImage(imagePath: string, parsed: Parsed): Promise<number> {
 		for (let index = 0; index < manifest.layers.length; index++) {
 			const layer = manifest.layers[index]!;
 			if (!isRemoteLayer(layer.path)) continue;
-			if (!temporary) {
-				temporary = await mkdtemp(join(tmpdir(), "wm-wmi-"));
-				trackTemporaryDirectory(temporary);
-			}
+			temporary ??= createTemporaryDirectory();
 			const destination = join(temporary, `layer-${index}.bin`);
 			try {
 				await downloadRemoteLayer(layer.path, { size: layer.size, sha256: layer.sha256 }, destination);
@@ -1087,10 +1098,7 @@ async function bootImage(imagePath: string, parsed: Parsed): Promise<number> {
 			parsed.command,
 		);
 	} finally {
-		if (temporary) {
-			untrackTemporaryDirectory(temporary);
-			await rm(temporary, { recursive: true, force: true }).catch(() => undefined);
-		}
+		if (temporary) await removeTemporaryDirectory(temporary);
 	}
 }
 
