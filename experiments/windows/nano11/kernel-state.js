@@ -38,7 +38,7 @@ for (let n = api.u64(head), i = 0; n && n !== head && i < 200; i++, n = api.u64(
 		const state = u8(e + 0x184n), reason = u8(e + 0x283n);
 		const entry = { tid: Number(api.u64(e + 0x510n) ?? 0n), state: STATE[state] ?? state, reason: state === 5 ? REASON[reason] ?? reason : undefined,
 			start: where(api.u64(e + 0x4e0n) ?? 0n) ?? undefined, switches: api.u32(e + 0x154n), waitTime: api.u32(e + 0x1b4n), prio: u8(e + 0xc3n),
-			mode: u8(e + 0x187n), ethread: hex(e) };
+			mode: u8(e + 0x187n), kt: api.u32(e + 0x28cn), ut: api.u32(e + 0x2dcn), ethread: hex(e) };
 		if (window.__wmStacks && state !== 2) {
 			// Kernel stack scan: every word that points into a driver image. An
 			// over-approximation (stale frames survive), read top to bottom.

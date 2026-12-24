@@ -44,6 +44,10 @@
  *   --keep-media       keep the server-side media image after it is loaded
  *                      (the default deletes it once it is in guest memory)
  *   --fresh            delete the target IdbDisk before booting
+ *   --parallel         run every vCPU in its own host thread (v64's parallel mode,
+ *                      build/v86-parallel.wasm + vcpu-worker.js staged next to
+ *                      v86.wasm). The SDK has no option for it, so the runner
+ *                      adds the fields at the V86 constructor. Needs --cpus 2+.
  *   --cdp PORT         expose Chromium's DevTools port on 127.0.0.1 so a second
  *                      process (live-probe.mjs) can inspect the running guest
  *
@@ -99,6 +103,7 @@ function parseArgs(argv) {
 			case "--no-smpjit": out.noSmpJit = true; break;
 			case "--no-jit": out.noJit = true; break;
 			case "--no-reset": out.noReset = true; break;
+			case "--parallel": out.parallel = true; break;
 			case "--cdp": out.cdp = Number(next()); break;
 			default: throw new Error(`unknown flag: ${flag}`);
 		}
@@ -213,6 +218,26 @@ await context.addInitScript((suppressReset) => {
 	};
 }, Boolean(flags.noReset));
 
+if (flags.parallel) {
+	await context.addInitScript(() => {
+		let wrapped;
+		Object.defineProperty(window, "V86", {
+			configurable: true,
+			get: () => wrapped,
+			set(constructor) {
+				wrapped = new Proxy(constructor, {
+					construct: (target, [options]) => new target({
+						...options,
+						parallel: true,
+						parallel_wasm_path: "/v64/build/v86-parallel.wasm",
+						vcpu_worker_url: new URL("/v64/build/vcpu-worker.js", location.href).href,
+					}),
+				});
+			},
+		});
+	});
+}
+
 if (flags.fakeTime) {
 	const at = Date.parse(flags.fakeTime);
 	if (!Number.isFinite(at)) throw new Error(`--faketime needs an ISO timestamp, got ${flags.fakeTime}`);
@@ -286,6 +311,7 @@ const summary = {
 		machine: flags.machine ?? "q35",
 		cpus: flags.cpus ?? 2,
 		smpJit: !flags.noSmpJit && (flags.cpus ?? 2) > 1,
+		parallel: Boolean(flags.parallel),
 		memoryMiB: flags.mem ?? 2048,
 		diskMiB: flags.disk ?? 40960,
 		diskName: flags.diskname ?? "nano11-hdb",

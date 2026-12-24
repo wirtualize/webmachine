@@ -4,11 +4,14 @@
  *
  *   node experiments/windows/nano11/idb-ntfs.mjs --name win25-v2 --out DIR \
  *     [--find REGEX]... [--get /Windows/Panther/setupact.log]... [--max MiB]
+ *     [--patch /path@OFFSET=OLDHEX:NEWHEX]...
  *
  * --find prints "size  mtime  path" for matching paths; --get copies files into
  * DIR (path separators become "__"). The volume must start at 1 MiB (LBA 2048),
  * as on every BIOS disk in this lab. The MFT is parsed in the page, so only the
- * requested file contents leave the browser. Read-only: the guest must be off.
+ * requested file contents leave the browser. The guest must be off.
+ * --patch overwrites bytes inside an existing file, and only when the old bytes
+ * match; it never changes a file's size or the NTFS metadata.
  * Not supported: LZNT1/WOF-compressed and encrypted data (reported, not guessed).
  */
 import { spawn } from "node:child_process";
@@ -18,10 +21,10 @@ import { setTimeout as delay } from "node:timers/promises";
 import { fileURLToPath } from "node:url";
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../../..");
-const flags = { find: [], get: [], port: 4310, max: 512 };
+const flags = { find: [], get: [], patch: [], port: 4310, max: 512 };
 for (let i = 2; i < process.argv.length; i += 2) {
 	const key = process.argv[i].slice(2), value = process.argv[i + 1];
-	if (key === "find" || key === "get") flags[key].push(value);
+	if (key === "find" || key === "get" || key === "patch") flags[key].push(value);
 	else flags[key] = key === "port" || key === "max" ? Number(value) : value;
 }
 if (!flags.name) throw new Error("--name is required");
@@ -44,6 +47,11 @@ try {
 	console.error(`${count} MFT records`);
 	for (const pattern of flags.find) {
 		for (const row of await page.evaluate((p) => window.__ntfs.find(p), pattern)) console.log(`${String(row.size).padStart(12)}  ${row.mtime}  ${row.path}`);
+	}
+	for (const spec of flags.patch) {
+		const [, file, offset, before, after] = /^(.*)@(\w+)=([0-9a-f]+):([0-9a-f]+)$/i.exec(spec) ?? [];
+		if (!file || before.length !== after.length) throw new Error(`bad --patch ${spec}`);
+		console.log(`patch ${file}@${offset}: ${await page.evaluate((a) => window.__ntfs.patch(...a), [file, Number(offset), before, after])}`);
 	}
 	for (const file of flags.get) {
 		const meta = await page.evaluate((p) => window.__ntfs.open(p), file);
@@ -205,6 +213,34 @@ async function openVolume(name) {
 			if (files.get(hit[0]).wof) return { error: "WOF-compressed" };
 			const { error } = await extentsOf(hit[0]);
 			return error ? { error } : { size: files.get(hit[0]).size };
+		},
+		patch: async (p, offset, before, after) => {
+			const hit = paths.get(p.toLowerCase());
+			if (!hit) return "not found";
+			const { error, inline, extents } = await extentsOf(hit[0]);
+			if (error || inline) return error ?? "resident file, not supported";
+			const parse = (text) => Uint8Array.from(text.match(/../g), (x) => parseInt(x, 16));
+			const old = parse(before), fresh = parse(after), now = await readRuns(extents, offset, old.length);
+			if (offset + old.length > files.get(hit[0]).size || now.some((b, i) => b !== old[i])) return `refused: found ${[...now].map((b) => b.toString(16).padStart(2, "0")).join("")}`;
+			for (let i = 0; i < fresh.length; i++) {
+				let position = 0;
+				for (const [lcn, count] of extents.sort((a, b) => a.vcn - b.vcn).flatMap((e) => e.list)) {
+					const at = offset + i - position;
+					if (at >= 0 && at < count * cluster) {
+						const absolute = MIB + lcn * cluster + at, index = Math.floor(absolute / MIB);
+						const bytes = (await chunk(index)).slice();
+						bytes[absolute % MIB] = fresh[i];
+						await new Promise((resolve, reject) => {
+							const tx = db.transaction("chunks", "readwrite");
+							tx.objectStore("chunks").put({ index, data: bytes.buffer });
+							tx.oncomplete = resolve; tx.onerror = () => reject(tx.error);
+						});
+						cache.set(index, bytes);
+					}
+					position += count * cluster;
+				}
+			}
+			return "written";
 		},
 		read: async (p, offset, length) => {
 			const id = paths.get(p.toLowerCase())[0], n = Math.min(length, files.get(id).size - offset);
