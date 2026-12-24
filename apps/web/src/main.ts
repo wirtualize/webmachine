@@ -36,6 +36,7 @@ import {
 	type TrustStore,
 } from "./trust-store";
 import { initTrustPanel } from "./trust-panel";
+import { missingImage, recordedOrigin, resumeRefusal, type MachineOrigin } from "./snapshot-origin";
 import {
 	MemoryBackend,
 	SharedFolder,
@@ -157,6 +158,8 @@ interface SavedSnapshotMeta {
 	/** The data disk's write generation at the snapshot, when it had one. */
 	diskGen?: number;
 	diskIdentity?: string;
+	/** What the machine was booted from; absent when that cannot be told. */
+	origin?: MachineOrigin;
 }
 
 /** The previous single-record format, still read after a reload. */
@@ -184,6 +187,7 @@ function snapshotStore(): Promise<SnapshotStore | undefined> {
 function savedSnapshotMeta(value: unknown): SavedSnapshotMeta {
 	const record = (typeof value === "object" && value !== null ? value : {}) as Record<string, unknown>;
 	const manifest = storedManifest(value);
+	const origin = recordedOrigin(value);
 	const createdAt =
 		typeof record.createdAt === "string"
 			? record.createdAt
@@ -202,6 +206,7 @@ function savedSnapshotMeta(value: unknown): SavedSnapshotMeta {
 				: {}),
 		...(typeof record.diskGen === "number" ? { diskGen: record.diskGen } : {}),
 		...(typeof record.diskIdentity === "string" ? { diskIdentity: record.diskIdentity } : {}),
+		...(origin ? { origin } : {}),
 	};
 }
 
@@ -235,7 +240,7 @@ function savedSnapshotAvailable(saved: SavedSnapshot): boolean {
 
 /** Resume the stored snapshot, one verified chunk at a time. */
 async function restoreSaved(saved: SavedSnapshot, disk?: CowDisk): Promise<WebMachine> {
-	const spec = restoreSpec(saved.persistence, disk);
+	const spec = restoreSpec(saved.persistence, disk, saved.origin);
 	if ("bytes" in saved) return WebMachine.restoreBytes(saved.bytes, spec);
 	const store = await snapshotStore();
 	if (!store) throw new Error("snapshot: IndexedDB is unavailable, so the saved chunks cannot be read");
@@ -270,6 +275,7 @@ async function suspendToStore(current: WebMachine): Promise<{
 	if (!store) throw new Error("IndexedDB is unavailable");
 	const persistence = current.persistence.enabled;
 	const disk = current.dataDisk;
+	const origin = machineOrigins.get(current);
 	const createdAt = new Date().toISOString();
 	const started = performance.now();
 	const fields = (): SavedSnapshotMeta => ({
@@ -278,6 +284,7 @@ async function suspendToStore(current: WebMachine): Promise<{
 		persistence,
 		...(currentDistroUrl ? { distroUrl: currentDistroUrl } : {}),
 		...(disk ? { diskGen: disk.gen, ...(disk.identity ? { diskIdentity: disk.identity } : {}) } : {}),
+		...(origin ? { origin } : {}),
 	});
 	const { record, manifest, stats, release } = await store.save(
 		() => ({ ...fields() }),
@@ -445,7 +452,14 @@ let machine: WebMachine | undefined;
 let generation = 0;
 let booting = false;
 let activeTab: "tty" | "display" = "tty";
+/**
+ * What each machine was booted from, captured when it was created. The loaded
+ * image can change afterwards, so the globals do not describe a running guest.
+ */
+const machineOrigins = new WeakMap<WebMachine, MachineOrigin>();
+
 interface SuspendedMachine {
+	origin?: MachineOrigin;
 	/** The exact CowDisk the snapshot sealed, kept for an in-session resume. */
 	disk?: CowDisk;
 	persistent: boolean;
@@ -1873,6 +1887,26 @@ async function imageTrustRefusal(): Promise<string | undefined> {
 	return `${imageName ?? "the loaded image"} is no longer signed by a trusted key; it will not be booted again while trusted signers are required`;
 }
 
+/** The origin of whatever a boot would use right now. */
+function loadedOrigin(): MachineOrigin {
+	if (!imageDisk) return { kind: "builtin" };
+	const fingerprint = imageSigner?.present ? imageSigner.fingerprint : undefined;
+	return { kind: "image", name: imageName ?? "the loaded image", ...(fingerprint ? { fingerprint } : {}) };
+}
+
+/**
+ * The same policy for a suspended or saved session, judged by what it recorded
+ * at boot and the live store, because its image need not be loaded any more.
+ */
+async function savedTrustRefusal(origin: MachineOrigin | undefined): Promise<string | undefined> {
+	if (!requireTrusted) return undefined;
+	return resumeRefusal(origin, async (fingerprint) => {
+		const store = await readyTrustStore();
+		const record = await store?.find(fingerprint);
+		return record ? evaluateTrustedKey(record).status : undefined;
+	});
+}
+
 function showError(error: unknown): void {
 	const message = error instanceof Error ? `${error.name}: ${error.message}` : String(error);
 	errorMessage.textContent = message;
@@ -2892,7 +2926,9 @@ function attachMachine(created: WebMachine): void {
 	};
 }
 
-function restoreSpec(persistent = false, disk?: CowDisk) {
+function restoreSpec(persistent = false, disk?: CowDisk, origin?: MachineOrigin) {
+	// A session known to be image-free must not be handed a later image's disk.
+	const distroDisk = origin?.kind === "builtin" ? undefined : imageDisk;
 	return {
 		display: params.get("display") === "0" ? false : { width: 640, height: 480 },
 		sound: params.get("sound") === "0" ? false : audio,
@@ -2900,7 +2936,7 @@ function restoreSpec(persistent = false, disk?: CowDisk) {
 		mounts: { "/mnt/work": workFs },
 		...(glRequested ? { gl: true } : {}),
 		...(gpuRequested ? { gpu: true } : {}),
-		...(imageDisk ? { distroDisk: imageDisk } : currentDistroUrl ? { distroUrl: currentDistroUrl } : {}),
+		...(distroDisk ? { distroDisk } : currentDistroUrl ? { distroUrl: currentDistroUrl } : {}),
 		...(persistent ? { persistence: true } : {}),
 		...(disk ? { dataDisk: disk } : {}),
 	};
@@ -2924,7 +2960,8 @@ async function toggleSuspend(): Promise<void> {
 	try {
 		const disk = current.dataDisk;
 		const persistent = current.persistence.enabled;
-		const held = { persistent, ...(disk ? { disk } : {}) };
+		const origin = machineOrigins.get(current);
+		const held = { persistent, ...(disk ? { disk } : {}), ...(origin ? { origin } : {}) };
 		let info: NonNullable<Window["__wmSuspend"]>;
 		let durable = true;
 		try {
@@ -2976,9 +3013,10 @@ async function resumeMachine(): Promise<void> {
 	suspendBtn.disabled = true;
 	resumeSavedBtn.disabled = true;
 	try {
-		const refusal = await imageTrustRefusal();
+		const refusal = await savedTrustRefusal(held.origin);
 		if (refusal) throw new Error(refusal);
-		const created = await held.restore(restoreSpec(held.persistent, held.disk));
+		const created = await held.restore(restoreSpec(held.persistent, held.disk, held.origin));
+		if (held.origin) machineOrigins.set(created, held.origin);
 		suspended = undefined;
 		held.release?.();
 		// The guest writes to its persistent disk from here on, so the stored
@@ -3020,6 +3058,9 @@ async function resumeSaved(): Promise<void> {
 	}
 	resumeSavedBtn.disabled = true;
 	try {
+		// Refuse before anything is stopped or dropped; the snapshot stays.
+		const refusal = (await savedTrustRefusal(saved.origin)) ?? missingImage(saved.origin, loadedOrigin());
+		if (refusal) throw new Error(refusal);
 		if (machine) {
 			await machine.stop().catch(() => undefined);
 			await machine.closeDataDisk().catch(() => undefined);
@@ -3027,6 +3068,7 @@ async function resumeSaved(): Promise<void> {
 		}
 		await dropSuspended();
 		const created = await restoreSaved(saved);
+		if (saved.origin) machineOrigins.set(created, saved.origin);
 		await deleteSavedSnapshot();
 		attachMachine(created);
 		resumeSavedBtn.hidden = true;
@@ -3079,6 +3121,9 @@ async function start(): Promise<void> {
 		toast(refusal);
 		return;
 	}
+	// A file opened while this boot is in progress must not change what it boots.
+	const bootDisk = imageDisk;
+	const origin = loadedOrigin();
 	const gen = ++generation;
 	bootStartedAt = performance.now();
 	bootRunningAt = undefined;
@@ -3111,7 +3156,7 @@ async function start(): Promise<void> {
 		}
 		if (gen !== generation) return;
 
-		const distroUrl = imageDisk ? undefined : await resolveDistro();
+		const distroUrl = bootDisk ? undefined : await resolveDistro();
 		currentDistroUrl = distroUrl;
 		const memoryMiB = Number(params.get("mem") ?? imageMemoryMiB ?? 256);
 		const wispUrl = params.get("wisp") ?? undefined;
@@ -3155,7 +3200,7 @@ async function start(): Promise<void> {
 				// STATUS.md and ADR-0010.
 				...(workerMode ? {} : { mounts: { "/mnt/work": workFs } }),
 				...(kernelUrl ? { kernelUrl } : {}),
-				...(imageDisk ? { distroDisk: imageDisk } : { distroUrl }),
+				...(bootDisk ? { distroDisk: bootDisk } : { distroUrl }),
 				persistence: params.get("persist") !== "0",
 				...(Number(params.get("disk")) > 0 ? { persistenceSizeMiB: Number(params.get("disk")) * 1024 } : {}),
 				display: params.get("display") === "0" ? false : { width: 640, height: 480 },
@@ -3171,6 +3216,7 @@ async function start(): Promise<void> {
 			return;
 		}
 
+		machineOrigins.set(created, origin);
 		attachMachine(created);
 		bootRunningAt = performance.now();
 		window.__wmTimings = {
@@ -3402,6 +3448,12 @@ bindCanvasInput(webgpuCanvas);
 resetBtn.addEventListener("click", async () => {
 	resetBtn.disabled = true;
 	try {
+		// Do not clear the disk under a machine that will not be rebooted.
+		const refusal = await imageTrustRefusal();
+		if (refusal) {
+			toast(refusal);
+			return;
+		}
 		const { resetDataDisk } = await import("unkernel/web");
 		await resetDataDisk();
 		toast("persistent disk cleared; rebooting");
