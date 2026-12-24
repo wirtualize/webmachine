@@ -1,0 +1,552 @@
+{
+	"benchmark": "snapshot-streaming",
+	"date": "2026-12-24T01:57:08.151Z",
+	"commit": "1faee59405860e289dd714db6ae117480298a0be",
+	"workingTreeClean": true,
+	"node": "v26.15.0",
+	"cpu": "Intel(R) Core(TM) i5-8365U CPU @ 1.60GHz",
+	"threads": 8,
+	"memoryBytes": 24394444800,
+	"loadAverageAtStart": [
+		3.86,
+		6.57,
+		5.47
+	],
+	"memoryMetric": "peak RSS (/proc/<pid>/statm, sampled) minus RSS before the operation, MB = 1e6 bytes",
+	"rows": [
+		{
+			"memoryMiB": 64,
+			"guest": "idle",
+			"path": "image",
+			"fillMiB": 0,
+			"save": {
+				"ms": 16,
+				"rendererPeakMB": 18.1,
+				"browserPeakMB": 18.1,
+				"samples": 6
+			},
+			"restore": {
+				"ms": 170,
+				"rendererPeakMB": 65.1,
+				"browserPeakMB": 65.3,
+				"samples": 54
+			}
+		},
+		{
+			"memoryMiB": 64,
+			"guest": "idle",
+			"path": "buffered",
+			"fillMiB": 0,
+			"save": {
+				"ms": 436,
+				"rendererPeakMB": 51.7,
+				"browserPeakMB": 54,
+				"samples": 134
+			},
+			"rawBytes": 15205795,
+			"containerBytes": 2903820,
+			"chunks": 1,
+			"storedBytes": 2906567,
+			"restore": {
+				"ms": 199,
+				"rendererPeakMB": 119.1,
+				"browserPeakMB": 121.2,
+				"samples": 61,
+				"settledPageMB": 89.5
+			},
+			"guestDataVerified": true
+		},
+		{
+			"memoryMiB": 64,
+			"guest": "idle",
+			"path": "streamed",
+			"fillMiB": 0,
+			"save": {
+				"ms": 447,
+				"rendererPeakMB": 37.3,
+				"browserPeakMB": 39.4,
+				"samples": 138
+			},
+			"rawBytes": 15205795,
+			"containerBytes": 2908857,
+			"chunks": 1,
+			"storedBytes": 2911679,
+			"restore": {
+				"ms": 258,
+				"rendererPeakMB": 107.5,
+				"browserPeakMB": 109.8,
+				"samples": 81,
+				"settledPageMB": 22.4
+			},
+			"guestDataVerified": true
+		},
+		{
+			"memoryMiB": 64,
+			"guest": "dirty",
+			"path": "image",
+			"fillMiB": 16,
+			"save": {
+				"ms": 22,
+				"rendererPeakMB": 34.9,
+				"browserPeakMB": 34.9,
+				"samples": 8
+			},
+			"restore": {
+				"ms": 136,
+				"rendererPeakMB": 70.3,
+				"browserPeakMB": 70.4,
+				"samples": 44
+			}
+		},
+		{
+			"memoryMiB": 64,
+			"guest": "dirty",
+			"path": "buffered",
+			"fillMiB": 16,
+			"save": {
+				"ms": 1139,
+				"rendererPeakMB": 152.4,
+				"browserPeakMB": 155.6,
+				"samples": 352
+			},
+			"rawBytes": 31984035,
+			"containerBytes": 19732624,
+			"chunks": 5,
+			"storedBytes": 19738847,
+			"restore": {
+				"ms": 411,
+				"rendererPeakMB": 210.8,
+				"browserPeakMB": 212.6,
+				"samples": 128,
+				"settledPageMB": 89.5
+			},
+			"guestDataVerified": true
+		},
+		{
+			"memoryMiB": 64,
+			"guest": "dirty",
+			"path": "streamed",
+			"fillMiB": 16,
+			"save": {
+				"ms": 1205,
+				"rendererPeakMB": 58.6,
+				"browserPeakMB": 61.8,
+				"samples": 372
+			},
+			"rawBytes": 31918494,
+			"containerBytes": 19729016,
+			"chunks": 5,
+			"storedBytes": 19735338,
+			"restore": {
+				"ms": 517,
+				"rendererPeakMB": 120.3,
+				"browserPeakMB": 123.6,
+				"samples": 161,
+				"settledPageMB": 22.5
+			},
+			"guestDataVerified": true
+		},
+		{
+			"memoryMiB": 128,
+			"guest": "idle",
+			"path": "image",
+			"fillMiB": 0,
+			"save": {
+				"ms": 16,
+				"rendererPeakMB": 19.1,
+				"browserPeakMB": 19.1,
+				"samples": 6
+			},
+			"restore": {
+				"ms": 126,
+				"rendererPeakMB": 66.9,
+				"browserPeakMB": 67,
+				"samples": 40
+			}
+		},
+		{
+			"memoryMiB": 128,
+			"guest": "idle",
+			"path": "buffered",
+			"fillMiB": 0,
+			"save": {
+				"ms": 398,
+				"rendererPeakMB": 55.6,
+				"browserPeakMB": 57.5,
+				"samples": 125
+			},
+			"rawBytes": 16123357,
+			"containerBytes": 2989070,
+			"chunks": 1,
+			"storedBytes": 2991817,
+			"restore": {
+				"ms": 218,
+				"rendererPeakMB": 125.6,
+				"browserPeakMB": 127.6,
+				"samples": 68,
+				"settledPageMB": 156.6
+			},
+			"guestDataVerified": true
+		},
+		{
+			"memoryMiB": 128,
+			"guest": "idle",
+			"path": "streamed",
+			"fillMiB": 0,
+			"save": {
+				"ms": 492,
+				"rendererPeakMB": 35.7,
+				"browserPeakMB": 37.6,
+				"samples": 153
+			},
+			"rawBytes": 16188897,
+			"containerBytes": 2982254,
+			"chunks": 1,
+			"storedBytes": 2985076,
+			"restore": {
+				"ms": 312,
+				"rendererPeakMB": 102.9,
+				"browserPeakMB": 105,
+				"samples": 96,
+				"settledPageMB": 22.4
+			},
+			"guestDataVerified": true
+		},
+		{
+			"memoryMiB": 128,
+			"guest": "dirty",
+			"path": "image",
+			"fillMiB": 32,
+			"save": {
+				"ms": 35,
+				"rendererPeakMB": 52.7,
+				"browserPeakMB": 52.7,
+				"samples": 12
+			},
+			"restore": {
+				"ms": 144,
+				"rendererPeakMB": 86.9,
+				"browserPeakMB": 86.9,
+				"samples": 44
+			}
+		},
+		{
+			"memoryMiB": 128,
+			"guest": "dirty",
+			"path": "buffered",
+			"fillMiB": 32,
+			"save": {
+				"ms": 1972,
+				"rendererPeakMB": 249.2,
+				"browserPeakMB": 249.2,
+				"samples": 608
+			},
+			"rawBytes": 49941996,
+			"containerBytes": 36606590,
+			"chunks": 9,
+			"storedBytes": 36616289,
+			"restore": {
+				"ms": 631,
+				"rendererPeakMB": 263.1,
+				"browserPeakMB": 265.1,
+				"samples": 195,
+				"settledPageMB": 156.6
+			},
+			"guestDataVerified": true
+		},
+		{
+			"memoryMiB": 128,
+			"guest": "dirty",
+			"path": "streamed",
+			"fillMiB": 32,
+			"save": {
+				"ms": 1987,
+				"rendererPeakMB": 75.3,
+				"browserPeakMB": 78.4,
+				"samples": 611
+			},
+			"rawBytes": 49941995,
+			"containerBytes": 36620139,
+			"chunks": 9,
+			"storedBytes": 36629961,
+			"restore": {
+				"ms": 767,
+				"rendererPeakMB": 153.9,
+				"browserPeakMB": 156.9,
+				"samples": 237,
+				"settledPageMB": 22.5
+			},
+			"guestDataVerified": true
+		},
+		{
+			"memoryMiB": 256,
+			"guest": "idle",
+			"path": "image",
+			"fillMiB": 0,
+			"save": {
+				"ms": 15,
+				"rendererPeakMB": 21.2,
+				"browserPeakMB": 21.2,
+				"samples": 6
+			},
+			"restore": {
+				"ms": 128,
+				"rendererPeakMB": 69.5,
+				"browserPeakMB": 69.6,
+				"samples": 41
+			}
+		},
+		{
+			"memoryMiB": 256,
+			"guest": "idle",
+			"path": "buffered",
+			"fillMiB": 0,
+			"save": {
+				"ms": 440,
+				"rendererPeakMB": 59.4,
+				"browserPeakMB": 61.5,
+				"samples": 136
+			},
+			"rawBytes": 18220637,
+			"containerBytes": 3141703,
+			"chunks": 1,
+			"storedBytes": 3144450,
+			"restore": {
+				"ms": 206,
+				"rendererPeakMB": 125.6,
+				"browserPeakMB": 127.4,
+				"samples": 64,
+				"settledPageMB": 290.8
+			},
+			"guestDataVerified": true
+		},
+		{
+			"memoryMiB": 256,
+			"guest": "idle",
+			"path": "streamed",
+			"fillMiB": 0,
+			"save": {
+				"ms": 574,
+				"rendererPeakMB": 42.8,
+				"browserPeakMB": 45.1,
+				"samples": 177
+			},
+			"rawBytes": 18286176,
+			"containerBytes": 3145650,
+			"chunks": 1,
+			"storedBytes": 3148472,
+			"restore": {
+				"ms": 338,
+				"rendererPeakMB": 102,
+				"browserPeakMB": 104.3,
+				"samples": 105,
+				"settledPageMB": 22.4
+			},
+			"guestDataVerified": true
+		},
+		{
+			"memoryMiB": 256,
+			"guest": "dirty",
+			"path": "image",
+			"fillMiB": 64,
+			"save": {
+				"ms": 53,
+				"rendererPeakMB": 88.9,
+				"browserPeakMB": 88.9,
+				"samples": 17
+			},
+			"restore": {
+				"ms": 158,
+				"rendererPeakMB": 118.3,
+				"browserPeakMB": 118.4,
+				"samples": 50
+			}
+		},
+		{
+			"memoryMiB": 256,
+			"guest": "dirty",
+			"path": "buffered",
+			"fillMiB": 64,
+			"save": {
+				"ms": 3509,
+				"rendererPeakMB": 457,
+				"browserPeakMB": 457.1,
+				"samples": 1074
+			},
+			"rawBytes": 85595757,
+			"containerBytes": 70357327,
+			"chunks": 17,
+			"storedBytes": 70374062,
+			"restore": {
+				"ms": 1036,
+				"rendererPeakMB": 446,
+				"browserPeakMB": 448.4,
+				"samples": 318,
+				"settledPageMB": 290.8
+			},
+			"guestDataVerified": true
+		},
+		{
+			"memoryMiB": 256,
+			"guest": "dirty",
+			"path": "streamed",
+			"fillMiB": 64,
+			"save": {
+				"ms": 3559,
+				"rendererPeakMB": 114.8,
+				"browserPeakMB": 117.8,
+				"samples": 1095
+			},
+			"rawBytes": 85595757,
+			"containerBytes": 70361166,
+			"chunks": 17,
+			"storedBytes": 70378072,
+			"restore": {
+				"ms": 1343,
+				"rendererPeakMB": 229.3,
+				"browserPeakMB": 232.8,
+				"samples": 418,
+				"settledPageMB": 22.5
+			},
+			"guestDataVerified": true
+		},
+		{
+			"memoryMiB": 512,
+			"guest": "idle",
+			"path": "image",
+			"fillMiB": 0,
+			"save": {
+				"ms": 19,
+				"rendererPeakMB": 27.3,
+				"browserPeakMB": 27.3,
+				"samples": 7
+			},
+			"restore": {
+				"ms": 130,
+				"rendererPeakMB": 68.6,
+				"browserPeakMB": 68.7,
+				"samples": 41
+			}
+		},
+		{
+			"memoryMiB": 512,
+			"guest": "idle",
+			"path": "buffered",
+			"fillMiB": 0,
+			"save": {
+				"ms": 488,
+				"rendererPeakMB": 69.9,
+				"browserPeakMB": 71.8,
+				"samples": 153
+			},
+			"rawBytes": 22415197,
+			"containerBytes": 3458950,
+			"chunks": 1,
+			"storedBytes": 3461697,
+			"restore": {
+				"ms": 255,
+				"rendererPeakMB": 136.9,
+				"browserPeakMB": 138.7,
+				"samples": 80,
+				"settledPageMB": 559.2
+			},
+			"guestDataVerified": true
+		},
+		{
+			"memoryMiB": 512,
+			"guest": "idle",
+			"path": "streamed",
+			"fillMiB": 0,
+			"save": {
+				"ms": 781,
+				"rendererPeakMB": 49.2,
+				"browserPeakMB": 51.2,
+				"samples": 239
+			},
+			"rawBytes": 22415187,
+			"containerBytes": 3451587,
+			"chunks": 1,
+			"storedBytes": 3454409,
+			"restore": {
+				"ms": 711,
+				"rendererPeakMB": 106.2,
+				"browserPeakMB": 108.4,
+				"samples": 214,
+				"settledPageMB": 22.4
+			},
+			"guestDataVerified": true
+		},
+		{
+			"memoryMiB": 512,
+			"guest": "dirty",
+			"path": "image",
+			"fillMiB": 128,
+			"save": {
+				"ms": 86,
+				"rendererPeakMB": 159.8,
+				"browserPeakMB": 159.8,
+				"samples": 28
+			},
+			"restore": {
+				"ms": 190,
+				"rendererPeakMB": 194.2,
+				"browserPeakMB": 194.2,
+				"samples": 60
+			}
+		},
+		{
+			"memoryMiB": 512,
+			"guest": "dirty",
+			"path": "buffered",
+			"fillMiB": 128,
+			"save": {
+				"ms": 6813,
+				"rendererPeakMB": 766.9,
+				"browserPeakMB": 766.9,
+				"samples": 2097
+			},
+			"rawBytes": 157034357,
+			"containerBytes": 137871553,
+			"chunks": 33,
+			"storedBytes": 137902386,
+			"restore": {
+				"ms": 1868,
+				"rendererPeakMB": 755.2,
+				"browserPeakMB": 757.6,
+				"samples": 578,
+				"settledPageMB": 559.3
+			},
+			"guestDataVerified": true
+		},
+		{
+			"memoryMiB": 512,
+			"guest": "dirty",
+			"path": "streamed",
+			"fillMiB": 128,
+			"save": {
+				"ms": 7097,
+				"rendererPeakMB": 193.2,
+				"browserPeakMB": 196.6,
+				"samples": 2188
+			},
+			"rawBytes": 156968817,
+			"containerBytes": 137872244,
+			"chunks": 33,
+			"storedBytes": 137903344,
+			"restore": {
+				"ms": 2419,
+				"rendererPeakMB": 376.8,
+				"browserPeakMB": 381,
+				"samples": 752,
+				"settledPageMB": 22.5
+			},
+			"guestDataVerified": true
+		}
+	],
+	"browser": "159.0.8154.6",
+	"loadAverageAtEnd": [
+		2.69,
+		4.92,
+		5
+	]
+}

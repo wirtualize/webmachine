@@ -95,20 +95,24 @@ decides.
 ## Evidence
 
 `pnpm bench:snapshot:stream`, Chromium 159.0.8154.6, Intel(R) Core(TM) i5-8365U CPU @ 1.60GHz, one run per cell on
-a host shared with other jobs (load average 15 on 8 threads), so times are rough and small
-differences mean nothing. `dirty` guests hold a quarter of their memory in random
+a host shared with other jobs (load average 3 to 5 on 8 threads), so small time
+differences mean little. `dirty` guests hold a quarter of their memory in random
 data. Renderer RSS above its value just before the operation, MB = 10^6 bytes:
 
 | Guest | Raw / container | Save peak: image, buffered, streamed | Over the image: buffered, **streamed** | Save time: buffered, streamed | Restore peak: buffered, streamed | Over the floor: buffered, **streamed** | Restore time: buffered, streamed |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
-| 64 MiB idle | 15 / 2.9 MB | 18, 55, 39 MB | 36, **20** MB | 0.8, 0.9 s | 110, 101 MB | 25, **16** MB | 0.7, 0.6 s |
-| 128 MiB idle | 16 / 3.0 MB | 19, 56, 40 MB | 37, **21** MB | 1.0, 1.0 s | 113, 101 MB | 29, **17** MB | 0.6, 0.6 s |
-| 256 MiB idle | 18 / 3.1 MB | 21, 61, 42 MB | 40, **20** MB | 1.0, 1.1 s | 118, 102 MB | 29, **13** MB | 0.7, 0.8 s |
-| 512 MiB idle | 22 / 3.5 MB | 25, 70, 49 MB | 45, **24** MB | 1.0, 1.0 s | 134, 100 MB | 41, **7** MB | 0.3, 0.7 s |
-| 64 MiB dirty | 32 / 19.7 MB | 35, 146, 58 MB | 112, **23** MB | 2.4, 2.1 s | 144, 118 MB | 41, **15** MB | 0.8, 1.1 s |
-| 128 MiB dirty | 50 / 36.6 MB | 53, 248, 75 MB | 195, **22** MB | 4.1, 4.5 s | 246, 156 MB | 111, **21** MB | 1.4, 2.2 s |
-| 256 MiB dirty | 86 / 70.4 MB | 89, 402, 112 MB | 312, **23** MB | 6.3, 6.6 s | 407, 231 MB | 197, **22** MB | 2.4, 2.9 s |
-| 512 MiB dirty | 157 / 137.9 MB | 160, 769, 196 MB | 609, **36** MB | 13.9, 14.9 s | 788, 373 MB | 439, **24** MB | 3.9, 4.6 s |
+| 64 MiB idle | 15 / 2.9 MB | 18, 52, 37 MB | 34, **19** MB | 0.44, 0.45 s | 119, 108 MB | 39, **27** MB | 0.20, 0.26 s |
+| 128 MiB idle | 16 / 3.0 MB | 19, 56, 36 MB | 36, **17** MB | 0.40, 0.49 s | 126, 103 MB | 43, **20** MB | 0.22, 0.31 s |
+| 256 MiB idle | 18 / 3.1 MB | 21, 59, 43 MB | 38, **22** MB | 0.44, 0.57 s | 126, 102 MB | 38, **14** MB | 0.21, 0.34 s |
+| 512 MiB idle | 22 / 3.5 MB | 27, 70, 49 MB | 43, **22** MB | 0.49, 0.78 s | 137, 106 MB | 46, **15** MB | 0.26, 0.71 s |
+| 64 MiB dirty | 32 / 19.7 MB | 35, 152, 59 MB | 118, **24** MB | 1.14, 1.21 s | 211, 120 MB | 109, **18** MB | 0.41, 0.52 s |
+| 128 MiB dirty | 50 / 36.6 MB | 53, 249, 75 MB | 196, **23** MB | 1.97, 1.99 s | 263, 154 MB | 126, **17** MB | 0.63, 0.77 s |
+| 256 MiB dirty | 86 / 70.4 MB | 89, 457, 115 MB | 368, **26** MB | 3.51, 3.56 s | 446, 229 MB | 242, **25** MB | 1.04, 1.34 s |
+| 512 MiB dirty | 157 / 137.9 MB | 160, 767, 193 MB | 607, **33** MB | 6.81, 7.10 s | 755, 377 MB | 404, **26** MB | 1.87, 2.42 s |
+
+Streaming costs time on a restore: about 0.1 to 0.6 s more here, because each chunk
+is read, hashed and inflated in turn and larger ones pass through workers. Saves
+of dirty guests are level; idle ones are up to 0.3 s slower.
 
 *Image* is `machine.snapshot()` alone, the copy Unkernel always makes. The
 restore *floor* is a restore from an image already in memory plus the size of one
@@ -125,7 +129,7 @@ Memory is process RSS sampled every few milliseconds. It can miss shorter
 peaks, and it includes freed memory the allocator has kept and garbage not yet
 collected: it is what the system had to provide, not what was reachable.
 
-Reports: `bench/results/2026-12-23T23-39-00-664Z-snapshot-streaming.json` and
+Reports: `bench/results/2026-12-24T01-57-08-151Z-snapshot-streaming.json` and
 `bench/results/2026-12-23T23-44-24-816Z-snapshot-streaming.json` (views).
 
 Tests: `packages/core/test/snapshot-stream.test.ts`, `sha256.test.ts` and
