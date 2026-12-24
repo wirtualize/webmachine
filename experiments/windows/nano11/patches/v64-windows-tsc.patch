@@ -1,5 +1,5 @@
 diff --git a/gen/state_layout.js b/gen/state_layout.js
-index cf4c1b6..078ac2f 100644
+index cf4c1b6..a4ec69f 100644
 --- a/gen/state_layout.js
 +++ b/gen/state_layout.js
 @@ -369,7 +369,7 @@ export const STATICS = {
@@ -7,7 +7,7 @@ index cf4c1b6..078ac2f 100644
          // active TSC offset lives in context.rs across switches; old interpolation slots remain for test hooks
          tsc_last_extra: "machine", tsc_last_value: "machine", tsc_number_of_same_readings: "machine",
 -        tsc_offset: "core", tsc_resolution: "machine", tsc_speed: "machine",
-+        tsc_offset: "core", tsc_reset_offset: "machine", tsc_resolution: "machine", tsc_speed: "machine",
++        tsc_offset: "core", tsc_reset_offset: "machine", tsc_last_ticks: "scratch", tsc_resolution: "machine", tsc_speed: "machine",
      },
      "cpu/exceptions.rs": { DELIVERING: "scratch", EXTERNAL: "scratch", SHUTDOWN: "core", BSP_RESET: "machine" },
      "cpu/context.rs": { CONTEXTS: "core" },
@@ -70,19 +70,21 @@ index d379d24..fcff436 100644
  #[no_mangle]
  pub unsafe fn context_capture() {
 diff --git a/src/rust/cpu/cpu.rs b/src/rust/cpu/cpu.rs
-index 8bfcc6f..7ff06f7 100644
+index 8bfcc6f..fb250f0 100644
 --- a/src/rust/cpu/cpu.rs
 +++ b/src/rust/cpu/cpu.rs
-@@ -323,6 +323,8 @@ pub static mut tsc_speed: u64 = 1;
+@@ -323,6 +323,10 @@ pub static mut tsc_speed: u64 = 1;
  
  // used for restoring the state
  pub static mut tsc_offset: u64 = 0;
 +/// Every core's tsc_offset at the last machine reset, where IA32_TSC_ADJUST is 0
 +pub static mut tsc_reset_offset: u64 = 0;
++/// The last host time (in TSC ticks) that read_tsc returned
++static mut tsc_last_ticks: u64 = 0;
  
  /// Set by PAUSE when the machine has more than one core: the active core ends
  /// its slice so that another one can run, e.g. to release a spinlock the
-@@ -4919,6 +4921,16 @@ pub unsafe fn set_tsc(low: u32, high: u32) {
+@@ -4919,8 +4923,48 @@ pub unsafe fn set_tsc(low: u32, high: u32) {
      tsc_offset = current_value.wrapping_sub(new_value);
  }
  
@@ -97,10 +99,43 @@ index 8bfcc6f..7ff06f7 100644
 +}
 +
  #[no_mangle]
- pub unsafe fn read_tsc() -> u64 { ((js::microtick() * TSC_RATE) as u64).wrapping_sub(tsc_offset) }
+-pub unsafe fn read_tsc() -> u64 { ((js::microtick() * TSC_RATE) as u64).wrapping_sub(tsc_offset) }
++pub unsafe fn read_tsc() -> u64 {
++    tsc_last_ticks = unique_ticks((js::microtick() * TSC_RATE) as u64, tsc_last_ticks);
++    tsc_last_ticks.wrapping_sub(tsc_offset)
++}
++/// RDTSC "is guaranteed to return a monotonically increasing unique value
++/// whenever executed" (Intel SDM vol. 3, time-stamp counter), but the host's
++/// clock only moves every few microseconds. Windows' HalpTscAdvSynch* spins
++/// until another core's published time stamp changes, forever if two reads
++/// return the same one. A tick is a nanosecond, so the extra ticks of repeated
++/// reads never run ahead of the host. A clock that went back (a restored
++/// machine) is taken as it is.
++fn unique_ticks(now: u64, last: u64) -> u64 {
++    const CLOCK_SET_BACK: u64 = 1_000_000; // 1 ms
++    if now > last || last - now > CLOCK_SET_BACK { now } else { last + 1 }
++}
++#[cfg(test)]
++mod tsc_tests {
++    use super::unique_ticks;
++    #[test]
++    fn repeated_reads_of_a_coarse_clock_are_unique_and_increasing() {
++        let mut last = 0;
++        for now in [5000, 5000, 5000, 10000, 10000, 9999, 15000] {
++            let ticks = unique_ticks(now, last);
++            assert!(ticks > last);
++            assert!(ticks - now <= 3);
++            last = ticks;
++        }
++        // a restore moved the machine's clock back
++        assert_eq!(unique_ticks(7000, 5_000_000), 7000);
++    }
++}
+ 
+ pub unsafe fn vm86_mode() -> bool { return *flags & FLAG_VM == FLAG_VM; }
  
 diff --git a/src/rust/cpu/instructions_0f.rs b/src/rust/cpu/instructions_0f.rs
-index 10deeed..868d8c8 100644
+index 10deeed..09e1de0 100644
 --- a/src/rust/cpu/instructions_0f.rs
 +++ b/src/rust/cpu/instructions_0f.rs
 @@ -3353,16 +3353,23 @@ pub unsafe fn instr32_0FA1() {
@@ -127,7 +162,17 @@ index 10deeed..868d8c8 100644
      crate::cpu::features::copy_from_machine();
  }
  
-@@ -3413,6 +3420,12 @@ fn apply_x64_test_capabilities(enabled: bool, leaf: u32, registers: &mut [u32; 4
+@@ -3403,6 +3410,9 @@ fn apply_x64_test_capabilities(enabled: bool, leaf: u32, registers: &mut [u32; 4
+                                      // Windows 8.1 x64 (UNSUPPORTED_PROCESSOR otherwise)
+             registers[3] |= 1 << 2 | 1 << 7 | 1 << 12 | 1 << 14 | 1 << 16;
+         },
++        // ARAT: the local APIC timer goes on in HLT, the only idle state. Windows
++        // then takes it as its per-processor clock where there is no HPET.
++        6 => registers[0] |= 1 << 2,
+         7 => {
+             if unsafe { X64_ARCH_CAPABILITIES } {
+                 registers[3] |= 1 << 29
+@@ -3413,6 +3423,12 @@ fn apply_x64_test_capabilities(enabled: bool, leaf: u32, registers: &mut [u32; 4
              registers[2] |= 1; // LAHF/SAHF in long mode
              registers[3] |= (1 << 11) | (1 << 20) | (1 << 27) | (1 << 29); // SYSCALL, NX, RDTSCP, LM
          },
@@ -140,16 +185,23 @@ index 10deeed..868d8c8 100644
          0x8000_0008 => registers[0] = 36 | 48 << 8, // physical / linear address bits
          _ => {},
      }
-@@ -3424,7 +3437,7 @@ mod x64_cpuid_tests {
+@@ -3424,7 +3440,7 @@ mod x64_cpuid_tests {
  
      #[test]
      fn internal_profile_is_opt_in_and_has_only_implemented_extensions() {
 -        for leaf in [1, 7, 0x8000_0000, 0x8000_0001, 0x8000_0008] {
-+        for leaf in [1, 7, 0x8000_0000, 0x8000_0001, 0x8000_0007, 0x8000_0008] {
++        for leaf in [1, 6, 7, 0x8000_0000, 0x8000_0001, 0x8000_0007, 0x8000_0008] {
              let original = [0x1234, 0x5678, 0xABCD, 0xEF00];
              let mut result = original;
              apply_x64_test_capabilities(false, leaf, &mut result);
-@@ -3446,6 +3459,7 @@ mod x64_cpuid_tests {
+@@ -3440,12 +3456,14 @@ mod x64_cpuid_tests {
+                     1 << 19 | 1 << 2 | 1 << 7 | 1 << 12 | 1 << 14 | 1 << 16,
+                 ],
+             ),
++            (6, [1 << 2, 0, 0, 0]),
+             (7, [0, 0, 0, 1 << 29]),
+             (0x8000_0000, [0x8000_0008, 0, 0, 0]),
+             (
                  0x8000_0001,
                  [0, 0, 1, (1 << 11) | (1 << 20) | (1 << 27) | (1 << 29)],
              ),
@@ -157,7 +209,7 @@ index 10deeed..868d8c8 100644
              (0x8000_0008, [36 | 48 << 8, 0, 0, 0]),
          ] {
              let mut result = [0; 4];
-@@ -3488,7 +3502,7 @@ pub unsafe fn instr_0FA2() {
+@@ -3488,7 +3506,7 @@ pub unsafe fn instr_0FA2() {
              ebx = (crate::cpu::apic::current_core() as i32) << 24 | 1 << 16 | 8 << 8;
              ecx = 1 << 0 | 1 << 23 | 1 << 30; // sse3, popcnt, rdrand
              let vme = 0 << 1;
@@ -166,7 +218,7 @@ index 10deeed..868d8c8 100644
                  ecx |= 1 << 31
              }; // hypervisor
              edx = (if true /* have fpu */ { 1 } else {  0 }) |      // fpu
-@@ -3547,6 +3561,11 @@ pub unsafe fn instr_0FA2() {
+@@ -3547,6 +3565,11 @@ pub unsafe fn instr_0FA2() {
              if read_reg32(ECX) == 0 {
                  eax = 0; // maximum supported sub-level
                  ebx = 1 << 9; // enhanced REP MOVSB/STOSB
@@ -178,7 +230,7 @@ index 10deeed..868d8c8 100644
                  ecx = 0;
                  edx = 0;
              }
-@@ -3560,7 +3579,7 @@ pub unsafe fn instr_0FA2() {
+@@ -3560,7 +3583,7 @@ pub unsafe fn instr_0FA2() {
  
          0x40000000 => {
              // hypervisor

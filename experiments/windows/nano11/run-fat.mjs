@@ -51,6 +51,9 @@
  *   --bare-metal       do not report v64's VMware hypervisor leaf in CPUID
  *                      (patches/v64-cpuid-vmware.patch): with it, Windows uses
  *                      the HPET instead of the TSC as its performance counter
+ *   --no-hpet          leave the HPET out of the machine: Windows then clocks every
+ *                      CPU from its own local APIC timer instead of one shared
+ *                      HPET (needs CPUID ARAT, patches/v64-windows-tsc.patch)
  *   --cdp PORT         expose Chromium's DevTools port on 127.0.0.1 so a second
  *                      process (live-probe.mjs) can inspect the running guest
  *
@@ -108,6 +111,7 @@ function parseArgs(argv) {
 			case "--no-reset": out.noReset = true; break;
 			case "--parallel": out.parallel = true; break;
 			case "--bare-metal": out.bareMetal = true; break;
+			case "--no-hpet": out.noHpet = true; break;
 			case "--cdp": out.cdp = Number(next()); break;
 			default: throw new Error(`unknown flag: ${flag}`);
 		}
@@ -222,8 +226,8 @@ await context.addInitScript((suppressReset) => {
 	};
 }, Boolean(flags.noReset));
 
-if (flags.parallel || flags.bareMetal) {
-	await context.addInitScript(({ parallel, bareMetal }) => {
+if (flags.parallel || flags.bareMetal || flags.noHpet) {
+	await context.addInitScript(({ parallel, bareMetal, noHpet }) => {
 		let wrapped;
 		Object.defineProperty(window, "V86", {
 			configurable: true,
@@ -233,6 +237,7 @@ if (flags.parallel || flags.bareMetal) {
 					construct: (target, [options]) => new target({
 						...options,
 						...(bareMetal ? { cpuid_vmware: false } : {}),
+						...(noHpet ? { hpet: false } : {}),
 						...(parallel ? {
 							parallel: true,
 							parallel_wasm_path: "/v64/build/v86-parallel.wasm",
@@ -242,7 +247,7 @@ if (flags.parallel || flags.bareMetal) {
 				});
 			},
 		});
-	}, { parallel: Boolean(flags.parallel), bareMetal: Boolean(flags.bareMetal) });
+	}, { parallel: Boolean(flags.parallel), bareMetal: Boolean(flags.bareMetal), noHpet: Boolean(flags.noHpet) });
 }
 
 if (flags.fakeTime) {
@@ -320,6 +325,7 @@ const summary = {
 		smpJit: !flags.noSmpJit && (flags.cpus ?? 2) > 1,
 		parallel: Boolean(flags.parallel),
 		bareMetal: Boolean(flags.bareMetal),
+		hpet: !flags.noHpet,
 		memoryMiB: flags.mem ?? 2048,
 		diskMiB: flags.disk ?? 40960,
 		diskName: flags.diskname ?? "nano11-hdb",
