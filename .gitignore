@@ -10,6 +10,7 @@ apps/web/public/distros/*.img
 apps/web/public/kernels/*.wasm
 apps/web/public/v64/
 tests/guest-gl/glframe
+tests/guest-gl/glscanout
 bench/results/*.local.json
 test-results/
 playwright-report/

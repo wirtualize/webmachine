@@ -31,6 +31,7 @@ import type {
 	WorkerOption,
 } from "unkernel";
 import { frameViewOf, type FrameView } from "./frame-view.js";
+import { GpuScanout } from "./scanout.js";
 import {
 	compressSnapshotBytes,
 	decodeSnapshotBytes,
@@ -56,6 +57,7 @@ import type {
 	MachineExit,
 	MachineFrame,
 	MachineGlStatus,
+	MachineGpu,
 	MachineInput,
 	MachineInputState,
 	MachineSpec,
@@ -270,6 +272,7 @@ export class WebMachine {
 	private displaySeqValue = 0;
 	private inputStateValue: MachineInputState = { keyboard: false, mouse: false, tablet: false };
 	private inputHandle: MachineInput | undefined;
+	private gpuScanout: GpuScanout | undefined;
 	private handle: KernelHandle | undefined;
 	private currentState: MachineState = "created";
 	private history = "";
@@ -619,6 +622,27 @@ export class WebMachine {
 		};
 	}
 
+	/**
+	 * The virtio-gpu 3D scanout, when `gl` and `gpu` were requested and the
+	 * browser has WebGL2: a guest KMS client's GL frames, without a readback.
+	 */
+	get gpu(): MachineGpu | undefined {
+		return this.gpuScanout;
+	}
+
+	/**
+	 * Change the size the guest's display offers. With `gpu` this is a monitor
+	 * hotplug whose new preferred mode a KMS client may take (a compositor
+	 * does, kmscube does not); `/dev/fb0` uses it the next time a program
+	 * opens the device. The shown mode changes only when the guest changes it.
+	 */
+	setDisplaySize(width: number, height: number): void {
+		if (!Number.isInteger(width) || !Number.isInteger(height) || width < 64 || height < 64) {
+			throw new RangeError(`invalid display size ${width}x${height}`);
+		}
+		this.requireHandle().updateDisplaySize({ width, height });
+	}
+
 	get support(): SupportReport | undefined {
 		return this.bootSupport;
 	}
@@ -705,6 +729,7 @@ export class WebMachine {
 				];
 			}
 			this.inputHandle = handle.evdev ? makeInput(handle.evdev) : undefined;
+			this.gpuScanout = GpuScanout.of(handle);
 			if (handle.display?.mode) {
 				this.displayModeValue = toDisplayMode(handle.display.mode);
 				this.displaySeqValue++;
@@ -720,6 +745,8 @@ export class WebMachine {
 				this.handle = undefined;
 				this.releasePersistenceLock();
 				this.inputHandle = undefined;
+				this.gpuScanout?.release();
+				this.gpuScanout = undefined;
 				this.outputReader = undefined;
 				this.displayModeValue = null;
 				this.displaySeqValue++;
@@ -885,6 +912,20 @@ export class WebMachine {
 			...(this.spec.sound !== undefined ? { sound: this.spec.sound } : {}),
 			...(this.restoreSnapshot ? { restore: { ...this.restoreSnapshot } } : {}),
 			onDisplay: (mode) => {
+				// A page-flipping KMS client changes the buffer on the display with
+				// every frame, and the backend reports each one. Only a change of
+				// what is shown (on, off, size, layout) is a display event.
+				const shown = this.displayModeValue;
+				if (
+					mode &&
+					shown &&
+					mode.width === shown.width &&
+					mode.height === shown.height &&
+					mode.stride === shown.stride &&
+					mode.format === shown.format
+				) {
+					return;
+				}
 				this.displayModeValue = mode ? toDisplayMode(mode) : null;
 				this.displaySeqValue++;
 				for (const listener of this.listeners.display) listener(this.displayModeValue);

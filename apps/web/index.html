@@ -121,6 +121,10 @@
 									aria-label="Guest framebuffer (WebGPU)"
 									hidden
 								></canvas>
+								<div class="display-notice" id="display-notice" role="alert" data-testid="display-notice" hidden>
+									<b>The graphics context was lost</b>
+									<span>The browser dropped the GPU state this program was using. Quit it in the terminal and start it again.</span>
+								</div>
 							</div>
 							<div class="display-hint">
 								<span id="display-fps">0 fps</span>

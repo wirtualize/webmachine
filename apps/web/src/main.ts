@@ -17,6 +17,7 @@ import {
 import { BTN_LEFT, BTN_MIDDLE, BTN_RIGHT, MemoryFs, createAudioOut, domCodeToLinux, type CowDisk } from "unkernel";
 import { WebGpuPresenter, type WebGpuPresenterStats } from "./present-webgpu";
 import { Canvas2dPresenter } from "./present-2d";
+import { ScanoutPresenter } from "./present-scanout";
 import { SnapshotStore, storedBytes, storedManifest } from "./snapshot-store";
 import {
 	buildDiagnostics,
@@ -53,6 +54,13 @@ const $ = <T extends HTMLElement>(selector: string): T => {
 	if (!element) throw new Error(`missing element: ${selector}`);
 	return element;
 };
+
+function parseDisplay(value: string | null): false | { width: number; height: number } {
+	if (value === "0") return false;
+	const size = /^(\d{2,4})x(\d{2,4})$/.exec(value ?? "");
+	const [width, height] = size ? [Number(size[1]), Number(size[2])] : [640, 480];
+	return width >= 64 && height >= 64 ? { width, height } : { width: 640, height: 480 };
+}
 
 const terminalEl = $<HTMLDivElement>("#terminal");
 const stateEl = $<HTMLDivElement>('[data-testid="machine-state"]');
@@ -118,6 +126,7 @@ const ttyView = $<HTMLDivElement>("#view-tty");
 const displayView = $<HTMLDivElement>("#view-display");
 const canvas = $<HTMLCanvasElement>("#display-canvas");
 const webgpuCanvas = $<HTMLCanvasElement>("#display-canvas-webgpu");
+const scanoutNotice = $<HTMLDivElement>("#display-notice");
 const fpsEl = $<HTMLSpanElement>("#display-fps");
 const canvasContext = canvas.getContext("2d", { alpha: false });
 let webgpuRequested = params.get("webgpu") === "1" || params.get("webgpu") === "auto";
@@ -125,6 +134,8 @@ let webgpuRequested = params.get("webgpu") === "1" || params.get("webgpu") === "
 const glRequested = params.get("gl") === "1";
 /** A virtio-gpu device (3D only together with `gl`). Off unless asked. */
 const gpuRequested = params.get("gpu") === "1";
+/** `?display=0` for none, `?display=1280x720` for the size the guest is offered. */
+const displayRequested = parseDisplay(params.get("display"));
 const audio = createAudioOut({ holdSeconds: 10 });
 /** Host-side folder mounted at /mnt/work in the guest over 9p. */
 const workFs = new MemoryFs();
@@ -491,10 +502,12 @@ let bootTrace: Array<{ stage: string; atMs: number; loadedBytes?: number; totalB
 let bootStartedAt = 0;
 let bootRunningAt: number | undefined;
 
-type DisplayBackend = "2d" | "webgpu";
+/** What fills the visible canvas: `scanout` is a guest GL client's frames through virtio-gpu. */
+type DisplayBackend = "2d" | "webgpu" | "scanout";
 type PresenterState = "off" | "starting" | "ready" | "active" | "failed";
 let presenter: WebGpuPresenter | undefined;
 let canvas2dPresenter: Canvas2dPresenter | undefined;
+let scanoutPresenter: ScanoutPresenter | undefined;
 let presenterState: PresenterState = webgpuRequested ? "starting" : "off";
 let presenterReason: string | undefined = webgpuRequested ? "not started" : "disabled (?webgpu=0)";
 let presenterGenerating = false;
@@ -528,7 +541,7 @@ function fallBackTo2d(reason: string): void {
 	lastPresentError = reason;
 	presenterReason = reason;
 	presenterState = "failed";
-	displayBackend = "2d";
+	if (displayBackend === "webgpu") displayBackend = "2d";
 	const old = presenter;
 	presenter = undefined;
 	try {
@@ -540,7 +553,7 @@ function fallBackTo2d(reason: string): void {
 	// Draw one 2D frame before hiding the WebGPU canvas so the switch never
 	// leaves a blank surface.
 	const current = machine;
-	if (current) drawFrame2d(current, performance.now());
+	if (current && displayBackend === "2d") drawFrame2d(current, performance.now());
 	console.warn(`[webmachine] WebGPU display unavailable: ${reason}; using 2D canvas`);
 }
 
@@ -637,10 +650,47 @@ function drawFrame2d(current: WebMachine, now: number, reuse = true, damage = fa
 	return true;
 }
 
+/**
+ * Present a guest GL client's scanout, if one has the display. False hands the
+ * frame to the framebuffer paths; without `gpu` they are the only ones.
+ */
+function presentScanout(current: WebMachine): boolean {
+	const gpu = current.gpu;
+	if (!gpu || !canvasContext) return false;
+	const lost = gpu.scanoutLost;
+	if (scanoutNotice.hidden === lost) scanoutNotice.hidden = !lost;
+	// The client cannot draw again. Leave its last frame under the notice.
+	if (lost) return true;
+	scanoutPresenter ??= new ScanoutPresenter(canvas, canvasContext);
+	const drawn = scanoutPresenter.present(gpu);
+	if (drawn === undefined) {
+		if (displayBackend === "scanout") endScanout();
+		return false;
+	}
+	if (drawn) displayFrames++;
+	if (displayBackend !== "scanout") {
+		displayBackend = "scanout";
+		show2dCanvas();
+	}
+	return true;
+}
+
+/** Give the canvas back to the framebuffer presenters. */
+function endScanout(): void {
+	scanoutPresenter?.end();
+	// The canvas holds the scanout's last frame, not the guest framebuffer.
+	canvas2dPresenter?.reset();
+	displayBackend = presenter && presenterState === "active" ? "webgpu" : "2d";
+	if (displayBackend === "webgpu") showWebGpuCanvas();
+}
+
 /** Measure one frame of the active presentation path; used by the benchmark. */
 function presentOneFrame(current: WebMachine): boolean {
+	if (presentScanout(current)) return true;
 	if (presenter) {
 		const view = current.frameView();
+		// A 3D scanout has no pixels in memory, also while its renderer loads.
+		if (!view && current.gpu) return false;
 		if (!view) {
 			frameViewMisses++;
 			// A view can disappear when a scanout takes over or the guest
@@ -1399,7 +1449,19 @@ function verify2d(): Record<string, unknown> {
 	};
 }
 
-function displayInfo(): Record<string, unknown> {	return {
+function scanoutInfo(): Record<string, unknown> | undefined {
+	const gpu = machine?.gpu;
+	if (!gpu) return undefined;
+	return {
+		scanout: gpu.scanout,
+		lost: gpu.scanoutLost,
+		renderer: gpu.stats,
+		presenter: scanoutPresenter ? { active: scanoutPresenter.active, ...scanoutPresenter.stats } : undefined,
+	};
+}
+
+function displayInfo(): Record<string, unknown> {
+	return {
 		requested: webgpuRequested,
 		backend: displayBackend,
 		state: presenterState,
@@ -1410,6 +1472,7 @@ function displayInfo(): Record<string, unknown> {	return {
 		adapter: presenter?.adapter,
 		stats: presenter ? { ...presenter.stats } : undefined,
 		swapchainCopy: presenter?.swapchainCopy,
+		scanout: scanoutInfo(),
 		canvas: {
 			"2d": { width: canvas.width, height: canvas.height, hidden: canvas.hidden },
 			webgpu: { width: webgpuCanvas.width, height: webgpuCanvas.height, hidden: webgpuCanvas.hidden },
@@ -1509,6 +1572,8 @@ function resetDisplay(): void {
 	presenterState = webgpuRequested ? "starting" : "off";
 	presenterReason = webgpuRequested ? "not started" : "disabled (?webgpu=0)";
 	displayBackend = "2d";
+	scanoutPresenter = undefined;
+	scanoutNotice.hidden = true;
 	try {
 		old?.destroy();
 	} catch {
@@ -2243,7 +2308,8 @@ function updateStats(): void {
 	$("#status-audio").textContent = sound
 		? sound.state.playing ? "playing" : sound.state.open ? "open" : "idle"
 		: audio.state;
-	$("#status-gpu").textContent = displayBackend === "webgpu" ? "webgpu" : presenterState === "failed" ? "2d (fallback)" : "2d";
+	$("#status-gpu").textContent =
+		displayBackend === "scanout" ? "virgl scanout" : displayBackend === "webgpu" ? "webgpu" : presenterState === "failed" ? "2d (fallback)" : "2d";
 	// navigator.gpu can appear after the first GPU-process handshake, so do not
 	// decide once at boot whether the toggle is available.
 	webgpuBtn.hidden = webgpuRequested || !navigator.gpu;
@@ -2871,7 +2937,7 @@ function attachMachine(created: WebMachine): void {
 
 function restoreSpec(persistent = false, disk?: CowDisk) {
 	return {
-		display: params.get("display") === "0" ? false : { width: 640, height: 480 },
+		display: displayRequested,
 		sound: params.get("sound") === "0" ? false : audio,
 		network: "none" as const,
 		mounts: { "/mnt/work": workFs },
@@ -2891,6 +2957,12 @@ async function toggleSuspend(): Promise<void> {
 		toast(
 			`suspend is unavailable with this persistent disk: ${current.persistence.notice ?? "the SDK does not hold it to verify the snapshot"}`,
 		);
+		return;
+	}
+	if (current.gpu?.scanout || current.gpu?.scanoutLost) {
+		// Its textures live in this page's WebGL2 context, which a snapshot
+		// cannot hold. The backend refuses too; this says what to do about it.
+		toast("suspend is unavailable while a guest GL program has the display: quit it first");
 		return;
 	}
 	suspendBtn.disabled = true;
@@ -3127,7 +3199,7 @@ async function start(): Promise<void> {
 				...(imageDisk ? { distroDisk: imageDisk } : { distroUrl }),
 				persistence: params.get("persist") !== "0",
 				...(Number(params.get("disk")) > 0 ? { persistenceSizeMiB: Number(params.get("disk")) * 1024 } : {}),
-				display: params.get("display") === "0" ? false : { width: 640, height: 480 },
+				display: displayRequested,
 				sound: params.get("sound") === "0" ? false : audio,
 				...(glRequested ? { gl: true } : {}),
 				...(gpuRequested ? { gpu: true } : {}),

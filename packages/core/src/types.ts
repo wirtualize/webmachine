@@ -115,8 +115,9 @@ export interface MachineSpec {
 	gl?: boolean;
 	/**
 	 * A virtio-gpu device: the guest gets `/dev/dri/card0`/`renderD128`
-	 * (driver `virtio_gpu`). With `gl` it has 3D on that renderer; without
-	 * it, KMS with dumb buffers only. Implies a display when `display` is
+	 * (driver `virtio_gpu`). With `gl` it has 3D on that renderer and a KMS
+	 * client's frames are presented through `machine.gpu`; without it, KMS
+	 * with dumb buffers only. Implies a display when `display` is
 	 * not given. Default false.
 	 */
 	gpu?: boolean;
@@ -141,6 +142,53 @@ export interface MachineGlStatus {
 	what: string | null;
 	/** The page's WebGL2 implementation, once ready. */
 	webgl: string | null;
+}
+
+/** A guest GL client's picture on the display, in renderer coordinates. */
+export interface MachineScanout {
+	/** Resource id of the buffer now shown; double buffering changes it per frame. */
+	resource: number;
+	x: number;
+	y: number;
+	width: number;
+	height: number;
+	/** Frames the guest has presented on this scanout. */
+	seq: number;
+}
+
+export interface MachineGpuStats {
+	/** Guest frames that reached the scanout. */
+	presents: number;
+	/** GPU readbacks the guest asked for (`glReadPixels` and the like). */
+	reads: number;
+	/** Commands the renderer refused, and WebGL errors guest commands raised. */
+	errors: number;
+	glErrors: number;
+	lastError: string;
+	contextLost: boolean;
+	losses: number;
+	renewals: number;
+}
+
+/** The virtio-gpu 3D side (`machine.gpu`), with both `gl` and `gpu`. */
+export interface MachineGpu {
+	/** The GL client's scanout, or null while none has the display. */
+	readonly scanout: MachineScanout | null;
+	/**
+	 * The display is still taken by a GL client whose WebGL2 context was lost.
+	 * Its frames cannot come back: stop that program. The next guest GL program
+	 * gets a new renderer.
+	 */
+	readonly scanoutLost: boolean;
+	readonly stats: MachineGpuStats;
+	/**
+	 * Draw the latest frame at (0, 0) of a 2D context without a CPU readback.
+	 * True when it drew a frame it had not drawn before, false when there is
+	 * nothing new, null when no GL client has the display (use `frameView()` or
+	 * `frame()`). `force` draws the latest frame again, e.g. after a resize
+	 * cleared the canvas.
+	 */
+	drawFrame(context: CanvasRenderingContext2D | OffscreenCanvasRenderingContext2D, force?: boolean): boolean | null;
 }
 
 export interface BootProgress {

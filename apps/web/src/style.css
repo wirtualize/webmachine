@@ -537,6 +537,29 @@ body {
 	display: none;
 }
 
+.display-notice {
+	position: absolute;
+	display: flex;
+	flex-direction: column;
+	gap: 6px;
+	max-width: 340px;
+	padding: 14px 16px;
+	border: 1px solid var(--line-strong);
+	background: rgba(7, 11, 8, 0.96);
+	color: var(--muted);
+	font-size: 12px;
+	line-height: 1.5;
+}
+
+.display-notice b {
+	color: var(--text);
+	font-weight: 600;
+}
+
+.display-notice[hidden] {
+	display: none;
+}
+
 .display-hint {
 	display: flex;
 	gap: 8px;
