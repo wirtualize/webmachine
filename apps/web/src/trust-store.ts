@@ -17,12 +17,22 @@
  * as Ed25519 SPKI, so a corrupt or hand-edited record cannot silently become
  * a trust anchor.
  *
+ * Records can be moved to and from the CLI keyring as a trust bundle; the
+ * format and merge rules live in the SDK (`trust-bundle.ts`, ADR-0017).
+ *
  * The store contains public keys only. It is not encrypted, is scoped to one
  * browser origin (and profile), and anyone who can run script in this origin or
  * edit its IndexedDB can change it. Trust is trust-on-first-use: only pin a key
  * that reached you through a channel you trust.
  */
-import { decodeBase64, encodeBase64, importEd25519PublicKey } from "@wirtualize/webmachine";
+import {
+	decodeBase64,
+	encodeBase64,
+	importEd25519PublicKey,
+	type TrustImportWrite,
+	type TrustRecord,
+	type TrustRotationRecord,
+} from "@wirtualize/webmachine";
 
 /** IndexedDB database and object store for the browser keyring. */
 export const TRUST_DATABASE = "webmachine-trust";
@@ -49,6 +59,10 @@ export interface TrustedKey {
 	revokedAt?: string;
 	/** Reason recorded when the key was revoked. */
 	revokedReason?: string;
+	/** Fingerprint of the successor key, from a rotation made with the CLI. */
+	rotatedTo?: string;
+	/** The old key's signature endorsing this one, carried for re-export. */
+	rotation?: TrustRotationRecord;
 }
 
 /** The subset the loader needs to match a manifest signer. */
@@ -199,7 +213,35 @@ export async function parseTrustedKeyRecord(value: unknown): Promise<TrustedKey>
 		...(expiresAt ? { expiresAt } : {}),
 		...(revokedAt ? { revokedAt } : {}),
 		...(typeof record.revokedReason === "string" ? { revokedReason: record.revokedReason } : {}),
+		...rotationMetadata(record),
 	};
+}
+
+/**
+ * Rotation history is informational and grants nothing, so a damaged field is
+ * dropped rather than discarding the record (and any revocation it holds).
+ */
+function rotationMetadata(record: Record<string, unknown>): Pick<TrustedKey, "rotatedTo" | "rotation"> {
+	const out: Pick<TrustedKey, "rotatedTo" | "rotation"> = {};
+	if (typeof record.rotatedTo === "string" && FINGERPRINT_PATTERN.test(record.rotatedTo)) out.rotatedTo = record.rotatedTo;
+	const value = record.rotation as Partial<TrustRotationRecord> | null | undefined;
+	if (
+		value &&
+		isTrustName(value.fromName) &&
+		typeof value.fromFingerprint === "string" &&
+		FINGERPRINT_PATTERN.test(value.fromFingerprint) &&
+		typeof value.signedAt === "string" &&
+		!Number.isNaN(Date.parse(value.signedAt)) &&
+		typeof value.signature === "string"
+	) {
+		out.rotation = {
+			fromName: value.fromName,
+			fromFingerprint: value.fromFingerprint,
+			signedAt: new Date(value.signedAt).toISOString(),
+			signature: value.signature,
+		};
+	}
+	return out;
 }
 
 function optionalTimestamp(record: Record<string, unknown>, field: string, name: string): string | undefined {
@@ -227,7 +269,31 @@ export interface TrustStore {
 	revoke(fingerprint: string, reason?: string): Promise<TrustedKey | undefined>;
 	/** Remove a record by fingerprint. Returns false when it was absent. */
 	untrust(fingerprint: string): Promise<boolean>;
+	/** The valid records plus an opaque token for the exact stored state. */
+	snapshot(): Promise<{ keys: TrustedKey[]; token: string }>;
+	/**
+	 * Apply a reviewed import plan in one transaction. Nothing is written if the
+	 * store changed since `snapshot()` returned `token`, or if an `add` would
+	 * replace a stored record (including one too damaged to list).
+	 */
+	applyImport(writes: readonly TrustImportWrite[], token: string): Promise<void>;
 	close(): void;
+}
+
+/** Only the fields a record stores, whatever else the object carries. */
+function storedRecord(record: TrustRecord): TrustedKey {
+	const { name, publicKey, fingerprint, addedAt, expiresAt, revokedAt, revokedReason, rotatedTo, rotation } = record;
+	return {
+		name,
+		publicKey,
+		fingerprint,
+		addedAt,
+		...(expiresAt !== undefined ? { expiresAt } : {}),
+		...(revokedAt !== undefined ? { revokedAt } : {}),
+		...(revokedReason !== undefined ? { revokedReason } : {}),
+		...(rotatedTo !== undefined ? { rotatedTo } : {}),
+		...(rotation !== undefined ? { rotation } : {}),
+	};
 }
 
 function openDatabase(factory: IDBFactory): Promise<IDBDatabase | undefined> {
@@ -272,6 +338,10 @@ class BrowserTrustStore implements TrustStore {
 	}
 
 	async list(): Promise<TrustedKey[]> {
+		return (await this.snapshot()).keys;
+	}
+
+	async snapshot(): Promise<{ keys: TrustedKey[]; token: string }> {
 		const values = await this.run<unknown[]>("readonly", (store) => store.getAll());
 		const keys: TrustedKey[] = [];
 		for (const value of values) {
@@ -283,7 +353,33 @@ class BrowserTrustStore implements TrustStore {
 			}
 		}
 		keys.sort((a, b) => a.name.localeCompare(b.name) || a.fingerprint.localeCompare(b.fingerprint));
-		return keys;
+		return { keys, token: JSON.stringify(values) };
+	}
+
+	applyImport(writes: readonly TrustImportWrite[], token: string): Promise<void> {
+		return new Promise((resolve, reject) => {
+			let failure: Error | undefined;
+			const transaction = this.database.transaction(TRUST_STORE, "readwrite");
+			const store = transaction.objectStore(TRUST_STORE);
+			const current = store.getAll();
+			// The requests are issued from this callback so the check and the
+			// writes share one transaction.
+			current.onsuccess = () => {
+				if (JSON.stringify(current.result) !== token) {
+					failure = new Error("the trust store changed since the review; review the bundle again");
+					transaction.abort();
+					return;
+				}
+				for (const { op, record } of writes) {
+					if (op === "add") store.add(storedRecord(record), record.fingerprint);
+					else store.put(storedRecord(record), record.fingerprint);
+				}
+			};
+			transaction.oncomplete = () => resolve();
+			const failed = () => reject(failure ?? transaction.error ?? new Error("trust store import failed"));
+			transaction.onerror = failed;
+			transaction.onabort = failed;
+		});
 	}
 
 	async find(fingerprint: string): Promise<TrustedKey | undefined> {

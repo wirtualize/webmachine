@@ -145,6 +145,21 @@ test("expiry and revocation metadata are parsed, normalized and evaluated agains
 	assert.throws(() => evaluateTrustedKey({ revokedAt: "not a date" }), /invalid revokedAt/);
 });
 
+test("rotation metadata is kept for re-export, and damage to it never discards a revocation", async () => {
+	const key = keyPair();
+	const rotation = { fromName: "old", fromFingerprint: "a".repeat(64), signedAt: ADDED_AT, signature: "AAAA" };
+	const base = { name: "alice", publicKey: key.publicKey, addedAt: ADDED_AT, revokedAt: ADDED_AT };
+
+	const kept = await parseTrustedKeyRecord({ ...base, rotatedTo: "b".repeat(64), rotation });
+	assert.equal(kept.rotatedTo, "b".repeat(64));
+	assert.deepEqual(kept.rotation, rotation);
+
+	const damaged = await parseTrustedKeyRecord({ ...base, rotatedTo: "nope", rotation: { ...rotation, fromName: "../x" } });
+	assert.equal(damaged.rotatedTo, undefined);
+	assert.equal(damaged.rotation, undefined);
+	assert.equal(damaged.revokedAt, ADDED_AT);
+});
+
 test("matchTrustedKey reports the status of the pinned key without dropping the name", () => {
 	const alice = keyPair();
 	const mallory = keyPair();

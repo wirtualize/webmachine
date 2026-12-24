@@ -89,6 +89,7 @@
 								/>
 								<span>require trusted</span>
 							</label>
+							<button type="button" id="btn-trust" class="btn btn-quiet">trust keys</button>
 							<button type="button" id="btn-image" class="btn btn-quiet">open image</button>
 							<input type="file" id="image-input" accept=".wmi,application/gzip" hidden data-testid="image-input" />
 							<button type="button" id="btn-files" class="btn btn-quiet">shared files</button>
@@ -260,8 +261,28 @@
 					is not encrypted; a trusted name proves only that this browser matched the signing
 					key to the key you pinned here. Keys can expire, can be revoked here (a revoked key
 					keeps its signature valid but never satisfies <code>requireTrusted</code>), or be
-					removed. Key rotation and expiry dates are managed by the CLI keyring.
+					removed. Keys are rotated with the CLI keyring.
 				</p>
+			</section>
+			<section class="trust-list-section trust-bundle-section">
+				<h3>move trust</h3>
+				<p>
+					A trust bundle is a file of public keys, expiries and revocations you carry between this
+					browser and <code>wm key export</code> / <code>wm key import</code>.
+				</p>
+				<div class="trust-form-row">
+					<button type="button" class="btn btn-quiet" id="trust-export" data-testid="trust-export">export bundle</button>
+					<button type="button" class="btn btn-quiet" id="trust-import" data-testid="trust-import">import bundle…</button>
+					<input type="file" id="trust-import-input" accept=".json,application/json" hidden data-testid="trust-import-input" />
+				</div>
+				<p id="trust-bundle-status" class="trust-status" role="status" data-testid="trust-bundle-status"></p>
+				<div id="trust-review" data-testid="trust-review" hidden>
+					<ul id="trust-review-list" class="trust-review-list"></ul>
+					<div class="trust-form-row">
+						<button type="button" class="btn btn-accent" id="trust-review-apply" data-testid="trust-review-apply">apply</button>
+						<button type="button" class="btn btn-quiet" id="trust-review-cancel" data-testid="trust-review-cancel">cancel</button>
+					</div>
+				</div>
 			</section>
 		</dialog>
 

@@ -27,12 +27,23 @@
  * revoked or expired key no longer satisfies `--trusted` /
  * `--require-trusted`, and is reported with a distinct reason. `WM_NOW`
  * (an ISO timestamp) overrides the clock for tests.
+ *
+ * Records move to and from the browser store as a trust bundle; the format and
+ * merge rules live in the SDK (`trust-bundle.ts`, ADR-0017).
  */
 import { createHash, randomBytes } from "node:crypto";
-import { lstat, mkdir, readFile, readdir, rename, rm, writeFile } from "node:fs/promises";
+import { chmod, link, lstat, mkdir, readFile, readdir, rename, rm, writeFile } from "node:fs/promises";
 import { homedir } from "node:os";
 import { dirname, join } from "node:path";
-import { decodeBase64, encodeBase64, importEd25519PublicKey } from "@wirtualize/webmachine";
+import {
+	decodeBase64,
+	encodeBase64,
+	rotationPayloadBytes,
+	verifyTrustRotation,
+	type TrustImportWrite,
+	type TrustRecord,
+	type TrustRotationRecord,
+} from "@wirtualize/webmachine";
 import { normalizePublicKeyBytes } from "./keys.js";
 
 /** Environment variable that overrides the keyring directory. */
@@ -44,8 +55,7 @@ export const TRUST_NOW_ENV = "WM_NOW";
 /** On-disk format marker written into new entries and accepted when absent. */
 export const KEYRING_FORMAT = "wm-trust/1";
 
-/** Payload signed by the old key during rotation; covered bytes are exact. */
-export const ROTATION_FORMAT = "webmachine-key-rotation/v1";
+export { ROTATION_FORMAT, rotationPayloadBytes } from "@wirtualize/webmachine";
 
 const NAME = /^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$/;
 
@@ -99,16 +109,7 @@ function equalBytes(a: Uint8Array, b: Uint8Array): boolean {
 	return difference === 0;
 }
 
-export interface KeyRotation {
-	/** Name the old key was trusted under when the rotation was recorded. */
-	fromName: string;
-	/** Recomputed fingerprint of the old (rotated-away) public key. */
-	fromFingerprint: string;
-	/** When the old key signed the rotation payload. */
-	signedAt: string;
-	/** Base64 Ed25519 signature by the old key over `rotationPayloadBytes`. */
-	signature: string;
-}
+export type KeyRotation = TrustRotationRecord;
 
 export interface TrustedKey {
 	name: string;
@@ -340,43 +341,38 @@ export function keyStatus(entry: Pick<TrustedKey, "expiresAt" | "revokedAt" | "r
 	return { state: "trusted" };
 }
 
-/** The exact bytes the old key signs for a rotation. */
-export function rotationPayloadBytes(fromFingerprint: string, toFingerprint: string, signedAt: string): Uint8Array {
-	return new TextEncoder().encode(
-		`${ROTATION_FORMAT}\nfrom: ${fromFingerprint}\nto: ${toFingerprint}\nat: ${signedAt}\n`,
-	);
-}
-
 /**
  * Check a stored rotation record against the rotated-away public key.
  * Returns `false` (not an error) when the signature does not verify; the
  * caller reports the unverified chain but trust still rests on the pin.
  */
-export async function verifyRotation(rotation: KeyRotation, toFingerprint: string, oldPublicKeySpki: Uint8Array): Promise<boolean> {
-	try {
-		const expected = rotationPayloadBytes(rotation.fromFingerprint, toFingerprint, rotation.signedAt);
-		const signature = decodeBase64(rotation.signature, 1024);
-		const key = await importEd25519PublicKey(oldPublicKeySpki);
-		return await crypto.subtle.verify(
-			"Ed25519",
-			key,
-			signature as Uint8Array<ArrayBuffer>,
-			expected as Uint8Array<ArrayBuffer>,
-		);
-	} catch {
-		// A malformed or oversized signature is simply an unverified chain; it
-		// must not make `wm key list` fail or look like a valid endorsement.
-		return false;
-	}
-}
+export const verifyRotation = verifyTrustRotation;
 
-async function writeEntryFile(directory: string, name: string, stored: StoredTrustedKey): Promise<string> {
+/**
+ * Write one entry through a temp file. A rewritten entry keeps its permission
+ * bits, so an operator who tightened them is not silently overruled. With
+ * `exclusive`, an existing file is never replaced.
+ */
+async function writeEntryFile(
+	directory: string,
+	name: string,
+	stored: StoredTrustedKey,
+	options: { exclusive?: boolean } = {},
+): Promise<string> {
 	await mkdir(directory, { recursive: true, mode: 0o700 });
 	const target = entryPath(directory, name);
+	const existing = await lstat(target).catch(() => undefined);
 	const temporary = join(directory, `.${name}.${process.pid}.${randomBytes(6).toString("hex")}.tmp`);
 	try {
 		await writeFile(temporary, `${JSON.stringify(stored, null, 2)}\n`, { mode: 0o644, flag: "wx" });
-		await rename(temporary, target);
+		if (options.exclusive) {
+			// Unlike rename, link fails when the target exists.
+			await link(temporary, target);
+			await rm(temporary, { force: true });
+		} else {
+			if (existing?.isFile()) await chmod(temporary, existing.mode & 0o777);
+			await rename(temporary, target);
+		}
 	} catch (error) {
 		await rm(temporary, { force: true }).catch(() => undefined);
 		throw error;
@@ -384,21 +380,34 @@ async function writeEntryFile(directory: string, name: string, stored: StoredTru
 	return target;
 }
 
+function storedRecord(record: TrustRecord): StoredTrustedKey {
+	return {
+		format: KEYRING_FORMAT,
+		name: record.name,
+		alg: "Ed25519",
+		publicKey: record.publicKey,
+		addedAt: record.addedAt,
+		...(record.expiresAt ? { expiresAt: record.expiresAt } : {}),
+		...(record.revokedAt ? { revokedAt: record.revokedAt } : {}),
+		...(record.revokedReason ? { revokedReason: record.revokedReason } : {}),
+		...(record.rotatedTo ? { rotatedTo: record.rotatedTo } : {}),
+		...(record.rotation ? { rotation: record.rotation } : {}),
+	};
+}
+
+/**
+ * Store the writes of a reviewed import plan, in the plan's order. Each entry
+ * is atomic; a new one never replaces a file that appeared meanwhile.
+ */
+export async function applyTrustWrites(directory: string, writes: readonly TrustImportWrite[]): Promise<void> {
+	for (const { op, record } of writes) {
+		await writeEntryFile(directory, record.name, storedRecord(record), { exclusive: op === "add" });
+	}
+}
+
 /** Rewrite an existing entry with rotated/revocation tombstones. */
 async function updateEntry(entry: TrustedKey, changes: Partial<StoredTrustedKey>): Promise<TrustedKey> {
-	const stored: StoredTrustedKey = {
-		format: KEYRING_FORMAT,
-		name: entry.name,
-		alg: "Ed25519",
-		publicKey: entry.publicKey,
-		addedAt: entry.addedAt,
-		...(entry.expiresAt ? { expiresAt: entry.expiresAt } : {}),
-		...(entry.revokedAt ? { revokedAt: entry.revokedAt } : {}),
-		...(entry.revokedReason ? { revokedReason: entry.revokedReason } : {}),
-		...(entry.rotatedTo ? { rotatedTo: entry.rotatedTo } : {}),
-		...(entry.rotation ? { rotation: entry.rotation } : {}),
-		...changes,
-	};
+	const stored: StoredTrustedKey = { ...storedRecord(entry), ...changes };
 	// JSON.stringify drops fields whose value is `undefined`, so a change of
 	// `{ rotatedTo: undefined }` really clears the field.
 	const target = await writeEntryFile(dirname(entry.file), entry.name, stored);
