@@ -32,14 +32,19 @@
 		"advertised_but_not_on_host": []
 	},
 	"node": "v26.15.0",
-	"date": "2026-12-23",
+	"date": "2026-12-24",
 	"cases": 106496,
-	"seconds": 37,
+	"seconds": 24,
 	"self_test": {
 		"injected": 44,
 		"caught": 44
 	},
-	"known_divergences": 28,
+	"known_self_test": {
+		"entries": 29,
+		"injected": 636,
+		"caught": 636
+	},
+	"known_divergences": 29,
 	"groups": {
 		"alu": {
 			"cases": 4096,
@@ -1591,48 +1596,48 @@
 				"12": 9,
 				"13": 44,
 				"14": 47,
-				"16": 63
+				"16": 65
 			},
 			"interpreter": {
 				"compared": 4096,
-				"diverging": 2311,
+				"diverging": 2172,
 				"unknown": 0,
 				"known": {
-					"x87-empty-destination": 395,
-					"x87-indefinite": 506,
-					"x87-c1": 1119,
-					"x87-denormal": 326,
-					"x87-unsupported": 432,
-					"x87-underflow-nan": 34,
-					"x87-unmasked-result": 26,
-					"x87-snan-qnan": 1
+					"x87-empty-destination": 496,
+					"x87-indefinite": 616,
+					"x87-c1": 1297,
+					"x87-denormal": 338,
+					"x87-unmasked-result": 28,
+					"x87-underflow-nan": 50,
+					"x87-snan-qnan": 1,
+					"x87-exact-underflow": 1
 				}
 			},
 			"jit": {
 				"compared": 4096,
-				"diverging": 2311,
+				"diverging": 2172,
 				"unknown": 0,
 				"known": {
-					"x87-empty-destination": 395,
-					"x87-indefinite": 506,
-					"x87-c1": 1119,
-					"x87-denormal": 326,
-					"x87-unsupported": 432,
-					"x87-underflow-nan": 34,
-					"x87-unmasked-result": 26,
-					"x87-snan-qnan": 1
+					"x87-empty-destination": 496,
+					"x87-indefinite": 616,
+					"x87-c1": 1297,
+					"x87-denormal": 338,
+					"x87-unmasked-result": 28,
+					"x87-underflow-nan": 50,
+					"x87-snan-qnan": 1,
+					"x87-exact-underflow": 1
 				}
 			},
 			"interpreter_vs_jit": 0,
 			"compiled": {
 				"functions": 21,
-				"native": 300288,
-				"stepped": 32479,
+				"native": 300422,
+				"stepped": 32471,
 				"retried": 1,
-				"interpreted": 2087
+				"interpreted": 2081
 			},
 			"stepped_forms": {
-				"9B": 3996,
+				"9B": 3995,
 				"DC /1": 224,
 				"DC /4": 208,
 				"DC /0": 192,
@@ -1662,8 +1667,8 @@
 				"DA /0": 64,
 				"DA /1": 64,
 				"DE /3": 64,
-				"DC /2": 56,
 				"DA /4": 56,
+				"DC /2": 55,
 				"DA /3": 48
 			},
 			"masked": {},
@@ -1677,57 +1682,55 @@
 				"12": 13,
 				"13": 83,
 				"14": 83,
-				"16": 41
+				"16": 39
 			},
 			"interpreter": {
 				"compared": 4096,
-				"diverging": 1449,
+				"diverging": 1401,
 				"unknown": 0,
 				"known": {
-					"x87-unmasked-result": 20,
-					"x87-c1": 993,
-					"x87-unsupported": 203,
-					"x87-denormal": 76,
+					"x87-c1": 1115,
+					"x87-unmasked-result": 22,
+					"x87-empty-destination": 52,
+					"x87-indefinite": 191,
 					"x87-fbstp-negative-zero": 16,
-					"x87-indefinite": 149,
-					"x87-empty-destination": 36,
-					"x87-fist16-precision": 2
+					"x87-denormal": 73,
+					"x87-fist16-precision": 3
 				}
 			},
 			"jit": {
 				"compared": 4096,
-				"diverging": 1449,
+				"diverging": 1401,
 				"unknown": 0,
 				"known": {
-					"x87-unmasked-result": 20,
-					"x87-c1": 993,
-					"x87-unsupported": 203,
-					"x87-denormal": 76,
+					"x87-c1": 1115,
+					"x87-unmasked-result": 22,
+					"x87-empty-destination": 52,
+					"x87-indefinite": 191,
 					"x87-fbstp-negative-zero": 16,
-					"x87-indefinite": 149,
-					"x87-empty-destination": 36,
-					"x87-fist16-precision": 2
+					"x87-denormal": 73,
+					"x87-fist16-precision": 3
 				}
 			},
 			"interpreter_vs_jit": 0,
 			"compiled": {
 				"functions": 21,
-				"native": 301401,
-				"stepped": 32338,
+				"native": 301318,
+				"stepped": 32333,
 				"retried": 1,
-				"interpreted": 2137
+				"interpreted": 2244
 			},
 			"stepped_forms": {
 				"9B": 3916,
 				"D9 /0": 416,
 				"DD /3": 328,
-				"DD /0": 248,
+				"DD /0": 247,
 				"DD /2": 240,
 				"DB /3": 240,
 				"DF /5": 240,
 				"DB /0": 224,
+				"D9 /2": 216,
 				"DB /5": 216,
-				"D9 /2": 215,
 				"DF /0": 200,
 				"DF /2": 200,
 				"D9 /3": 176,
@@ -1758,61 +1761,59 @@
 				"12": 1,
 				"13": 12,
 				"14": 18,
-				"16": 27
+				"16": 24
 			},
 			"interpreter": {
 				"compared": 4096,
-				"diverging": 1579,
+				"diverging": 1524,
 				"unknown": 0,
 				"known": {
-					"x87-unsupported": 194,
-					"x87-constants": 638,
-					"x87-frndint-precision": 47,
-					"x87-indefinite": 105,
-					"x87-fprem": 185,
-					"x87-fxtract": 66,
-					"x87-c1": 320,
-					"x87-fscale": 19,
-					"x87-denormal": 101,
-					"x87-empty-destination": 29,
-					"x87-snan-qnan": 10,
-					"x87-ftst-invalid": 10,
-					"x87-unmasked-result": 3,
-					"x87-underflow-nan": 1
+					"x87-frndint-precision": 56,
+					"x87-constants": 656,
+					"x87-indefinite": 129,
+					"x87-fscale": 45,
+					"x87-fprem": 242,
+					"x87-denormal": 95,
+					"x87-fxtract": 75,
+					"x87-c1": 352,
+					"x87-empty-destination": 20,
+					"x87-ftst-invalid": 15,
+					"x87-snan-qnan": 6,
+					"x87-underflow-nan": 2,
+					"x87-unmasked-result": 1
 				}
 			},
 			"jit": {
 				"compared": 4096,
-				"diverging": 1579,
+				"diverging": 1524,
 				"unknown": 0,
 				"known": {
-					"x87-unsupported": 194,
-					"x87-constants": 638,
-					"x87-frndint-precision": 47,
-					"x87-indefinite": 105,
-					"x87-fprem": 185,
-					"x87-fxtract": 66,
-					"x87-c1": 320,
-					"x87-fscale": 19,
-					"x87-denormal": 101,
-					"x87-empty-destination": 29,
-					"x87-snan-qnan": 10,
-					"x87-ftst-invalid": 10,
-					"x87-unmasked-result": 3,
-					"x87-underflow-nan": 1
+					"x87-frndint-precision": 56,
+					"x87-constants": 656,
+					"x87-indefinite": 129,
+					"x87-fscale": 45,
+					"x87-fprem": 242,
+					"x87-denormal": 95,
+					"x87-fxtract": 75,
+					"x87-c1": 352,
+					"x87-empty-destination": 20,
+					"x87-ftst-invalid": 15,
+					"x87-snan-qnan": 6,
+					"x87-underflow-nan": 2,
+					"x87-unmasked-result": 1
 				}
 			},
 			"interpreter_vs_jit": 0,
 			"compiled": {
 				"functions": 21,
-				"native": 298347,
-				"stepped": 32633,
+				"native": 298048,
+				"stepped": 32643,
 				"retried": 1,
-				"interpreted": 2191
+				"interpreted": 2200
 			},
 			"stepped_forms": {
-				"9B": 4065,
-				"D9 /5": 1056,
+				"9B": 4063,
+				"D9 /5": 1054,
 				"D9 /7": 744,
 				"D9 /4": 592,
 				"D9 /6": 528,
@@ -1843,8 +1844,8 @@
 					"jit": 106
 				},
 				"fcomi-unmasked: rflags": {
-					"interpreter": 4,
-					"jit": 4
+					"interpreter": 6,
+					"jit": 6
 				}
 			},
 			"templated_share": 0
@@ -1859,8 +1860,8 @@
 				"diverging": 4090,
 				"unknown": 0,
 				"known": {
-					"x87-f2xm1-cancellation": 1357,
-					"x87-transcendental-f64": 2733
+					"x87-f2xm1-cancellation": 1441,
+					"x87-transcendental-f64": 2649
 				}
 			},
 			"jit": {
@@ -1868,8 +1869,8 @@
 				"diverging": 4090,
 				"unknown": 0,
 				"known": {
-					"x87-f2xm1-cancellation": 1357,
-					"x87-transcendental-f64": 2733
+					"x87-f2xm1-cancellation": 1441,
+					"x87-transcendental-f64": 2649
 				}
 			},
 			"interpreter_vs_jit": 0,

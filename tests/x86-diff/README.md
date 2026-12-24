@@ -91,6 +91,24 @@ that the encoding has:
 | `flag-use` | an instruction that writes flags and one that consumes them in the same block (SETcc, CMOVcc, Jcc, ADC, SBB, RCL, RCR): the JIT's inline flag templates |
 | `sequence-*` | 3 to 9 dependent integer instructions with branches and loops; 2 to 7 SSE or VEX ones |
 
+**How strong the result check is.** For everything but the following, the
+result must equal the processor's in every bit the SDM defines.
+
+| Instructions | What the gate accepts |
+| --- | --- |
+| RCPPS/SS, RSQRTPS/SS | the SDM's error bound |
+| FSIN FCOS FSINCOS FPTAN FPATAN | within 2^-50 of the result, sign included: double precision, not the 1 ulp the SDM promises. No argument needs reduction by pi |
+| F2XM1, FYL2X, FYL2XP1 | the processor's result, or that of v64's own steps repeated in double precision (to 2^-50; for F2XM1, a power one unit of binary64 either way) |
+| FPREM, FPREM1, FSCALE, FXTRACT, FLDPI and the other constants | the processor's result, or exactly the wrong one that v64's algorithm gives ([lib/f80.mjs](lib/f80.mjs) computes it) |
+| other x87 | exact; where an operand is a NaN or a register is empty, also another NaN operand or the default NaN |
+| x87 with unsupported operands (unnormals, pseudo-infinities, pseudo-NaNs) or pseudo-denormals | **no result check.** v64's results are not predictable, so such operands are not generated for computations; one recorded case of each is replayed. Moves, FXCH, FCHS, FABS and FXAM do get them |
+| x87 with #D unmasked | **not generated**: v64 never detects #D |
+| FPREM(1), FSCALE, FXTRACT, constants with unmasked exceptions | not generated |
+
+Status flags have only one wrong value each. Where an entry of the known list
+excuses a flag (C1 and DE of every x87 instruction, for example), that flag has
+no check.
+
 Numbers per group and mode are in [results/gate.json](results/gate.json) and
 [results/fuzz.json](results/fuzz.json).
 
@@ -121,11 +139,15 @@ MOVBE with both 66h and REX.W (not a listed form).
 
 ## Known divergences
 
-[known-divergences.mjs](known-divergences.mjs) is the expected-failure list. A
-divergence is accepted only if an entry claims every differing field, by
-instruction, input and direction. [known-divergences.json](known-divergences.json)
-has one minimal case for each entry; the gate replays them in both modes and
-fails when one starts to agree, so a fix has to remove its entry.
+[known-divergences.mjs](known-divergences.mjs) is the expected-failure list. An
+entry does not excuse an instruction. It claims the fields that v64's mistake
+changes in the case at hand and predicts the wrong value of each: the exact one
+where it follows from the input, else a bound the mechanism gives. Any other
+value, and any other field, fails the gate.
+
+[known-divergences.json](known-divergences.json) has one minimal case for each
+entry. The gate replays them in both modes and requires exactly the recorded
+wrong values, so a fix has to remove its entry.
 
 Entries with `verdict: "v64"` contradict the SDM. Those with `"hardware"`
 differ from the processor where the SDM is silent.
@@ -145,6 +167,10 @@ and runs the gate's cases without the entries they claim to fix.
 
 - The gate first flips single bits of v64's results, one per kind of field, in
   both modes: each must be reported, alone. A flip of an undefined flag must not.
+- The gate then corrupts the known cases themselves: every excused value (wrong
+  sign, far off) and registers, vector registers and memory the entry has no
+  business with. Each must be reported, for every entry and in both modes.
+  Entries whose only fields are flags have no other wrong value to inject.
 - `check-variants.mjs` breaks one handler at a time in v64 itself
   ([mutations/](mutations)): SBB's carry, the ADC/SBB carry template of the JIT
   only, and PMULHRSW's rounding. [results/variants.json](results/variants.json).

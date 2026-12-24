@@ -19,11 +19,10 @@ import { BUILD_DIR, HERE, V64_COMMIT, V64_DIR, V64_WASM } from "./lib/layout.mjs
 import { build_harness } from "./lib/native.mjs";
 import { describe_input, minimise, slot_of } from "./lib/cases.mjs";
 import { KNOWN } from "./known-divergences.mjs";
-import { X87_CC } from "./lib/masks.mjs";
-import { self_test } from "./lib/self-test.mjs";
+import { NONE, X87_CC } from "./lib/masks.mjs";
+import { check_known, known_self_test, REPROS, self_test } from "./lib/self-test.mjs";
 
 const PASSES = 8, SLOTS = 512, GATE_SEED = 20261223;
-const REPROS = path.join(HERE, "known-divergences.json");
 
 const flags = {};
 for (let i = 2; i < process.argv.length; i++) {
@@ -127,7 +126,7 @@ if (process.send) {
 }
 
 async function run_jobs(jobs, done) {
-	const count = Math.max(1, Math.min(Number(flags.jobs) || 3, jobs.length, os.availableParallelism()));
+	const count = Math.max(1, Math.min(Number(flags.jobs) || 2, jobs.length, os.availableParallelism()));
 	const queue = [...jobs];
 	await Promise.all(Array.from({ length: count }, () => new Promise((resolve, reject) => {
 		const child = fork(fileURLToPath(import.meta.url), flags.wasm ? ["--wasm", wasm] : [], { stdio: ["ignore", "ignore", "inherit", "ipc"] });
@@ -209,25 +208,6 @@ async function campaign(seed, batches, features) {
 	return { summary, unknown, failures };
 }
 
-/** The minimal cases of the known list: each must still diverge, in both modes, as described */
-async function check_known() {
-	const repros = JSON.parse(fs.readFileSync(REPROS, "utf8")).cases;
-	const failures = [];
-	const ids = KNOWN.map((k) => k.id);
-	assert.deepEqual(repros.map((r) => r.id).sort(), [...ids].sort(), "known-divergences.json and .mjs list different entries (run --minimise)");
-	const slots = repros.map((r) => slot_of(r, [r.input], r.mask));
-	const { divergences } = await run_slots(slots, 1, { wasm });
-	for (const r of repros) {
-		for (const mode of MODES) {
-			const d = divergences.find((x) => x.id === r.id && x.kind === mode);
-			if (!d) failures.push(`${r.id}: ${r.text} now agrees with the host in the ${mode}: remove the entry`);
-			else if (!d.known?.includes(r.id)) { failures.push(`${r.id}: ${r.text} diverges in a new way in the ${mode}`); print_divergence(d); }
-		}
-	}
-	for (const d of divergences.filter((x) => x.kind === "interpreter-jit")) failures.push(`${d.id}: interpreter and JIT differ`);
-	return { failures, still_failing: repros.length };
-}
-
 function print_summary(summary) {
 	console.log("group                cases  forms  interpreter        jit                i/j  native  templated  exceptions");
 	for (const [name, s] of Object.entries(summary)) {
@@ -269,10 +249,11 @@ if (flags.minimise) {
 	const available = new Set(features.tested), cases = [];
 	for (const entry of KNOWN) {
 		let found = null;
-		if (entry.repro) {                                                    // too rare to find at random
-			const { divergences } = await run_slots([slot_of({ ...entry.repro, id: entry.id }, [entry.repro.input], X87_CC)], 1, { wasm });
-			const d = divergences.find((x) => x.kind === "interpreter" && x.known?.includes(entry.id));
-			if (d) found = { id: entry.id, ...entry.repro, text: disassemble(d.bytes), differs: d.fields, mask: X87_CC };
+		if (entry.repro) {                                                    // too rare to find at random, or clearer
+			const mask = { ...NONE, reasons: [], ...(entry.repro.mask || X87_CC) };
+			const { divergences } = await run_slots([slot_of({ ...entry.repro, id: entry.id }, [entry.repro.input], mask)], 1, { wasm });
+			const d = divergences.find((x) => x.kind === "interpreter" && (entry.fixed_only || x.known?.includes(entry.id)));
+			if (d) found = { id: entry.id, ...entry.repro, text: disassemble(d.bytes), differs: d.fields, mask };
 		}
 		for (let batch = 0; batch < 12 && !found; batch++) {
 			const slots = Array.from({ length: SLOTS }, (_, n) => generate_slot(GATE_SEED, entry.group, batch, n, available));
@@ -325,13 +306,15 @@ if (flags.fuzz) {
 
 const test = await self_test({ wasm });
 console.log(`self-test: ${test.caught}/${test.injected} injected faults caught, ${test.quiet} masked changes ignored`);
-const known = await check_known();
+const known = await check_known({ wasm, print: print_divergence });
+const corrupted = await known_self_test({ wasm });
+console.log(`known divergences, corrupted: ${corrupted.caught}/${corrupted.injected} reported (${corrupted.entries} entries, both modes)`);
 console.log(`known divergences: ${known.still_failing} minimal cases replayed`);
 const { summary, failures } = await campaign(GATE_SEED, 1, features);
 print_summary(summary);
-failures.unshift(...known.failures, ...test.failures);
+failures.unshift(...known.failures, ...test.failures, ...corrupted.failures);
 const cases = Object.values(summary).reduce((a, s) => a + s.cases, 0), seconds = Math.round((performance.now() - started) / 1000);
-if (flags.write) fs.writeFileSync(path.join(HERE, "results/gate.json"), JSON.stringify({ kind: "gate", seed: GATE_SEED, ...about, cases, seconds, self_test: { injected: test.injected, caught: test.caught }, known_divergences: known.still_failing, groups: summary }, null, "\t") + "\n");
+if (flags.write) fs.writeFileSync(path.join(HERE, "results/gate.json"), JSON.stringify({ kind: "gate", seed: GATE_SEED, ...about, cases, seconds, self_test: { injected: test.injected, caught: test.caught }, known_self_test: { entries: corrupted.entries, injected: corrupted.injected, caught: corrupted.caught }, known_divergences: known.still_failing, groups: summary }, null, "\t") + "\n");
 for (const f of failures) console.log("FAIL " + f);
 console.log(`${failures.length ? "FAIL" : "PASS"}: ${cases} cases in each mode, ${KNOWN.length} known divergences, ${seconds} s`);
 process.exit(failures.length ? 1 : 0);

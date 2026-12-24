@@ -41,7 +41,7 @@ const summary_of = async (wasm, name, groups, env) => {
 };
 const proposed = fs.readdirSync(path.join(HERE, "proposed")).filter((f) => f.endsWith(".patch")).sort();
 
-// at most three builds and runs at a time
+// at most two builds and runs at a time
 const jobs = [
 	async () => {
 		const wasm = await build("proposed", proposed.map((f) => path.join(HERE, "proposed", f)));
@@ -67,7 +67,7 @@ const jobs = [
 	}),
 ];
 const queue = [...jobs];
-await Promise.all([0, 1, 2].map(async () => { while (queue.length) await queue.shift()(); }));
+await Promise.all([0, 1].map(async () => { while (queue.length) await queue.shift()(); }));
 fs.writeFileSync(path.join(HERE, "results/variants.json"), JSON.stringify(results, null, "\t") + "\n");
 for (const f of failures) console.log("FAIL " + f);
 console.log(failures.length ? "FAIL" : "PASS");

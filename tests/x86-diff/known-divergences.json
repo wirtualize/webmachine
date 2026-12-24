@@ -232,26 +232,23 @@
 		},
 		{
 			"id": "x87-unmasked-result",
-			"name": "fadd m32",
-			"bytes": "42d8843d9a0600009b",
-			"text": "fadd DWORD PTR [rbp+r15*1+0x69a]; fwait",
+			"name": "fdivr m64",
+			"bytes": "41dcbcf46bc7fd939b",
+			"text": "fdivr QWORD PTR [r12+rsi*8-0x6c023895]; fwait",
 			"input": {
-				"rbp": "1020ee5",
-				"fcw": "c5f",
-				"fsw": "5a0f",
-				"ftw": "38",
-				"st0": "3ffbd6d27b469630e932"
+				"rsi": "fffffffffffff1a3",
+				"r12": "7a5b4aafcba5",
+				"fcw": "f5f",
+				"fsw": "6900",
+				"ftw": "60",
+				"st0": "400bac1c7590fbb621af",
+				"[1022028]": "380c9b6855b9eeeb"
 			},
 			"differs": [
 				{
-					"field": "fsw.C1",
-					"expected": "0",
-					"actual": "200"
-				},
-				{
 					"field": "st0",
-					"expected": "4034da5a5a0000000000",
-					"actual": "3ffbd6d27b469630e932"
+					"expected": "3f74aa33a8f7b29dfb7c",
+					"actual": "400bac1c7590fbb621af"
 				}
 			],
 			"mask": {
@@ -264,33 +261,86 @@
 			}
 		},
 		{
-			"id": "x87-unsupported",
-			"name": "fsubr st, st(i)",
-			"bytes": "d8ee9b",
-			"text": "fsubr st,st(6); fwait",
+			"id": "x87-exact-underflow",
+			"name": "fmul st, st(i)",
+			"bytes": "d8c99b",
 			"input": {
-				"ftw": "3e",
-				"st4": "52710e417bf118ceae6d"
+				"fcw": "36f",
+				"ftw": "3",
+				"st0": "18000000000000000",
+				"st1": "3ffe8000000000000000"
 			},
+			"text": "fmul st,st(1); fwait",
 			"differs": [
 				{
-					"field": "ftw",
-					"expected": "3f",
-					"actual": "3e"
+					"field": "vector",
+					"expected": "16",
+					"actual": "-1"
+				},
+				{
+					"field": "rflags.RF",
+					"expected": "10000",
+					"actual": "0"
+				},
+				{
+					"field": "fsw.UE",
+					"expected": "10",
+					"actual": "0"
+				},
+				{
+					"field": "fsw.ES",
+					"expected": "80",
+					"actual": "0"
+				},
+				{
+					"field": "fsw.B",
+					"expected": "8000",
+					"actual": "0"
 				},
 				{
 					"field": "st0",
-					"expected": "ffffc000000000000000",
-					"actual": "7fffc000000000000000"
+					"expected": "60008000000000000000",
+					"actual": "00004000000000000000"
 				}
 			],
 			"mask": {
 				"flags": 0,
 				"regs": [],
-				"fsw": 17664,
 				"reasons": [
 					"x87-cc"
-				]
+				],
+				"fsw": 17664
+			}
+		},
+		{
+			"id": "x87-unsupported",
+			"name": "fadd st, st(i)",
+			"bytes": "d8c19b",
+			"input": {
+				"ftw": "3",
+				"st0": "40004000000000000000",
+				"st1": "3fff8000000000000000"
+			},
+			"text": "fadd st,st(1); fwait",
+			"differs": [
+				{
+					"field": "fsw.IE",
+					"expected": "1",
+					"actual": "0"
+				},
+				{
+					"field": "st0",
+					"expected": "ffffc000000000000000",
+					"actual": "40008000000000000000"
+				}
+			],
+			"mask": {
+				"flags": 0,
+				"regs": [],
+				"reasons": [
+					"x87-cc"
+				],
+				"fsw": 17664
 			}
 		},
 		{
@@ -328,7 +378,7 @@
 				"r14": "5025a411b35d60ff",
 				"fsw": "1a00",
 				"ftw": "18",
-				"[1021fc8]": "c851000de49d302b"
+				"[1021fc8]": "c8510006c0c1e7fd"
 			},
 			"differs": [
 				{
@@ -345,11 +395,12 @@
 		},
 		{
 			"id": "x87-indefinite",
-			"name": "fsub st, st(i)",
-			"bytes": "d8e79b",
-			"text": "fsub st,st(7); fwait",
+			"name": "fsubr st, st(i)",
+			"bytes": "d8ee9b",
+			"text": "fsubr st,st(6); fwait",
 			"input": {
-				"ftw": "7"
+				"fsw": "e00",
+				"ftw": "3e"
 			},
 			"differs": [
 				{
@@ -369,19 +420,19 @@
 		},
 		{
 			"id": "x87-underflow-nan",
-			"name": "fdivr st, st(i)",
-			"bytes": "d8fc9b",
-			"text": "fdivr st,st(4); fwait",
+			"name": "fadd st, st(i)",
+			"bytes": "d8c79b",
+			"text": "fadd st,st(7); fwait",
 			"input": {
-				"fsw": "2000",
-				"ftw": "30",
-				"st0": "ffffdcde13d72f9ef473"
+				"fsw": "1f00",
+				"ftw": "f8",
+				"st0": "ffffdb770ac2adda5265"
 			},
 			"differs": [
 				{
 					"field": "st0",
 					"expected": "ffffc000000000000000",
-					"actual": "ffffdcde13d72f9ef473"
+					"actual": "ffffdb770ac2adda5265"
 				}
 			],
 			"mask": {
@@ -395,20 +446,20 @@
 		},
 		{
 			"id": "x87-snan-qnan",
-			"name": "fdiv m32",
-			"bytes": "41d834209b",
-			"text": "fdiv DWORD PTR [r8+riz*1]; fwait",
+			"name": "fsubr m32",
+			"bytes": "41d82f9b",
+			"text": "fsubr DWORD PTR [r15]; fwait",
 			"input": {
-				"r8": "1021f88",
-				"ftw": "c1",
-				"st0": "ffffb8b5acf60456a587",
-				"[1021f88]": "ffffffff7f812345"
+				"r15": "7a5adead1fff",
+				"ftw": "1f",
+				"st0": "ffff882f26f74b90c2ed",
+				"[1022000]": "ffff8123"
 			},
 			"differs": [
 				{
 					"field": "st0",
-					"expected": "fffff8b5acf60456a587",
-					"actual": "7fffc123450000000000"
+					"expected": "ffffc82f26f74b90c2ed",
+					"actual": "ffffc123000000000000"
 				}
 			],
 			"mask": {
@@ -476,25 +527,41 @@
 		},
 		{
 			"id": "x87-fprem",
-			"name": "fprem1",
-			"bytes": "d9f59b",
-			"text": "fprem1; fwait",
+			"name": "fprem",
+			"bytes": "d9f89b",
 			"input": {
 				"ftw": "3",
-				"st1": "bff9ef61605b03d04217"
+				"st0": "4048878678326eac9000",
+				"st1": "4000c000000000000000"
 			},
-			"differs": [
-				{
-					"field": "fsw.PE",
-					"expected": "0",
-					"actual": "20"
-				}
-			],
 			"mask": {
 				"flags": 0,
 				"regs": [],
 				"reasons": []
-			}
+			},
+			"text": "fprem; fwait",
+			"differs": [
+				{
+					"field": "fsw.IE",
+					"expected": "0",
+					"actual": "1"
+				},
+				{
+					"field": "fsw.PE",
+					"expected": "0",
+					"actual": "20"
+				},
+				{
+					"field": "fsw.C2",
+					"expected": "400",
+					"actual": "0"
+				},
+				{
+					"field": "st0",
+					"expected": "4020ac90000000000000",
+					"actual": "00000000000000000000"
+				}
+			]
 		},
 		{
 			"id": "x87-fxtract",
@@ -502,20 +569,15 @@
 			"bytes": "d9f49b",
 			"text": "fxtract; fwait",
 			"input": {
-				"fsw": "2a21",
-				"ftw": "e3",
-				"st0": "7fff8000000000000000"
+				"fsw": "f00",
+				"ftw": "3e",
+				"st0": "fffeaa1366a86caaf504"
 			},
 			"differs": [
 				{
 					"field": "st0",
-					"expected": "7fff8000000000000000",
-					"actual": "3fff8000000000000000"
-				},
-				{
-					"field": "st1",
-					"expected": "7fff8000000000000000",
-					"actual": "400d8000000000000000"
+					"expected": "bfffaa1366a86caaf504",
+					"actual": "3fffaa1366a86caaf504"
 				}
 			],
 			"mask": {
@@ -533,20 +595,14 @@
 			"bytes": "d9fd9b",
 			"text": "fscale; fwait",
 			"input": {
-				"fcw": "27f",
-				"ftw": "ff",
-				"st0": "400f80000000000003ff"
+				"ftw": "bf",
+				"st1": "ffffef7bf832dcb6b919"
 			},
 			"differs": [
 				{
-					"field": "fsw.PE",
-					"expected": "0",
-					"actual": "20"
-				},
-				{
 					"field": "st0",
-					"expected": "400f80000000000003ff",
-					"actual": "400f8000000000000000"
+					"expected": "ffffef7bf832dcb6b919",
+					"actual": "ffffef7bf832dcb6b800"
 				}
 			],
 			"mask": {
@@ -662,11 +718,35 @@
 			"mask": {
 				"flags": 0,
 				"regs": [],
-				"fsw": 17664,
 				"reasons": [
 					"x87-cc"
-				]
+				],
+				"fsw": 17664
 			}
+		},
+		{
+			"id": "x87-f2xm1-cancellation",
+			"name": "fyl2xp1",
+			"bytes": "d9f99b",
+			"input": {
+				"ftw": "3",
+				"st0": "3fcd901d7cf73ab0b000",
+				"st1": "3fff8000000000000000"
+			},
+			"mask": {
+				"flags": 0,
+				"regs": [],
+				"reasons": [],
+				"fsw": 18176
+			},
+			"text": "fyl2xp1; fwait",
+			"differs": [
+				{
+					"field": "st0",
+					"expected": "3fcdcfea0d698573f4ce",
+					"actual": "3fcde6d4c9f3b31dcc77"
+				}
+			]
 		},
 		{
 			"id": "x87-transcendental-f64",
@@ -695,39 +775,14 @@
 			}
 		},
 		{
-			"id": "x87-f2xm1-cancellation",
-			"name": "f2xm1",
-			"bytes": "d9f09b",
-			"text": "f2xm1; fwait",
-			"input": {
-				"fsw": "1800",
-				"ftw": "78",
-				"st0": "3fda9c8f7c51002a807c"
-			},
-			"differs": [
-				{
-					"field": "st0",
-					"expected": "3fd9d909f703a3177349",
-					"actual": "3fd9d90a000000000000"
-				}
-			],
-			"mask": {
-				"flags": 0,
-				"regs": [],
-				"fsw": 18176,
-				"reasons": [
-					"x87-approx"
-				]
-			}
-		},
-		{
 			"id": "x87-frndint-precision",
 			"name": "frndint",
 			"bytes": "d9fc9b",
 			"text": "frndint; fwait",
 			"input": {
-				"ftw": "3",
-				"st0": "bf819a5edf840c296e34"
+				"fsw": "1500",
+				"ftw": "fc",
+				"st0": "bff2fbfb9150db8fcd19"
 			},
 			"differs": [
 				{

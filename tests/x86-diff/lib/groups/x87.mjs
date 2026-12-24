@@ -9,7 +9,21 @@ import { modrm_test, plain } from "./integer.mjs";
 
 const WAIT = [0x9b];
 
-export function x87_state(record, inputs, { depth, values = float80 } = {}) {
+/**
+ * Operands v64 computes with predictably: not the unsupported encodings, nor
+ * pseudo-denormals (both have a recorded case, see known-divergences.mjs)
+ */
+function operand80(rng) {
+	for (;;) {
+		const [m, e] = float80(rng), integer_bit = m >> 63n === 1n, exponent = e & 0x7fff;
+		if (exponent === 0 ? !integer_bit : integer_bit) return [m, e];
+	}
+}
+/** Instructions that only move or classify the bits take every encoding */
+const RAW = { values: float80 };
+
+/** `masked`: no exception is unmasked */
+export function x87_state(record, inputs, { depth, values = operand80, masked = false } = {}) {
 	const top = inputs.below(8);
 	const filled = depth ?? (inputs.chance(0.85) ? inputs.int(2, 7) : inputs.below(9));
 	let tags = 0;
@@ -17,7 +31,8 @@ export function x87_state(record, inputs, { depth, values = float80 } = {}) {
 	record.ftw = tags;
 	let control = 0x37f;
 	if (inputs.chance(0.6)) control = 0x7f | (inputs.pick([0, 2, 3, 3]) << 8) | (inputs.below(4) << 10) | (inputs.below(2) << 6);
-	if (inputs.chance(0.12)) control &= ~(1 << inputs.below(6));
+	// (never #D: v64 does not detect it, so nothing after it could be compared)
+	if (!masked && inputs.chance(0.12)) control &= ~(1 << inputs.pick([0, 2, 3, 4, 5]));
 	record.fcw = control;
 	// sticky exceptions only where they are masked: none is pending
 	record.fsw = (top << 11) | (inputs.u32() & 0x4700) | (inputs.chance(0.2) ? inputs.u32() & control & 0x3f : 0);
@@ -45,11 +60,11 @@ function store_operand(record, inputs, address, format) {
 		default: return poke(record, address, integer(inputs), 8);
 	}
 }
-const memory = (rng, at, name, bits, op, digit, format, mask = M.X87_CC) => {
+const memory = (rng, at, name, bits, op, digit, format, mask = M.X87_CC, options) => {
 	const test = modrm_test(rng, at, name, bits, { op, reg: digit }, {
 		need_memory: true, mask: bits === 80 ? { ...mask, on_fault: M.PARTIAL_STORE } : mask,
 		setup(record, inputs, address) {
-			x87_state(record, inputs);
+			x87_state(record, inputs, options);
 			// a memory fault and an unmasked x87 exception at once have no defined order
 			if (Record.window(address) < 0 || Record.window(address + bits / 8 - 1) < 0) record.fcw |= 0x3f;
 			store_operand(record, inputs, address, format);
@@ -86,7 +101,7 @@ function transfer(rng, at) {
 		case 4: return memory(rng, at, "fstp m32", 32, 0xd9, 3);
 		case 5: return memory(rng, at, "fst m64", 64, 0xdd, 2);
 		case 6: return memory(rng, at, "fstp m64", 64, 0xdd, 3);
-		case 7: return memory(rng, at, "fstp m80", 80, 0xdb, 7);
+		case 7: return memory(rng, at, "fstp m80", 80, 0xdb, 7, undefined, M.X87_CC, RAW);
 		case 8: return memory(rng, at, "fild m16", 16, 0xdf, 0, "int");
 		case 9: return memory(rng, at, "fild m32", 32, 0xdb, 0, "int");
 		case 10: return memory(rng, at, "fild m64", 64, 0xdf, 5, "int");
@@ -97,9 +112,9 @@ function transfer(rng, at) {
 		case 15: return memory(rng, at, "fistp m64", 64, 0xdf, 7);
 		case 16: { const [bits, op] = rng.pick([[16, 0xdf], [32, 0xdb], [64, 0xdd]]); return memory(rng, at, "fisttp m" + bits, bits, op, 1); }
 		case 17: return rng.chance(0.5) ? memory(rng, at, "fbld", 80, 0xdf, 4, "bcd") : memory(rng, at, "fbstp", 80, 0xdf, 6);
-		case 18: return registers("fld st(i)", [0xd9, 0xc0 + i]);
+		case 18: return registers("fld st(i)", [0xd9, 0xc0 + i], M.X87_CC, RAW);
 		default: return rng.pick([
-			() => registers("fst st(i)", [0xdd, 0xd0 + i]), () => registers("fstp st(i)", [0xdd, 0xd8 + i]), () => registers("fxch", [0xd9, 0xc8 + i]),
+			() => registers("fst st(i)", [0xdd, 0xd0 + i], M.X87_CC, RAW), () => registers("fstp st(i)", [0xdd, 0xd8 + i], M.X87_CC, RAW), () => registers("fxch", [0xd9, 0xc8 + i], M.X87_CC, RAW),
 		])();
 	}
 }
@@ -112,7 +127,9 @@ function other(rng, at) {
 	const kind = rng.below(20);
 	if (kind < 12) {
 		const op = Number(rng.pick(Object.keys(simple)));
-		return registers(simple[op], [0xd9, op], [0xe4, 0xe5, 0xf5, 0xf8].includes(op) ? M.NONE : M.X87_CC);
+		return registers(simple[op], [0xd9, op], [0xe4, 0xe5, 0xf5, 0xf8].includes(op) ? M.NONE : M.X87_CC,
+			// what v64 gets wrong here is predicted with every exception masked
+			[0xe0, 0xe1, 0xe5].includes(op) ? RAW : { masked: (op >= 0xe8 && op <= 0xed) || [0xf4, 0xf5, 0xf8, 0xfd].includes(op) });
 	}
 	switch (kind) {
 		case 12: return registers("fcomi/fucomi(p)", [rng.pick([0xdb, 0xdf]), (rng.below(2) ? 0xe8 : 0xf0) + i], (record) => (record.fcw & 1 ? M.NONE : M.FCOMI_UNMASKED));

@@ -50,7 +50,7 @@ export async function run_slots(slots, passes, { modes = MODES, interpreter, tam
 			if (expected.vector !== -1) vectors[expected.vector] = (vectors[expected.vector] || 0) + 1;
 			const report = (kind, a, b, fields) => divergences.push({
 				kind, id: slot.id, pass, name: slot.name, bytes: Buffer.from(slot.bytes).toString("hex"), slot: n, fields,
-				known: kind === "interpreter-jit" ? null : explain({ name: slot.name, input, expected: a, actual: b, fields }),
+				known: kind === "interpreter-jit" ? null : explain({ id: slot.id, name: slot.name, bytes: slot.bytes, address: test_address(n), input, expected: a, actual: b, fields }),
 				input: input.bytes.toString("base64"),
 			});
 			for (const mode of modes) {

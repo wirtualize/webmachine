@@ -3,7 +3,7 @@
 import { L, REGISTERS } from "./layout.mjs";
 import { Record } from "./batch.mjs";
 
-const FIELDS = [
+export const FIELDS = [
 	...REGISTERS.map((name, i) => [name, i * 8, 8]), ["rflags", L.REC_RFLAGS, 8],
 	["fcw", L.REC_XSAVE, 2], ["fsw", L.REC_XSAVE + 2, 2], ["ftw", L.REC_XSAVE + 4, 1], ["mxcsr", L.REC_XSAVE + 24, 4],
 	...Array.from({ length: 8 }, (_, i) => ["st" + i, Record.st(i), 10]),
