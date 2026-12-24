@@ -1,0 +1,627 @@
+diff --git a/src/rust/cpu/fpu.rs b/src/rust/cpu/fpu.rs
+index e3e8d13..5e10a38 100644
+--- a/src/rust/cpu/fpu.rs
++++ b/src/rust/cpu/fpu.rs
+@@ -190,6 +190,12 @@ pub fn fpu_write_st(index: i32, value: F80) {
+     }
+ }
+ 
++/// An instruction's result: a register that was empty is valid afterwards
++pub unsafe fn fpu_write_result(index: i32, value: F80) {
++    fpu_write_st(index, value);
++    *fpu_stack_empty &= !(1 << index);
++}
++
+ pub unsafe fn fpu_get_st0() -> F80 {
+     dbg_assert!(*fpu_stack_ptr < 8);
+     if 0 != *fpu_stack_empty >> *fpu_stack_ptr & 1 {
+@@ -319,7 +325,7 @@ pub unsafe fn fpu_fadd(target_index: i32, val: F80) {
+         return;
+     }
+     let st0 = fpu_get_st0();
+-    fpu_write_st(*fpu_stack_ptr as i32 + target_index & 7, st0 + val);
++    fpu_write_result(*fpu_stack_ptr as i32 + target_index & 7, st0 + val);
+     *fpu_status_word |= F80::get_exception_flags() as u16;
+ }
+ pub unsafe fn fpu_fclex() { *fpu_status_word = 0; }
+@@ -329,11 +335,11 @@ pub unsafe fn fpu_fcmovcc(condition: bool, r: i32) {
+     // fulfilled
+     let x = fpu_get_sti(r);
+     if fpu_sti_empty(r) {
+-        fpu_write_st(*fpu_stack_ptr as i32, F80::INDEFINITE_NAN)
++        fpu_write_result(*fpu_stack_ptr as i32, F80::INDEFINITE_NAN)
+     }
+     else {
+         if condition {
+-            fpu_write_st(*fpu_stack_ptr as i32, x);
++            fpu_write_result(*fpu_stack_ptr as i32, x);
+             *fpu_stack_empty &= !(1 << *fpu_stack_ptr)
+         };
+     }
+@@ -399,7 +405,7 @@ pub unsafe fn fpu_fdiv(target_index: i32, val: F80) {
+         return;
+     }
+     let st0 = fpu_get_st0();
+-    fpu_write_st(*fpu_stack_ptr as i32 + target_index & 7, st0 / val);
++    fpu_write_result(*fpu_stack_ptr as i32 + target_index & 7, st0 / val);
+     *fpu_status_word |= F80::get_exception_flags() as u16;
+ }
+ #[no_mangle]
+@@ -413,7 +419,7 @@ pub unsafe fn fpu_fdivr(target_index: i32, val: F80) {
+         return;
+     }
+     let st0 = fpu_get_st0();
+-    fpu_write_st(*fpu_stack_ptr as i32 + target_index & 7, val / st0);
++    fpu_write_result(*fpu_stack_ptr as i32 + target_index & 7, val / st0);
+     *fpu_status_word |= F80::get_exception_flags() as u16;
+ }
+ #[no_mangle]
+@@ -429,12 +435,12 @@ pub unsafe fn fpu_push(x: F80) {
+     if 0 != *fpu_stack_empty >> *fpu_stack_ptr & 1 {
+         *fpu_status_word &= !FPU_C1;
+         *fpu_stack_empty &= !(1 << *fpu_stack_ptr);
+-        fpu_write_st(*fpu_stack_ptr as i32, x);
++        fpu_write_result(*fpu_stack_ptr as i32, x);
+     }
+     else {
+         *fpu_status_word |= FPU_C1;
+         fpu_stack_fault();
+-        fpu_write_st(*fpu_stack_ptr as i32, F80::INDEFINITE_NAN);
++        fpu_write_result(*fpu_stack_ptr as i32, F80::INDEFINITE_NAN);
+     };
+ }
+ pub unsafe fn fpu_finit() {
+@@ -643,59 +649,48 @@ pub unsafe fn fpu_fmul(target_index: i32, val: F80) {
+         return;
+     }
+     let st0 = fpu_get_st0();
+-    fpu_write_st(*fpu_stack_ptr as i32 + target_index & 7, st0 * val);
++    fpu_write_result(*fpu_stack_ptr as i32 + target_index & 7, st0 * val);
+ }
+ pub unsafe fn fpu_fnstsw_mem(addr: i32) {
+     return_on_pagefault!(safe_write16(addr, fpu_load_status_word().into()));
+ }
+ pub unsafe fn fpu_fnstsw_reg() { write_reg16(AX, fpu_load_status_word().into()); }
+ pub unsafe fn fpu_fprem(ieee: bool) {
+-    // false: Faster, fails nasmtests
+-    // true: Slower, fails qemutests
+-    let intel_compatibility = false;
+-
+     let st0 = fpu_get_st0();
+     let st1 = fpu_get_sti(1);
++    // (without a quotient, the processor leaves C0 and C3)
++    *fpu_status_word &= !(FPU_C1 | FPU_C2);
+ 
+-    if st1 == F80::ZERO {
+-        if st0 == F80::ZERO {
+-            fpu_invalid_arithmetic();
+-        }
+-        else {
+-            fpu_zero_fault();
+-        }
+-        fpu_write_st(*fpu_stack_ptr as i32, F80::INDEFINITE_NAN);
++    if st0.is_nan() || st1.is_nan() {
++        // SoftFloat's choice between the two
++        F80::clear_exception_flags();
++        fpu_write_result(*fpu_stack_ptr as i32, st0 + st1);
++        *fpu_status_word |= F80::get_exception_flags() as u16;
+         return;
+     }
+-
+-    let exp0 = st0.log2();
+-    let exp1 = st1.log2();
+-    let d = (exp0 - exp1).abs();
+-    if !intel_compatibility || d < F80::of_f64(f64::to_bits(64.0)) {
+-        let fprem_quotient = if ieee { (st0 / st1).round() } else { (st0 / st1).trunc() };
+-        fpu_write_st(*fpu_stack_ptr as i32, st0 - st1 * fprem_quotient);
+-        let fprem_quotient = fprem_quotient.to_i32();
+-        *fpu_status_word &= !(FPU_C0 | FPU_C1 | FPU_C3);
+-        if 0 != fprem_quotient & 1 {
+-            *fpu_status_word |= FPU_C1
+-        }
+-        if 0 != fprem_quotient & 1 << 1 {
+-            *fpu_status_word |= FPU_C3
+-        }
+-        if 0 != fprem_quotient & 1 << 2 {
+-            *fpu_status_word |= FPU_C0
+-        }
+-        *fpu_status_word &= !FPU_C2;
++    if !st0.is_finite() || st1 == F80::ZERO {
++        fpu_invalid_arithmetic();
++        fpu_write_result(*fpu_stack_ptr as i32, F80::INDEFINITE_NAN);
++        return;
+     }
+-    else {
+-        let n = F80::of_f64(f64::to_bits(32.0));
+-        let fprem_quotient =
+-            (if ieee { (st0 / st1).round() } else { (st0 / st1).trunc() } / (d - n).two_pow());
+-        fpu_write_st(
+-            *fpu_stack_ptr as i32,
+-            st0 - st1 * fprem_quotient * (d - n).two_pow(),
+-        );
++    *fpu_status_word &= !(FPU_C0 | FPU_C3);
++    if !st1.is_finite() {
++        return;
++    }
++    let (rest, quotient, complete) = st0.remainder(st1, ieee);
++    fpu_write_result(*fpu_stack_ptr as i32, rest);
++    if !complete {
+         *fpu_status_word |= FPU_C2;
++        return;
++    }
++    if quotient & 1 != 0 {
++        *fpu_status_word |= FPU_C1
++    }
++    if quotient & 2 != 0 {
++        *fpu_status_word |= FPU_C3
++    }
++    if quotient & 4 != 0 {
++        *fpu_status_word |= FPU_C0
+     }
+ }
+ 
+@@ -789,10 +784,7 @@ pub unsafe fn fpu_load_tag_word() -> i32 {
+ #[no_mangle]
+ pub unsafe fn fpu_fst(r: i32) {
+     let index: i32 = *fpu_stack_ptr as i32 + r & 7;
+-    fpu_write_st(index, fpu_get_st0());
+-    if 0 == ((*fpu_stack_empty >> *fpu_stack_ptr) & 1) {
+-        *fpu_stack_empty &= !(1 << index);
+-    }
++    fpu_write_result(index, fpu_get_st0());
+ }
+ pub unsafe fn fpu_fst80p(addr: i32) {
+     return_on_pagefault!(writable_or_pagefault(addr, 10));
+@@ -879,7 +871,7 @@ pub unsafe fn fpu_fsub(target_index: i32, val: F80) {
+         return;
+     }
+     let st0 = fpu_get_st0();
+-    fpu_write_st(*fpu_stack_ptr as i32 + target_index & 7, st0 - val)
++    fpu_write_result(*fpu_stack_ptr as i32 + target_index & 7, st0 - val)
+ }
+ #[no_mangle]
+ pub unsafe fn fpu_fsubr(target_index: i32, val: F80) {
+@@ -890,13 +882,14 @@ pub unsafe fn fpu_fsubr(target_index: i32, val: F80) {
+         return;
+     }
+     let st0 = fpu_get_st0();
+-    fpu_write_st(*fpu_stack_ptr as i32 + target_index & 7, val - st0)
++    fpu_write_result(*fpu_stack_ptr as i32 + target_index & 7, val - st0)
+ }
+ 
+ pub unsafe fn fpu_ftst() {
+     let x = fpu_get_st0();
+     *fpu_status_word &= !FPU_RESULT_FLAGS;
+     if x.is_nan() {
++        fpu_invalid_arithmetic();
+         *fpu_status_word |= FPU_C3 | FPU_C2 | FPU_C0
+     }
+     else if x == F80::ZERO {
+@@ -905,7 +898,6 @@ pub unsafe fn fpu_ftst() {
+     else if x < F80::ZERO {
+         *fpu_status_word |= FPU_C0
+     }
+-    // TODO: unordered (x is nan, etc)
+ }
+ 
+ #[no_mangle]
+@@ -982,8 +974,8 @@ pub unsafe fn fpu_fxam() {
+ #[no_mangle]
+ pub unsafe fn fpu_fxch(i: i32) {
+     let sti = fpu_get_sti(i);
+-    fpu_write_st(*fpu_stack_ptr as i32 + i & 7, fpu_get_st0());
+-    fpu_write_st(*fpu_stack_ptr as i32, sti);
++    fpu_write_result(*fpu_stack_ptr as i32 + i & 7, fpu_get_st0());
++    fpu_write_result(*fpu_stack_ptr as i32, sti);
+ }
+ pub unsafe fn fpu_fyl2x() {
+     let st0 = fpu_get_st0();
+@@ -993,7 +985,7 @@ pub unsafe fn fpu_fyl2x() {
+     else if st0 == F80::ZERO {
+         fpu_zero_fault();
+     }
+-    fpu_write_st(
++    fpu_write_result(
+         *fpu_stack_ptr as i32 + 1 & 7,
+         fpu_get_sti(1) * st0.ln() / F80::LN_2,
+     );
+@@ -1002,19 +994,40 @@ pub unsafe fn fpu_fyl2x() {
+ 
+ pub unsafe fn fpu_fxtract() {
+     let st0 = fpu_get_st0();
+-    if st0 == F80::ZERO {
++    if *fpu_stack_empty >> (*fpu_stack_ptr + 7 & 7) & 1 == 0 {
++        // a stack overflow: neither result, nor another exception
++        fpu_write_result(*fpu_stack_ptr as i32, F80::INDEFINITE_NAN);
++        fpu_push(F80::INDEFINITE_NAN);
++        return;
++    }
++    let sign = st0.sign_exponent & 0x8000;
++    let (exponent, significand) = if st0.is_nan() {
++        F80::clear_exception_flags();
++        let nan = st0 + st0;
++        *fpu_status_word |= F80::get_exception_flags() as u16;
++        (nan, nan)
++    }
++    else if st0 == F80::ZERO {
+         fpu_zero_fault();
+-        fpu_write_st(*fpu_stack_ptr as i32, F80::NEG_INFINITY);
+-        fpu_push(st0);
++        (F80::NEG_INFINITY, st0)
+     }
+-    else {
+-        let exp = st0.exponent();
+-        fpu_write_st(*fpu_stack_ptr as i32, F80::of_i32(exp.into()));
+-        fpu_push(F80 {
+-            sign_exponent: 0x3FFF,
+-            mantissa: st0.mantissa,
+-        });
++    else if !st0.is_finite() {
++        (F80::POS_INFINITY, st0)
+     }
++    else {
++        // (a denormal is normalized)
++        let shift = st0.mantissa.leading_zeros();
++        let biased = (st0.sign_exponent & 0x7FFF).max(1) as i32 - shift as i32;
++        (
++            F80::of_i32(biased - 0x3FFF),
++            F80 {
++                sign_exponent: sign | 0x3FFF,
++                mantissa: st0.mantissa << shift,
++            },
++        )
++    };
++    fpu_write_result(*fpu_stack_ptr as i32, exponent);
++    fpu_push(significand);
+ }
+ 
+ pub unsafe fn fwait() {
+@@ -1023,18 +1036,17 @@ pub unsafe fn fwait() {
+ 
+ pub unsafe fn fpu_fchs() {
+     let st0 = fpu_get_st0();
+-    fpu_write_st(*fpu_stack_ptr as i32, -st0);
++    fpu_write_result(*fpu_stack_ptr as i32, -st0);
+ }
+ 
+ pub unsafe fn fpu_fabs() {
+     let st0 = fpu_get_st0();
+-    fpu_write_st(*fpu_stack_ptr as i32, st0.abs());
++    fpu_write_result(*fpu_stack_ptr as i32, st0.abs());
+ }
+ 
+ pub unsafe fn fpu_f2xm1() {
+     let st0 = fpu_get_st0();
+-    let r = st0.two_pow() - F80::ONE;
+-    fpu_write_st(*fpu_stack_ptr as i32, r)
++    fpu_write_result(*fpu_stack_ptr as i32, st0.two_pow_minus_one())
+ }
+ 
+ pub unsafe fn fpu_fptan() {
+@@ -1048,7 +1060,7 @@ pub unsafe fn fpu_fptan() {
+     }
+     let st0 = fpu_get_st0();
+     //if -pow(2.0, 63.0) < st0 && st0 < pow(2.0, 63.0) {
+-    fpu_write_st(*fpu_stack_ptr as i32, st0.tan());
++    fpu_write_result(*fpu_stack_ptr as i32, st0.tan());
+     // no bug: push constant 1
+     fpu_push(F80::ONE);
+     *fpu_status_word &= !FPU_C2;
+@@ -1068,7 +1080,7 @@ pub unsafe fn fpu_fpatan() {
+     }
+     let st0 = fpu_get_st0();
+     let st1 = fpu_get_sti(1);
+-    fpu_write_st(*fpu_stack_ptr as i32 + 1 & 7, st1.atan2(st0));
++    fpu_write_result(*fpu_stack_ptr as i32 + 1 & 7, st1.atan2(st0));
+     fpu_pop();
+ }
+ 
+@@ -1076,8 +1088,8 @@ pub unsafe fn fpu_fyl2xp1() {
+     // fyl2xp1: y * log2(x+1) and pop
+     let st0 = fpu_get_st0();
+     let st1 = fpu_get_sti(1);
+-    let y = st1 * (st0 + F80::ONE).ln() / F80::LN_2;
+-    fpu_write_st(*fpu_stack_ptr as i32 + 1 & 7, y);
++    let y = st1 * st0.ln_one_plus() / F80::LN_2;
++    fpu_write_result(*fpu_stack_ptr as i32 + 1 & 7, y);
+     fpu_pop();
+ }
+ 
+@@ -1086,7 +1098,7 @@ pub unsafe fn fpu_fsqrt() {
+     //if st0 < 0.0 {
+     //    fpu_invalid_arithmetic();
+     //}
+-    fpu_write_st(*fpu_stack_ptr as i32, st0.sqrt())
++    fpu_write_result(*fpu_stack_ptr as i32, st0.sqrt())
+ }
+ 
+ pub unsafe fn fpu_fsincos() {
+@@ -1100,7 +1112,7 @@ pub unsafe fn fpu_fsincos() {
+     }
+     let st0 = fpu_get_st0();
+     //if pow(-2.0, 63.0) < st0 && st0 < pow(2.0, 63.0) {
+-    fpu_write_st(*fpu_stack_ptr as i32, st0.sin());
++    fpu_write_result(*fpu_stack_ptr as i32, st0.sin());
+     fpu_push(st0.cos());
+     *fpu_status_word &= !FPU_C2;
+     //}
+@@ -1111,13 +1123,15 @@ pub unsafe fn fpu_fsincos() {
+ 
+ pub unsafe fn fpu_frndint() {
+     let st0 = fpu_get_st0();
+-    fpu_write_st(*fpu_stack_ptr as i32, st0.round());
++    F80::clear_exception_flags();
++    fpu_write_result(*fpu_stack_ptr as i32, st0.round());
++    *fpu_status_word |= F80::get_exception_flags() as u16;
+ }
+ 
+ pub unsafe fn fpu_fscale() {
+     let st0 = fpu_get_st0();
+     let y = st0.scale(fpu_get_sti(1));
+-    fpu_write_st(*fpu_stack_ptr as i32, y);
++    fpu_write_result(*fpu_stack_ptr as i32, y);
+ }
+ 
+ pub unsafe fn fpu_fsin() {
+@@ -1136,7 +1150,7 @@ pub unsafe fn fpu_fsin() {
+             *fpu_status_word |= FPU_C2;
+             return;
+         }
+-        fpu_write_st(*fpu_stack_ptr as i32, st0.sin());
++        fpu_write_result(*fpu_stack_ptr as i32, st0.sin());
+     }
+     *fpu_status_word &= !FPU_C2;
+ }
+@@ -1149,7 +1163,7 @@ pub unsafe fn fpu_fcos() {
+     }
+     let st0 = fpu_get_st0();
+     //if pow(-2.0, 63.0) < st0 && st0 < pow(2.0, 63.0) {
+-    fpu_write_st(*fpu_stack_ptr as i32, st0.cos());
++    fpu_write_result(*fpu_stack_ptr as i32, st0.cos());
+     *fpu_status_word &= !FPU_C2;
+     //}
+     //else {
+diff --git a/src/rust/cpu/instructions.rs b/src/rust/cpu/instructions.rs
+index 1c03fd8..ac67e82 100644
+--- a/src/rust/cpu/instructions.rs
++++ b/src/rust/cpu/instructions.rs
+@@ -1716,11 +1716,13 @@ pub unsafe fn instr16_D9_5_reg(r: i32) {
+     // fld1/fldl2t/fldl2e/fldpi/fldlg2/fldln2/fldz
+     match r {
+         0 => fpu_push(F80::ONE),
+-        1 => fpu_push(F80::LN_10 / F80::LN_2),
+-        2 => fpu_push(F80::LOG2_E),
+-        3 => fpu_push(F80::PI),
+-        4 => fpu_push(F80::LN_2 / F80::LN_10),
+-        5 => fpu_push(F80::LN_2),
++        // (the significand below the constant, and whether the constant is
++        // above the middle to the next one)
++        1 => fpu_push(F80::constant(0x4000, 0xD49A784BCD1B8AFE, false)),
++        2 => fpu_push(F80::constant(0x3FFF, 0xB8AA3B295C17F0BB, true)),
++        3 => fpu_push(F80::constant(0x4000, 0xC90FDAA22168C234, true)),
++        4 => fpu_push(F80::constant(0x3FFD, 0x9A209A84FBCFF798, true)),
++        5 => fpu_push(F80::constant(0x3FFE, 0xB17217F7D1CF79AB, true)),
+         6 => fpu_push(F80::ZERO),
+         7 => {
+             dbg_log!("d9/5/7");
+diff --git a/src/rust/softfloat.rs b/src/rust/softfloat.rs
+index 3230563..a49330e 100644
+--- a/src/rust/softfloat.rs
++++ b/src/rust/softfloat.rs
+@@ -91,25 +91,13 @@ impl F80 {
+         mantissa: 0x8000000000000000,
+         sign_exponent: 0x3FFF,
+     };
+-    pub const LN_10: F80 = F80 {
+-        mantissa: 0x935D8DDDAAA8B000,
+-        sign_exponent: 0x4000,
+-    };
+     pub const LN_2: F80 = F80 {
+-        mantissa: 0xB17217F7D1CF7800,
++        mantissa: 0xB17217F7D1CF79AC,
+         sign_exponent: 0x3FFE,
+     };
+-    pub const PI: F80 = F80 {
+-        mantissa: 0xC90FDAA22168C000,
+-        sign_exponent: 0x4000,
+-    };
+-    pub const LOG2_E: F80 = F80 {
+-        mantissa: 0xB8AA3B295C17F000,
+-        sign_exponent: 0x3FFF,
+-    };
+     pub const INDEFINITE_NAN: F80 = F80 {
+         mantissa: 0xC000000000000000,
+-        sign_exponent: 0x7FFF,
++        sign_exponent: 0xFFFF,
+     };
+     pub const POS_INFINITY: F80 = F80 {
+         mantissa: 0x8000000000000000,
+@@ -398,10 +386,117 @@ impl F80 {
+             sign_exponent: self.sign_exponent & !0x8000,
+         }
+     }
++    /// A constant between `below` and the next significand, above their middle
++    /// if `up`, in the current rounding mode. Never inexact (SDM, FLDPI).
++    pub unsafe fn constant(sign_exponent: u16, below: u64, up: bool) -> F80 {
++        let up = match softfloat_roundingMode {
++            0 => up,
++            3 => true,
++            _ => false,
++        };
++        F80 {
++            mantissa: below + up as u64,
++            sign_exponent,
++        }
++    }
++    /// 2^self - 1 for |self| <= 1, without cancellation near 0
++    pub fn two_pow_minus_one(self) -> F80 {
++        if self.exponent() < -64 {
++            return self * F80::LN_2;
++        }
++        F80::of_f64x((self * F80::LN_2).to_f64x().exp_m1())
++    }
++    /// ln(1 + self), without losing a small self
++    pub fn ln_one_plus(self) -> F80 {
++        if self.exponent() < -64 {
++            return self;
++        }
++        F80::of_f64x(self.to_f64x().ln_1p())
++    }
++
++    /// The significand with its leading bit set, and the exponent it then has
++    /// (0 or less for a denormal); self is finite and not zero
++    fn normalized(self) -> (u64, i32) {
++        let exponent = (self.sign_exponent & 0x7FFF).max(1) as i32;
++        let shift = self.mantissa.leading_zeros();
++        (self.mantissa << shift, exponent - shift as i32)
++    }
++    /// One step of FPREM (`nearest` false) or FPREM1 for finite operands,
++    /// `divisor` not zero: the exact remainder, the quotient's low bits, and
++    /// whether the reduction is complete. An exponent difference of 64 or
++    /// more is reduced by 32 to 63 (as the processor chooses them).
++    pub fn remainder(self, divisor: F80, nearest: bool) -> (F80, u64, bool) {
++        if self.mantissa == 0 {
++            return (self, 0, true);
++        }
++        let mut sign = self.sign_exponent & 0x8000;
++        let (m0, e0) = self.normalized();
++        let (m1, e1) = divisor.normalized();
++        let difference = e0 - e1;
++        if difference < -1 || difference < 0 && !nearest {
++            return (self, 0, true);
++        }
++        let complete = difference < 64;
++        let steps = if complete { difference } else { difference & 31 | 32 };
++        let mut exponent = e1 + if complete { 0 } else { difference - steps };
++        let (mut rest, mut quotient) = (m0 as u128, 0u64);
++        // (in halves of the divisor's last place, for FPREM1's comparison)
++        let mut divisor = m1 as u128;
++        if difference < 0 {
++            divisor <<= 1;
++            exponent -= 1;
++        }
++        else {
++            for i in 0..=steps {
++                if i != 0 {
++                    rest <<= 1;
++                }
++                quotient <<= 1;
++                if rest >= divisor {
++                    rest -= divisor;
++                    quotient |= 1;
++                }
++            }
++        }
++        if nearest && complete && (rest * 2 > divisor || rest * 2 == divisor && quotient & 1 != 0) {
++            rest = divisor - rest;
++            quotient += 1;
++            sign ^= 0x8000;
++        }
++        if rest == 0 {
++            return (
++                F80 {
++                    mantissa: 0,
++                    sign_exponent: self.sign_exponent & 0x8000,
++                },
++                quotient,
++                complete,
++            );
++        }
++        let mut mantissa = rest as u64;
++        let shift = mantissa.leading_zeros();
++        mantissa <<= shift;
++        exponent -= shift as i32;
++        if exponent < 1 {
++            // exact: the remainder is a multiple of the smallest denormal
++            mantissa >>= 1 - exponent;
++            exponent = 0;
++        }
++        (
++            F80 {
++                mantissa,
++                sign_exponent: sign | exponent as u16,
++            },
++            quotient,
++            complete,
++        )
++    }
++
+     pub fn two_pow(self) -> F80 { F80::of_f64x(2.0f64.powf(self.to_f64x())) }
++    /// Rounds to an integral value, inexact when that changes it
+     pub fn round(self) -> F80 {
+         let mut result = F80::ZERO;
+-        unsafe { extF80M_roundToInt(&self, softfloat_roundingMode, false, &mut result) };
++        unsafe { extF80M_roundToInt(&self, softfloat_roundingMode, true, &mut result) };
+         result
+     }
+     pub fn trunc(self) -> F80 {
+diff --git a/src/rust/x64/vector.rs b/src/rust/x64/vector.rs
+index 3ba429e..304c110 100644
+--- a/src/rust/x64/vector.rs
++++ b/src/rust/x64/vector.rs
+@@ -1475,6 +1475,11 @@ unsafe fn x87_exception_flags() -> u16 {
+     (f >> 4 & 1) | (f >> 1 & 4) | (f << 1 & 8) | (f << 3 & 16) | (f << 5 & 32)
+ }
+ unsafe fn x87_pending() -> bool { *gp::fpu_status_word & !*gp::fpu_control_word & 63 != 0 }
++/// An unmasked exception that keeps the result from being stored. An unmasked
++/// #P does not: the rounded result is stored, then the exception is delivered.
++unsafe fn x87_result_blocked() -> bool {
++    *gp::fpu_status_word & !*gp::fpu_control_word & 31 != 0
++}
+ unsafe fn x87_memory(d: &Decoded, group: u8) -> Result<(), Fault> {
+     let op = d.base_opcode() as u8;
+     let (a, s) = address(d);
+@@ -1592,7 +1597,8 @@ unsafe fn x87_memory(d: &Decoded, group: u8) -> Result<(), Fault> {
+         else {
+             let integer = extF80M_to_i32(&v, rounding, true);
+             if width == 16 && (integer < i16::MIN as i32 || integer > i16::MAX as i32) {
+-                softfloat_exceptionFlags |= 16;
++                // (invalid only: the conversion to 32 bits may have been inexact)
++                softfloat_exceptionFlags = 16;
+                 0x8000
+             }
+             else {
+@@ -1620,21 +1626,22 @@ unsafe fn x87_memory(d: &Decoded, group: u8) -> Result<(), Fault> {
+                     *byte |= ((n % 10) as u8) << 4;
+                     n /= 10;
+                 }
+-                data[9] = if integer < 0 { 128 } else { 0 };
++                // (a negative value that rounds to 0 is -0)
++                data[9] = if v.sign() { 128 } else { 0 };
+             }
+         }
+         else {
+             data[..8].copy_from_slice(&v.mantissa.to_le_bytes());
+             data[8..].copy_from_slice(&v.sign_exponent.to_le_bytes());
+         }
+-        if !x87_pending() {
++        if !x87_result_blocked() {
+             bytes_write(a, &data, s)?;
+         }
+     }
+-    else if !x87_pending() {
++    else if !x87_result_blocked() {
+         memory::write(a, width, raw, s)?;
+     }
+-    if !x87_pending() && (group == 1 || group == 3 || width == 80 || op == 0xDF && group == 7) {
++    if !x87_result_blocked() && (group == 1 || group == 3 || width == 80 || op == 0xDF && group == 7) {
+         fpu::fpu_pop();
+     }
+     Ok(())
+@@ -1768,13 +1775,15 @@ unsafe fn x87(d: &Decoded) -> Result<bool, Fault> {
+         *gp::fpu_status_word = old_status & !0x80FF;
+     }
+     if x87_pending() {
++        *gp::fpu_status_word |= 0x8080;
++    }
++    if x87_result_blocked() {
+         for i in 0..8 {
+             fpu::fpu_write_st(i as i32, old_regs[i]);
+         }
+         *gp::fpu_stack_ptr = old_top;
+         *gp::fpu_stack_empty = old_empty;
+         state::write_flags64(old_flags);
+-        *gp::fpu_status_word |= 0x8080;
+     }
+     let control = op == 0xDB && group == 4
+         || op == 0xD9 && d.address.is_some() && group >= 4

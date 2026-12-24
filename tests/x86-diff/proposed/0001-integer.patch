@@ -1,0 +1,53 @@
+diff --git a/src/rust/x64/execute.rs b/src/rust/x64/execute.rs
+index 65e0766..fdc7ef5 100644
+--- a/src/rust/x64/execute.rs
++++ b/src/rust/x64/execute.rs
+@@ -831,24 +831,30 @@ pub unsafe fn execute(d: &Decoded) -> Result<(), Fault> {
+             let bytes = (w / 8) as u64;
+             let frame = old_rsp.wrapping_sub(bytes);
+             let count = if nesting == 0 { 1 } else { nesting as usize + 1 };
+-            let mut values = [0u64; 32];
+-            values[0] = old_rbp;
+             for i in 0..count {
+                 memory::probe_write(old_rsp.wrapping_sub(bytes * (i as u64 + 1)), w, true)?;
+             }
+             for i in 1..nesting as usize {
+-                values[i] = memory::read(old_rbp.wrapping_sub(bytes * i as u64), w, true)?;
+-            }
+-            if nesting != 0 {
+-                values[nesting as usize] = frame;
++                memory::read(old_rbp.wrapping_sub(bytes * i as u64), w, true)?;
+             }
+             let final_rsp = old_rsp.wrapping_sub(bytes * count as u64).wrapping_sub(imm);
+             memory::probe_write(final_rsp, w, true)?;
++            // Each push comes before the next read: an old frame pointer may be
++            // read from where this instruction has just pushed one
+             for i in 0..count {
++                let value = if i == 0 {
++                    old_rbp
++                }
++                else if i == nesting as usize {
++                    frame
++                }
++                else {
++                    memory::read(old_rbp.wrapping_sub(bytes * i as u64), w, true)?
++                };
+                 memory::write(
+                     old_rsp.wrapping_sub(bytes * (i as u64 + 1)),
+                     w,
+-                    values[i],
++                    value,
+                     true,
+                 )?;
+             }
+@@ -1241,8 +1247,9 @@ pub unsafe fn execute(d: &Decoded) -> Result<(), Fault> {
+                     (a >> count) | (b << (w - count))
+                 };
+                 let r = r & mask(w);
++                // (16-bit operands shifted by 16: the last bit shifted out)
+                 let cf = if count == 0 {
+-                    a & 1 != 0
++                    a >> (if left { 0 } else { w - 1 }) & 1 != 0
+                 }
+                 else if left {
+                     a >> (w - count) & 1 != 0

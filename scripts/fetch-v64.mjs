@@ -6,6 +6,13 @@
 //   pnpm setup:v64
 //   pnpm setup:v64 -- --force      rebuild/re-download
 //   pnpm setup:v64 -- --tpm        also fetch the LTS ISO used by the TPM gate
+//   pnpm setup:v64 -- --diagnostics  also apply patches/v64/diagnostics/ (guest
+//                                    debugging; slower, never the default)
+//
+// The build is the pinned commit plus the committed series in patches/v64/
+// (docs/decisions/0014-v64-patch-set.md). Edits made inside the cached checkout
+// are replaced, and saved in .cache/discarded/ first (--force deletes the whole
+// checkout instead).
 //
 // Requires: git, node >= 24, rustc + wasm32-unknown-unknown, make, cc, java
 // (the stock v64 Makefile uses Google Closure Compiler for the browser bundle;
@@ -16,11 +23,15 @@ import path from "node:path";
 import { createHash } from "node:crypto";
 import { spawnSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
+import { loadPatchSet, patchRecords, samePatches, syncCheckout } from "./v64-patches.mjs";
 
 const ROOT = path.dirname(path.dirname(fileURLToPath(import.meta.url)));
 const CACHE = path.join(ROOT, "experiments/v64/.cache");
 const V64_DIR = path.join(CACHE, "v64");
 const IMAGE_DIR = path.join(CACHE, "images");
+// What the current build outputs were built from; written only after a
+// successful build, so an interrupted one is rebuilt.
+const BUILD_STATE = path.join(CACHE, "build-state.json");
 
 export const V64_REPO = "https://github.com/speedyHKjournalist/v64.git";
 export const V64_COMMIT = "bc033e209fe7add85f6f66a0b29d8c23ea896eeb";
@@ -84,6 +95,7 @@ const BUILD = [
 const force = process.argv.includes("--force");
 const no_iso = process.argv.includes("--no-iso");
 const want_tpm = process.argv.includes("--tpm");
+const diagnostics = process.argv.includes("--diagnostics");
 
 function log(message)
 {
@@ -223,20 +235,67 @@ async function ensure_closure()
     log(`closure: ${fs.statSync(jar).size} bytes`);
 }
 
-async function build_v64()
+function read_build_state()
 {
-    const missing = force || BUILD.some(file => !fs.existsSync(path.join(V64_DIR, file)));
-    if(!missing)
+    try
     {
-        log("v64: all build artifacts present");
-        return;
+        return JSON.parse(fs.readFileSync(BUILD_STATE, "utf8"));
     }
-    log(`v64: building ${BUILD.join(", ")}`);
+    catch
+    {
+        return null;
+    }
+}
+
+/** Why the existing build outputs cannot be reused, or null when they can. */
+function stale_reason(state, patches, source)
+{
+    if(force) return "--force";
+    if(!state) return "no record of what the outputs were built from";
+    if(source.changed) return "the sources were rewritten";
+    if(state.commit !== V64_COMMIT || state.tree !== source.tree || !samePatches(state.patches, patches))
+    {
+        return "the patch set changed";
+    }
+    const altered = BUILD.find(file => {
+        const full = path.join(V64_DIR, file);
+        return !fs.existsSync(full) || file_sha256(full) !== state.artifacts?.[file];
+    });
+    return altered ? `${altered} is missing or not the recorded build` : null;
+}
+
+async function build_v64(patches)
+{
+    const state = read_build_state();
+    const source = syncCheckout({
+        checkout: V64_DIR,
+        commit: V64_COMMIT,
+        patches,
+        known_tree: state?.tree,
+        backup_dir: path.join(CACHE, "discarded"),
+        log,
+    });
+    const reason = stale_reason(state, patches, source);
+    if(!reason)
+    {
+        log("v64: all build artifacts present and built from this patch set");
+        return source.tree;
+    }
+    log(`v64: building ${BUILD.join(", ")} (${reason})`);
+    fs.rmSync(BUILD_STATE, { force: true });
+    for(const file of BUILD) fs.rmSync(path.join(V64_DIR, file), { force: true });
     run("make", BUILD, { cwd: V64_DIR, stdio: "inherit" });
     for(const file of BUILD)
     {
         assert.ok(fs.existsSync(path.join(V64_DIR, file)), `build did not produce ${file}`);
     }
+    fs.writeFileSync(BUILD_STATE, JSON.stringify({
+        commit: V64_COMMIT,
+        tree: source.tree,
+        patches: patchRecords(patches),
+        artifacts: Object.fromEntries(BUILD.map(file => [file, file_sha256(path.join(V64_DIR, file))])),
+    }, null, 2) + "\n");
+    return source.tree;
 }
 
 function record_host()
@@ -274,9 +333,11 @@ async function main()
     assert.match(targets, /\bwasm32-unknown-unknown\b/, "install the Rust target: rustup target add wasm32-unknown-unknown");
 
     await ensure_v64();
-    ensure_firmware();
     await ensure_closure();
-    await build_v64();
+    const patches = loadPatchSet({ diagnostics });
+    const tree = await build_v64(patches);
+    // after build_v64, which restores any tracked file that had been changed
+    ensure_firmware();
 
     const iso_file = path.join(IMAGE_DIR, ISO.name);
     if(no_iso)
@@ -320,6 +381,9 @@ async function main()
             commit: V64_COMMIT,
             license: "BSD-2-Clause",
             source: path.relative(ROOT, V64_DIR),
+            patches: patchRecords(patches),
+            ...(diagnostics ? { diagnostics: true } : {}),
+            tree,
         },
         iso: {
             name: ISO.name,

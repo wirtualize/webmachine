@@ -32,7 +32,7 @@ gitignored `experiments/android-arm64/.cache/`:
 | `bootstrap-aarch64.zip` | 33,095,803 | `a8f258ab7f34d004c58d82c816040c8829e274ca1d22bcb2dec4b0beaade5be1` | [Termux `bootstrap-2026.11.29-r1+apt.android-7`](https://github.com/termux/termux-packages/releases/tag/bootstrap-2026.11.29-r1%2Bapt.android-7) |
 | `aosp-libs_9.0.0-r76-5_aarch64.deb` | 9,738,936 | `6370bfb9d02ff2d61a67e5384fb3d30707ba967bc0f871b5afc9ad8a0ea9b3ed` | [`packages-cf.termux.dev` main/aosp-libs](https://packages-cf.termux.dev/apt/termux-main/pool/main/a/aosp-libs/aosp-libs_9.0.0-r76-5_aarch64.deb) |
 | `aosp-utils_9.0.0-r76-5_aarch64.deb` | 336,552 | `ecafb475cadc015f4fe5eefb7796193ea6ab7c50a1a647ae8ba868df434b73d5` | [`packages-cf.termux.dev` main/aosp-utils](https://packages-cf.termux.dev/apt/termux-main/pool/main/a/aosp-utils/aosp-utils_9.0.0-r76-5_aarch64.deb) |
-| `libandroid-stub_30-3_aarch64.deb` | 27,348 | `88c7f4ba78a5eb57eafc2f1102ceea562a156fe7346528ca35c771eb0927fefc` | [`packages-cf.termux.dev` main/libandroid-stub](https://packages-cf.termux.dev/apt/termux-main/pool/main/liba/libandroid-stub/libandroid-stub_30-3_aarch64.deb) |
+| `libandroid-stub_30-4_aarch64.deb` | 27,368 | `fc4be1b4b3ec9ccc190268c3fcdb2b56703231372f3e7d00984a55f835d4ee9f` | [`packages-cf.termux.dev` main/libandroid-stub](https://packages-cf.termux.dev/apt/termux-main/pool/main/liba/libandroid-stub/libandroid-stub_30-4_aarch64.deb) |
 
 Why `aosp-libs` is needed: the current Termux bootstrap deliberately does not
 ship the bionic loader or libc. On a real device the Termux app's `aosp-libs`

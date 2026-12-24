@@ -16,7 +16,7 @@ import { dirname, join, relative } from "node:path";
 import { fileURLToPath } from "node:url";
 
 const root = dirname(dirname(fileURLToPath(import.meta.url)));
-const targets = ["scripts", "tests/bench", "experiments", "packages"];
+const targets = ["scripts", "tests/bench", "tests/x86-diff", "experiments", "packages"];
 
 function collect(directory) {
 	const files = [];
