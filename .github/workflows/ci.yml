@@ -38,9 +38,6 @@ jobs:
       - name: Unit and Node integration tests
         run: pnpm test
 
-      - name: Android aarch64 userspace
-        run: pnpm setup:android && pnpm test:android-userspace
-
       - name: Install Chromium
         run: pnpm exec playwright install --with-deps chromium
 
@@ -60,6 +57,11 @@ jobs:
 
       - name: Package content check
         run: pnpm pack:check
+
+      # Last: its packages come from Termux, which deletes superseded files. A
+      # vanished pin still fails the job, but no longer hides the browser tests.
+      - name: Android aarch64 userspace
+        run: pnpm setup:android && pnpm test:android-userspace
 
       - name: Upload browser test report
         if: failure()
