@@ -119,6 +119,11 @@ pnpm exec wm key rotate alpine-maintainers alpine-2027 ./keys-2027/public.spki \
 
 # Remove it entirely (forgets a revocation tombstone).
 pnpm exec wm key untrust alpine-maintainers
+
+# Carry trust to another machine or the browser (ADR-0017).
+pnpm exec wm key export --out ./trust-bundle.json
+pnpm exec wm key import ./trust-bundle.json --dry-run
+pnpm exec wm key import ./trust-bundle.json --trust <fingerprint>
 ```
 
 `wm image create` computes each local layer's size and SHA-256 and writes
@@ -395,6 +400,11 @@ channel you trust. Removing a key immediately returns the loaded image to
 keyring (`wm key rotate`); the browser pins the key it sees and keeps its own
 expiry/revocation metadata.
 
+**trust keys** in the image toolbar opens the same panel without a loaded
+image. **export bundle** downloads the store as a trust bundle and **import
+bundle** shows every change it would make before **apply**; see
+[Trust bundles](#trust-bundles).
+
 `?requireTrusted=1` — or the **require trusted** checkbox in the image UI —
 changes the load policy: an unsigned container, a container signed by an
 untrusted key, and a container whose signer is pinned but expired or revoked
@@ -405,13 +415,32 @@ rejected regardless. Trust decisions apply to the manifest signature only;
 every embedded layer's size and SHA-256 is still checked against the manifest,
 trusted signer or not.
 
-There is no revocation list, transparency log or key server in either store;
-revocation and rotation are per-store (per machine or per origin), and
-distributing them is an out-of-band step. The browser store does not import
-the CLI keyring wholesale; both implement the same entry semantics
-(ADR-0013). The browser store is only as strong as the page origin: script
-running in this origin, or anyone who can edit this profile's IndexedDB, can
-change it.
+Trust can also be withdrawn after an image was loaded. With trusted signers
+required, the page will not boot or resume that image again; a machine already
+running is left alone.
+
+There is no revocation list, transparency log or key server in either store.
+Revocation and rotation reach another machine or origin only when someone
+carries a trust bundle there. The browser store is only as strong as the page
+origin: script running in this origin, or anyone who can edit this profile's
+IndexedDB, can change it.
+
+## Trust bundles
+
+`wm key export` / `wm key import` and the signer panel's export and import move
+keys, expiries, revocations and rotation records between keyrings in one JSON
+file. It never holds private keys and it is not signed. Format, limits (1 MiB,
+1024 entries), the full merge table and the threat model are in
+[ADR-0017](decisions/0017-trust-bundles.md). In short:
+
+- revocations and earlier expiries apply on import without asking;
+- a new key is added only when you name its fingerprint (`--trust`, or the
+  checkbox), and a later or removed expiry only with `--extend`;
+- a name already used by another key is never overwritten
+  (`--rename <fingerprint>=<name>`);
+- `--dry-run` prints the same JSON without writing; exit status 3 means some
+  items still wait for a decision;
+- a key revoked under any name is exported as revoked.
 
 ## Container layout
 
