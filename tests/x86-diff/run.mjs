@@ -69,8 +69,8 @@ async function common_features() {
 }
 
 // The steps the harness itself causes, per case: four REP MOVSQ, POPFQ,
-// XRSTOR64 and XSAVE64; and the test kernel's INT, IRETQ and OUT.
-const HARNESS_STEPS = { 0x1d0100a5: 4, 0x1c00009d: 1, 0x1d3001ae: 1, 0x1d3401ae: 1 };
+// XRSTOR64, XSAVE64 and a POP to memory; and the test kernel's INT, IRETQ and OUT.
+const HARNESS_STEPS = { 0x1d0100a5: 4, 0x1c00009d: 1, 0x1d3001ae: 1, 0x1d3401ae: 1, 0x1c20008f: 1 };
 const KERNEL_STEPS = [0x1c0000cf, 0x1d0000cf, 0x1c0000cd, 0x1c0000e6];
 function tested_steps(steps, cases) {
 	const result = {};
@@ -80,6 +80,18 @@ function tested_steps(steps, cases) {
 		if (count > cases * 0.0005) result[step_key_name(key).replace("long64 x64page ", "")] = count;
 	}
 	return result;
+}
+
+/**
+ * The share of tested instructions that ran in a compiled template of their
+ * own, for the groups of single instructions (FWAIT is ours; REP steps count
+ * elements, and control transfers leave the slot's block: not computed).
+ */
+const NO_SHARE = /^(strings|control|flag-use|sequence-.*)$/;
+function templated_share(group, s) {
+	if (NO_SHARE.test(group)) return null;
+	const stepped = Object.entries(s.stepped_forms).reduce((n, [form, count]) => (form.startsWith("retry") || form === "9B" ? n : n + count), 0);
+	return Math.max(0, Math.round((1 - stepped / s.cases) * 100) / 100);
 }
 
 /** One batch, reduced to what the summary needs (in a worker) */
@@ -190,7 +202,10 @@ async function campaign(seed, batches, features) {
 		}
 		if (++finished % 25 === 0 && batches > 1) console.log(`  ${finished}/${jobs.length} batches`);
 	});
-	for (const s of Object.values(summary)) s.forms = s.forms.size;
+	for (const [group, s] of Object.entries(summary)) {
+		s.forms = s.forms.size;
+		s.templated_share = templated_share(group, s);
+	}
 	return { summary, unknown, failures };
 }
 
@@ -214,11 +229,11 @@ async function check_known() {
 }
 
 function print_summary(summary) {
-	console.log("group                cases  forms  interpreter        jit                i/j  native  exceptions");
+	console.log("group                cases  forms  interpreter        jit                i/j  native  templated  exceptions");
 	for (const [name, s] of Object.entries(summary)) {
 		const mode = (m) => `${s[m].diverging - s[m].unknown} known ${s[m].unknown ? s[m].unknown + " NEW" : ""}`.padEnd(18);
 		const c = s.compiled, total = c.native + c.stepped + c.retried + c.interpreted;
-		console.log(`${name.padEnd(18)} ${String(s.cases).padStart(7)} ${String(s.forms).padStart(6)}  ${mode("interpreter")} ${mode("jit")} ${String(s.interpreter_vs_jit).padStart(3)}  ${(100 * c.native / total).toFixed(0).padStart(5)}%  ${Object.entries(s.exceptions).map(([v, n]) => `${v}:${n}`).join(" ")}`);
+		console.log(`${name.padEnd(18)} ${String(s.cases).padStart(7)} ${String(s.forms).padStart(6)}  ${mode("interpreter")} ${mode("jit")} ${String(s.interpreter_vs_jit).padStart(3)}  ${(100 * c.native / total).toFixed(0).padStart(5)}%  ${(s.templated_share === null ? "-" : (100 * s.templated_share).toFixed(0) + "%").padStart(9)}  ${Object.entries(s.exceptions).map(([v, n]) => `${v}:${n}`).join(" ")}`);
 	}
 }
 function provenance(features) {

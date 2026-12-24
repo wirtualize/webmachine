@@ -34,7 +34,7 @@
 	"node": "v26.15.0",
 	"date": "2026-12-23",
 	"cases": 106496,
-	"seconds": 29,
+	"seconds": 37,
 	"self_test": {
 		"injected": 44,
 		"caught": 44
@@ -71,12 +71,12 @@
 				"interpreted": 2238
 			},
 			"stepped_forms": {
-				"8F /0": 4030,
 				"retry REX.W F7 /3": 6,
 				"retry 66 19": 4,
 				"retry REX.W F7 /2": 4
 			},
-			"masked": {}
+			"masked": {},
+			"templated_share": 1
 		},
 		"shift": {
 			"cases": 4096,
@@ -112,7 +112,6 @@
 				"interpreted": 2105
 			},
 			"stepped_forms": {
-				"8F /0": 3997,
 				"66 0F A4": 96,
 				"0F AD": 88,
 				"66 0F AC": 72,
@@ -213,7 +212,8 @@
 					"interpreter": 1,
 					"jit": 1
 				}
-			}
+			},
+			"templated_share": 0.83
 		},
 		"muldiv": {
 			"cases": 4096,
@@ -246,7 +246,6 @@
 				"interpreted": 3040
 			},
 			"stepped_forms": {
-				"8F /0": 3424,
 				"F6 /6": 264,
 				"F6 /7": 256,
 				"66 F7 /7": 224,
@@ -270,7 +269,8 @@
 					"interpreter": 1953,
 					"jit": 1953
 				}
-			}
+			},
+			"templated_share": 0.64
 		},
 		"bits": {
 			"cases": 4096,
@@ -302,7 +302,6 @@
 				"interpreted": 2109
 			},
 			"stepped_forms": {
-				"8F /0": 4002,
 				"F3 66 0F BD": 200,
 				"F3 66 0F BC": 168,
 				"F2 0F38 F0": 136,
@@ -333,7 +332,8 @@
 					"interpreter": 82,
 					"jit": 82
 				}
-			}
+			},
+			"templated_share": 0.82
 		},
 		"bmi": {
 			"cases": 4096,
@@ -365,7 +365,6 @@
 				"interpreted": 2053
 			},
 			"stepped_forms": {
-				"8F /0": 3990,
 				"VEX.128.F3.0F38.W1 F5": 232,
 				"VEX.128.F2.0F38.W1 F6": 224,
 				"VEX.128.F2.0F38 F6": 200,
@@ -396,7 +395,8 @@
 					"interpreter": 1106,
 					"jit": 1106
 				}
-			}
+			},
+			"templated_share": 0.63
 		},
 		"moves": {
 			"cases": 4096,
@@ -428,14 +428,14 @@
 				"interpreted": 2156
 			},
 			"stepped_forms": {
-				"8F /0": 4037,
 				"66 0F38 F1": 16,
 				"66 0F38 F0": 8,
 				"retry 0F BF": 5,
 				"retry 0F 95": 3,
 				"retry REX.W 87": 3
 			},
-			"masked": {}
+			"masked": {},
+			"templated_share": 0.99
 		},
 		"atomic": {
 			"cases": 4096,
@@ -467,7 +467,6 @@
 				"interpreted": 2164
 			},
 			"stepped_forms": {
-				"8F /0": 3945,
 				"retry REX.W 0F C7 /1": 39,
 				"retry 0F C7 /1": 37,
 				"retry 0F B0": 15,
@@ -479,7 +478,8 @@
 				"retry 0F C0": 5,
 				"retry 0F C1": 5
 			},
-			"masked": {}
+			"masked": {},
+			"templated_share": 1
 		},
 		"strings": {
 			"cases": 4096,
@@ -515,7 +515,6 @@
 				"interpreted": 3052
 			},
 			"stepped_forms": {
-				"8F /0": 3819,
 				"F3 AC": 2274,
 				"F3 AD": 1159,
 				"F3 66 AD": 1159,
@@ -568,7 +567,8 @@
 				"retry AA": 3,
 				"retry REX.W A5": 3
 			},
-			"masked": {}
+			"masked": {},
+			"templated_share": null
 		},
 		"control": {
 			"cases": 4096,
@@ -605,7 +605,7 @@
 			},
 			"stepped_forms": {
 				"9D": 272,
-				"8F /0": 4269,
+				"8F /0": 173,
 				"BC": 278,
 				"E8": 278,
 				"REX.W 89": 278,
@@ -631,7 +631,8 @@
 				"66 58": 8,
 				"66 5B": 8
 			},
-			"masked": {}
+			"masked": {},
+			"templated_share": null
 		},
 		"sse-float": {
 			"cases": 4096,
@@ -668,7 +669,6 @@
 				"interpreted": 6274
 			},
 			"stepped_forms": {
-				"8F /0": 3980,
 				"66 0F3A 40": 96,
 				"66 0F3A 41": 88,
 				"retry 66 0F 59": 82,
@@ -716,7 +716,8 @@
 				"retry F3 0F C2": 3,
 				"retry F2 0F C2": 3
 			},
-			"masked": {}
+			"masked": {},
+			"templated_share": 0.85
 		},
 		"sse-convert": {
 			"cases": 4096,
@@ -753,7 +754,6 @@
 				"interpreted": 7795
 			},
 			"stepped_forms": {
-				"8F /0": 3961,
 				"66 0F 2C": 255,
 				"0F 2C": 216,
 				"retry 66 0F 5B": 200,
@@ -788,7 +788,8 @@
 					"interpreter": 9,
 					"jit": 9
 				}
-			}
+			},
+			"templated_share": 0.72
 		},
 		"sse-integer": {
 			"cases": 4096,
@@ -820,7 +821,6 @@
 				"interpreted": 2111
 			},
 			"stepped_forms": {
-				"8F /0": 4026,
 				"66 0F38 06": 72,
 				"66 0F38 21": 72,
 				"66 0F38 35": 64,
@@ -857,7 +857,8 @@
 				"retry 66 0F EC": 3,
 				"retry 66 0F F3": 3
 			},
-			"masked": {}
+			"masked": {},
+			"templated_share": 0.74
 		},
 		"sse-shuffle": {
 			"cases": 4096,
@@ -889,7 +890,6 @@
 				"interpreted": 2016
 			},
 			"stepped_forms": {
-				"8F /0": 4031,
 				"66 0F3A 21": 216,
 				"F3 0F 12": 184,
 				"F2 0F 12": 160,
@@ -904,7 +904,8 @@
 				"retry 66 0F38 15": 3,
 				"retry F2 0F 70": 3
 			},
-			"masked": {}
+			"masked": {},
+			"templated_share": 0.8
 		},
 		"sse-move": {
 			"cases": 4096,
@@ -940,7 +941,6 @@
 				"interpreted": 2041
 			},
 			"stepped_forms": {
-				"8F /0": 3953,
 				"66 0F3A 17": 144,
 				"0F 16": 112,
 				"0F E7": 104,
@@ -982,7 +982,8 @@
 					"interpreter": 8,
 					"jit": 8
 				}
-			}
+			},
+			"templated_share": 0.52
 		},
 		"mmx": {
 			"cases": 4096,
@@ -1018,7 +1019,6 @@
 				"interpreted": 2094
 			},
 			"stepped_forms": {
-				"8F /0": 4035,
 				"0F 77": 208,
 				"0F DC": 88,
 				"0F DD": 88,
@@ -1100,7 +1100,8 @@
 				"0F 71 /4": 16,
 				"0F E2": 8
 			},
-			"masked": {}
+			"masked": {},
+			"templated_share": 0
 		},
 		"avx-float": {
 			"cases": 4096,
@@ -1138,7 +1139,6 @@
 				"interpreted": 5353
 			},
 			"stepped_forms": {
-				"8F /0": 3945,
 				"VEX.128.66.0F3A 41": 79,
 				"retry VEX.128.F2.0F 5A": 71,
 				"VEX.128.66.0F 7D": 64,
@@ -1241,7 +1241,8 @@
 				"retry VEX.128.66.0F 5C": 3,
 				"retry VEX.128.66.0F 5F": 3
 			},
-			"masked": {}
+			"masked": {},
+			"templated_share": 0.61
 		},
 		"avx-integer": {
 			"cases": 4096,
@@ -1274,7 +1275,6 @@
 				"interpreted": 2091
 			},
 			"stepped_forms": {
-				"8F /0": 4012,
 				"VEX.256.66.0F38 0A": 48,
 				"VEX.128.66.0F38 05": 40,
 				"VEX.256.66.0F38 1D": 40,
@@ -1334,7 +1334,8 @@
 				"VEX.256.66.0F38 33": 8,
 				"VEX.256.66.0F38 34": 8
 			},
-			"masked": {}
+			"masked": {},
+			"templated_share": 0.74
 		},
 		"avx-shuffle": {
 			"cases": 4096,
@@ -1371,7 +1372,6 @@
 				"interpreted": 2190
 			},
 			"stepped_forms": {
-				"8F /0": 3922,
 				"VEX.128.66.0F3A 21": 144,
 				"VEX.256.66.0F38 90": 64,
 				"VEX.256.66.0F38 16": 56,
@@ -1489,7 +1489,8 @@
 				"retry VEX.256.66.0F3A 18": 4,
 				"retry VEX.256.66.0F38 19": 3
 			},
-			"masked": {}
+			"masked": {},
+			"templated_share": 0.35
 		},
 		"fma": {
 			"cases": 4096,
@@ -1526,7 +1527,6 @@
 				"interpreted": 2168
 			},
 			"stepped_forms": {
-				"8F /0": 3921,
 				"VEX.256.66.0F38 A6": 96,
 				"VEX.256.66.0F38 B6": 56,
 				"VEX.256.66.0F38 B8": 56,
@@ -1580,7 +1580,8 @@
 				"retry VEX.128.66.0F38.W1 9F": 3,
 				"retry VEX.128.66.0F38.W1 A7": 3
 			},
-			"masked": {}
+			"masked": {},
+			"templated_share": 0.68
 		},
 		"x87-arithmetic": {
 			"cases": 4096,
@@ -1632,7 +1633,6 @@
 			},
 			"stepped_forms": {
 				"9B": 3996,
-				"8F /0": 3938,
 				"DC /1": 224,
 				"DC /4": 208,
 				"DC /0": 192,
@@ -1666,7 +1666,8 @@
 				"DA /4": 56,
 				"DA /3": 48
 			},
-			"masked": {}
+			"masked": {},
+			"templated_share": 0
 		},
 		"x87-transfer": {
 			"cases": 4096,
@@ -1718,7 +1719,6 @@
 			},
 			"stepped_forms": {
 				"9B": 3916,
-				"8F /0": 3878,
 				"D9 /0": 416,
 				"DD /3": 328,
 				"DD /0": 248,
@@ -1747,7 +1747,8 @@
 					"interpreter": 4,
 					"jit": 4
 				}
-			}
+			},
+			"templated_share": 0
 		},
 		"x87-other": {
 			"cases": 4096,
@@ -1811,7 +1812,6 @@
 			},
 			"stepped_forms": {
 				"9B": 4065,
-				"8F /0": 4029,
 				"D9 /5": 1056,
 				"D9 /7": 744,
 				"D9 /4": 592,
@@ -1846,7 +1846,8 @@
 					"interpreter": 4,
 					"jit": 4
 				}
-			}
+			},
+			"templated_share": 0
 		},
 		"x87-transcendental": {
 			"cases": 4096,
@@ -1881,7 +1882,6 @@
 			},
 			"stepped_forms": {
 				"9B": 4095,
-				"8F /0": 4095,
 				"D9 /6": 2520,
 				"D9 /7": 1575
 			},
@@ -1890,7 +1890,8 @@
 					"interpreter": 2024,
 					"jit": 2024
 				}
-			}
+			},
+			"templated_share": 0
 		},
 		"flag-use": {
 			"cases": 4096,
@@ -1918,7 +1919,6 @@
 				"interpreted": 119
 			},
 			"stepped_forms": {
-				"8F /0": 4096,
 				"REX.W D1 /2": 160,
 				"REX.W D1 /3": 152
 			},
@@ -1927,7 +1927,8 @@
 					"interpreter": 190,
 					"jit": 190
 				}
-			}
+			},
+			"templated_share": null
 		},
 		"sequence-integer": {
 			"cases": 4096,
@@ -1954,15 +1955,14 @@
 				"retried": 0,
 				"interpreted": 159
 			},
-			"stepped_forms": {
-				"8F /0": 4095
-			},
+			"stepped_forms": {},
 			"masked": {
 				"sequence: rflags": {
 					"interpreter": 324,
 					"jit": 324
 				}
-			}
+			},
+			"templated_share": null
 		},
 		"sequence-vector": {
 			"cases": 4096,
@@ -1990,7 +1990,6 @@
 				"interpreted": 7451
 			},
 			"stepped_forms": {
-				"8F /0": 4096,
 				"F2 0F 12": 147,
 				"66 0F3A 21": 140,
 				"F3 0F 12": 131,
@@ -2211,7 +2210,8 @@
 				"retry VEX.128.66.0F3A 0A": 6,
 				"retry F3 0F 58": 5
 			},
-			"masked": {}
+			"masked": {},
+			"templated_share": null
 		}
 	}
 }

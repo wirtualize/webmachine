@@ -48,7 +48,10 @@ reported: the known list describes the pin.
    with the JIT off it must show none. Instructions without a template are
    *stepped*: compiled code calls the interpreter's implementation. The results
    list them (`stepped_forms`), because for those the JIT column proves the
-   surrounding compiled code, not a second implementation.
+   surrounding compiled code, not a second implementation. `templated_share` is
+   the share that did have a template: 63-100% in the integer groups, 35-85% in
+   SSE, AVX and FMA, and none of x87 and MMX, which v64 always steps in 64-bit
+   code.
 
 ## What upstream already tests
 

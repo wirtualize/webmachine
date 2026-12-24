@@ -196,7 +196,7 @@ export const KNOWN = [
 		sdm: "vol. 1, 8.2.2: a pseudo-denormal is a valid operand, \"handled correctly when encountered as source operands\"",
 		source: "SoftFloat's extF80 add, subtract", group: "x87-arithmetic",
 		repro: { name: "fadd st, st(i)", bytes: "d8c09b", input: { ftw: "1", st0: "aa82341c6984edfb" } },
-		match: (d, f) => /^f(add|sub)/.test(d.name) && st(f.field) && [0, 1, 2, 3, 4, 5, 6, 7].some((i) => (d.input.view.getUint16(Record.st(i) + 8, true) & 0x7fff) === 0 && d.input.view.getBigUint64(Record.st(i), true) >> 63n === 1n),
+		match: (d, f) => /^f(add|sub)/.test(d.name) && (st(f.field) || ["fsw.UE", "fsw.PE"].includes(f.field)) && [0, 1, 2, 3, 4, 5, 6, 7].some((i) => (d.input.view.getUint16(Record.st(i) + 8, true) & 0x7fff) === 0 && d.input.view.getBigUint64(Record.st(i), true) >> 63n === 1n),
 	},
 	{
 		id: "x87-transcendental-f64", title: "FSIN, FCOS, FSINCOS, FPTAN, FPATAN, FYL2X, FYL2XP1 and F2XM1 are computed in double precision (documented by upstream)", verdict: "v64", severity: "low",
