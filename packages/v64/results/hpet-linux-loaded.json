@@ -1,0 +1,653 @@
+{
+  "schema": 1,
+  "measured_at": "2026-12-23T23:54:49.373Z",
+  "host": {
+    "cpus": 8,
+    "cpu": "Intel(R) Core(TM) i5-8365U CPU @ 1.60GHz",
+    "chromium": "159.0.8154.6"
+  },
+  "libv86": {
+    "unpatched": "e92ecd48c2fd7e4dcfb179864a285dca057193c8e24d46b4ea39cad8066ab2b0",
+    "patched": "bdf4c7057340bb1be92134152111a5fa721192ab7296eb30a68cb176dc594831"
+  },
+  "failures": [],
+  "machines": {
+    "q35": {
+      "spec": {
+        "machineType": "q35",
+        "acpi": true
+      },
+      "boot_ms": {
+        "unpatched": {
+          "runs": [
+            336756,
+            232022,
+            237297
+          ],
+          "min": 232022,
+          "median": 237297,
+          "max": 336756
+        },
+        "patched": {
+          "runs": [
+            458767,
+            215813,
+            154182
+          ],
+          "min": 154182,
+          "median": 215813,
+          "max": 458767
+        }
+      },
+      "boot_cpu_s": {
+        "unpatched": {
+          "runs": [
+            492,
+            452,
+            452
+          ],
+          "min": 452,
+          "median": 452,
+          "max": 492
+        },
+        "patched": {
+          "runs": [
+            529,
+            427,
+            343
+          ],
+          "min": 343,
+          "median": 427,
+          "max": 529
+        }
+      },
+      "runs": {
+        "unpatched": [
+          {
+            "round": 0,
+            "boot_ms": 336756,
+            "boot_cpu_s": 492,
+            "load_before": 11.95,
+            "load_after": 25.84,
+            "sleep_host_ms": 5339,
+            "guest": {
+              "dmesg": [
+                "[    0.000000] vmware: Failed to get TSC freq from the hypervisor",
+                "[    0.000000] tsc: Detected 1000.000 MHz processor",
+                "[    0.471235] ACPI: HPET 0x000000001FFFFF4C 000038 (v01 V86    V86HPET  00000001 V86  00000001)",
+                "[    0.480975] ACPI: Reserving HPET table memory at [mem 0x1fffff4c-0x1fffff83]",
+                "[    0.804260] ACPI: PM-Timer IO Port: 0x608",
+                "[    0.816300] ACPI: INT_SRC_OVR (bus 0 bus_irq 9 global_irq 9 high level)",
+                "[    0.817830] ACPI: INT_SRC_OVR (bus 0 bus_irq 10 global_irq 10 high level)",
+                "[    0.818530] ACPI: INT_SRC_OVR (bus 0 bus_irq 11 global_irq 11 high level)",
+                "[    0.830680] ACPI: HPET id: 0x8086a201 base: 0xfed00000",
+                "[    0.864185] clocksource: refined-jiffies: mask: 0xffffffff max_cycles: 0xffffffff, max_idle_ns: 1910969940391419 ns",
+                "[    3.840850] clocksource: hpet: mask: 0xffffffff max_cycles: 0xffffffff, max_idle_ns: 133484882848 ns",
+                "[    4.020410] ..TIMER: vector=0x30 apic1=0 pin1=0 apic2=-1 pin2=-1",
+                "[    4.026770] clocksource: tsc-early: mask: 0xffffffffffffffff max_cycles: 0x1cd42e4dffb, max_idle_ns: 881590591483 ns",
+                "[    4.049950] Calibrating delay loop (skipped), value calculated using timer frequency.. 2000.00 BogoMIPS (lpj=1000000)",
+                "[    4.766415] clocksource: jiffies: mask: 0xffffffff max_cycles: 0xffffffff, max_idle_ns: 1911260446275000 ns",
+                "[    4.766415] posixtimers hash table entries: 512 (order: 1, 8192 bytes, linear)",
+                "[    5.244415] hpet: 3 channels of 1 reserved for per-cpu timers",
+                "[    5.249415] clocksource: Switched to clocksource tsc-early",
+                "[    5.249415] CE: hpet2 increased min_delta_ns to 20115 nsec",
+                "[    5.371929] hrtimer: interrupt took 13819999 ns",
+                "[    8.123839] clocksource: acpi_pm: mask: 0xffffff max_cycles: 0xffffff, max_idle_ns: 2085701024 ns",
+                "[    9.044074] clocksource: tsc: mask: 0xffffffffffffffff max_cycles: 0x1cd42e4dffb, max_idle_ns: 881590591483 ns",
+                "[    9.327540] clocksource: Switched to clocksource tsc",
+                "[   11.974689] rtc_cmos 00:00: alarms up to one day, y3k, 114 bytes nvram, hpet irqs"
+              ],
+              "clocksource": [
+                "tsc",
+                "tsc hpet acpi_pm"
+              ],
+              "interrupts": [
+                "CPU0       ",
+                "  0:        687  IO-APIC   0-edge      timer",
+                "  8:          1  IO-APIC   8-edge      rtc0",
+                " 24:      48808 HPET-MSI   2-edge      hpet2",
+                "LOC:        510   Local timer interrupts"
+              ],
+              "errors": [
+                "[   67.796314] Installing packages to root filesystem...",
+                "[   93.608609] Installing packages to root filesystem: ok."
+              ]
+            }
+          },
+          {
+            "round": 1,
+            "boot_ms": 232022,
+            "boot_cpu_s": 452,
+            "load_before": 9.28,
+            "load_after": 8.39,
+            "sleep_host_ms": 5209,
+            "guest": {
+              "dmesg": [
+                "[    0.000000] vmware: Failed to get TSC freq from the hypervisor",
+                "[    0.000000] tsc: Detected 1000.000 MHz processor",
+                "[    0.567640] ACPI: HPET 0x000000001FFFFF4C 000038 (v01 V86    V86HPET  00000001 V86  00000001)",
+                "[    0.580380] ACPI: Reserving HPET table memory at [mem 0x1fffff4c-0x1fffff83]",
+                "[    0.785835] ACPI: PM-Timer IO Port: 0x608",
+                "[    0.793785] ACPI: INT_SRC_OVR (bus 0 bus_irq 9 global_irq 9 high level)",
+                "[    0.795495] ACPI: INT_SRC_OVR (bus 0 bus_irq 10 global_irq 10 high level)",
+                "[    0.796275] ACPI: INT_SRC_OVR (bus 0 bus_irq 11 global_irq 11 high level)",
+                "[    0.808700] ACPI: HPET id: 0x8086a201 base: 0xfed00000",
+                "[    0.837830] clocksource: refined-jiffies: mask: 0xffffffff max_cycles: 0xffffffff, max_idle_ns: 1910969940391419 ns",
+                "[    3.759000] clocksource: hpet: mask: 0xffffffff max_cycles: 0xffffffff, max_idle_ns: 133484882848 ns",
+                "[    3.862635] ..TIMER: vector=0x30 apic1=0 pin1=0 apic2=-1 pin2=-1",
+                "[    3.881725] clocksource: tsc-early: mask: 0xffffffffffffffff max_cycles: 0x1cd42e4dffb, max_idle_ns: 881590591483 ns",
+                "[    3.884195] Calibrating delay loop (skipped), value calculated using timer frequency.. 2000.00 BogoMIPS (lpj=1000000)",
+                "[    4.600195] clocksource: jiffies: mask: 0xffffffff max_cycles: 0xffffffff, max_idle_ns: 1911260446275000 ns",
+                "[    4.600195] posixtimers hash table entries: 512 (order: 1, 8192 bytes, linear)",
+                "[    5.075195] hpet: 3 channels of 1 reserved for per-cpu timers",
+                "[    5.092365] clocksource: Switched to clocksource tsc-early",
+                "[    5.092935] CE: hpet2 increased min_delta_ns to 20115 nsec",
+                "[    5.217995] hrtimer: interrupt took 10235000 ns",
+                "[    7.693030] clocksource: acpi_pm: mask: 0xffffff max_cycles: 0xffffff, max_idle_ns: 2085701024 ns",
+                "[    8.871745] clocksource: tsc: mask: 0xffffffffffffffff max_cycles: 0x1cd42e4dffb, max_idle_ns: 881590591483 ns",
+                "[   10.342400] clocksource: Switched to clocksource tsc",
+                "[   12.959855] hpet: Lost 1 RTC interrupts",
+                "[   13.193890] rtc_cmos 00:00: alarms up to one day, y3k, 114 bytes nvram, hpet irqs"
+              ],
+              "clocksource": [
+                "tsc",
+                "tsc hpet acpi_pm"
+              ],
+              "interrupts": [
+                "CPU0       ",
+                "  0:        686  IO-APIC   0-edge      timer",
+                "  8:          1  IO-APIC   8-edge      rtc0",
+                " 24:      47517 HPET-MSI   2-edge      hpet2",
+                "LOC:        507   Local timer interrupts"
+              ],
+              "errors": [
+                "[   12.959855] hpet: Lost 1 RTC interrupts",
+                "[   66.785825] Installing packages to root filesystem...",
+                "[   85.646935] Installing packages to root filesystem: ok."
+              ]
+            }
+          },
+          {
+            "round": 2,
+            "boot_ms": 237297,
+            "boot_cpu_s": 452,
+            "load_before": 8.39,
+            "load_after": 8.94,
+            "sleep_host_ms": 5230,
+            "guest": {
+              "dmesg": [
+                "[    0.000000] vmware: Failed to get TSC freq from the hypervisor",
+                "[    0.000000] tsc: Detected 1000.000 MHz processor",
+                "[    0.514634] ACPI: HPET 0x000000001FFFFF4C 000038 (v01 V86    V86HPET  00000001 V86  00000001)",
+                "[    0.524074] ACPI: Reserving HPET table memory at [mem 0x1fffff4c-0x1fffff83]",
+                "[    0.730629] ACPI: PM-Timer IO Port: 0x608",
+                "[    0.742299] ACPI: INT_SRC_OVR (bus 0 bus_irq 9 global_irq 9 high level)",
+                "[    0.744114] ACPI: INT_SRC_OVR (bus 0 bus_irq 10 global_irq 10 high level)",
+                "[    0.744869] ACPI: INT_SRC_OVR (bus 0 bus_irq 11 global_irq 11 high level)",
+                "[    0.756685] ACPI: HPET id: 0x8086a201 base: 0xfed00000",
+                "[    0.790964] clocksource: refined-jiffies: mask: 0xffffffff max_cycles: 0xffffffff, max_idle_ns: 1910969940391419 ns",
+                "[    3.450705] clocksource: hpet: mask: 0xffffffff max_cycles: 0xffffffff, max_idle_ns: 133484882848 ns",
+                "[    3.568864] ..TIMER: vector=0x30 apic1=0 pin1=0 apic2=-1 pin2=-1",
+                "[    3.586605] clocksource: tsc-early: mask: 0xffffffffffffffff max_cycles: 0x1cd42e4dffb, max_idle_ns: 881590591483 ns",
+                "[    3.588964] Calibrating delay loop (skipped), value calculated using timer frequency.. 2000.00 BogoMIPS (lpj=1000000)",
+                "[    4.305139] clocksource: jiffies: mask: 0xffffffff max_cycles: 0xffffffff, max_idle_ns: 1911260446275000 ns",
+                "[    4.305139] posixtimers hash table entries: 512 (order: 1, 8192 bytes, linear)",
+                "[    4.809139] hpet: 3 channels of 1 reserved for per-cpu timers",
+                "[    4.809139] clocksource: Switched to clocksource tsc-early",
+                "[    4.809139] CE: hpet2 increased min_delta_ns to 20115 nsec",
+                "[    4.930849] hrtimer: interrupt took 4634999 ns",
+                "[    7.042784] clocksource: acpi_pm: mask: 0xffffff max_cycles: 0xffffff, max_idle_ns: 2085701024 ns",
+                "[    7.977965] clocksource: tsc: mask: 0xffffffffffffffff max_cycles: 0x1cd42e4dffb, max_idle_ns: 881590591483 ns",
+                "[    8.133910] clocksource: Switched to clocksource tsc",
+                "[    9.929500] rtc_cmos 00:00: alarms up to one day, y3k, 114 bytes nvram, hpet irqs"
+              ],
+              "clocksource": [
+                "tsc",
+                "tsc hpet acpi_pm"
+              ],
+              "interrupts": [
+                "CPU0       ",
+                "  0:        686  IO-APIC   0-edge      timer",
+                "  8:          1  IO-APIC   8-edge      rtc0",
+                " 24:      47867 HPET-MSI   2-edge      hpet2",
+                "LOC:        536   Local timer interrupts"
+              ],
+              "errors": [
+                "[   69.617590] Installing packages to root filesystem...",
+                "[   90.451885] Installing packages to root filesystem: ok."
+              ]
+            }
+          }
+        ],
+        "patched": [
+          {
+            "round": 0,
+            "boot_ms": 458767,
+            "boot_cpu_s": 529,
+            "load_before": 25.84,
+            "load_after": 16.81,
+            "sleep_host_ms": 5251,
+            "guest": {
+              "dmesg": [
+                "[    0.000000] vmware: Failed to get TSC freq from the hypervisor",
+                "[    0.000000] tsc: Detected 1000.000 MHz processor",
+                "[    1.584384] ACPI: HPET 0x000000001FFFFF4C 000038 (v01 V86    V86HPET  00000001 V86  00000001)",
+                "[    1.664100] ACPI: Reserving HPET table memory at [mem 0x1fffff4c-0x1fffff83]",
+                "[    2.370230] ACPI: PM-Timer IO Port: 0x608",
+                "[    2.408335] ACPI: INT_SRC_OVR (bus 0 bus_irq 9 global_irq 9 high level)",
+                "[    2.418009] ACPI: INT_SRC_OVR (bus 0 bus_irq 10 global_irq 10 high level)",
+                "[    2.418870] ACPI: INT_SRC_OVR (bus 0 bus_irq 11 global_irq 11 high level)",
+                "[    2.469250] ACPI: HPET id: 0x80862201 base: 0xfed00000",
+                "[    2.586725] clocksource: refined-jiffies: mask: 0xffffffff max_cycles: 0xffffffff, max_idle_ns: 1910969940391419 ns",
+                "[   10.848785] clocksource: hpet: mask: 0xffffffff max_cycles: 0xffffffff, max_idle_ns: 133484882848 ns",
+                "[   11.308884] ..TIMER: vector=0x30 apic1=0 pin1=0 apic2=-1 pin2=-1",
+                "[   11.416335] clocksource: tsc-early: mask: 0xffffffffffffffff max_cycles: 0x1cd42e4dffb, max_idle_ns: 881590591483 ns",
+                "[   11.433395] Calibrating delay loop (skipped), value calculated using timer frequency.. 2000.00 BogoMIPS (lpj=1000000)",
+                "[   12.149465] clocksource: jiffies: mask: 0xffffffff max_cycles: 0xffffffff, max_idle_ns: 1911260446275000 ns",
+                "[   12.149465] posixtimers hash table entries: 512 (order: 1, 8192 bytes, linear)",
+                "[   12.623465] hpet: 3 channels of 1 reserved for per-cpu timers",
+                "[   12.624465] clocksource: Switched to clocksource tsc-early",
+                "[   12.624465] CE: hpet0 increased min_delta_ns to 20115 nsec",
+                "[   12.624465] CE: hpet0 increased min_delta_ns to 30172 nsec",
+                "[   14.316200] hrtimer: interrupt took 4235000 ns",
+                "[   21.680340] clocksource: acpi_pm: mask: 0xffffff max_cycles: 0xffffff, max_idle_ns: 2085701024 ns",
+                "[   23.941250] clocksource: tsc: mask: 0xffffffffffffffff max_cycles: 0x1cd42e4dffb, max_idle_ns: 881590591483 ns",
+                "[   24.464310] clocksource: Switched to clocksource tsc"
+              ],
+              "clocksource": [
+                "tsc",
+                "tsc hpet acpi_pm"
+              ],
+              "interrupts": [
+                "CPU0       ",
+                "  0:        687  IO-APIC   0-edge      timer",
+                "  8:          0  IO-APIC   8-edge      rtc0",
+                " 24:      50322 HPET-MSI   0-edge      hpet0",
+                "LOC:        507   Local timer interrupts"
+              ],
+              "errors": [
+                "[  168.735015] Installing packages to root filesystem...",
+                "[  201.623765] Installing packages to root filesystem: ok."
+              ]
+            }
+          },
+          {
+            "round": 1,
+            "boot_ms": 215813,
+            "boot_cpu_s": 427,
+            "load_before": 16.81,
+            "load_after": 9.28,
+            "sleep_host_ms": 5275,
+            "guest": {
+              "dmesg": [
+                "[    0.000000] vmware: Failed to get TSC freq from the hypervisor",
+                "[    0.000000] tsc: Detected 1000.000 MHz processor",
+                "[    0.584145] ACPI: HPET 0x000000001FFFFF4C 000038 (v01 V86    V86HPET  00000001 V86  00000001)",
+                "[    0.617580] ACPI: Reserving HPET table memory at [mem 0x1fffff4c-0x1fffff83]",
+                "[    0.838245] ACPI: PM-Timer IO Port: 0x608",
+                "[    0.847675] ACPI: INT_SRC_OVR (bus 0 bus_irq 9 global_irq 9 high level)",
+                "[    0.848990] ACPI: INT_SRC_OVR (bus 0 bus_irq 10 global_irq 10 high level)",
+                "[    0.849705] ACPI: INT_SRC_OVR (bus 0 bus_irq 11 global_irq 11 high level)",
+                "[    0.861940] ACPI: HPET id: 0x80862201 base: 0xfed00000",
+                "[    0.906035] clocksource: refined-jiffies: mask: 0xffffffff max_cycles: 0xffffffff, max_idle_ns: 1910969940391419 ns",
+                "[    3.277040] clocksource: hpet: mask: 0xffffffff max_cycles: 0xffffffff, max_idle_ns: 133484882848 ns",
+                "[    3.352555] ..TIMER: vector=0x30 apic1=0 pin1=0 apic2=-1 pin2=-1",
+                "[    3.358720] clocksource: tsc-early: mask: 0xffffffffffffffff max_cycles: 0x1cd42e4dffb, max_idle_ns: 881590591483 ns",
+                "[    3.360700] Calibrating delay loop (skipped), value calculated using timer frequency.. 2000.00 BogoMIPS (lpj=1000000)",
+                "[    4.077815] clocksource: jiffies: mask: 0xffffffff max_cycles: 0xffffffff, max_idle_ns: 1911260446275000 ns",
+                "[    4.077815] posixtimers hash table entries: 512 (order: 1, 8192 bytes, linear)",
+                "[    4.544815] hpet: 3 channels of 1 reserved for per-cpu timers",
+                "[    4.567815] clocksource: Switched to clocksource tsc-early",
+                "[    4.653595] hrtimer: interrupt took 5165000 ns",
+                "[    6.433260] clocksource: acpi_pm: mask: 0xffffff max_cycles: 0xffffff, max_idle_ns: 2085701024 ns",
+                "[    7.096045] clocksource: tsc: mask: 0xffffffffffffffff max_cycles: 0x1cd42e4dffb, max_idle_ns: 881590591483 ns",
+                "[    7.260660] clocksource: Switched to clocksource tsc",
+                "[   42.882580] CE: hpet0 increased min_delta_ns to 20115 nsec"
+              ],
+              "clocksource": [
+                "tsc",
+                "tsc hpet acpi_pm"
+              ],
+              "interrupts": [
+                "CPU0       ",
+                "  0:        687  IO-APIC   0-edge      timer",
+                "  8:          0  IO-APIC   8-edge      rtc0",
+                " 24:      46053 HPET-MSI   0-edge      hpet0",
+                "LOC:        500   Local timer interrupts"
+              ],
+              "errors": [
+                "[   49.546140] Installing packages to root filesystem...",
+                "[   66.083700] Installing packages to root filesystem: ok."
+              ]
+            }
+          },
+          {
+            "round": 2,
+            "boot_ms": 154182,
+            "boot_cpu_s": 343,
+            "load_before": 8.94,
+            "load_after": 4.7,
+            "sleep_host_ms": 5124,
+            "guest": {
+              "dmesg": [
+                "[    0.000000] vmware: Failed to get TSC freq from the hypervisor",
+                "[    0.000000] tsc: Detected 1000.000 MHz processor",
+                "[    0.521035] ACPI: HPET 0x000000001FFFFF4C 000038 (v01 V86    V86HPET  00000001 V86  00000001)",
+                "[    0.535470] ACPI: Reserving HPET table memory at [mem 0x1fffff4c-0x1fffff83]",
+                "[    0.730840] ACPI: PM-Timer IO Port: 0x608",
+                "[    0.742240] ACPI: INT_SRC_OVR (bus 0 bus_irq 9 global_irq 9 high level)",
+                "[    0.743725] ACPI: INT_SRC_OVR (bus 0 bus_irq 10 global_irq 10 high level)",
+                "[    0.744370] ACPI: INT_SRC_OVR (bus 0 bus_irq 11 global_irq 11 high level)",
+                "[    0.755530] ACPI: HPET id: 0x80862201 base: 0xfed00000",
+                "[    0.795345] clocksource: refined-jiffies: mask: 0xffffffff max_cycles: 0xffffffff, max_idle_ns: 1910969940391419 ns",
+                "[    3.303795] clocksource: hpet: mask: 0xffffffff max_cycles: 0xffffffff, max_idle_ns: 133484882848 ns",
+                "[    3.415815] ..TIMER: vector=0x30 apic1=0 pin1=0 apic2=-1 pin2=-1",
+                "[    3.422665] clocksource: tsc-early: mask: 0xffffffffffffffff max_cycles: 0x1cd42e4dffb, max_idle_ns: 881590591483 ns",
+                "[    3.442010] Calibrating delay loop (skipped), value calculated using timer frequency.. 2000.00 BogoMIPS (lpj=1000000)",
+                "[    4.158375] clocksource: jiffies: mask: 0xffffffff max_cycles: 0xffffffff, max_idle_ns: 1911260446275000 ns",
+                "[    4.158375] posixtimers hash table entries: 512 (order: 1, 8192 bytes, linear)",
+                "[    4.637375] hpet: 3 channels of 1 reserved for per-cpu timers",
+                "[    4.638375] clocksource: Switched to clocksource tsc-early",
+                "[    4.638375] CE: hpet0 increased min_delta_ns to 20115 nsec",
+                "[    4.824565] hrtimer: interrupt took 10625000 ns",
+                "[    7.263405] clocksource: acpi_pm: mask: 0xffffff max_cycles: 0xffffff, max_idle_ns: 2085701024 ns",
+                "[    8.143970] clocksource: tsc: mask: 0xffffffffffffffff max_cycles: 0x1cd42e4dffb, max_idle_ns: 881590591483 ns",
+                "[    8.398570] clocksource: Switched to clocksource tsc"
+              ],
+              "clocksource": [
+                "tsc",
+                "tsc hpet acpi_pm"
+              ],
+              "interrupts": [
+                "CPU0       ",
+                "  0:        688  IO-APIC   0-edge      timer",
+                "  8:          0  IO-APIC   8-edge      rtc0",
+                " 24:      41989 HPET-MSI   0-edge      hpet0",
+                "LOC:        511   Local timer interrupts"
+              ],
+              "errors": [
+                "[   50.427360] Installing packages to root filesystem...",
+                "[   59.229460] Installing packages to root filesystem: ok."
+              ]
+            }
+          }
+        ]
+      }
+    },
+    "default": {
+      "spec": {},
+      "boot_ms": {
+        "unpatched": {
+          "runs": [
+            109678,
+            118652,
+            124260
+          ],
+          "min": 109678,
+          "median": 118652,
+          "max": 124260
+        },
+        "patched": {
+          "runs": [
+            136235,
+            113510,
+            117787
+          ],
+          "min": 113510,
+          "median": 117787,
+          "max": 136235
+        }
+      },
+      "boot_cpu_s": {
+        "unpatched": {
+          "runs": [
+            272,
+            287,
+            298
+          ],
+          "min": 272,
+          "median": 287,
+          "max": 298
+        },
+        "patched": {
+          "runs": [
+            318,
+            278,
+            286
+          ],
+          "min": 278,
+          "median": 286,
+          "max": 318
+        }
+      },
+      "runs": {
+        "unpatched": [
+          {
+            "round": 0,
+            "boot_ms": 109678,
+            "boot_cpu_s": 272,
+            "load_before": 4.7,
+            "load_after": 3.49,
+            "sleep_host_ms": 5130,
+            "guest": {
+              "dmesg": [
+                "[    0.000000] vmware: Failed to get TSC freq from the hypervisor",
+                "[    0.000000] tsc: Detected 1000.000 MHz processor",
+                "[    0.505410] clocksource: refined-jiffies: mask: 0xffffffff max_cycles: 0xffffffff, max_idle_ns: 1910969940391419 ns",
+                "[    2.125785] clocksource: tsc-early: mask: 0xffffffffffffffff max_cycles: 0x1cd42e4dffb, max_idle_ns: 881590591483 ns",
+                "[    2.127625] Calibrating delay loop (skipped), value calculated using timer frequency.. 2000.00 BogoMIPS (lpj=1000000)",
+                "[    2.844745] clocksource: jiffies: mask: 0xffffffff max_cycles: 0xffffffff, max_idle_ns: 1911260446275000 ns",
+                "[    2.844745] posixtimers hash table entries: 512 (order: 1, 8192 bytes, linear)",
+                "[    2.995130] clocksource: Switched to clocksource tsc-early",
+                "[    3.101250] hrtimer: interrupt took 7165000 ns",
+                "[    5.055625] clocksource: tsc: mask: 0xffffffffffffffff max_cycles: 0x1cd42e4dffb, max_idle_ns: 881590591483 ns",
+                "[    5.724445] clocksource: Switched to clocksource tsc"
+              ],
+              "clocksource": [
+                "tsc",
+                "tsc"
+              ],
+              "interrupts": [
+                "CPU0       ",
+                "  0:      39143   XT-PIC      timer",
+                "  8:          0   XT-PIC      rtc0",
+                "LOC:          0   Local timer interrupts"
+              ],
+              "errors": [
+                "[   37.960880] Installing packages to root filesystem...",
+                "[   46.838475] Installing packages to root filesystem: ok."
+              ]
+            }
+          },
+          {
+            "round": 1,
+            "boot_ms": 118652,
+            "boot_cpu_s": 287,
+            "load_before": 4.38,
+            "load_after": 4.89,
+            "sleep_host_ms": 5120,
+            "guest": {
+              "dmesg": [
+                "[    0.000000] vmware: Failed to get TSC freq from the hypervisor",
+                "[    0.000000] tsc: Detected 1000.000 MHz processor",
+                "[    0.510780] clocksource: refined-jiffies: mask: 0xffffffff max_cycles: 0xffffffff, max_idle_ns: 1910969940391419 ns",
+                "[    2.105050] clocksource: tsc-early: mask: 0xffffffffffffffff max_cycles: 0x1cd42e4dffb, max_idle_ns: 881590591483 ns",
+                "[    2.106845] Calibrating delay loop (skipped), value calculated using timer frequency.. 2000.00 BogoMIPS (lpj=1000000)",
+                "[    2.824055] clocksource: jiffies: mask: 0xffffffff max_cycles: 0xffffffff, max_idle_ns: 1911260446275000 ns",
+                "[    2.824055] posixtimers hash table entries: 512 (order: 1, 8192 bytes, linear)",
+                "[    2.964865] clocksource: Switched to clocksource tsc-early",
+                "[    3.073875] hrtimer: interrupt took 4585000 ns",
+                "[    5.088590] clocksource: tsc: mask: 0xffffffffffffffff max_cycles: 0x1cd42e4dffb, max_idle_ns: 881590591483 ns",
+                "[    5.338100] clocksource: Switched to clocksource tsc"
+              ],
+              "clocksource": [
+                "tsc",
+                "tsc"
+              ],
+              "interrupts": [
+                "CPU0       ",
+                "  0:      39916   XT-PIC      timer",
+                "  8:          0   XT-PIC      rtc0",
+                "LOC:          0   Local timer interrupts"
+              ],
+              "errors": [
+                "[   38.278810] Installing packages to root filesystem...",
+                "[   46.872295] Installing packages to root filesystem: ok."
+              ]
+            }
+          },
+          {
+            "round": 2,
+            "boot_ms": 124260,
+            "boot_cpu_s": 298,
+            "load_before": 4.89,
+            "load_after": 4.89,
+            "sleep_host_ms": 5125,
+            "guest": {
+              "dmesg": [
+                "[    0.000000] vmware: Failed to get TSC freq from the hypervisor",
+                "[    0.000000] tsc: Detected 1000.000 MHz processor",
+                "[    0.586440] clocksource: refined-jiffies: mask: 0xffffffff max_cycles: 0xffffffff, max_idle_ns: 1910969940391419 ns",
+                "[    2.505670] clocksource: tsc-early: mask: 0xffffffffffffffff max_cycles: 0x1cd42e4dffb, max_idle_ns: 881590591483 ns",
+                "[    2.507635] Calibrating delay loop (skipped), value calculated using timer frequency.. 2000.00 BogoMIPS (lpj=1000000)",
+                "[    3.224700] clocksource: jiffies: mask: 0xffffffff max_cycles: 0xffffffff, max_idle_ns: 1911260446275000 ns",
+                "[    3.224700] posixtimers hash table entries: 512 (order: 1, 8192 bytes, linear)",
+                "[    3.388700] clocksource: Switched to clocksource tsc-early",
+                "[    3.508590] hrtimer: interrupt took 7590000 ns",
+                "[    5.561270] clocksource: tsc: mask: 0xffffffffffffffff max_cycles: 0x1cd42e4dffb, max_idle_ns: 881590591483 ns",
+                "[    5.749410] clocksource: Switched to clocksource tsc"
+              ],
+              "clocksource": [
+                "tsc",
+                "tsc"
+              ],
+              "interrupts": [
+                "CPU0       ",
+                "  0:      40272   XT-PIC      timer",
+                "  8:          0   XT-PIC      rtc0",
+                "LOC:          0   Local timer interrupts"
+              ],
+              "errors": [
+                "[   41.716035] Installing packages to root filesystem...",
+                "[   52.074030] Installing packages to root filesystem: ok."
+              ]
+            }
+          }
+        ],
+        "patched": [
+          {
+            "round": 0,
+            "boot_ms": 136235,
+            "boot_cpu_s": 318,
+            "load_before": 4.33,
+            "load_after": 5.06,
+            "sleep_host_ms": 5130,
+            "guest": {
+              "dmesg": [
+                "[    0.000000] vmware: Failed to get TSC freq from the hypervisor",
+                "[    0.000000] tsc: Detected 1000.000 MHz processor",
+                "[    0.961060] clocksource: refined-jiffies: mask: 0xffffffff max_cycles: 0xffffffff, max_idle_ns: 1910969940391419 ns",
+                "[    2.984375] clocksource: tsc-early: mask: 0xffffffffffffffff max_cycles: 0x1cd42e4dffb, max_idle_ns: 881590591483 ns",
+                "[    2.986080] Calibrating delay loop (skipped), value calculated using timer frequency.. 2000.00 BogoMIPS (lpj=1000000)",
+                "[    3.703295] clocksource: jiffies: mask: 0xffffffff max_cycles: 0xffffffff, max_idle_ns: 1911260446275000 ns",
+                "[    3.703295] posixtimers hash table entries: 512 (order: 1, 8192 bytes, linear)",
+                "[    3.871625] clocksource: Switched to clocksource tsc-early",
+                "[    5.970225] clocksource: tsc: mask: 0xffffffffffffffff max_cycles: 0x1cd42e4dffb, max_idle_ns: 881590591483 ns",
+                "[    6.677715] clocksource: Switched to clocksource tsc",
+                "[   19.909620] hrtimer: interrupt took 4105000 ns"
+              ],
+              "clocksource": [
+                "tsc",
+                "tsc"
+              ],
+              "interrupts": [
+                "CPU0       ",
+                "  0:      41121   XT-PIC      timer",
+                "  8:          0   XT-PIC      rtc0",
+                "LOC:          0   Local timer interrupts"
+              ],
+              "errors": [
+                "[   49.122045] Installing packages to root filesystem...",
+                "[   59.319970] Installing packages to root filesystem: ok."
+              ]
+            }
+          },
+          {
+            "round": 1,
+            "boot_ms": 113510,
+            "boot_cpu_s": 278,
+            "load_before": 5.06,
+            "load_after": 4.38,
+            "sleep_host_ms": 5131,
+            "guest": {
+              "dmesg": [
+                "[    0.000000] vmware: Failed to get TSC freq from the hypervisor",
+                "[    0.000000] tsc: Detected 1000.000 MHz processor",
+                "[    0.548415] clocksource: refined-jiffies: mask: 0xffffffff max_cycles: 0xffffffff, max_idle_ns: 1910969940391419 ns",
+                "[    2.143585] clocksource: tsc-early: mask: 0xffffffffffffffff max_cycles: 0x1cd42e4dffb, max_idle_ns: 881590591483 ns",
+                "[    2.146655] Calibrating delay loop (skipped), value calculated using timer frequency.. 2000.00 BogoMIPS (lpj=1000000)",
+                "[    2.862655] clocksource: jiffies: mask: 0xffffffff max_cycles: 0xffffffff, max_idle_ns: 1911260446275000 ns",
+                "[    2.862655] posixtimers hash table entries: 512 (order: 1, 8192 bytes, linear)",
+                "[    3.009535] clocksource: Switched to clocksource tsc-early",
+                "[    3.096495] hrtimer: interrupt took 2800000 ns",
+                "[    5.029595] clocksource: tsc: mask: 0xffffffffffffffff max_cycles: 0x1cd42e4dffb, max_idle_ns: 881590591483 ns",
+                "[    5.208475] clocksource: Switched to clocksource tsc"
+              ],
+              "clocksource": [
+                "tsc",
+                "tsc"
+              ],
+              "interrupts": [
+                "CPU0       ",
+                "  0:      39011   XT-PIC      timer",
+                "  8:          0   XT-PIC      rtc0",
+                "LOC:          0   Local timer interrupts"
+              ],
+              "errors": [
+                "[   38.481300] Installing packages to root filesystem...",
+                "[   47.086695] Installing packages to root filesystem: ok."
+              ]
+            }
+          },
+          {
+            "round": 2,
+            "boot_ms": 117787,
+            "boot_cpu_s": 286,
+            "load_before": 4.89,
+            "load_after": 4.78,
+            "sleep_host_ms": 5143,
+            "guest": {
+              "dmesg": [
+                "[    0.000000] vmware: Failed to get TSC freq from the hypervisor",
+                "[    0.000000] tsc: Detected 1000.000 MHz processor",
+                "[    0.611594] clocksource: refined-jiffies: mask: 0xffffffff max_cycles: 0xffffffff, max_idle_ns: 1910969940391419 ns",
+                "[    2.287120] clocksource: tsc-early: mask: 0xffffffffffffffff max_cycles: 0x1cd42e4dffb, max_idle_ns: 881590591483 ns",
+                "[    2.288855] Calibrating delay loop (skipped), value calculated using timer frequency.. 2000.00 BogoMIPS (lpj=1000000)",
+                "[    3.006080] clocksource: jiffies: mask: 0xffffffff max_cycles: 0xffffffff, max_idle_ns: 1911260446275000 ns",
+                "[    3.006080] posixtimers hash table entries: 512 (order: 1, 8192 bytes, linear)",
+                "[    3.157685] clocksource: Switched to clocksource tsc-early",
+                "[    3.259640] hrtimer: interrupt took 5070000 ns",
+                "[    5.252290] clocksource: tsc: mask: 0xffffffffffffffff max_cycles: 0x1cd42e4dffb, max_idle_ns: 881590591483 ns",
+                "[    5.417375] clocksource: Switched to clocksource tsc"
+              ],
+              "clocksource": [
+                "tsc",
+                "tsc"
+              ],
+              "interrupts": [
+                "CPU0       ",
+                "  0:      39389   XT-PIC      timer",
+                "  8:          0   XT-PIC      rtc0",
+                "LOC:          0   Local timer interrupts"
+              ],
+              "errors": [
+                "[   41.563460] Installing packages to root filesystem...",
+                "[   51.533490] Installing packages to root filesystem: ok."
+              ]
+            }
+          }
+        ]
+      }
+    }
+  }
+}

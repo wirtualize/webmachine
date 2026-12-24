@@ -16,7 +16,7 @@
   "scripts": {
     "build": "tsc -p tsconfig.build.json",
     "typecheck": "tsc -p tsconfig.json --noEmit",
-    "test": "tsc -p tsconfig.build.json && node --test --test-timeout=60000 test/*.test.ts",
+    "test": "tsc -p tsconfig.build.json && node --test --test-timeout=60000 test/*.test.ts test/*.test.mjs",
     "test:proof": "node test/x86-sdk.mjs"
   },
   "devDependencies": {

@@ -13,6 +13,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { createHash } from "node:crypto";
 import { fileURLToPath } from "node:url";
+import { loadPatchSet, patchRecords, samePatches } from "./v64-patches.mjs";
 
 const ROOT = path.dirname(path.dirname(fileURLToPath(import.meta.url)));
 const CACHE = path.join(ROOT, "experiments/v64/.cache");
@@ -50,37 +51,47 @@ function requireFile(file, label) {
 	}
 }
 
-async function sameFile(source, target, expectedSize, expectedSha256) {
+/** The cache must still hold what `setup:v64` recorded, whatever is staged. */
+async function verifySource(source, expectedSize, expectedSha256, label) {
+	if (fs.statSync(source).size !== expectedSize || (await sha256File(source)) !== expectedSha256) {
+		fail(`${label}: ${path.relative(ROOT, source)} is not the file recorded in artifacts.json ` +
+			"(rebuilt or edited since).\nRerun `pnpm setup:v64`, then `pnpm setup:v64-demo`.");
+	}
+}
+
+async function isStaged(source, target, expectedSize, expectedSha256, link) {
 	if (!fs.existsSync(target)) return false;
 	const stat = fs.statSync(target);
 	if (!stat.isFile() || stat.size !== expectedSize) return false;
-	try {
-		const sourceStat = fs.statSync(source);
-		if (sourceStat.ino === stat.ino && sourceStat.dev === stat.dev) return true;
-	} catch {
-		// Fall through to hashing.
-	}
+	const sourceStat = fs.statSync(source);
+	// a build output left hardlinked by an older run is replaced by a copy
+	if (!link && sourceStat.ino === stat.ino && sourceStat.dev === stat.dev) return false;
 	return (await sha256File(target)) === expectedSha256;
 }
 
-async function stage(source, target, expectedSize, expectedSha256, label) {
-	if (!force && (await sameFile(source, target, expectedSize, expectedSha256))) {
+/**
+ * `link` hardlinks instead of copying: only for the ISOs, which are large and
+ * never rewritten in place. A build in the cache may overwrite its outputs, so
+ * a hardlink would change the staged file under its recorded digest.
+ */
+async function stage(source, target, expectedSize, expectedSha256, label, { link = false } = {}) {
+	if (!force && (await isStaged(source, target, expectedSize, expectedSha256, link))) {
 		log(`${label}: already staged`);
 		return;
 	}
 	fs.mkdirSync(path.dirname(target), { recursive: true });
 	fs.rmSync(target, { force: true });
-	try {
-		// A hard link keeps the 66 MiB ISO out of a second copy and still
-		// behaves like a normal file to Vite's static server and build copier.
-		fs.linkSync(source, target);
-	} catch (error) {
-		if (error.code !== "EXDEV" && error.code !== "EPERM" && error.code !== "EMLINK") throw error;
+	if (link) {
+		try {
+			// A hard link keeps the 66 MiB ISO out of a second copy and still
+			// behaves like a normal file to Vite's static server and build copier.
+			fs.linkSync(source, target);
+		} catch (error) {
+			if (error.code !== "EXDEV" && error.code !== "EPERM" && error.code !== "EMLINK") throw error;
+			fs.copyFileSync(source, target);
+		}
+	} else {
 		fs.copyFileSync(source, target);
-	}
-	const stat = fs.statSync(target);
-	if (stat.size !== expectedSize) {
-		fail(`${label}: staged size ${stat.size} != expected ${expectedSize}`);
 	}
 	const digest = await sha256File(target);
 	if (digest !== expectedSha256) {
@@ -109,6 +120,11 @@ async function main() {
 	}
 	const v64 = artifacts.v64;
 	if (!v64?.commit) fail("artifacts.json does not contain the pinned v64 commit");
+	const patches = patchRecords(loadPatchSet({ diagnostics: v64.diagnostics === true }));
+	if (!samePatches(v64.patches, patches)) {
+		fail("the v64 build was not made from the current patches/v64 series.\n" +
+			"Rerun `pnpm setup:v64`, then `pnpm setup:v64-demo`.");
+	}
 
 	const files = [];
 	const add = (sourceRelative, targetRelative, record, label) => {
@@ -142,14 +158,19 @@ async function main() {
 	const tpmIsoSource = tpmIso ? path.join(IMAGE_DIR, tpmIso.name) : null;
 	if (tpmIso) requireFile(tpmIsoSource, tpmIso.name);
 
+	// all of the cache first: a stale one must not leave a half-restaged app
+	for (const file of files) await verifySource(file.source, file.record.size, file.record.sha256, file.label);
+	await verifySource(isoSource, iso.size, iso.sha256, "alpine.iso");
+	if (tpmIso) await verifySource(tpmIsoSource, tpmIso.size, tpmIso.sha256, "alpine-standard.iso");
+
 	fs.mkdirSync(PUBLIC, { recursive: true });
 
 	for (const file of files) {
 		await stage(file.source, file.target, file.record.size, file.record.sha256, file.label);
 	}
-	await stage(isoSource, path.join(PUBLIC, "alpine.iso"), iso.size, iso.sha256, "alpine.iso");
+	await stage(isoSource, path.join(PUBLIC, "alpine.iso"), iso.size, iso.sha256, "alpine.iso", { link: true });
 	if (tpmIso) {
-		await stage(tpmIsoSource, path.join(PUBLIC, "alpine-standard.iso"), tpmIso.size, tpmIso.sha256, "alpine-standard.iso");
+		await stage(tpmIsoSource, path.join(PUBLIC, "alpine-standard.iso"), tpmIso.size, tpmIso.sha256, "alpine-standard.iso", { link: true });
 	}
 
 	const manifest = {
@@ -160,6 +181,8 @@ async function main() {
 			commit: v64.commit,
 			repo: v64.repo ?? null,
 			license: v64.license ?? null,
+			patches,
+			...(v64.diagnostics === true ? { diagnostics: true } : {}),
 		},
 		iso: {
 			name: iso.name,

@@ -16,6 +16,10 @@ export interface V64DemoManifest {
 		commit: string;
 		repo: string | null;
 		license: string | null;
+		/** patches/v64 series the build was made from; absent in older manifests */
+		patches?: Array<{ name: string; sha256: string }>;
+		/** Present only for an opt-in `--diagnostics` build */
+		diagnostics?: boolean;
 	};
 	iso: {
 		name: string;

@@ -1,0 +1,81 @@
+Subject: hpet: do not advertise the legacy replacement route
+
+Why
+    Windows 11 24H2 and 25H2 bugcheck 0x5C (HAL_INITIALIZATION_FAILED) in
+    HalpTimerInitializeClock when v64's HPET reports GCAP_ID bit 15
+    (LEG_RT_CAP): the HAL takes the legacy replacement route and never
+    receives the clock timer's phase-0 interrupt. With the bit clear and
+    LEG_RT_CNF read-only zero, the HAL uses a dedicated I/O APIC input
+    (GSI 20-23, from Tn_INT_ROUTE_CAP), which v64 routes.
+
+    The HPET specification (IA-PC HPET 1.0a, legacy replacement route) puts
+    timer 0 on I/O APIC input 2. v64 raises ISA IRQ 0 on input 0 and its MADT
+    declares no IRQ0 -> GSI2 interrupt source override.
+
+Evidence (in WebMachine)
+    experiments/windows/nano11/FAT-MEDIA.md, "Fix: expose the HPET as
+    non-legacy (2026-12-04)", and
+    experiments/windows/nano11/results/2026-12-04-25h2-hpet-fixed.json.
+    Decision and alternatives: docs/decisions/0014-v64-patch-set.md.
+
+Upstream
+    Repository: https://github.com/speedyHKjournalist/v64
+    Pin:        bc033e209fe7add85f6f66a0b29d8c23ea896eeb
+    Status:     not submitted. src/hpet.js was unchanged on upstream master at
+                469a91b9c9fdedb82e3e62a8de740ac2d884ae48 (checked 2026-12-23).
+
+Licence
+    v64 is BSD-2-Clause, "Copyright (c) 2012, The v86 contributors"; its
+    LICENSE file and source notices are kept unchanged in the checkout. This
+    modification is offered under the same BSD-2-Clause terms.
+
+Drop when
+    upstream delivers legacy-route timer 0 to the I/O APIC input the guest
+    expects (or stops advertising the route) and the pin includes that change.
+---
+diff --git a/src/hpet.js b/src/hpet.js
+index ccfcb08..041dacd 100644
+--- a/src/hpet.js
++++ b/src/hpet.js
+@@ -30,10 +30,20 @@ const TIMER_COUNT = 3;
+ 
+ /**
+  * GCAP_ID bits 31:0, also the ACPI HPET table's event timer block ID:
+- * revision 1, three timers, 64-bit counter, legacy replacement route
+- * capable, vendor Intel
++ * revision 1, three timers, 64-bit counter, vendor Intel.
++ *
++ * Legacy replacement route capable (bit 15) is deliberately **clear**. The
++ * HPET specification wires that route's timer 0 to I/O APIC input 2; this
++ * machine drives input 0 and its MADT has no IRQ0 -> GSI2 override. With the
++ * bit set, Windows 11 24H2/25H2 takes the legacy route, never receives its
++ * clock timer's phase-0 interrupt and bugchecks 0x5C. Without it, a guest
++ * uses an I/O APIC input from Tn_INT_ROUTE_CAP (20-23 below) or FSB messages,
++ * and the PIT and the RTC keep IRQ 0 and IRQ 8. See
++ * patches/v64/0001-hpet-non-legacy.patch in WebMachine.
+  */
+-export const HPET_BLOCK_ID = 0x8086A201;
++export const HPET_LEGACY_CAPABLE = false;
++/** 0x8086A201 with GCAP_ID bit 15 (legacy capable) cleared */
++export const HPET_BLOCK_ID = HPET_LEGACY_CAPABLE ? 0x8086A201 : 0x80862201;
+ 
+ const GCAP_ID = 0x000;
+ const GEN_CONF = 0x010;
+@@ -151,7 +161,7 @@ HPET.prototype.reset = function()
+ /** Legacy replacement route: the PIT does not reach IRQ 0, the RTC not IRQ 8 */
+ HPET.prototype.legacy_replacement = function()
+ {
+-    return (this.config & LEG_RT_CNF) !== 0;
++    return HPET_LEGACY_CAPABLE && (this.config & LEG_RT_CNF) !== 0;
+ };
+ 
+ /**
+@@ -509,7 +519,7 @@ HPET.prototype.write32 = function(offset, value)
+             if(!high)
+             {
+                 const old = this.config;
+-                this.config = value & (ENABLE_CNF | LEG_RT_CNF);
++                this.config = value & (ENABLE_CNF | (HPET_LEGACY_CAPABLE ? LEG_RT_CNF : 0));
+                 if((old ^ this.config) & ENABLE_CNF)
+                 {
+                     // the counter stops where it is, or goes on from there
