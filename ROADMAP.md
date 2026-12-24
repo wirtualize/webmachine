@@ -163,8 +163,11 @@ Research complete; decision in ADR-0002.
 - [ ] Stage 2: legacy 32-bit Windows/DOS images with documented recipes.
 - [ ] box64 inside Unkernel for x86-64 Linux user binaries, measured against
   the v64 path before investing further.
-- [ ] Differential instruction tests against a reference CPU model; SIMD,
-  atomics, threads, floating-point edge cases.
+- [x] Differential instruction tests against a real x86-64 CPU: 64-bit
+  user-mode integer, SSE–SSE4.2, AVX/AVX2, FMA, MMX and x87 (`tests/x86-diff`).
+- [ ] Extend them to compatibility and 32-bit modes, system instructions, and
+  multi-core atomics and memory ordering; adopt the proposed v64 fixes into
+  `patches/v64/` (0003-x87 only after 32-bit coverage).
 - [ ] AOT translation and persistent compilation caches; profile hot paths.
 - [x] Comparative evaluation of v64, v86_64, v86, Aero, QEMU-wasm (measured;
   see `docs/research/x86-strategy.md`).
