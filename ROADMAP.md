@@ -155,6 +155,10 @@ Research complete; decision in ADR-0002.
     installer-screen compatibility only, no installation.
   - [x] Declared boot budget: `V64_BOOT_BUDGET_MS` (180 s) is asserted by the
     SDK proof and documented in `packages/v64/README.md`.
+  - [x] Committed, verified v64 patch set applied by `pnpm setup:v64`, with the
+    non-legacy HPET that Windows 11 24H2/25H2 needs (ADR-0014).
+  - [ ] Upstream or replace v64 patch 0001 (QEMU-style legacy route with a MADT
+    override); re-run Windows 11 25H2 on the default patched build.
   - [ ] Snapshot/restore for the v64 SDK.
 - [ ] Stage 2: legacy 32-bit Windows/DOS images with documented recipes.
 - [ ] box64 inside Unkernel for x86-64 Linux user binaries, measured against
