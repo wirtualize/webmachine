@@ -41,7 +41,7 @@ the pinned `v86.wasm`, VGA adapter, BIOS/OVMF files and ISO yourself:
     },
     artifacts: {
       wasmUrl: "/v64/build/v86.wasm",
-      wasmSha256: "1325eeb2807a710de3397a5963a54482fdaef8446eb61f9e68845ada0bb7284d",
+      wasmSha256: "7021ea5928d8f33b11c8d3bd005807335ef2e08fccf7be5a144ebeb38e214367",
       graphicsAdapterUrl: "/v64/build/v86-bochs-vga.js",
       graphicsAdapterSha256: "ce8415006ca38dc53bd807323fc01fcfc47e9d3c31b7aad3934636e4408d1984",
       biosUrl: "/v64/bios/seabios.bin",
@@ -502,13 +502,17 @@ gitignored, never committed.
 
 ## Pinned artifacts
 
-`experiments/v64/.cache/` is gitignored. `pnpm setup:v64` checks out and builds
-the exact commit and verifies the ISO digest.
+`experiments/v64/.cache/` is gitignored. `pnpm setup:v64` checks out the exact
+commit, applies `patches/v64/`, builds, and verifies the ISO digest. The digests
+below are from one build with rustc 1.100.1 and the pinned Closure jar.
+`v86.wasm` depends on the Rust toolchain (it is the same with and without
+patch 0001, which is JavaScript only), so take your own build's pins from
+`artifacts.json` or the manifest.
 
 | Artifact | Size | SHA-256 |
 | --- | ---: | --- |
-| `build/v86.wasm` | 2 941 336 | `1325eeb2807a710de3397a5963a54482fdaef8446eb61f9e68845ada0bb7284d` |
-| `build/libv86.js` | 957 632 | `e92ecd48c2fd7e4dcfb179864a285dca057193c8e24d46b4ea39cad8066ab2b0` |
+| `build/v86.wasm` | 2 941 858 | `7021ea5928d8f33b11c8d3bd005807335ef2e08fccf7be5a144ebeb38e214367` |
+| `build/libv86.js` | 957 614 | `bdf4c7057340bb1be92134152111a5fa721192ab7296eb30a68cb176dc594831` |
 | `build/v86-bochs-vga.js` | 44 376 | `ce8415006ca38dc53bd807323fc01fcfc47e9d3c31b7aad3934636e4408d1984` |
 | `build/v86-e1000.js` | 29 319 | `50d50c0bd88581b0f5c7d871e35c1703cfb1b18a47759d915c6740565f5bbdc4` |
 | `build/v86-tpm.js` | 10 071 | `1362cd21d22cc2097b34140ca45d0499cc5264e96b5285ad1ec54298fd61d1f1` |
@@ -524,6 +528,39 @@ the exact commit and verifies the ISO digest.
 | `debian-13.8.0-amd64-netinst.iso` (Debian gate) | 794 820 608 | `3770c7a54890f7574a68a8b402e553806a81d6bccfb379554caad3a9a857931e` |
 
 v64 commit: `bc033e209fe7add85f6f66a0b29d8c23ea896eeb`.
+
+## The v64 patch set
+
+The build is the pinned commit **plus** the committed series in
+[`patches/v64/`](https://github.com/wirtualize/webmachine/tree/main/patches/v64).
+The policy for carrying, dropping and upstreaming a patch is
+[ADR-0014](https://github.com/wirtualize/webmachine/blob/main/docs/decisions/0014-v64-patch-set.md).
+
+| Patch | Applied | Effect |
+| --- | --- | --- |
+| `0001-hpet-non-legacy.patch` | always | The Q35 HPET no longer advertises the legacy replacement route; needed for Windows 11 24H2/25H2 to pass clock initialisation |
+| `diagnostics/0001-wm-watch.patch` | `--diagnostics` only | Guest-debugging hooks (RIP rings, fault and reset traces, serial capture); slower, not for release or benchmarks |
+
+```sh
+pnpm setup:v64                     # pin + default series
+pnpm setup:v64 -- --diagnostics    # plus the diagnostics; rerun without to remove
+pnpm test:v64-patches              # apply logic + the patched HPET, a few seconds
+```
+
+`setup:v64` compares the files in `experiments/v64/.cache/v64` with the tree
+that pin + series produces. If they differ (dirty, half-patched, or another
+series) it restores the pin, applies the series and rebuilds; changes it did
+not make itself are first saved to `experiments/v64/.cache/discarded/` (`--force`
+deletes the whole checkout instead). Develop
+a patch in a separate checkout, not in the cache. A patch that no longer
+applies stops the setup before anything is modified.
+
+`artifacts.json` (`v64.patches`, `v64.tree`) and the staged
+`/v64/manifest.json` (`v64.patches`) record each patch name and SHA-256;
+`setup:v64-demo` refuses to stage a build made from a different series, or one
+rebuilt or edited since `artifacts.json` was written. Build outputs are copied
+into the app (only the ISOs are hardlinked), so a later build in the cache
+cannot change a staged file under its recorded digest.
 
 ## Artifact integrity
 
@@ -802,7 +839,9 @@ browser or a VM. The browser proof is the only compatibility claim.
 
 - v64: BSD-2-Clause, copyright the v86/v64 contributors. It is downloaded and
   built from the pinned commit; its source, Wasm and browser bundle are not
-  committed.
+  committed. `patches/v64/` holds WebMachine's modifications (diffs with
+  upstream context lines, BSD-2-Clause; upstream's licence text is
+  `patches/v64/LICENSE.v64`).
 - SeaBIOS / SeaVGABIOS: LGPLv3, from the v64 `bios/` tree; not committed.
 - OVMF / edk2: BSD-2-Clause-Patent, from the v64 `bios/` tree. The Microsoft
   Secure Boot objects in `ovmf-vars-ms.fd` are BSD-2-Clause-Patent. Not
