@@ -55,22 +55,23 @@ guest-driven sizes and WebGL contexts bounded.
 ## Measured alternatives
 
 `tests/bench/guest-gl.mjs` (schema `wm-guest-gl/2`) ran an unmodified Debian
-`kmscube` on Chromium 159 / SwiftShader (host load average ~7–8; software
-renderers, `hardware: false`; no WebGPU adapter, so the WebGPU variant skipped).
-Each variant presented its own visible canvas for 5 s after warm-up:
+`kmscube` on Chromium 159 / SwiftShader (host load average ~6–7, with load
+warnings recorded; software renderers, `hardware: false`; no WebGPU adapter,
+so the WebGPU variant skipped). Each variant presented its own visible canvas
+for 5 s after warm-up:
 
 | Variant | 640×480 median / p95 main-thread ms | 1280×720 median / p95 main-thread ms | Notes |
 | --- | ---: | ---: | --- |
-| `bitmap-2d` (chosen) | **0.03 / 0.05** | **0.04 / 0.065** | `drawnFrame` bitmap + `drawImage`, no CPU readback |
-| `bitmaprenderer` | 9.90 / 12.02 | 28.95 / 38.59 | `transferFromImageBitmap` |
+| `bitmap-2d` (chosen) | **0.03 / 0.05** | **0.035 / 0.055** | `drawFrame` bitmap + `drawImage`, no CPU readback |
+| `bitmaprenderer` | 9.60 / 13.94 | 27.36 / 30.47 | `transferFromImageBitmap` |
 | `webgpu-external` | skipped | skipped | no WebGPU adapter in this run |
-| `readback-2d` | 5.70 / 7.85 | 18.36 / 26.47 | GPU readback + `putImageData` |
-| `dumb-buffer-2d` (no `gl`) | 2.11 / 2.85 | 6.02 / 7.83 | guest llvmpipe KMS dumb buffer |
+| `readback-2d` | 5.57 / 7.09 | 18.77 / 24.96 | GPU readback + `putImageData` |
+| `dumb-buffer-2d` (no `gl`) | 1.73 / 2.57 | 4.11 / 7.00 | guest llvmpipe KMS dumb buffer |
 
 Every non-skipped variant passed the canvas checks (`nonBlank: true`,
 `changed: true`, distinct hashes), the guest renderer contained `virgl` for
 `gl=1`, and `problems` was empty. Results:
-`bench/results/2026-12-29T18-24-35-004Z-guest-gl.json`.
+`bench/results/2026-12-29T18-31-44-611Z-guest-gl.json` (`dirty: false`, commit `c11139e`).
 
 ## Consequences
 

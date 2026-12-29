@@ -1,16 +1,16 @@
 {
   "schema": "wm-guest-gl/2",
-  "generatedAt": "2026-12-29T18:24:35.004Z",
-  "commit": "8e6dfc7a6c9df28f4fd0fcfe0de3145b978efb2b",
-  "dirty": true,
+  "generatedAt": "2026-12-29T18:31:44.611Z",
+  "commit": "c11139e2f87fc4eebedd90d6f160a0cb99f7cf7c",
+  "dirty": false,
   "host": {
     "cpu": "Intel(R) Core(TM) i5-8365U CPU @ 1.60GHz",
     "threads": 8,
     "memoryMiB": 23264,
     "loadavg": [
-      7.26,
-      11.75,
-      9.03
+      5.62,
+      7.9,
+      8.3
     ]
   },
   "chromiumArgs": [],
@@ -37,50 +37,50 @@
         {
           "variant": "bitmap-2d",
           "pipeline": "virgl texture -> ImageBitmap -> 2D drawImage",
-          "guestFps": 54.08,
-          "presentedFps": 53.88,
-          "rafFps": 55.87,
-          "frames": 270,
+          "guestFps": 60.07,
+          "presentedFps": 59.87,
+          "rafFps": 59.87,
+          "frames": 300,
           "skippedGuestFrames": 0,
           "mainThreadMs": {
             "median": 0.03,
             "p95": 0.05
           },
           "frameIntervalMs": {
-            "median": 16.96,
-            "p95": 28.655
+            "median": 16.115,
+            "p95": 21.345
           },
           "canvasCheck": {
             "nonBlank": true,
             "changed": true,
             "hashes": [
-              "c9cfe265",
-              "09668688"
+              "be3797ef",
+              "dab03f8c"
             ]
           }
         },
         {
           "variant": "bitmaprenderer",
           "pipeline": "virgl texture -> ImageBitmap -> bitmaprenderer",
-          "guestFps": 43.85,
-          "presentedFps": 41.85,
-          "rafFps": 57.4,
-          "frames": 210,
-          "skippedGuestFrames": 9,
+          "guestFps": 49.31,
+          "presentedFps": 33.94,
+          "rafFps": 54.7,
+          "frames": 170,
+          "skippedGuestFrames": 76,
           "mainThreadMs": {
-            "median": 9.9,
-            "p95": 12.02
+            "median": 9.6,
+            "p95": 13.94
           },
           "frameIntervalMs": {
-            "median": 22.875,
-            "p95": 30.175
+            "median": 30.25,
+            "p95": 37.75
           },
           "canvasCheck": {
             "nonBlank": true,
             "changed": true,
             "hashes": [
-              "de36c097",
-              "c9591d81"
+              "d4baff2d",
+              "a3a1ba30"
             ]
           }
         },
@@ -93,39 +93,39 @@
         {
           "variant": "readback-2d",
           "pipeline": "virgl texture -> CPU readback -> putImageData",
-          "guestFps": 54,
-          "presentedFps": 53.8,
-          "rafFps": 59.6,
-          "frames": 269,
-          "skippedGuestFrames": 0,
+          "guestFps": 56.9,
+          "presentedFps": 50.51,
+          "rafFps": 59.89,
+          "frames": 253,
+          "skippedGuestFrames": 31,
           "mainThreadMs": {
-            "median": 5.695,
-            "p95": 7.85
+            "median": 5.57,
+            "p95": 7.09
           },
           "frameIntervalMs": {
-            "median": 18.315,
-            "p95": 22.18
+            "median": 17.975,
+            "p95": 31.895
           },
           "canvasCheck": {
             "nonBlank": true,
             "changed": true,
             "hashes": [
-              "1d48d6c9",
-              "caf616a5"
+              "92275cbb",
+              "f49c9f41"
             ]
           }
         }
       ],
       "loadavg": {
         "before": [
-          8.28,
-          9.93,
-          8.89
+          6.3,
+          6.95,
+          7.84
         ],
         "after": [
-          7.27,
-          9.56,
-          8.8
+          6.91,
+          7.04,
+          7.84
         ]
       }
     },
@@ -147,50 +147,50 @@
         {
           "variant": "bitmap-2d",
           "pipeline": "virgl texture -> ImageBitmap -> 2D drawImage",
-          "guestFps": 29.19,
-          "presentedFps": 28.99,
-          "rafFps": 28.99,
-          "frames": 145,
+          "guestFps": 28.84,
+          "presentedFps": 28.64,
+          "rafFps": 28.64,
+          "frames": 144,
           "skippedGuestFrames": 0,
           "mainThreadMs": {
-            "median": 0.04,
-            "p95": 0.065
+            "median": 0.035,
+            "p95": 0.055
           },
           "frameIntervalMs": {
-            "median": 33.56,
-            "p95": 39.98
+            "median": 33.955,
+            "p95": 40.06
           },
           "canvasCheck": {
             "nonBlank": true,
             "changed": true,
             "hashes": [
-              "4bab97fd",
-              "13a4fd2f"
+              "66aea014",
+              "c0db4cf4"
             ]
           }
         },
         {
           "variant": "bitmaprenderer",
           "pipeline": "virgl texture -> ImageBitmap -> bitmaprenderer",
-          "guestFps": 16.31,
-          "presentedFps": 16.12,
-          "rafFps": 16.12,
-          "frames": 81,
+          "guestFps": 17.25,
+          "presentedFps": 17.05,
+          "rafFps": 17.05,
+          "frames": 86,
           "skippedGuestFrames": 0,
           "mainThreadMs": {
-            "median": 28.945,
-            "p95": 38.585
+            "median": 27.355,
+            "p95": 30.47
           },
           "frameIntervalMs": {
-            "median": 60.045,
-            "p95": 81.83
+            "median": 57.325,
+            "p95": 64.34
           },
           "canvasCheck": {
             "nonBlank": true,
             "changed": true,
             "hashes": [
-              "623bcd06",
-              "4bf180e7"
+              "05a30354",
+              "c5609455"
             ]
           }
         },
@@ -203,39 +203,39 @@
         {
           "variant": "readback-2d",
           "pipeline": "virgl texture -> CPU readback -> putImageData",
-          "guestFps": 20,
-          "presentedFps": 19.8,
-          "rafFps": 19.8,
-          "frames": 99,
+          "guestFps": 20.02,
+          "presentedFps": 19.82,
+          "rafFps": 19.82,
+          "frames": 100,
           "skippedGuestFrames": 0,
           "mainThreadMs": {
-            "median": 18.36,
-            "p95": 26.465
+            "median": 18.77,
+            "p95": 24.96
           },
           "frameIntervalMs": {
-            "median": 48.545,
-            "p95": 62.095
+            "median": 49.58,
+            "p95": 61.37
           },
           "canvasCheck": {
             "nonBlank": true,
             "changed": true,
             "hashes": [
-              "95934f6d",
-              "7e0318cd"
+              "6628a46d",
+              "c4b46677"
             ]
           }
         }
       ],
       "loadavg": {
         "before": [
-          7.16,
-          9.5,
-          8.78
+          6.68,
+          6.99,
+          7.82
         ],
         "after": [
-          7.64,
-          9.43,
-          8.78
+          6.31,
+          6.88,
+          7.76
         ]
       }
     },
@@ -257,39 +257,39 @@
         {
           "variant": "dumb-buffer-2d",
           "pipeline": "guest llvmpipe -> KMS dumb buffer -> CPU frame -> putImageData",
-          "guestFps": 26.98,
-          "presentedFps": 26.78,
-          "rafFps": 59.56,
-          "frames": 134,
-          "skippedGuestFrames": 1,
+          "guestFps": 28.33,
+          "presentedFps": 28.33,
+          "rafFps": 59.65,
+          "frames": 142,
+          "skippedGuestFrames": 0,
           "mainThreadMs": {
-            "median": 2.105,
-            "p95": 2.85
+            "median": 1.73,
+            "p95": 2.565
           },
           "frameIntervalMs": {
-            "median": 35.675,
-            "p95": 55.56
+            "median": 33.75,
+            "p95": 58.2
           },
           "canvasCheck": {
             "nonBlank": true,
             "changed": true,
             "hashes": [
-              "3bf4d606",
-              "40b13a80"
+              "2bc75aa3",
+              "4650c209"
             ]
           }
         }
       ],
       "loadavg": {
         "before": [
-          7.43,
-          9.35,
-          8.76
+          6.37,
+          6.88,
+          7.76
         ],
         "after": [
-          6.96,
-          9.09,
-          8.68
+          6.2,
+          6.81,
+          7.71
         ]
       }
     },
@@ -311,39 +311,39 @@
         {
           "variant": "dumb-buffer-2d",
           "pipeline": "guest llvmpipe -> KMS dumb buffer -> CPU frame -> putImageData",
-          "guestFps": 11,
-          "presentedFps": 11,
-          "rafFps": 52.2,
-          "frames": 55,
+          "guestFps": 13.77,
+          "presentedFps": 13.58,
+          "rafFps": 58.89,
+          "frames": 68,
           "skippedGuestFrames": 0,
           "mainThreadMs": {
-            "median": 6.015,
-            "p95": 7.825
+            "median": 4.105,
+            "p95": 7
           },
           "frameIntervalMs": {
-            "median": 85.705,
-            "p95": 124.83
+            "median": 70.38,
+            "p95": 92.925
           },
           "canvasCheck": {
             "nonBlank": true,
             "changed": true,
             "hashes": [
-              "83bdef95",
-              "ee0fde46"
+              "0d9ebaef",
+              "980c4d97"
             ]
           }
         }
       ],
       "loadavg": {
         "before": [
-          6.96,
-          9.09,
-          8.68
+          6.2,
+          6.81,
+          7.71
         ],
         "after": [
-          6.78,
-          8.9,
-          8.63
+          6.08,
+          6.75,
+          7.67
         ]
       }
     }
@@ -351,9 +351,9 @@
   "chromium": "159.0.8154.6",
   "problems": [],
   "warnings": [
-    "640x480 virgl: load average 1m 8.28 -> 7.27 exceeds half of 8 CPUs",
-    "1280x720 virgl: load average 1m 7.16 -> 7.64 exceeds half of 8 CPUs",
-    "640x480 software: load average 1m 7.43 -> 6.96 exceeds half of 8 CPUs",
-    "1280x720 software: load average 1m 6.96 -> 6.78 exceeds half of 8 CPUs"
+    "640x480 virgl: load average 1m 6.30 -> 6.91 exceeds half of 8 CPUs",
+    "1280x720 virgl: load average 1m 6.68 -> 6.31 exceeds half of 8 CPUs",
+    "640x480 software: load average 1m 6.37 -> 6.20 exceeds half of 8 CPUs",
+    "1280x720 software: load average 1m 6.20 -> 6.08 exceeds half of 8 CPUs"
   ]
 }
