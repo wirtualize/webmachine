@@ -6,6 +6,7 @@ import { MemoryFs } from "unkernel";
 import {
 	MemoryBackend,
 	SharedFolder,
+	type SharedFolderEntry,
 	canonicalSharedPath,
 	joinSharedPath,
 	normalizeSharedPath,
@@ -285,4 +286,113 @@ test("a remote removal is pruned on the next refresh", async () => {
 	assert.equal(fsB.exists("/gone.txt"), false);
 	a.close();
 	b.close();
+});
+
+async function waitFor(predicate: () => boolean, timeoutMs = 1_000): Promise<boolean> {
+	const deadline = Date.now() + timeoutMs;
+	while (Date.now() < deadline) {
+		if (predicate()) return true;
+		await new Promise((resolve) => setTimeout(resolve, 5));
+	}
+	return predicate();
+}
+
+test("a remote change announced during init is applied once init completes", async () => {
+	let releaseRootList!: () => void;
+	const rootListGate = new Promise<void>((resolve) => (releaseRootList = resolve));
+	let markRootListStarted!: () => void;
+	const rootListStarted = new Promise<void>((resolve) => (markRootListStarted = resolve));
+
+	class DelayedRootListBackend extends MemoryBackend {
+		private delayed = false;
+		override async list(path: string): Promise<SharedFolderEntry[]> {
+			if (path === "/" && !this.delayed) {
+				this.delayed = true;
+				// Snapshot before pausing so a later write is not picked up by init.
+				const entries = await super.list(path);
+				markRootListStarted();
+				await rootListGate;
+				return entries;
+			}
+			return super.list(path);
+		}
+	}
+
+	const backend = new DelayedRootListBackend();
+	const locks = new OriginLocks();
+	const [channelA, channelB] = pairedChannels();
+	const fsA = new MemoryFs();
+	const remoteChanges: string[] = [];
+	const folder = new SharedFolder({
+		fs: fsA,
+		backend,
+		onRemoteChange: (change) => remoteChanges.push(change.tab),
+		sync: new SharedFolderSync({ locks, channel: channelA, tabId: "a", heartbeatMs: 0 }),
+	});
+	const writer = new SharedFolderSync({ locks, channel: channelB, tabId: "writer", heartbeatMs: 0 });
+	writer.start();
+
+	const initialized = folder.init();
+	await rootListStarted;
+	await backend.write("/late.txt", new TextEncoder().encode("written during init"));
+	writer.announceChange(["/late.txt"]);
+	// Let the broadcast arrive while init is still waiting on the root list.
+	await settle();
+	assert.equal(fsA.exists("/late.txt"), false);
+	releaseRootList();
+	await initialized;
+
+	const converged = await waitFor(() => fsA.exists("/late.txt"));
+	assert.equal(converged, true);
+	assert.equal(fsA.readText("/late.txt"), "written during init");
+	assert.deepEqual(remoteChanges, ["writer"]);
+	writer.close();
+	folder.close();
+});
+
+test("a failed remote refresh is retried with backoff and reports the failure", async () => {
+	class FlakyBackend extends MemoryBackend {
+		failNextList = false;
+		override async list(path: string): Promise<SharedFolderEntry[]> {
+			if (path === "/" && this.failNextList) {
+				this.failNextList = false;
+				throw new Error("transient backend read error");
+			}
+			return super.list(path);
+		}
+	}
+
+	const backend = new FlakyBackend();
+	const locks = new OriginLocks();
+	const [channelA, channelB] = pairedChannels();
+	const fs = new MemoryFs();
+	const messages: string[] = [];
+	const folder = new SharedFolder({
+		fs,
+		backend,
+		notify: (message) => messages.push(message),
+		refreshRetryBaseMs: 5,
+		sync: new SharedFolderSync({ locks, channel: channelA, tabId: "a", heartbeatMs: 0 }),
+	});
+	await folder.init();
+	const writer = new SharedFolderSync({ locks, channel: channelB, tabId: "writer", heartbeatMs: 0 });
+	writer.start();
+
+	await backend.write("/remote.txt", new TextEncoder().encode("arrived"));
+	backend.failNextList = true;
+	writer.announceChange(["/remote.txt"]);
+
+	const converged = await waitFor(() => fs.exists("/remote.txt"));
+	assert.equal(converged, true);
+	assert.equal(fs.readText("/remote.txt"), "arrived");
+	assert.ok(
+		messages.some(
+			(message) =>
+				message.includes("could not reload the shared folder") &&
+				message.includes("transient backend read error"),
+		),
+		`expected a reload failure report, got ${JSON.stringify(messages)}`,
+	);
+	writer.close();
+	folder.close();
 });
