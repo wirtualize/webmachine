@@ -1,0 +1,27 @@
+﻿2026-12-29 14:39:51, Error                        [msoobe.exe] Failed to wait for service audiosrv to enter state SERVICE_RUNNING [0x8007041D]
+2026-12-29 14:48:28, Error                        [msoobe.exe] StartService for netprofm failed [0x8007041D]
+2026-12-29 14:48:29, Error                        [msoobe.exe] TASK: End failed running task WaitForService with hr=0x8007041D.
+2026-12-29 14:53:55, Error                        [msoobe.exe] Failed to wait for service Schedule to enter state SERVICE_RUNNING [0x8007041D]
+2026-12-29 14:53:55, Error                        [msoobe.exe] Failed to wait for service Themes to enter state SERVICE_RUNNING [0x8007041D]
+2026-12-29 14:54:44, Error                        [msoobe.exe] Failed to wait for service Schedule to enter state SERVICE_RUNNING [0x8007041D]
+2026-12-29 15:15:04, Error                        [msoobe.exe] WinRE not configured
+2026-12-29 15:15:37, Error                        [msoobe.exe] Failed to create the default account with hr=0x80070015
+2026-12-29 15:15:37, Error                        [msoobe.exe] TASK: End failed running task PrepareUserOOBE with hr=0x80070015.
+2026-12-29 15:15:37, Error                        [msoobe.exe] Failed user OOBE prep task with hr=0x80070015
+2026-12-29 15:17:59, Error                        [msoobe.exe] Failed to run OOBE Host with hr=0x80004005
+2026-12-29 15:18:06, Error                        [msoobe.exe] OOBE failed with hr=0x80004005
+﻿2026-12-29 15:18:11, Error                        [oobeldr.exe] OOBE UI failed with exit code [0x80004005]
+2026-12-29 18:29:26, Error                        [msoobe.exe] StartService for w32time failed [0x8007041D]
+2026-12-29 18:29:38, Error                        [msoobe.exe] StartService for netprofm failed [0x8007041D]
+2026-12-29 18:29:43, Error                        [msoobe.exe] TASK: End failed running task WaitForService with hr=0x8007041D.
+2026-12-29 18:34:18, Error                        [msoobe.exe] Failed to wait for service Themes to enter state SERVICE_RUNNING [0x8007041D]
+2026-12-29 18:34:22, Error                        [msoobe.exe] Failed to wait for service Schedule to enter state SERVICE_RUNNING [0x8007041D]
+2026-12-29 18:34:44, Error                        [msoobe.exe] Failed to wait for service Schedule to enter state SERVICE_RUNNING [0x8007041D]
+2026-12-29 18:42:13, Error                        [msoobe.exe] Failed to create the default account with hr=0x80070015
+2026-12-29 18:42:13, Error                        [msoobe.exe] TASK: End failed running task PrepareUserOOBE with hr=0x80070015.
+2026-12-29 18:42:14, Error                        [msoobe.exe] Failed user OOBE prep task with hr=0x80070015
+2026-12-29 18:42:40, Error                        [msoobe.exe] WinRE not configured
+2026-12-29 18:45:26, Error                        [msoobe.exe] StartService for appxsvc failed [0x8007042C]
+2026-12-29 18:46:58, Error                        [msoobe.exe] Failed to run OOBE Host with hr=0x80004005
+2026-12-29 18:47:03, Error                        [msoobe.exe] OOBE failed with hr=0x80004005
+2026-12-29 18:47:14, Error                        [oobeldr.exe] OOBE UI failed with exit code [0x80004005]
