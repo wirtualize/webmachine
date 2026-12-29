@@ -18,15 +18,15 @@
  * and then boots again without `gl`, where the same `kmscube` renders with
  * Mesa's llvmpipe in the guest and its dumb buffers are presented by
  * putImageData(). Every variant runs `--seconds` after a warm-up. A frame
- * counts when the guest presented a new one since the last animation frame.
- *
- * "main-thread ms" is the time inside the presenting call. For the bitmap
- * paths the GPU work continues after it, so the frame rate, which includes
- * everything, is the comparison that matters.
+ * counts when the guest presented a new one and the presentation call
+ * actually drew it. Presented FPS is capped by requestAnimationFrame, so the
+ * time inside the presenting call is the discriminating metric. Each variant
+ * is also sampled from the canvas twice to prove it is non-blank and changes.
  *
  * The packages come from the network the first time (test Wisp relay); the
  * profile directory keeps them. Set WM_WEBGPU_ARGS for a real GPU: every
- * result carries the WebGL renderer string that produced it.
+ * result carries the WebGL renderer string and whether the page and guest
+ * renderers are software.
  */
 import { execFileSync, spawn } from "node:child_process";
 import { existsSync } from "node:fs";
@@ -114,6 +114,14 @@ async function measure([variant, ms]) {
 	const machine = window.__webmachine.machine;
 	const gpu = machine.kernel.gl?.gpu;
 	const mode = machine.displayMode;
+	const pipelines = {
+		"bitmap-2d": "virgl texture -> ImageBitmap -> 2D drawImage",
+		bitmaprenderer: "virgl texture -> ImageBitmap -> bitmaprenderer",
+		"webgpu-external": "virgl texture -> ImageBitmap -> copyExternalImageToTexture",
+		"readback-2d": "virgl texture -> CPU readback -> putImageData",
+		"dumb-buffer-2d": "guest llvmpipe -> KMS dumb buffer -> CPU frame -> putImageData",
+	};
+	const pipeline = pipelines[variant] ?? null;
 	const canvas = document.createElement("canvas");
 	canvas.width = mode.width;
 	canvas.height = mode.height;
@@ -123,20 +131,34 @@ async function measure([variant, ms]) {
 
 	let present;
 	let teardown = () => {};
+	let adapterInfo = null;
+	let device = null;
 	if (variant === "bitmap-2d") {
 		const context = canvas.getContext("2d", { alpha: false });
 		context.globalCompositeOperation = "copy";
-		present = () => gpu.drawFrame(context, true);
+		present = () => gpu.drawFrame(context, true) === true;
 	} else if (variant === "bitmaprenderer") {
 		const context = canvas.getContext("bitmaprenderer", { alpha: false });
-		present = () => context.transferFromImageBitmap(gpu.image(gpu.scanout.resource, { opaque: true }));
+		present = () => {
+			context.transferFromImageBitmap(gpu.image(gpu.scanout.resource, { opaque: true }));
+			return true;
+		};
 	} else if (variant === "webgpu-external") {
 		const adapter = await navigator.gpu?.requestAdapter();
 		if (!adapter) {
 			canvas.remove();
-			return { variant, skipped: "no WebGPU adapter" };
+			return { variant, pipeline, skipped: "no WebGPU adapter", adapter: null };
 		}
-		const device = await adapter.requestDevice();
+		const info = adapter.info ?? (typeof adapter.requestAdapterInfo === "function" ? await adapter.requestAdapterInfo() : null);
+		adapterInfo = info
+			? {
+					vendor: info.vendor ?? null,
+					architecture: info.architecture ?? null,
+					device: info.device ?? null,
+					description: info.description ?? null,
+				}
+			: null;
+		device = await adapter.requestDevice();
 		const context = canvas.getContext("webgpu");
 		context.configure({
 			device,
@@ -148,6 +170,7 @@ async function measure([variant, ms]) {
 			const source = gpu.image(gpu.scanout.resource, { opaque: true });
 			device.queue.copyExternalImageToTexture({ source }, { texture: context.getCurrentTexture() }, [mode.width, mode.height]);
 			source.close();
+			return true;
 		};
 		teardown = () => device.destroy();
 	} else {
@@ -157,6 +180,7 @@ async function measure([variant, ms]) {
 			const frame = machine.frame(buffer);
 			buffer = frame.data;
 			context.putImageData(new ImageData(frame.data, frame.width, frame.height), 0, 0);
+			return true;
 		};
 	}
 
@@ -167,6 +191,7 @@ async function measure([variant, ms]) {
 	let seq = firstSeq;
 	let last;
 	let turns = 0;
+	let skippedGuestFrames = 0;
 	await new Promise((done, fail) => {
 		const tick = () => {
 			const now = performance.now();
@@ -175,13 +200,17 @@ async function measure([variant, ms]) {
 			try {
 				const next = seqNow();
 				if (next !== seq) {
+					const skipped = next - seq - 1;
+					if (skipped > 0) skippedGuestFrames += skipped;
 					seq = next;
 					const before = performance.now();
-					present();
+					const drawn = present();
 					const after = performance.now();
-					calls.push(after - before);
-					if (last !== undefined) intervals.push(now - last);
-					last = now;
+					if (drawn !== false) {
+						calls.push(after - before);
+						if (last !== undefined) intervals.push(now - last);
+						last = now;
+					}
 				}
 			} catch (error) {
 				return fail(error);
@@ -191,6 +220,50 @@ async function measure([variant, ms]) {
 		requestAnimationFrame(tick);
 	});
 	const elapsed = performance.now() - start;
+	const finalSeq = seqNow();
+	if (finalSeq - seq - 1 > 0) skippedGuestFrames += finalSeq - seq - 1;
+	const guestFrames = finalSeq - firstSeq;
+
+	const sampleCanvas = async () => {
+		// Refresh with a new guest frame so the two samples compare animation.
+		if (seqNow() !== seq || variant === "webgpu-external") {
+			seq = seqNow();
+			present();
+			if (device) await device.queue.onSubmittedWorkDone();
+		}
+		const offscreen = document.createElement("canvas");
+		offscreen.width = 64;
+		offscreen.height = 48;
+		const context2d = offscreen.getContext("2d", { willReadFrequently: true });
+		context2d.drawImage(canvas, 0, 0, 64, 48);
+		const data = context2d.getImageData(0, 0, 64, 48).data;
+		let hash = 2166136261;
+		for (let i = 0; i < data.length; i++) {
+			hash ^= data[i];
+			hash = Math.imul(hash, 16777619);
+		}
+		let nonBlank = false;
+		for (let i = 4; i < data.length; i += 4) {
+			if (data[i] !== data[0] || data[i + 1] !== data[1] || data[i + 2] !== data[2]) {
+				nonBlank = true;
+				break;
+			}
+		}
+		return { hash: (hash >>> 0).toString(16).padStart(8, "0"), nonBlank };
+	};
+	let canvasCheck;
+	try {
+		const first = await sampleCanvas();
+		await new Promise((done) => setTimeout(done, 150));
+		const second = await sampleCanvas();
+		canvasCheck = {
+			nonBlank: first.nonBlank && second.nonBlank,
+			changed: first.hash !== second.hash,
+			hashes: [first.hash, second.hash],
+		};
+	} catch (error) {
+		canvasCheck = { nonBlank: false, changed: false, hashes: [], error: String(error?.message ?? error) };
+	}
 	teardown();
 	canvas.remove();
 	const at = (values, q) => {
@@ -199,18 +272,22 @@ async function measure([variant, ms]) {
 	};
 	return {
 		variant,
-		guestFps: Number((((seqNow() - firstSeq) * 1000) / elapsed).toFixed(2)),
+		pipeline,
+		...(variant === "webgpu-external" ? { adapter: adapterInfo } : {}),
+		guestFps: Number(((guestFrames * 1000) / elapsed).toFixed(2)),
 		presentedFps: Number(((calls.length * 1000) / elapsed).toFixed(2)),
 		rafFps: Number(((turns * 1000) / elapsed).toFixed(2)),
 		frames: calls.length,
+		skippedGuestFrames,
 		mainThreadMs: { median: at(calls, 0.5), p95: at(calls, 0.95) },
 		frameIntervalMs: { median: at(intervals, 0.5), p95: at(intervals, 0.95) },
+		canvasCheck,
 	};
 }
 
 const git = (...command) => execFileSync("git", command, { cwd: root, encoding: "utf8" }).trim();
 const report = {
-	schema: "wm-guest-gl/1",
+	schema: "wm-guest-gl/2",
 	generatedAt: new Date().toISOString(),
 	commit: git("rev-parse", "HEAD"),
 	dirty: git("status", "--porcelain") !== "",
@@ -219,9 +296,12 @@ const report = {
 	seconds,
 	app: "kmscube (Debian package, unmodified)",
 	packages: "",
+	note: "presentedFps is capped by requestAnimationFrame (see rafFps), so mainThreadMs is the discriminating metric between presentation pipelines; hardware is false whenever either renderer is software.",
 	runs: [],
 };
 const problems = [];
+const warnings = [];
+const softwareRenderer = /SwiftShader|llvmpipe|softpipe|Basic Render/i;
 let context;
 try {
 	serve("pnpm", ["--filter", "@wirtualize/webmachine-web", "dev", "--host", "127.0.0.1", "--port", String(port), "--strictPort"]);
@@ -249,23 +329,46 @@ try {
 			report.packages ||= (
 				await guest(page, "dpkg-query -W -f='${Package} ${Version}\\n' kmscube libegl-mesa0 libgl1-mesa-dri")
 			).stdout.trim();
+			const loadBefore = loadavg();
 			await startCube(page);
 			const log = (await guest(page, "cat /tmp/kmscube.log")).stdout;
+			const guestRenderer = /renderer: "(.*)"/.exec(log)?.[1] ?? null;
+			const webgl = await page.evaluate(() => window.__webmachine.machine.gl?.webgl ?? null);
+			const pageRendererSoftware = softwareRenderer.test(webgl ?? "");
+			const guestRendererSoftware = softwareRenderer.test(guestRenderer ?? "");
 			const run = {
 				size,
 				gl,
 				mode: await page.evaluate(() => window.__webmachine.machine.displayMode),
-				guestRenderer: /renderer: "(.*)"/.exec(log)?.[1] ?? null,
-				webgl: await page.evaluate(() => window.__webmachine.machine.gl?.webgl ?? null),
+				guestRenderer,
+				webgl,
+				pageRendererSoftware,
+				guestRendererSoftware,
+				hardware: gl && !pageRendererSoftware && !guestRendererSoftware,
 				variants: [],
 			};
 			if (`${run.mode?.width}x${run.mode?.height}` !== size) problems.push(`${size}: the guest chose ${JSON.stringify(run.mode)}`);
+			if (gl && !/virgl/i.test(guestRenderer ?? "")) {
+				problems.push(`${size}: gl=1 but guest renderer ${JSON.stringify(guestRenderer)} does not contain virgl`);
+			}
 			for (const variant of gl ? ["bitmap-2d", "bitmaprenderer", "webgpu-external", "readback-2d"] : ["dumb-buffer-2d"]) {
 				await page.evaluate(measure, [variant, 1_000]);
 				const result = await page.evaluate(measure, [variant, seconds * 1_000]);
 				run.variants.push(result);
-				if (!result.skipped && result.frames < 2) problems.push(`${size} ${variant}: ${result.frames} frames`);
+				if (!result.skipped) {
+					if (result.frames < 2) problems.push(`${size} ${variant}: ${result.frames} frames`);
+					if (!result.canvasCheck || !result.canvasCheck.nonBlank || !result.canvasCheck.changed) {
+						problems.push(`${size} ${variant}: canvas check failed ${JSON.stringify(result.canvasCheck)}`);
+					}
+				}
 				console.log(`${size} ${gl ? "virgl" : "software"} ${JSON.stringify(result)}`);
+			}
+			const loadAfter = loadavg();
+			run.loadavg = { before: loadBefore, after: loadAfter };
+			if (loadBefore[0] > cpus().length / 2 || loadAfter[0] > cpus().length / 2) {
+				warnings.push(
+					`${size} ${gl ? "virgl" : "software"}: load average 1m ${loadBefore[0].toFixed(2)} -> ${loadAfter[0].toFixed(2)} exceeds half of ${cpus().length} CPUs`,
+				);
 			}
 			console.log(`  guest ${run.guestRenderer} / page ${run.webgl}`);
 			report.runs.push(run);
@@ -284,6 +387,7 @@ try {
 }
 
 report.problems = problems;
+report.warnings = warnings;
 await mkdir(outDir, { recursive: true });
 const file = join(outDir, `${report.generatedAt.replace(/[:.]/g, "-")}-guest-gl.json`);
 await writeFile(file, `${JSON.stringify(report, null, 2)}\n`);
