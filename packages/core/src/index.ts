@@ -65,6 +65,12 @@ export {
 } from "./signature.js";
 export { decodeBase64, encodeBase64, isBase64 } from "./base64.js";
 export * from "./trust-bundle.js";
+export {
+	MAX_SCANOUT_HEIGHT,
+	MAX_SCANOUT_PIXELS,
+	MAX_SCANOUT_WIDTH,
+	validScanoutSize,
+} from "./display-bounds.js";
 export type { MachineEventMap, SnapshotToChunksOptions, UnkernelMachineOptions } from "./machine.js";
 export type { FrameFormat, FrameView } from "./frame-view.js";
 export type {
@@ -76,8 +82,11 @@ export type {
 	MachineExit,
 	MachineFrame,
 	MachineGlStatus,
+	MachineGpu,
+	MachineGpuStats,
 	MachineInput,
 	MachineInputState,
+	MachineScanout,
 	MachineSpec,
 	MachineState,
 	PersistenceStatus,

@@ -16,6 +16,7 @@
  */
 
 import { FOURCC_XRGB8888 } from "unkernel";
+import { validScanoutSize } from "./display-bounds.js";
 
 /** Pixel layout of a frame view. Only kwfb's XRGB8888 exists today. */
 export type FrameFormat = "xrgb8888";
@@ -78,7 +79,7 @@ export function frameViewOf(handle: unknown, modeSeq: number): FrameView | null 
 	const mode = display.mode;
 	if (!mode) return null;
 	if (mode.format !== FOURCC_XRGB8888) return null;
-	if (mode.width <= 0 || mode.height <= 0 || mode.stride < mode.width * 4) return null;
+	if (!validScanoutSize(mode.width, mode.height) || mode.stride < mode.width * 4) return null;
 
 	let data: Uint8Array | null;
 	try {

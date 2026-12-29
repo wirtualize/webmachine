@@ -23,7 +23,7 @@ the tests cover.
 | Framebuffer + evdev input, real 60 fps guest game | Playwright “runs a graphical guest program on the framebuffer” |
 | WebGPU framebuffer presentation (`?webgpu=1`) | Playwright “presents the guest framebuffer and matches the 2D reference byte for byte” (`maxChannelDiff` 0, offscreen readback) |
 | Rectangle damage on both display paths; 720p/1080p byte-exact (measured 2026-12-04) | The 2D fallback now uses the same `FrameDamageTracker` over `frameView()` and converts/writes only the damage rectangle (`apps/web/src/present-2d.ts`); WebGPU keeps damage-aware `writeTexture`. `pnpm bench:display` at 640×480, 1280×720 and 1920×1080 is byte-exact (`maxChannelDiff` 0, WebGPU source diff 0): the 2D damage path writes **0.4–1.6% of pixels** and is **1.7–2.4× faster** than its forced-full path (1080p 13.1 vs 23.9 ms); WebGPU damage writes the same pixels but is scan-bound under SwiftShader (1080p 18.3 ms vs 2.3 ms queued full write). Playwright “2D damage writes only the changed rectangle…” and “presents 1280x720 and 1920x1080 byte-exactly…” pass (9/9 WebGPU suite); `bench/results/2026-12-04T07-58-18Z-display-webgpu.json` |
-| Guest OpenGL on virglrenderer/WebGL2 (`gl: true`, `?gl=1`) | Optional gate `pnpm test:gl`: Debian 13.7 + Mesa 25.0.7, `eglinfo` renderer `virgl (ANGLE …)`, GLES 3.0, and a 64×64 draw whose 4096 read-back pixels are non-blank (`docs/guest-gl.md`) |
+| Guest OpenGL on virglrenderer/WebGL2 (`gl: true`, `?gl=1`) | Optional gate `pnpm test:gl`: Debian 13.7 + Mesa 25.0.7, `eglinfo` renderer `virgl (ANGLE …)`, GLES 3.0, and a 64×64 draw whose 4096 read-back pixels are non-blank (`docs/guest-gl.md`). Presenting a KMS GL client in the page (`machine.gpu`, `?gl=1&gpu=1`) requires **both** `gl` and `gpu` plus a WebGL2-capable browser; browser gate in `tests/browser/guest-gl.spec.ts`, Node tests in `packages/core/test/scanout.test.ts` and `apps/web/test/present-scanout.test.ts` (bounded scanout canvas, context release, GPU-only display-event dedupe). Guest scanout/frame sizes are bounded to 8192 px/side and 33,554,432 px total in the SDK and page, enforced before Unkernel's canvas/backing/readback allocations, and every GL loader context (including renewals) is released on exit/failure through the per-machine wrapper module (`docs/guest-gl.md`) |
 | 2D fallback: no `navigator.gpu`, no adapter, runtime device loss | Playwright WebGPU display tests (3 fallback cases, canvas non-blank) |
 | Low-copy `machine.frameView()` | Node test “frameView lends the guest framebuffer without a copy” |
 | Kernel in a Web Worker on a cross-origin isolated page | Playwright “runs the kernel in a worker…” |
@@ -1106,10 +1106,12 @@ notes). F6 is closed by the browser trust store and F14 by the
   full `writeTexture` measures cheaper in CPU time), so it wins mainly on a
   mostly static guest and on any adapter where the copy is expensive. 720p+
   is byte-exact but the Intel hardware path was not re-measured here (no system
-  Vulkan ICD; only bundled SwiftShader). Guest OpenGL is
-  opt-in and readback-only via virgl on software WebGL2 here; it is not
-  presented in the page, `gpu`/virtio scanout is unverified, and Vulkan is not
-  wired. Worker/SMP mode still uses 2D.
+  Vulkan ICD; only bundled SwiftShader). Guest OpenGL is opt-in: `gl` alone is
+  readback-only via virgl on software WebGL2 here, while presenting a KMS GL
+  client in the page needs both `gl` and `gpu` and a WebGL2-capable browser
+  (`machine.gpu`, gated by `tests/browser/guest-gl.spec.ts`). The hardware-GPU
+  presentation path was not re-measured here and Vulkan is not wired.
+  Worker/SMP mode still uses 2D.
 - Shared-folder trees persist across reloads in OPFS when available and
   writable, with IndexedDB as the fallback and for browsers without OPFS
   (ADR-0010). OPFS is still origin storage and may be evicted under quota
@@ -1330,7 +1332,12 @@ notes). F6 is closed by the browser trust store and F14 by the
      (ADR-0015). Remaining: the backend's own guest image (needs Unkernel to lend
      the held memory on commit and to fill new memory through a loader on
      restore); worker/SMP and custom-kernel disks.
-  6. Guest-GL page presentation, context-loss recovery and `gpu`/virtio scanout.
+  6. ~~Guest-GL page presentation, context-loss recovery and `gpu`/virtio scanout.~~
+     **2026-12-29:** done for the SDK/demo: `machine.gpu`/`ScanoutPresenter`
+     present a KMS GL client's scanout with `gl` + `gpu` + WebGL2, context
+     loss/renewal and bounded guest sizes are handled (ADR-0016;
+     `tests/browser/guest-gl.spec.ts`, `tests/bench/guest-gl.mjs`). Worker-mode
+     virtio-gpu command guard remains unverified.
   7. Safari on a Mac host (WebKit/WPE is already green) and a second
      non-Alpine x86 image.
 

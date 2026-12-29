@@ -9,9 +9,9 @@ host (Ubuntu Server VM, Chromium 159 headless, SwiftShader software WebGL2).
 Unkernel can give the guest Mesa a renderer: `virglrenderer` 1.3.0 compiled to
 wasm runs on one `OffscreenCanvas` WebGL2 context of the page, and the guest's
 Mesa `virpipe` driver sends GL commands over vsock (port 1019) to it. Frames
-come back to the guest by readback. This is the vtest path, not a virtual
-desktop: a guest GL program renders and can read its own framebuffer, but
-nothing is presented in the page's display canvas.
+come back to the guest by readback. With `gl` and `gpu`, a KMS GL client's
+scanout is also presented live in the page's display canvas (below); without
+`gpu` this is only the vtest path, not a virtual desktop.
 
 ```
 guest Mesa (virpipe) → vtest bridge over vsock → virgl.wasm (virglrenderer)
@@ -24,24 +24,61 @@ WebMachine now forwards explicit opt-ins and exposes the renderer state:
 const machine = await WebMachine.boot({
   distroUrl: "/distros/debian.erofs",
   gl: true,   // guest OpenGL via virglrenderer on WebGL2
-  gpu: true,  // optional: also a virtio-gpu device (3D on the same renderer)
+  gpu: true,  // virtio-gpu device; with `gl` a KMS GL client's scanout can be presented
 });
 machine.gl;      // { state: "idle" | "loading" | "ready" | "lost" | "failed", what, webgl, loadMs, error, ... }
 machine.kernel.gl.ready;  // escape hatch: linked; resolves once the guest forwarder is up
 machine.kernel.gl.load(); // load the renderer now instead of on first guest GL use
 machine.kernel.gl.gpu;    // with gpu: scanout/drawFrame/frame/texture
+machine.gpu;              // with both gl and gpu and WebGL2: scanout/drawFrame/stats
 ```
 
-`gl` and `gpu` default to `false`. In Node there is no WebGL2, so Unkernel logs
-and ignores `gl`; `machine.gl` is then `undefined` and the SDK does not claim
-virgl in `capabilities.graphics`. Worker mode runs the GL host on the page
-thread; this pass did not exercise worker + gl.
+Presenting a guest GL client's scanout in the page canvas needs **both**
+`gl: true` and `gpu: true` (plus a WebGL2-capable browser): `gl` alone is
+guest readback, and `gpu` alone is a 2D KMS device with dumb buffers. With both,
+`?gl=1&gpu=1` in the demo shows a KMS GL client (kmscube, a compositor) live in
+the display canvas; the page never reads the frame back to the CPU.
 
-The demo accepts `?gl=1` (and `?gpu=1`). With `?gl=1` and no explicit
-`?distro=`, it prefers the Debian image and says so when the image is missing.
-The status bar shows `gl: off | idle | loading | ready | failed` with the
-renderer string in its tooltip. The 2D framebuffer and WebGPU presentation
-paths are unchanged.
+### Bounds and context lifecycle
+
+Guest-driven scanout and framebuffer dimensions are bounded to **8192 px per
+side and 33,554,432 pixels total** (8K UHD, at most 128 MiB RGBA). The same
+bound is enforced at every layer, before Unkernel allocates:
+
+- `packages/core/src/gpu-guard.ts` wraps the inline kernel's virtio-gpu
+  `notify(q)` and rewrites an out-of-range `SET_SCANOUT`,
+  `RESOURCE_CREATE_2D` or `RESOURCE_CREATE_3D` command to zero dimensions
+  before `VirtioGpu` can allocate its `4 * w * h` 2D host backing or record a
+  scanout mode. (`VirtioGpu` is Unkernel's; the guard is the SDK boundary
+  around it.) Worker-mode kernels keep the device in the worker thread, so
+  that hook does not reach them.
+- `packages/core/src/scanout.ts` refuses an out-of-range renderer scanout in
+  `GpuScanout.scanout`, and wraps `GpuRenderer.call/post` to reject oversized
+  `SET_SCANOUT`/`RESOURCE_CREATE_3D` commands before Unkernel's renderer resizes
+  its own WebGL2 canvas or creates the GPU resource.
+- `WebMachine` ignores out-of-range `onDisplay` modes, rejects
+  `setDisplaySize` beyond the bound, and refuses `frame()`, `frameView()` and
+  `readFrame()` before Unkernel's `w * h * 4` readback allocates.
+- The web page checks the same bound before resizing its canvas or building
+  `ImageData`.
+
+For WebGL2 context lifecycle, `packages/core/src/gl-contexts.ts` passes the GL
+loader a per-machine wrapper module URL that intercepts every
+`Module.virgl.init(gl)` call (including renewals after a context loss) and
+records the context independently of what the page observed. `release()` is
+terminal: it loses every recorded context, revokes the wrapper URL, and loses
+any late renewal context immediately.
+
+`gl` and `gpu` default to `false`. In Node there is no WebGL2, so Unkernel logs
+and ignores `gl`; `machine.gl` and `machine.gpu` are then `undefined` and the
+SDK does not claim virgl in `capabilities.graphics`. Worker mode runs the GL
+host on the page thread; this pass did not exercise worker + gl.
+
+The demo accepts `?gl=1` and `?gpu=1` together for page presentation. With
+`?gl=1` and no explicit `?distro=`, it prefers the Debian image and says so
+when the image is missing. The status bar shows
+`gl: off | idle | loading | ready | failed` with the renderer string in its
+tooltip. The 2D framebuffer and WebGPU presentation paths are unchanged.
 
 ## Reproduced evidence
 
@@ -151,8 +188,10 @@ A manual optional workflow lives in `.github/workflows/guest-gl.yml`
 
 ## Limits
 
-- Functional path only: GL 2.1 / GLES 3.0 through Mesa's `virpipe`, no page
-  presentation, no desktop, no X/Wayland session, no DRI3/GBM.
+- Functional path only: GL 2.1 / GLES 3.0 through Mesa's `virpipe` (readback
+  path) or a KMS client using GBM/EGL (`glscanout`, `kmscube`), with page
+  presentation requiring both `gl` and `gpu` and a WebGL2-capable browser. No
+  desktop, no X/Wayland session and no DRI3 protocol support are claimed.
 - Guest GL is slow under SwiftShader; no hardware WebGL2 was available on this
   host. The renderer string proves virgl, not throughput. It has since been
   rerun on a second host (Intel UHD 620, ANGLE/Vulkan, Mesa 26.0.8) with
@@ -164,10 +203,14 @@ A manual optional workflow lives in `.github/workflows/guest-gl.yml`
 - The Debian image carries no Mesa packages; they are installed at runtime and
   need network. A 4 GiB data disk (`persistence: true`) is required for the
   install; without one the image's small in-RAM overlay runs out of space.
-- `gpu: true` (virtio-gpu, `/dev/dri`, scanout) is forwarded but was not
-  exercised in this pass. Without `gl` it would be a 2D KMS device.
-- Worker mode, snapshot/restore of a machine with a loaded renderer, and
-  WebGL2 context-loss recovery are unverified here.
+- `gpu: true` without `gl` is a 2D KMS device (dumb buffers only). Page
+  presentation of a guest GL client requires both `gl: true` and `gpu: true`
+  and a WebGL2-capable browser; see the presentation gate in
+  `tests/browser/guest-gl.spec.ts`.
+- Worker mode and snapshot/restore of a machine with a loaded renderer are
+  unverified here. WebGL2 context loss is recovered: the loss is reported, the
+  next GL client gets a new renderer, and the presentation gate asserts it
+  presents again; all loader contexts are released on stop/failure.
 - The guest's `GL_RENDERER` string is truncated by Mesa to 64 characters;
   `eglinfo` and the probe both show the truncated form, ending `(Sub...`.
 

@@ -1,0 +1,359 @@
+{
+  "schema": "wm-guest-gl/2",
+  "generatedAt": "2026-12-29T18:31:44.611Z",
+  "commit": "c11139e2f87fc4eebedd90d6f160a0cb99f7cf7c",
+  "dirty": false,
+  "host": {
+    "cpu": "Intel(R) Core(TM) i5-8365U CPU @ 1.60GHz",
+    "threads": 8,
+    "memoryMiB": 23264,
+    "loadavg": [
+      5.62,
+      7.9,
+      8.3
+    ]
+  },
+  "chromiumArgs": [],
+  "seconds": 5,
+  "app": "kmscube (Debian package, unmodified)",
+  "packages": "kmscube 0.0.0~git20210103-1+b3\nlibegl-mesa0 25.0.7-2+deb13u1\nlibgl1-mesa-dri 25.0.7-2+deb13u1",
+  "note": "presentedFps is capped by requestAnimationFrame (see rafFps), so mainThreadMs is the discriminating metric between presentation pipelines; hardware is false whenever either renderer is software.",
+  "runs": [
+    {
+      "size": "640x480",
+      "gl": true,
+      "mode": {
+        "width": 640,
+        "height": 480,
+        "stride": 2560,
+        "format": 875713112
+      },
+      "guestRenderer": "virgl (ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Sub...)",
+      "webgl": "ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Subzero) (0x0000C0DE)), SwiftShader driver)",
+      "pageRendererSoftware": true,
+      "guestRendererSoftware": true,
+      "hardware": false,
+      "variants": [
+        {
+          "variant": "bitmap-2d",
+          "pipeline": "virgl texture -> ImageBitmap -> 2D drawImage",
+          "guestFps": 60.07,
+          "presentedFps": 59.87,
+          "rafFps": 59.87,
+          "frames": 300,
+          "skippedGuestFrames": 0,
+          "mainThreadMs": {
+            "median": 0.03,
+            "p95": 0.05
+          },
+          "frameIntervalMs": {
+            "median": 16.115,
+            "p95": 21.345
+          },
+          "canvasCheck": {
+            "nonBlank": true,
+            "changed": true,
+            "hashes": [
+              "be3797ef",
+              "dab03f8c"
+            ]
+          }
+        },
+        {
+          "variant": "bitmaprenderer",
+          "pipeline": "virgl texture -> ImageBitmap -> bitmaprenderer",
+          "guestFps": 49.31,
+          "presentedFps": 33.94,
+          "rafFps": 54.7,
+          "frames": 170,
+          "skippedGuestFrames": 76,
+          "mainThreadMs": {
+            "median": 9.6,
+            "p95": 13.94
+          },
+          "frameIntervalMs": {
+            "median": 30.25,
+            "p95": 37.75
+          },
+          "canvasCheck": {
+            "nonBlank": true,
+            "changed": true,
+            "hashes": [
+              "d4baff2d",
+              "a3a1ba30"
+            ]
+          }
+        },
+        {
+          "variant": "webgpu-external",
+          "pipeline": "virgl texture -> ImageBitmap -> copyExternalImageToTexture",
+          "skipped": "no WebGPU adapter",
+          "adapter": null
+        },
+        {
+          "variant": "readback-2d",
+          "pipeline": "virgl texture -> CPU readback -> putImageData",
+          "guestFps": 56.9,
+          "presentedFps": 50.51,
+          "rafFps": 59.89,
+          "frames": 253,
+          "skippedGuestFrames": 31,
+          "mainThreadMs": {
+            "median": 5.57,
+            "p95": 7.09
+          },
+          "frameIntervalMs": {
+            "median": 17.975,
+            "p95": 31.895
+          },
+          "canvasCheck": {
+            "nonBlank": true,
+            "changed": true,
+            "hashes": [
+              "92275cbb",
+              "f49c9f41"
+            ]
+          }
+        }
+      ],
+      "loadavg": {
+        "before": [
+          6.3,
+          6.95,
+          7.84
+        ],
+        "after": [
+          6.91,
+          7.04,
+          7.84
+        ]
+      }
+    },
+    {
+      "size": "1280x720",
+      "gl": true,
+      "mode": {
+        "width": 1280,
+        "height": 720,
+        "stride": 5120,
+        "format": 875713112
+      },
+      "guestRenderer": "virgl (ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Sub...)",
+      "webgl": "ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Subzero) (0x0000C0DE)), SwiftShader driver)",
+      "pageRendererSoftware": true,
+      "guestRendererSoftware": true,
+      "hardware": false,
+      "variants": [
+        {
+          "variant": "bitmap-2d",
+          "pipeline": "virgl texture -> ImageBitmap -> 2D drawImage",
+          "guestFps": 28.84,
+          "presentedFps": 28.64,
+          "rafFps": 28.64,
+          "frames": 144,
+          "skippedGuestFrames": 0,
+          "mainThreadMs": {
+            "median": 0.035,
+            "p95": 0.055
+          },
+          "frameIntervalMs": {
+            "median": 33.955,
+            "p95": 40.06
+          },
+          "canvasCheck": {
+            "nonBlank": true,
+            "changed": true,
+            "hashes": [
+              "66aea014",
+              "c0db4cf4"
+            ]
+          }
+        },
+        {
+          "variant": "bitmaprenderer",
+          "pipeline": "virgl texture -> ImageBitmap -> bitmaprenderer",
+          "guestFps": 17.25,
+          "presentedFps": 17.05,
+          "rafFps": 17.05,
+          "frames": 86,
+          "skippedGuestFrames": 0,
+          "mainThreadMs": {
+            "median": 27.355,
+            "p95": 30.47
+          },
+          "frameIntervalMs": {
+            "median": 57.325,
+            "p95": 64.34
+          },
+          "canvasCheck": {
+            "nonBlank": true,
+            "changed": true,
+            "hashes": [
+              "05a30354",
+              "c5609455"
+            ]
+          }
+        },
+        {
+          "variant": "webgpu-external",
+          "pipeline": "virgl texture -> ImageBitmap -> copyExternalImageToTexture",
+          "skipped": "no WebGPU adapter",
+          "adapter": null
+        },
+        {
+          "variant": "readback-2d",
+          "pipeline": "virgl texture -> CPU readback -> putImageData",
+          "guestFps": 20.02,
+          "presentedFps": 19.82,
+          "rafFps": 19.82,
+          "frames": 100,
+          "skippedGuestFrames": 0,
+          "mainThreadMs": {
+            "median": 18.77,
+            "p95": 24.96
+          },
+          "frameIntervalMs": {
+            "median": 49.58,
+            "p95": 61.37
+          },
+          "canvasCheck": {
+            "nonBlank": true,
+            "changed": true,
+            "hashes": [
+              "6628a46d",
+              "c4b46677"
+            ]
+          }
+        }
+      ],
+      "loadavg": {
+        "before": [
+          6.68,
+          6.99,
+          7.82
+        ],
+        "after": [
+          6.31,
+          6.88,
+          7.76
+        ]
+      }
+    },
+    {
+      "size": "640x480",
+      "gl": false,
+      "mode": {
+        "width": 640,
+        "height": 480,
+        "stride": 2560,
+        "format": 875713112
+      },
+      "guestRenderer": "llvmpipe (LLVM 19.1.7, 128 bits)",
+      "webgl": null,
+      "pageRendererSoftware": false,
+      "guestRendererSoftware": true,
+      "hardware": false,
+      "variants": [
+        {
+          "variant": "dumb-buffer-2d",
+          "pipeline": "guest llvmpipe -> KMS dumb buffer -> CPU frame -> putImageData",
+          "guestFps": 28.33,
+          "presentedFps": 28.33,
+          "rafFps": 59.65,
+          "frames": 142,
+          "skippedGuestFrames": 0,
+          "mainThreadMs": {
+            "median": 1.73,
+            "p95": 2.565
+          },
+          "frameIntervalMs": {
+            "median": 33.75,
+            "p95": 58.2
+          },
+          "canvasCheck": {
+            "nonBlank": true,
+            "changed": true,
+            "hashes": [
+              "2bc75aa3",
+              "4650c209"
+            ]
+          }
+        }
+      ],
+      "loadavg": {
+        "before": [
+          6.37,
+          6.88,
+          7.76
+        ],
+        "after": [
+          6.2,
+          6.81,
+          7.71
+        ]
+      }
+    },
+    {
+      "size": "1280x720",
+      "gl": false,
+      "mode": {
+        "width": 1280,
+        "height": 720,
+        "stride": 5120,
+        "format": 875713112
+      },
+      "guestRenderer": "llvmpipe (LLVM 19.1.7, 128 bits)",
+      "webgl": null,
+      "pageRendererSoftware": false,
+      "guestRendererSoftware": true,
+      "hardware": false,
+      "variants": [
+        {
+          "variant": "dumb-buffer-2d",
+          "pipeline": "guest llvmpipe -> KMS dumb buffer -> CPU frame -> putImageData",
+          "guestFps": 13.77,
+          "presentedFps": 13.58,
+          "rafFps": 58.89,
+          "frames": 68,
+          "skippedGuestFrames": 0,
+          "mainThreadMs": {
+            "median": 4.105,
+            "p95": 7
+          },
+          "frameIntervalMs": {
+            "median": 70.38,
+            "p95": 92.925
+          },
+          "canvasCheck": {
+            "nonBlank": true,
+            "changed": true,
+            "hashes": [
+              "0d9ebaef",
+              "980c4d97"
+            ]
+          }
+        }
+      ],
+      "loadavg": {
+        "before": [
+          6.2,
+          6.81,
+          7.71
+        ],
+        "after": [
+          6.08,
+          6.75,
+          7.67
+        ]
+      }
+    }
+  ],
+  "chromium": "159.0.8154.6",
+  "problems": [],
+  "warnings": [
+    "640x480 virgl: load average 1m 6.30 -> 6.91 exceeds half of 8 CPUs",
+    "1280x720 virgl: load average 1m 6.68 -> 6.31 exceeds half of 8 CPUs",
+    "640x480 software: load average 1m 6.37 -> 6.20 exceeds half of 8 CPUs",
+    "1280x720 software: load average 1m 6.20 -> 6.08 exceeds half of 8 CPUs"
+  ]
+}

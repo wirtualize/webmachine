@@ -42,10 +42,12 @@ default single-machine startup.
 `?gl=1` gives the guest Mesa a real OpenGL renderer: virglrenderer compiled to
 wasm on the page's WebGL2, with frames read back to the guest. It needs a
 distro with Mesa packages; the demo prefers the Debian image and installs
-`mesa-utils libegl-mesa0 libgles2` in the guest. This is not a guest desktop
-and nothing from it is presented in the page canvas yet. Verified with
-`eglinfo` (renderer `virgl (...)`, GLES 3.0) and a drawn, non-blank 64×64
-readback; see [docs/guest-gl.md](docs/guest-gl.md). Separately, a real
+`mesa-utils libegl-mesa0 libgles2` in the guest. Presenting a guest GL client's
+KMS scanout live in the page canvas needs **both** `?gl=1` and `?gpu=1` and a
+WebGL2-capable browser (`gl` alone is readback, `gpu` alone is 2D KMS). Verified
+with `eglinfo` (renderer `virgl (...)`, GLES 3.0), a drawn, non-blank 64×64
+readback, and the presentation gate; see
+[docs/guest-gl.md](docs/guest-gl.md). Separately, a real
 Direct3D 9 device and frame pass under Hangover 11.16's wined3d on Mesa
 llvmpipe and, in the browser Debian guest, over virgl/WebGL2 — both byte-checked
 with the same frame hash; see [docs/d3d9.md](docs/d3d9.md).
@@ -352,7 +354,7 @@ are in [docs/research/android-arm64.md](docs/research/android-arm64.md).
 | Android aarch64 userspace (bionic) | experimental userspace-only: Termux `bash`/`coreutils`/`dpkg` and AOSP `toybox`/`mksh` run via their bionic `linker64`; a custom wasm kernel with binderfs/SELinux/ext4/dm-verity is built and probed (`docs/research/android-wasm-kernel.md`); no Android init/property service, zygote/ART, APK or GUI |
 | Framebuffer guest game | working (`glimmer`, 60 fps) |
 | WebGPU frame presentation | working, byte-exact; SwiftShader here, hardware Intel UHD 620 measured on `shard` |
-| Guest OpenGL | opt-in `gl: true`; virgl→WebGL2, GLES 3.0 readback; no page presentation |
+| Guest OpenGL | opt-in `gl: true`; virgl→WebGL2, GLES 3.0 readback; page presentation of a KMS GL client needs both `gl: true` and `gpu: true` plus WebGL2 |
 | x86-64 full-system | v64 SDK: 1–8 CPUs, SeaBIOS/OVMF, TPM option, optional disk, opt-in Wisp NIC; Alpine and Debian installer gated |
 | x86-64 guest networking | opt-in `network: "wisp"`: e1000, DHCP `192.168.86.100`, public TCP egress through a Wisp relay; no inbound/UDP/IPv6 |
 | Windows 10 LTSC 2021 (x64) | installs from rebuilt media on a 40 GiB IndexedDB disk (2 h 06 min apply, 5.1 GB store), binds an Intel e1000 through Wisp (DHCP + HTTP) and reaches a local-account **Explorer desktop** (2 vCPUs with `smpJit`); tiny10 is stripped (no Start/search), no activation or update completion |

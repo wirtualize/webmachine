@@ -30,7 +30,11 @@ import type {
 	SupportReport,
 	WorkerOption,
 } from "unkernel";
-import { frameViewOf, type FrameView } from "./frame-view.js";
+import { validScanoutSize } from "./display-bounds.js";
+import { displayHostOf, frameViewOf, type FrameView } from "./frame-view.js";
+import { createGlContextTracker, type GlContextTracker } from "./gl-contexts.js";
+import { guardVirtioGpu, virtioGpuOf } from "./gpu-guard.js";
+import { GpuScanout } from "./scanout.js";
 import {
 	compressSnapshotBytes,
 	decodeSnapshotBytes,
@@ -56,6 +60,7 @@ import type {
 	MachineExit,
 	MachineFrame,
 	MachineGlStatus,
+	MachineGpu,
 	MachineInput,
 	MachineInputState,
 	MachineSpec,
@@ -205,6 +210,37 @@ function toDisplayMode(mode: DisplayMode): MachineDisplayMode {
 	return { width: mode.width, height: mode.height, stride: mode.stride, format: mode.format };
 }
 
+/** Which device supplies the displayed source: fb0/2D, 2D KMS or the 3D scanout. */
+function displaySourceOf(handle: unknown, mode: DisplayMode | null): string {
+	if (!mode) return "none";
+	const display = displayHostOf(handle);
+	if (display) {
+		try {
+			if (display.pixels() === null) return "scanout-3d";
+		} catch {
+			return "unknown";
+		}
+	}
+	if (virtioGpuOf(handle)?.scanoutMode) return "scanout-2d";
+	return display ? "framebuffer" : "unknown";
+}
+
+/**
+ * Track Unkernel's WebGL2 contexts through a per-machine module wrapper so
+ * even a machine that never called `gpu.scanout` (or stopped after an
+ * unobserved renewal) releases every context it created.
+ */
+async function createBrowserGlContextTracker(): Promise<GlContextTracker | undefined> {
+	if (typeof OffscreenCanvas !== "function") return undefined;
+	try {
+		const web = await import("unkernel/web");
+		if (!web.bundledGlUrl) return undefined;
+		return createGlContextTracker(web.bundledGlUrl);
+	} catch {
+		return undefined;
+	}
+}
+
 function toFrame(frame: DisplayFrame): MachineFrame {
 	return { width: frame.width, height: frame.height, data: frame.data };
 }
@@ -270,6 +306,12 @@ export class WebMachine {
 	private displaySeqValue = 0;
 	private inputStateValue: MachineInputState = { keyboard: false, mouse: false, tablet: false };
 	private inputHandle: MachineInput | undefined;
+	private gpuScanout: GpuScanout | undefined;
+	private glTracker: GlContextTracker | undefined;
+	private displaySourceValue = "none";
+	private exitEmitted = false;
+	private terminalStateEmitted = false;
+	private displayFinalized = false;
 	private handle: KernelHandle | undefined;
 	private currentState: MachineState = "created";
 	private history = "";
@@ -558,13 +600,17 @@ export class WebMachine {
 
 	/** The active framebuffer mode, or null while no program has it open. */
 	get displayMode(): MachineDisplayMode | null {
-		return this.displayModeValue ?? (this.handle?.display?.mode ? toDisplayMode(this.handle.display.mode) : null);
+		if (this.displayModeValue) return this.displayModeValue;
+		const mode = this.handle?.display?.mode;
+		return mode && validScanoutSize(mode.width, mode.height) ? toDisplayMode(mode) : null;
 	}
 
 	/** The latest RGBA frame, or null while nothing draws. */
 	frame(out?: Uint8ClampedArray): MachineFrame | null {
-		const frame = this.handle?.frame(out);
-		return frame ? toFrame(frame) : null;
+		const handle = this.handle;
+		if (!handle || !this.frameSizeAllowed(handle)) return null;
+		const frame = handle.frame(out);
+		return frame && validScanoutSize(frame.width, frame.height) ? toFrame(frame) : null;
 	}
 
 	/**
@@ -582,8 +628,22 @@ export class WebMachine {
 
 	/** Wait for a fresh frame (a round trip in worker mode). */
 	async readFrame(out?: Uint8ClampedArray): Promise<MachineFrame | null> {
-		const frame = await this.handle?.readFrame(out);
-		return frame ? toFrame(frame) : null;
+		const handle = this.handle;
+		if (!handle || !this.frameSizeAllowed(handle)) return null;
+		const frame = await handle.readFrame(out);
+		return frame && validScanoutSize(frame.width, frame.height) ? toFrame(frame) : null;
+	}
+
+	/**
+	 * Refuse a backend frame read before it allocates w*h*4 bytes: check the
+	 * raw scanout (when a GPU device exists) or the display host's mode
+	 * against the same guest-controlled dimension bound as the page canvas.
+	 */
+	private frameSizeAllowed(handle: KernelHandle): boolean {
+		const scanout = this.gpuScanout?.uncheckedScanout;
+		if (scanout) return validScanoutSize(scanout.width, scanout.height);
+		const mode = displayHostOf(handle)?.mode ?? handle.display?.mode ?? null;
+		return !mode || validScanoutSize(mode.width, mode.height);
 	}
 
 	/** Guest keyboard/mouse/tablet, when the backend offers them. */
@@ -617,6 +677,27 @@ export class WebMachine {
 			what: status.what,
 			webgl: status.webgl,
 		};
+	}
+
+	/**
+	 * The virtio-gpu 3D scanout, when `gl` and `gpu` were requested and the
+	 * browser has WebGL2: a guest KMS client's GL frames, without a readback.
+	 */
+	get gpu(): MachineGpu | undefined {
+		return this.gpuScanout;
+	}
+
+	/**
+	 * Change the size the guest's display offers. With `gpu` this is a monitor
+	 * hotplug whose new preferred mode a KMS client may take (a compositor
+	 * does, kmscube does not); `/dev/fb0` uses it the next time a program
+	 * opens the device. The shown mode changes only when the guest changes it.
+	 */
+	setDisplaySize(width: number, height: number): void {
+		if (!Number.isInteger(width) || !Number.isInteger(height) || width < 64 || height < 64 || !validScanoutSize(width, height)) {
+			throw new RangeError(`invalid display size ${width}x${height}`);
+		}
+		this.requireHandle().updateDisplaySize({ width, height });
 	}
 
 	get support(): SupportReport | undefined {
@@ -683,6 +764,7 @@ export class WebMachine {
 			}
 
 			const disks = await this.createPersistenceDisks(options);
+			if (this.spec.gl && this.spec.gpu) this.glTracker = await createBrowserGlContextTracker();
 			const kernelOptions = this.buildKernelOptions(disks, options);
 
 			if (options.signal?.aborted) throw options.signal.reason ?? new Error("boot aborted");
@@ -705,8 +787,12 @@ export class WebMachine {
 				];
 			}
 			this.inputHandle = handle.evdev ? makeInput(handle.evdev) : undefined;
-			if (handle.display?.mode) {
-				this.displayModeValue = toDisplayMode(handle.display.mode);
+			this.gpuScanout = GpuScanout.of(handle);
+			guardVirtioGpu(handle);
+			const initialMode = handle.display?.mode;
+			if (initialMode && validScanoutSize(initialMode.width, initialMode.height)) {
+				this.displayModeValue = toDisplayMode(initialMode);
+				this.displaySourceValue = displaySourceOf(handle, initialMode);
 				this.displaySeqValue++;
 			}
 			if (this.persistenceStatus.enabled) await this.verifyPersistence();
@@ -715,24 +801,18 @@ export class WebMachine {
 			this.outputReader = handle.output.getReader();
 			void this.pumpOutput(this.outputReader);
 
-			void handle.exited.then((exit) => {
-				this.exitResult = toExit(exit);
-				this.handle = undefined;
-				this.releasePersistenceLock();
-				this.inputHandle = undefined;
-				this.outputReader = undefined;
-				this.displayModeValue = null;
-				this.displaySeqValue++;
-				this.inputStateValue = { keyboard: false, mouse: false, tablet: false };
-				for (const listener of this.listeners.display) listener(null);
-				this.setState("stopped");
-				this.resolveExit(this.exitResult);
-				for (const listener of this.exitListeners) listener(this.exitResult);
-			});
+			void handle.exited.then((exit) => this.onKernelExit(exit));
 
 			this.setState("running");
 		} catch (error) {
-			this.handle = undefined;
+			const handle = this.handle;
+			const message = error instanceof Error ? error.message : String(error);
+			// Flip terminal state and release resources before any await: a
+			// concurrently exiting kernel must not run the normal stopped
+			// teardown and then get a second failed emission on top.
+			this.markTerminal("failed");
+			this.releaseResources();
+			this.finalizeDisplay();
 			if (this.dataDiskValue && this.dataDiskValue !== this.spec.dataDisk) {
 				try {
 					await this.dataDiskValue.store?.close?.();
@@ -741,8 +821,14 @@ export class WebMachine {
 				}
 				this.dataDiskValue = undefined;
 			}
-			this.releasePersistenceLock();
-			this.setState("failed");
+			// A late failure happens after the kernel handle exists; stop it so
+			// its graphics/WebGL resources are released instead of leaking.
+			const stopped = handle
+				? await handle.stop({ code: 1, reason: "boot failed" }).catch(() => undefined)
+				: undefined;
+			if (!this.exitEmitted) {
+				this.settleExit(stopped ? toExit(stopped) : { code: 1, reason: message, kind: "fatal" });
+			}
 			throw error;
 		}
 	}
@@ -772,11 +858,12 @@ export class WebMachine {
 		const handle = this.requireHandle();
 		this.setState("stopping");
 		const exit = await handle.stop({ code: 0, reason: "requested" });
-		this.exitResult = toExit(exit);
-		this.releasePersistenceLock();
-		this.setState("stopped");
-		this.resolveExit(this.exitResult);
-		return this.exitResult;
+		const result = toExit(exit);
+		this.releaseResources();
+		this.finalizeDisplay();
+		this.markTerminal("stopped");
+		this.settleExit(result);
+		return this.exitResult ?? result;
 	}
 
 	write(data: string | Uint8Array): void {
@@ -827,6 +914,56 @@ export class WebMachine {
 	private requireHandle(): KernelHandle {
 		if (!this.handle) throw new Error(`machine is ${this.currentState}, not running`);
 		return this.handle;
+	}
+
+	/** Stop/stopped or boot failure, emitted at most once. */
+	private markTerminal(state: "stopped" | "failed"): void {
+		if (this.terminalStateEmitted) return;
+		this.terminalStateEmitted = true;
+		this.setState(state);
+	}
+
+	/** Resolve machine.exited and notify exit listeners exactly once. */
+	private settleExit(exit: MachineExit): void {
+		if (this.exitEmitted) return;
+		this.exitEmitted = true;
+		this.exitResult = exit;
+		this.resolveExit(exit);
+		for (const listener of [...this.exitListeners]) listener(exit);
+	}
+
+	/** Emit the display/input-off transition once on every terminal path. */
+	private finalizeDisplay(): void {
+		if (this.displayFinalized) return;
+		this.displayFinalized = true;
+		this.displayModeValue = null;
+		this.displaySourceValue = "none";
+		this.displaySeqValue++;
+		this.inputStateValue = { keyboard: false, mouse: false, tablet: false };
+		for (const listener of this.listeners.display) listener(null);
+	}
+
+	/** Clear the handle and release its input, output, GPU and WebGL resources. */
+	private releaseResources(): void {
+		this.handle = undefined;
+		this.releasePersistenceLock();
+		this.inputHandle = undefined;
+		this.gpuScanout?.release();
+		this.gpuScanout = undefined;
+		this.glTracker?.release();
+		this.glTracker = undefined;
+		const reader = this.outputReader;
+		this.outputReader = undefined;
+		if (reader) void reader.cancel().catch(() => undefined);
+	}
+
+	/** The kernel handle exited (normal halt, stop or after a boot failure). */
+	private onKernelExit(exit: ExitResult): void {
+		const result = toExit(exit);
+		this.releaseResources();
+		this.finalizeDisplay();
+		this.markTerminal("stopped");
+		this.settleExit(result);
 	}
 
 	private setState(state: MachineState): void {
@@ -880,11 +1017,35 @@ export class WebMachine {
 			memoryMiB: clampMemory(this.spec.memoryMiB),
 			memoryFallbackMiB: this.spec.memoryFallbackMiB,
 			display: this.spec.display,
-			...(this.spec.gl ? { gl: true } : {}),
+			...(this.spec.gl
+				? { gl: this.glTracker ? { module: this.glTracker.moduleUrl } : true }
+				: {}),
 			...(this.spec.gpu ? { gpu: true } : {}),
 			...(this.spec.sound !== undefined ? { sound: this.spec.sound } : {}),
 			...(this.restoreSnapshot ? { restore: { ...this.restoreSnapshot } } : {}),
 			onDisplay: (mode) => {
+				// Refuse an out-of-range guest mode before it reaches the page or
+				// becomes machine.displayMode.
+				if (mode && !validScanoutSize(mode.width, mode.height)) return;
+				const source = displaySourceOf(this.handle, mode);
+				// With the GPU device a page-flipping KMS client changes the buffer
+				// on the display with every frame, and the backend reports each one.
+				// Only there skip a repeat of the same source and shown layout;
+				// a same-size source switch (fb0 <-> scanout) is a real change.
+				const shown = this.displayModeValue;
+				if (
+					this.spec.gpu &&
+					mode &&
+					shown &&
+					source === this.displaySourceValue &&
+					mode.width === shown.width &&
+					mode.height === shown.height &&
+					mode.stride === shown.stride &&
+					mode.format === shown.format
+				) {
+					return;
+				}
+				this.displaySourceValue = source;
 				this.displayModeValue = mode ? toDisplayMode(mode) : null;
 				this.displaySeqValue++;
 				for (const listener of this.listeners.display) listener(this.displayModeValue);
