@@ -11,31 +11,15 @@
  * at a time, and `end()` marks the handover.
  */
 
-import type { MachineGpu } from "@wirtualize/webmachine";
+import {
+	MAX_SCANOUT_HEIGHT,
+	MAX_SCANOUT_PIXELS,
+	MAX_SCANOUT_WIDTH,
+	validScanoutSize,
+	type MachineGpu,
+} from "@wirtualize/webmachine";
 
-/**
- * Upper bounds for the page canvas a guest's SET_SCANOUT may drive. A scanout
- * is guest-controlled, and resizing the page's canvas allocates four bytes per
- * pixel: without a bound a guest could ask for a multi-gigabyte backing store.
- * 8192 px a side and 33,554,432 pixels (8K UHD, 128 MiB RGBA) cover real KMS
- * clients while keeping the allocation bounded.
- */
-export const MAX_SCANOUT_WIDTH = 8192;
-export const MAX_SCANOUT_HEIGHT = 8192;
-export const MAX_SCANOUT_PIXELS = 33_554_432;
-
-/** True when the scanout's guest-reported size is safe to give the page canvas. */
-export function validScanoutSize(width: number, height: number): boolean {
-	return (
-		Number.isSafeInteger(width) &&
-		Number.isSafeInteger(height) &&
-		width >= 1 &&
-		height >= 1 &&
-		width <= MAX_SCANOUT_WIDTH &&
-		height <= MAX_SCANOUT_HEIGHT &&
-		width * height <= MAX_SCANOUT_PIXELS
-	);
-}
+export { MAX_SCANOUT_HEIGHT, MAX_SCANOUT_PIXELS, MAX_SCANOUT_WIDTH, validScanoutSize };
 
 export interface ScanoutPresenterStats {
 	/** Guest frames drawn into the canvas. */

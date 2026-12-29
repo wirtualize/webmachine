@@ -39,6 +39,36 @@ guest readback, and `gpu` alone is a 2D KMS device with dumb buffers. With both,
 `?gl=1&gpu=1` in the demo shows a KMS GL client (kmscube, a compositor) live in
 the display canvas; the page never reads the frame back to the CPU.
 
+### Bounds and context lifecycle
+
+Guest-driven scanout and framebuffer dimensions are bounded to **8192 px per
+side and 33,554,432 pixels total** (8K UHD, at most 128 MiB RGBA). The same
+bound is enforced at every layer, before Unkernel allocates:
+
+- `packages/core/src/gpu-guard.ts` wraps the inline kernel's virtio-gpu
+  `notify(q)` and rewrites an out-of-range `SET_SCANOUT`,
+  `RESOURCE_CREATE_2D` or `RESOURCE_CREATE_3D` command to zero dimensions
+  before `VirtioGpu` can allocate its `4 * w * h` 2D host backing or record a
+  scanout mode. (`VirtioGpu` is Unkernel's; the guard is the SDK boundary
+  around it.) Worker-mode kernels keep the device in the worker thread, so
+  that hook does not reach them.
+- `packages/core/src/scanout.ts` refuses an out-of-range renderer scanout in
+  `GpuScanout.scanout`, and wraps `GpuRenderer.call/post` to reject oversized
+  `SET_SCANOUT`/`RESOURCE_CREATE_3D` commands before Unkernel's renderer resizes
+  its own WebGL2 canvas or creates the GPU resource.
+- `WebMachine` ignores out-of-range `onDisplay` modes, rejects
+  `setDisplaySize` beyond the bound, and refuses `frame()`, `frameView()` and
+  `readFrame()` before Unkernel's `w * h * 4` readback allocates.
+- The web page checks the same bound before resizing its canvas or building
+  `ImageData`.
+
+For WebGL2 context lifecycle, `packages/core/src/gl-contexts.ts` passes the GL
+loader a per-machine wrapper module URL that intercepts every
+`Module.virgl.init(gl)` call (including renewals after a context loss) and
+records the context independently of what the page observed. `release()` is
+terminal: it loses every recorded context, revokes the wrapper URL, and loses
+any late renewal context immediately.
+
 `gl` and `gpu` default to `false`. In Node there is no WebGL2, so Unkernel logs
 and ignores `gl`; `machine.gl` and `machine.gpu` are then `undefined` and the
 SDK does not claim virgl in `capabilities.graphics`. Worker mode runs the GL

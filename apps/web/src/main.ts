@@ -5,6 +5,7 @@ import {
 	VERSION,
 	WebMachine,
 	boot as bootMachine,
+	validScanoutSize,
 	SNAPSHOT_CHUNK_BYTES as DEFAULT_SNAPSHOT_CHUNK_BYTES,
 	SNAPSHOT_CHUNK_MAX_BYTES,
 	SNAPSHOT_CHUNK_MIN_BYTES,
@@ -630,7 +631,7 @@ function drawFrame2d(current: WebMachine, now: number, reuse = true, damage = fa
 	// Reuse the RGBA buffer and only wrap it in an ImageData descriptor each
 	// frame; this is the measured 2D fallback, unchanged in output.
 	const frame = current.frame(reuse ? frameBuffer : undefined);
-	if (!frame || frame.width <= 0 || frame.height <= 0) return false;
+	if (!frame || !validScanoutSize(frame.width, frame.height)) return false;
 	if (reuse) frameBuffer = frame.data;
 	lastFrameBytes = frame.data;
 	if (canvas.width !== frame.width || canvas.height !== frame.height) {
