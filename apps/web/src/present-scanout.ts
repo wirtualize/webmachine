@@ -13,6 +13,30 @@
 
 import type { MachineGpu } from "@wirtualize/webmachine";
 
+/**
+ * Upper bounds for the page canvas a guest's SET_SCANOUT may drive. A scanout
+ * is guest-controlled, and resizing the page's canvas allocates four bytes per
+ * pixel: without a bound a guest could ask for a multi-gigabyte backing store.
+ * 8192 px a side and 33,554,432 pixels (8K UHD, 128 MiB RGBA) cover real KMS
+ * clients while keeping the allocation bounded.
+ */
+export const MAX_SCANOUT_WIDTH = 8192;
+export const MAX_SCANOUT_HEIGHT = 8192;
+export const MAX_SCANOUT_PIXELS = 33_554_432;
+
+/** True when the scanout's guest-reported size is safe to give the page canvas. */
+export function validScanoutSize(width: number, height: number): boolean {
+	return (
+		Number.isSafeInteger(width) &&
+		Number.isSafeInteger(height) &&
+		width >= 1 &&
+		height >= 1 &&
+		width <= MAX_SCANOUT_WIDTH &&
+		height <= MAX_SCANOUT_HEIGHT &&
+		width * height <= MAX_SCANOUT_PIXELS
+	);
+}
+
 export interface ScanoutPresenterStats {
 	/** Guest frames drawn into the canvas. */
 	frames: number;
@@ -51,6 +75,9 @@ export class ScanoutPresenter {
 	present(gpu: MachineGpu): boolean | undefined {
 		const scanout = gpu.scanout;
 		if (!scanout) return undefined;
+		// Ignore an out-of-range guest size instead of resizing to it; keep the
+		// last good frame on the canvas.
+		if (!validScanoutSize(scanout.width, scanout.height)) return false;
 		const { canvas, context } = this;
 		// A resize clears the canvas, and another presenter may have drawn on it
 		// since: in both cases the current frame must be drawn again.
