@@ -9,9 +9,9 @@ host (Ubuntu Server VM, Chromium 159 headless, SwiftShader software WebGL2).
 Unkernel can give the guest Mesa a renderer: `virglrenderer` 1.3.0 compiled to
 wasm runs on one `OffscreenCanvas` WebGL2 context of the page, and the guest's
 Mesa `virpipe` driver sends GL commands over vsock (port 1019) to it. Frames
-come back to the guest by readback. This is the vtest path, not a virtual
-desktop: a guest GL program renders and can read its own framebuffer, but
-nothing is presented in the page's display canvas.
+come back to the guest by readback. With `gl` and `gpu`, a KMS GL client's
+scanout is also presented live in the page's display canvas (below); without
+`gpu` this is only the vtest path, not a virtual desktop.
 
 ```
 guest Mesa (virpipe) → vtest bridge over vsock → virgl.wasm (virglrenderer)
@@ -24,24 +24,31 @@ WebMachine now forwards explicit opt-ins and exposes the renderer state:
 const machine = await WebMachine.boot({
   distroUrl: "/distros/debian.erofs",
   gl: true,   // guest OpenGL via virglrenderer on WebGL2
-  gpu: true,  // optional: also a virtio-gpu device (3D on the same renderer)
+  gpu: true,  // virtio-gpu device; with `gl` a KMS GL client's scanout can be presented
 });
 machine.gl;      // { state: "idle" | "loading" | "ready" | "lost" | "failed", what, webgl, loadMs, error, ... }
 machine.kernel.gl.ready;  // escape hatch: linked; resolves once the guest forwarder is up
 machine.kernel.gl.load(); // load the renderer now instead of on first guest GL use
 machine.kernel.gl.gpu;    // with gpu: scanout/drawFrame/frame/texture
+machine.gpu;              // with both gl and gpu and WebGL2: scanout/drawFrame/stats
 ```
 
-`gl` and `gpu` default to `false`. In Node there is no WebGL2, so Unkernel logs
-and ignores `gl`; `machine.gl` is then `undefined` and the SDK does not claim
-virgl in `capabilities.graphics`. Worker mode runs the GL host on the page
-thread; this pass did not exercise worker + gl.
+Presenting a guest GL client's scanout in the page canvas needs **both**
+`gl: true` and `gpu: true` (plus a WebGL2-capable browser): `gl` alone is
+guest readback, and `gpu` alone is a 2D KMS device with dumb buffers. With both,
+`?gl=1&gpu=1` in the demo shows a KMS GL client (kmscube, a compositor) live in
+the display canvas; the page never reads the frame back to the CPU.
 
-The demo accepts `?gl=1` (and `?gpu=1`). With `?gl=1` and no explicit
-`?distro=`, it prefers the Debian image and says so when the image is missing.
-The status bar shows `gl: off | idle | loading | ready | failed` with the
-renderer string in its tooltip. The 2D framebuffer and WebGPU presentation
-paths are unchanged.
+`gl` and `gpu` default to `false`. In Node there is no WebGL2, so Unkernel logs
+and ignores `gl`; `machine.gl` and `machine.gpu` are then `undefined` and the
+SDK does not claim virgl in `capabilities.graphics`. Worker mode runs the GL
+host on the page thread; this pass did not exercise worker + gl.
+
+The demo accepts `?gl=1` and `?gpu=1` together for page presentation. With
+`?gl=1` and no explicit `?distro=`, it prefers the Debian image and says so
+when the image is missing. The status bar shows
+`gl: off | idle | loading | ready | failed` with the renderer string in its
+tooltip. The 2D framebuffer and WebGPU presentation paths are unchanged.
 
 ## Reproduced evidence
 
@@ -164,8 +171,10 @@ A manual optional workflow lives in `.github/workflows/guest-gl.yml`
 - The Debian image carries no Mesa packages; they are installed at runtime and
   need network. A 4 GiB data disk (`persistence: true`) is required for the
   install; without one the image's small in-RAM overlay runs out of space.
-- `gpu: true` (virtio-gpu, `/dev/dri`, scanout) is forwarded but was not
-  exercised in this pass. Without `gl` it would be a 2D KMS device.
+- `gpu: true` without `gl` is a 2D KMS device (dumb buffers only). Page
+  presentation of a guest GL client requires both `gl: true` and `gpu: true`
+  and a WebGL2-capable browser; see the presentation gate in
+  `tests/browser/guest-gl.spec.ts`.
 - Worker mode, snapshot/restore of a machine with a loaded renderer, and
   WebGL2 context-loss recovery are unverified here.
 - The guest's `GL_RENDERER` string is truncated by Mesa to 64 characters;

@@ -110,15 +110,19 @@ export interface MachineSpec {
 	 * wasm on one WebGL2 context of this page (browser only; Node logs and
 	 * ignores it). The renderer loads on the guest's first GL use, not at
 	 * boot. The module still needs a distro with Mesa's `virpipe` driver
-	 * (Debian: `mesa-utils libegl-mesa0 libgles2`). Default false.
+	 * (Debian: `mesa-utils libegl-mesa0 libgles2`). Presenting guest GL in the
+	 * page canvas (`machine.gpu`) additionally needs `gpu: true` and a
+	 * WebGL2-capable browser. Default false.
 	 */
 	gl?: boolean;
 	/**
 	 * A virtio-gpu device: the guest gets `/dev/dri/card0`/`renderD128`
-	 * (driver `virtio_gpu`). With `gl` it has 3D on that renderer and a KMS
-	 * client's frames are presented through `machine.gpu`; without it, KMS
-	 * with dumb buffers only. Implies a display when `display` is
-	 * not given. Default false.
+	 * (driver `virtio_gpu`). With `gl` it has 3D on that renderer; without it,
+	 * KMS with dumb buffers only. Presenting guest GL in the page canvas
+	 * (`machine.gpu` and its `drawFrame()`) needs BOTH `gl: true` and
+	 * `gpu: true` plus a WebGL2-capable browser: neither option alone
+	 * presents a GL client. Implies a display when `display` is not given.
+	 * Default false.
 	 */
 	gpu?: boolean;
 }
@@ -170,7 +174,10 @@ export interface MachineGpuStats {
 	renewals: number;
 }
 
-/** The virtio-gpu 3D side (`machine.gpu`), with both `gl` and `gpu`. */
+/**
+ * The virtio-gpu 3D side (`machine.gpu`): defined only when BOTH `gl: true`
+ * and `gpu: true` were requested and the browser has WebGL2.
+ */
 export interface MachineGpu {
 	/** The GL client's scanout, or null while none has the display. */
 	readonly scanout: MachineScanout | null;
