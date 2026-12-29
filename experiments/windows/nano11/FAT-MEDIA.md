@@ -1497,3 +1497,120 @@ Evidence: `results/2026-12-04-25h2-hal-deadlock.json`,
 `/home/agent/.t3/tmp/win24/boot25-v2-watch/`,
 `/home/agent/.t3/tmp/win24/boot25-hpet-before/`,
 `/home/agent/.t3/tmp/win24/boot25-hpet-fix1/`.
+
+## 2026-12-29: offline ChildCompletion fix, 25H2 OOBE, and a lock screen
+
+The 2026-12-24 setup dialog ("The computer restarted unexpectedly or
+encountered an unexpected error") on `v64-disk:win25-v2` was cleared with the
+documented LTSC recovery (`winpe/fix-oobe.cmd`), applied offline to the
+IdbDisk's `\Windows\System32\config\SYSTEM` hive with hivex:
+`Setup\Status\ChildCompletion\setup.exe` **1 -> 3** and `oobe.exe` **added =
+3**. No image was re-applied and no media disk was attached.
+
+Both runs below use `run-fat.mjs --no-media --bios --machine q35 --cpus 2
+--mem 2048 --disk 12289 --diskname win25-v2 --port 4310 --interval 30
+--parallel --bare-metal --no-hpet` (the config of the TSC/RDTSC/ARAT v64
+patches, no HPET).
+
+### Run A (14:21:50Z): OOBE starts, fails creating the default account, black canvas
+
+Started 2026-12-29T14:21:50Z; 441 checkpoints through +13 208 s (the browser
+was closed externally at +13 238 s, so the result has no `finishedAt`; the
+checkpoints are valid).
+
+- windeploy skipped the setup.exe dialog and launched `oobeldr.exe /system`
+  (14:32:50), which ran the `oobeSystem` pass with no unattend file and
+  launched `msoobe.exe` (14:37:41).
+- `msoobe.exe` logged "Starting OOBE" (14:38:25), built the wizard sections
+  PreOOBE/Localization/Registration/Account/End, set the computer name
+  `DESKTOP-AFH6KH9`, ran the wizard to the End page (15:04:30), clicked Next
+  (15:14:36) and committed LocalUser/ProtectPC/TimeDate.
+- It then failed in `TASK PrepareUserOOBE`: "Failed to create the default
+  account with hr=0x80070015" (15:15:37), "OOBE failed with hr=0x80004005"
+  (15:18:06), `oobeldr.exe` exit 0x80004005. Service waits for audiosrv,
+  netprofm, Schedule and Themes timed out (`0x8007041D`, final state
+  `SERVICE_START_PENDING`).
+- The VGA canvas was **black** (0 lit pixels) from +968 s through the end; no
+  OOBE UI was painted in this run.
+- No reset and no bugcheck (`lastReset` null in every checkpoint; no
+  KiBugCheckData). The last good checkpoint (+13 208 s) reports `running`:
+  TPR 0, EFlags 0x246 (IF=1), CPL 0, CR0 0x80050031, CR3 0x1aa000, RIP
+  `0x2297ff22` (halted idle), IPI sent 2 965 517 / received 2 240 690.
+
+Evidence: `results/2026-12-29-25h2-oobe-run12-result.json`,
+`results/2026-12-29-25h2-oobe-unattendgc-setupact.log` (+ setuperr),
+`results/2026-12-29-25h2-oobe-black-canvas.png`.
+
+### Run B (18:08:24Z): OOBE UI paints, console skip, lock screen and first logon
+
+Same disk and flags, started 2026-12-29T18:08:24Z and stopped cleanly with a
+`stop` file at 19:31:38Z (elapsed 4 993 s, 167 checkpoints).
+
+- windeploy -> oobeldr -> msoobe ran again (18:16:46 / 18:17:26 / 18:19:57).
+  At **18:41:00Z** the OOBE UI painted **"Just a moment..."** on the canvas
+  for the first time (`results/2026-12-29-25h2-oobe-just-a-moment.png`); OOBE
+  still failed with the same `0x80070015` default-account error (18:42:13)
+  and aborted `0x80004005` (18:47:03; oobeldr exit 18:47:14).
+- A Shift+F10 console (Administrator: `C:\Windows\system32\cmd.exe`,
+  `10.0.26200.5074`) was opened at 18:23:48Z. Unpaced scancode bursts lost
+  characters; 25 ms-paced `keyboard_send_scancodes(codes, 25)` echoed
+  byte-exactly. In the console: `net user wm Wm2026Lab# /add` and
+  `net localgroup administrators wm /add` succeeded (re-running the latter
+  returned "System error 1378 ... already a member"), `net user administrator
+  /active:yes`, then after the OOBE window exited: `Setup\SetupType=0`,
+  `SystemSetupInProgress=0`, `OOBEInProgress=0`, `CmdLine` deleted,
+  `Setup\Status\SysprepStatus\GeneralizationState=7`,
+  `OOBE\SkipMachineOOBE=1`, `SkipUserOOBE=1`, and
+  `echo WMSKIP > C:\wm-skip-ok.txt`. All returned "The operation completed
+  successfully." (`results/2026-12-29-25h2-oobe-console-wm.png`,
+  `results/2026-12-29-25h2-oobe-console-skip.png`; exact list in
+  `results/2026-12-29-25h2-console-actions.txt`).
+- `shutdown /r /t 0 /f` returned to the prompt without a reset;
+  `shutdown /r /t 1 /f` reset the guest at **+3068 s (18:59:32Z)**:
+  `lastReset` count 1, reason `cf9`, RIP `0xfffff800b4f3ed8e`, CS 0x10, CPL 0,
+  CR3 0x1aa000. A SYSTEM-hive read-back after the run confirms the keys:
+  `SetupType 0`, `SystemSetupInProgress 0`, `OOBEInProgress 0`, `CmdLine`
+  absent, `GeneralizationState 7`, `ChildCompletion` `setup.exe=3`,
+  `oobe.exe=3`, `oobeldr.exe=1`; `\wm-skip-ok.txt` exists.
+- The restart did not run OOBE again (no windeploy/msoobe entries after
+  18:47). At **+3550 s (19:07:34Z)** the **Windows 11 lock screen** painted
+  ("7:07 Tuesday, December 29"; `results/2026-12-29-25h2-lock-screen.png`).
+  One Space scancode dismissed it; at **+3640 s (19:09:04Z)** the Windows
+  built-in **Administrator** sign-in tile showed **"Welcome"**
+  (`results/2026-12-29-25h2-signin-welcome.png`), and at 19:20:28Z the monitor
+  process list showed **explorer.exe** running in that session
+  (`results/2026-12-29-25h2-run13-monitor.log`).
+- The canvas stayed **black** from +3880 s (19:13) to the stop at 19:31:38,
+  including after explorer.exe started: a visible desktop is **not** claimed.
+  The final `result.json` snapshot is `running`, canvas 0 lit, lastReset count
+  1 (`cf9`), no bugcheck and no KiBugCheckData; CPU sample EIP `0xcdd134f8`,
+  EFlags 0x2 (IF=0 at the slice-boundary sample), CPL 0, CR0 0x80050031, CR3
+  0x36068000, runnable; APIC TPR 0, ISR [209]; IPI sent 294 345 / received
+  238 160. (The guest was executing the logon flow; the checkpoint samples in
+  this run caught kernel slice boundaries with IF=0, unlike Run A's halted
+  IF=1 idle sample.)
+
+Evidence: `results/2026-12-29-25h2-run13-result.json`,
+`results/2026-12-29-25h2-run13-unattendgc-setupact.log` (+ setuperr),
+`results/2026-12-29-25h2-run13-monitor.log`,
+`results/2026-12-29-25h2-oobe-to-signin.json` (summary), and the screenshots
+above.
+
+### HPET-fixed build on the preserved 24H2 disk (optional check)
+
+The same 2026-12-29 v64 build (default HPET, no `--no-hpet`/`--bare-metal`;
+`run-fat.mjs --no-media --bios --machine q35 --cpus 2 --mem 2048 --disk 12289
+--diskname win24-overltsc --port 4310 --interval 30 --minutes 8`) was run on
+the preserved `v64-disk:win24-overltsc` disk for 8 min (16 checkpoints,
+finished 19:40:55Z). It no longer shows the 2026-12-04 HAL deadlock: HPET
+GEN_CONF `0x1`, T0_CONF `0xa934` (INT_ENB | 32-bit | GSI 20) with the
+comparator tracking the counter; the canvas logo/spinner **animates** (15
+distinct frames, lit 12 100–12 330, colours 118–122) where the deadlock run was
+one static frame (lit 12 100, colours 106); final `running`, no reset, TPR 0,
+ISR/IRR empty, EFlags 0x286 (IF=1), EIP `0x744078f4`, CR3 0x7e10f000, IPI sent
+40 193 / received 44 356 (deadlock run: EFlags 0x46 IF=0, TPR 0xF0, IPI sent
+2 / received 0, EIP `0xd0a420ec`). It is still on the boot logo after 8 min; a
+24H2 lock screen/desktop is not claimed.
+
+Evidence: `results/2026-12-29-24h2-hpet-fixed.json`,
+`results/2026-12-29-24h2-hpet-fixed.png`.

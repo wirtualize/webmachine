@@ -191,6 +191,13 @@ await page.evaluate(
 				tx.oncomplete = () => resolve();
 				tx.onerror = () => reject(tx.error);
 			});
+		const remove = (index) =>
+			new Promise((resolve, reject) => {
+				const tx = db.transaction("chunks", "readwrite");
+				tx.objectStore("chunks").delete(index);
+				tx.oncomplete = () => resolve();
+				tx.onerror = () => reject(tx.error);
+			});
 		let next = 0;
 		const worker = async () => {
 			for (;;) {
@@ -219,6 +226,10 @@ await page.evaluate(
 					await put(atChunk + index, data);
 					state.stored++;
 					state.storedBytes += CHUNK;
+				} else {
+					// Reloading over a used disk: a chunk that is zero in the image
+					// must not keep what an earlier guest wrote there.
+					await remove(atChunk + index);
 				}
 				state.scanned++;
 				if (state.scanned % 512 === 0) console.log(`[preload] ${state.scanned}/${chunks} scanned, ${state.stored} stored`);

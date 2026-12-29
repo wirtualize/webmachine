@@ -1,0 +1,46 @@
+diff --git a/src/hpet.js b/src/hpet.js
+index ccfcb08..daee46e 100644
+--- a/src/hpet.js
++++ b/src/hpet.js
+@@ -30,10 +30,20 @@ const TIMER_COUNT = 3;
+ 
+ /**
+  * GCAP_ID bits 31:0, also the ACPI HPET table's event timer block ID:
+- * revision 1, three timers, 64-bit counter, legacy replacement route
+- * capable, vendor Intel
++ * revision 1, three timers, 64-bit counter, vendor Intel.
++ *
++ * Legacy replacement route capable is deliberately **clear** (bit 15). With it
++ * set, Windows' HalpHpetDiscover (nt!HalpHpetDiscover -> HalpTimerRegister)
++ * assigns the timer a *legacy* IRQ and HalpTimerInitializeClock waits for its
++ * phase-0 interrupt on a line v64 does not route to the I/O APIC, so the poll
++ * times out and the kernel bugchecks 0x5C. Without the bit, the HAL assigns a
++ * dedicated GSI from each timer's Tn_INT_ROUTE_CAP (20-23 below) and programs
++ * that I/O APIC input; v64 already routes those. See
++ * experiments/windows/nano11/FAT-MEDIA.md (2026-12-04).
+  */
+-export const HPET_BLOCK_ID = 0x8086A201;
++export const HPET_LEGACY_CAPABLE = false;
++/** 0x8086A201 with GCAP_ID bit 15 (legacy capable) cleared */
++export const HPET_BLOCK_ID = HPET_LEGACY_CAPABLE ? 0x8086A201 : 0x80862201;
+ 
+ const GCAP_ID = 0x000;
+ const GEN_CONF = 0x010;
+@@ -151,7 +161,7 @@ HPET.prototype.reset = function()
+ /** Legacy replacement route: the PIT does not reach IRQ 0, the RTC not IRQ 8 */
+ HPET.prototype.legacy_replacement = function()
+ {
+-    return (this.config & LEG_RT_CNF) !== 0;
++    return HPET_LEGACY_CAPABLE && (this.config & LEG_RT_CNF) !== 0;
+ };
+ 
+ /**
+@@ -509,7 +519,7 @@ HPET.prototype.write32 = function(offset, value)
+             if(!high)
+             {
+                 const old = this.config;
+-                this.config = value & (ENABLE_CNF | LEG_RT_CNF);
++                this.config = value & (ENABLE_CNF | (HPET_LEGACY_CAPABLE ? LEG_RT_CNF : 0));
+                 if((old ^ this.config) & ENABLE_CNF)
+                 {
+                     // the counter stops where it is, or goes on from there

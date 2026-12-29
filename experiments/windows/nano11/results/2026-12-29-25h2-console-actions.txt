@@ -1,0 +1,48 @@
+Windows 11 25H2 (10.0.26200.5074) OOBE console session — 2026-12-29 UTC
+v64-disk:win25-v2, run13 (`run-fat.mjs --no-media --bios --machine q35 --cpus 2
+--mem 2048 --disk 12289 --diskname win25-v2 --port 4310 --interval 30
+--parallel --bare-metal --no-hpet --minutes 90 --cdp 9333`, started 18:08:24Z)
+
+Input path: CDP page.evaluate -> window.sendKeys(...) (raw PS/2 set-1
+make+break scancodes) or
+window.machine.emulator.keyboard_send_scancodes(codes, 25 ms) (paced).
+Unpaced bursts of a whole command produced dropped/misordered characters; the
+25 ms-paced bursts echoed byte-exactly (e.g. `echo ABCDEFGHIJ0123456789`).
+Screenshots referenced here are committed next to this file.
+
+18:23:48  Shift+F10 ([42,68,196,170]) -> cmd.exe + conhost.exe appear
+          ("Administrator: C:\Windows\system32\cmd.exe"; banner
+          "Microsoft Windows [Version 10.0.26200.5074]").
+18:38:37  echo WMTEST                     -> WMTEST
+18:38:59  net user wm Wm2026Lab# /add     -> The command completed successfully.
+          (2026-12-29-25h2-oobe-console-wm.png)
+18:39:42  net localgroup administrators wm /add
+          (confirmed later: re-running returned "System error 1378 has
+           occurred. The specified account name is already a member of the
+           group.")
+18:40:08  net user administrator /active:yes
+          (later: Windows shows the built-in Administrator sign-in tile)
+18:44:52  Shift+F10 again -> second console window (visible at 18:49:01 after
+          the OOBE window exited; 2026-12-29-25h2-oobe-skip-console.png).
+18:50:xx  echo READY                      -> READY
+18:51:xx  net localgroup administrators wm /add -> System error 1378 (already
+          a member)
+          reg add HKLM\SYSTEM\Setup /v SetupType /t REG_DWORD /d 0 /f
+                                          -> The operation completed successfully.
+          reg add HKLM\SYSTEM\Setup /v SystemSetupInProgress /t REG_DWORD /d 0 /f
+                                          -> The operation completed successfully.
+          reg add HKLM\SYSTEM\Setup /v OOBEInProgress /t REG_DWORD /d 0 /f
+                                          -> The operation completed successfully.
+          reg delete HKLM\SYSTEM\Setup /v CmdLine /f
+                                          -> The operation completed successfully.
+          reg add HKLM\SYSTEM\Setup\Status\SysprepStatus /v GeneralizationState /t REG_DWORD /d 7 /f
+                                          -> The operation completed successfully.
+          reg add HKLM\SOFTWARE\Microsoft\Windows\CurrentVersion\OOBE /v SkipMachineOOBE /t REG_DWORD /d 1 /f
+                                          -> The operation completed successfully.
+          reg add HKLM\SOFTWARE\Microsoft\Windows\CurrentVersion\OOBE /v SkipUserOOBE /t REG_DWORD /d 1 /f
+                                          -> The operation completed successfully.
+          echo WMSKIP > C:\wm-skip-ok.txt
+18:56:0x  shutdown /r /t 0 /f -> returned to the prompt, no reset observed
+18:58:5x  shutdown /r /t 1 /f -> guest reset at +3068 s (18:59:32Z); v64
+          lastReset count 1, reason 'cf9', RIP 0xfffff800b4f3ed8e, CS 0x10,
+          CPL 0, CR3 0x1aa000.

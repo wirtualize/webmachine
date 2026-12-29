@@ -44,6 +44,21 @@
  *   --keep-media       keep the server-side media image after it is loaded
  *                      (the default deletes it once it is in guest memory)
  *   --fresh            delete the target IdbDisk before booting
+ *   --parallel         run every vCPU in its own host thread (v64's parallel mode,
+ *                      build/v86-parallel.wasm + vcpu-worker.js staged next to
+ *                      v86.wasm). The SDK has no option for it, so the runner
+ *                      adds the fields at the V86 constructor. Needs --cpus 2+.
+ *   --bare-metal       do not report v64's VMware hypervisor leaf in CPUID
+ *                      (patches/v64-cpuid-vmware.patch): with it, Windows uses
+ *                      the HPET instead of the TSC as its performance counter
+ *   --no-hpet          leave the HPET out of the machine: Windows then clocks every
+ *                      CPU from its own local APIC timer instead of one shared
+ *                      HPET (needs CPUID ARAT, patches/v64-windows-tsc.patch)
+ *   --cdp PORT         expose Chromium's DevTools port on 127.0.0.1 so a second
+ *                      process (live-probe.mjs) can inspect the running guest
+ *
+ * Creating OUT/stop ends the run early through the normal path (final snapshot,
+ * disk sync, browser close), which a SIGTERM would skip.
  */
 
 import { spawn } from "node:child_process";
@@ -94,6 +109,10 @@ function parseArgs(argv) {
 			case "--no-smpjit": out.noSmpJit = true; break;
 			case "--no-jit": out.noJit = true; break;
 			case "--no-reset": out.noReset = true; break;
+			case "--parallel": out.parallel = true; break;
+			case "--bare-metal": out.bareMetal = true; break;
+			case "--no-hpet": out.noHpet = true; break;
+			case "--cdp": out.cdp = Number(next()); break;
 			default: throw new Error(`unknown flag: ${flag}`);
 		}
 	}
@@ -167,9 +186,14 @@ logLine(`page: ${url}`);
 const context = await chromium.launchPersistentContext(flags.profile ?? CHROMIUM_PROFILE, {
 	headless: true,
 	viewport: { width: 1440, height: 1000 },
-	args: ["--disable-dev-shm-usage", "--no-sandbox-arg-needed", "--disable-gpu"],
+	args: ["--disable-dev-shm-usage", "--no-sandbox-arg-needed", "--disable-gpu",
+		...(flags.cdp ? [`--remote-debugging-port=${flags.cdp}`] : [])],
 });
 const page = context.pages()[0] ?? await context.newPage();
+// The dev server reloads the page when a source file changes, which power-cycles
+// the guest: an edit in packages/ ended a 25H2 boot this way (2026-12-23). The
+// page gets a socket that never delivers Vite's update messages.
+await page.routeWebSocket((url) => url.port === new URL(server.base).port, () => undefined);
 
 // Binary UART capture (v64's WM-SERIAL-CAPTURE hook): kernel debugger packets
 // are binary and the serial textarea would mangle them as UTF-8. The reset
@@ -201,6 +225,30 @@ await context.addInitScript((suppressReset) => {
 		}
 	};
 }, Boolean(flags.noReset));
+
+if (flags.parallel || flags.bareMetal || flags.noHpet) {
+	await context.addInitScript(({ parallel, bareMetal, noHpet }) => {
+		let wrapped;
+		Object.defineProperty(window, "V86", {
+			configurable: true,
+			get: () => wrapped,
+			set(constructor) {
+				wrapped = new Proxy(constructor, {
+					construct: (target, [options]) => new target({
+						...options,
+						...(bareMetal ? { cpuid_vmware: false } : {}),
+						...(noHpet ? { hpet: false } : {}),
+						...(parallel ? {
+							parallel: true,
+							parallel_wasm_path: "/v64/build/v86-parallel.wasm",
+							vcpu_worker_url: new URL("/v64/build/vcpu-worker.js", location.href).href,
+						} : {}),
+					}),
+				});
+			},
+		});
+	}, { parallel: Boolean(flags.parallel), bareMetal: Boolean(flags.bareMetal), noHpet: Boolean(flags.noHpet) });
+}
 
 if (flags.fakeTime) {
 	const at = Date.parse(flags.fakeTime);
@@ -275,6 +323,9 @@ const summary = {
 		machine: flags.machine ?? "q35",
 		cpus: flags.cpus ?? 2,
 		smpJit: !flags.noSmpJit && (flags.cpus ?? 2) > 1,
+		parallel: Boolean(flags.parallel),
+		bareMetal: Boolean(flags.bareMetal),
+		hpet: !flags.noHpet,
 		memoryMiB: flags.mem ?? 2048,
 		diskMiB: flags.disk ?? 40960,
 		diskName: flags.diskname ?? "nano11-hdb",
@@ -338,6 +389,7 @@ let lastResetCount = 0;
 let probeLogged = false;
 let watchLogged = false;
 let lastHpetKey = null;
+let lastFrame = null;
 const clicks = (flags.clicks ?? []).map((entry) => {
 	const [at, spec] = splitFirst(entry, "=");
 	const [x, y, button] = spec.split(",");
@@ -420,13 +472,17 @@ while (Date.now() - started < limitMs) {
 	}
 	// Write after every checkpoint so an operator stop or a crash keeps the run.
 	writeFileSync(path.join(OUT, "result.json"), JSON.stringify(summary, null, 2) + "\n");
-	if (checkpoint.canvasLit !== null && checkpoint.canvasLit > 1000 && checkpoint.screenshot) {
+	if (checkpoint.canvasLit !== null && checkpoint.screenshot) {
 		logLine(
 			`[+${elapsed}s] state=${checkpoint.state} canvas=${checkpoint.canvasWidth}x${checkpoint.canvasHeight} lit=${checkpoint.canvasLit} colours=${checkpoint.canvasColours} serial=${checkpoint.serialBytes}B instr=${checkpoint.instructions} eip=${checkpoint.cpu ? checkpoint.cpu.eip : null} cs=${checkpoint.cpu ? checkpoint.cpu.csBase : null}`,
 		);
 	}
 	if (checkpoint.state === "failed") {
 		logLine(`[+${elapsed}s] machine failed: ${checkpoint.error}`);
+		break;
+	}
+	if (existsSync(path.join(OUT, "stop"))) {
+		logLine(`[+${elapsed}s] stop file found`);
 		break;
 	}
 	await delay(intervalMs);
@@ -925,8 +981,10 @@ async function snapshot(page, elapsed) {
 		});
 		if (diagnostics.screenshot) {
 			const png = Buffer.from(diagnostics.screenshot.split(",")[1], "base64");
-			const name = `canvas-${String(elapsed).padStart(6, "0")}.png`;
-			writeFileSync(path.join(OUT, name), png);
+			// An unchanged screen is not written again: a desktop frame is ~1 MB.
+			const name = lastFrame && lastFrame.png.equals(png) ? lastFrame.name : `canvas-${String(elapsed).padStart(6, "0")}.png`;
+			if (name !== lastFrame?.name) writeFileSync(path.join(OUT, name), png);
+			lastFrame = { name, png };
 			checkpoint.screenshot = name;
 			const image = await page.evaluate(() => {
 				const canvas = document.querySelector("#screen_container canvas");
