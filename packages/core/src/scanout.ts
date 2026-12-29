@@ -52,15 +52,19 @@ export class GpuScanout implements MachineGpu {
 	get scanout(): MachineScanout | null {
 		const s = this.renderer.scanout;
 		if (!s) return null;
-		const renewals = this.renderer.stats.renewals;
-		if (this.known !== renewals) {
-			const gl = this.renderer.texture(s.resource)?.gl;
-			if (gl) {
-				this.contexts.add(gl);
-				this.known = renewals;
-			}
-		}
+		this.observe(s);
 		return { resource: s.resource, x: s.x, y: s.y, width: s.width, height: s.height, seq: s.seq };
+	}
+
+	/** Record the WebGL2 context behind a scanout, and a renewed one after a loss. */
+	private observe(s: MachineScanout): void {
+		const renewals = this.renderer.stats.renewals;
+		if (this.known === renewals) return;
+		const gl = this.renderer.texture(s.resource)?.gl;
+		if (gl) {
+			this.contexts.add(gl);
+			this.known = renewals;
+		}
 	}
 
 	get scanoutLost(): boolean {
@@ -99,6 +103,11 @@ export class GpuScanout implements MachineGpu {
 	 * exited.
 	 */
 	release(): void {
+		// A machine can stop before the page ever read `scanout` (or after a
+		// renderer renewal the page did not poll): probe the current renderer
+		// once more so its context is released too.
+		const s = this.renderer.scanout;
+		if (s) this.observe(s);
 		for (const gl of this.contexts) {
 			if (!gl.isContextLost()) gl.getExtension("WEBGL_lose_context")?.loseContext();
 		}

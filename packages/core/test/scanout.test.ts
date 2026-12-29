@@ -86,6 +86,78 @@ test("release gives back every WebGL2 context that presented", () => {
 	assert.equal(second.isContextLost(), true);
 });
 
+test("release also gives back a context the scanout getter never observed", () => {
+	const handle = fakeHandle();
+	const { gpu } = handle.gl;
+	const scanout = GpuScanout.of(handle)!;
+	const context = gpu.context;
+	gpu.scanout = shown;
+	// The machine stops before the page ever polls `machine.gpu.scanout`.
+	scanout.release();
+	assert.equal(context.isContextLost(), true);
+});
+
+test("release gives back a renewed context the getter did not observe", () => {
+	const handle = fakeHandle();
+	const { gpu } = handle.gl;
+	const scanout = GpuScanout.of(handle)!;
+	const first = gpu.context;
+	gpu.scanout = shown;
+	void scanout.scanout;
+	const second = (gpu.context = fakeContext());
+	gpu.stats.renewals = 1;
+	// Renewal happened after the last poll; release must still probe the new one.
+	scanout.release();
+	assert.equal(first.isContextLost(), true);
+	assert.equal(second.isContextLost(), true);
+});
+
+test("repeated same-size display events are skipped only with the GPU device", () => {
+	const Ctor = WebMachine as unknown as new (spec: Record<string, unknown>) => WebMachine;
+	const mode = { width: 640, height: 480, stride: 2560, format: 875713112 };
+	for (const gpu of [false, true]) {
+		const machine = new Ctor({ memoryMiB: 128, gpu });
+		const events: unknown[] = [];
+		machine.on("display", (next) => events.push(next));
+		type KernelOptions = {
+			onDisplay(mode: { width: number; height: number; stride: number; format: number } | null): void;
+		};
+		const options = (
+			machine as unknown as {
+				buildKernelOptions(disks: unknown[], boot: object): KernelOptions;
+			}
+		).buildKernelOptions([], {});
+		options.onDisplay(mode);
+		options.onDisplay({ ...mode });
+		assert.equal(events.length, gpu ? 1 : 2, gpu ? "gpu: page flips are skipped" : "no gpu: events unchanged");
+	}
+});
+
+test("a late boot failure stops the kernel and drops the graphics handle", async (t) => {
+	const Ctor = WebMachine as unknown as new (spec: Record<string, unknown>) => WebMachine;
+	const machine = new Ctor({ memoryMiB: 128, display: false });
+	let kernel: { exited: Promise<unknown>; stop(): Promise<unknown> } | undefined;
+	const unsubscribe = machine.on("state", (state) => {
+		if (state !== "running") return;
+		kernel = (machine as unknown as { kernel: typeof kernel }).kernel;
+		throw new Error("late boot failure");
+	});
+	t.after(async () => {
+		unsubscribe();
+		if (kernel) await kernel.stop().catch(() => undefined);
+	});
+	await assert.rejects(() => machine.start(), /late boot failure/);
+	assert.equal(machine.state, "failed");
+	assert.equal(machine.gpu, undefined, "the graphics side is released");
+	assert.throws(() => machine.kernel, /not running/);
+	assert.ok(kernel, "the kernel had been created before the failure");
+	const exited = await Promise.race([
+		kernel.exited.then(() => true),
+		new Promise<false>((resolve) => setTimeout(() => resolve(false), 2_000)),
+	]);
+	assert.equal(exited, true, "the created kernel is stopped on a late failure");
+});
+
 test("setDisplaySize is what the next program that opens the display gets", async (t) => {
 	const machine = await WebMachine.boot({ memoryMiB: 128, display: { width: 64, height: 64 } });
 	t.after(() => machine.stop().catch(() => undefined));

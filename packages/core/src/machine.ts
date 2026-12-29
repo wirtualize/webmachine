@@ -741,6 +741,8 @@ export class WebMachine {
 			void this.pumpOutput(this.outputReader);
 
 			void handle.exited.then((exit) => {
+				// A boot failure already tore the machine down and stopped this handle.
+				if (this.currentState === "failed") return;
 				this.exitResult = toExit(exit);
 				this.handle = undefined;
 				this.releasePersistenceLock();
@@ -759,7 +761,14 @@ export class WebMachine {
 
 			this.setState("running");
 		} catch (error) {
+			const handle = this.handle;
 			this.handle = undefined;
+			this.inputHandle = undefined;
+			this.gpuScanout?.release();
+			this.gpuScanout = undefined;
+			const reader = this.outputReader;
+			this.outputReader = undefined;
+			if (reader) void reader.cancel().catch(() => undefined);
 			if (this.dataDiskValue && this.dataDiskValue !== this.spec.dataDisk) {
 				try {
 					await this.dataDiskValue.store?.close?.();
@@ -770,6 +779,9 @@ export class WebMachine {
 			}
 			this.releasePersistenceLock();
 			this.setState("failed");
+			// A late failure happens after the kernel handle exists; stop it so
+			// its graphics/WebGL resources are released instead of leaking.
+			if (handle) await handle.stop({ code: 1, reason: "boot failed" }).catch(() => undefined);
 			throw error;
 		}
 	}
@@ -912,11 +924,13 @@ export class WebMachine {
 			...(this.spec.sound !== undefined ? { sound: this.spec.sound } : {}),
 			...(this.restoreSnapshot ? { restore: { ...this.restoreSnapshot } } : {}),
 			onDisplay: (mode) => {
-				// A page-flipping KMS client changes the buffer on the display with
-				// every frame, and the backend reports each one. Only a change of
-				// what is shown (on, off, size, layout) is a display event.
+				// With the GPU device a page-flipping KMS client changes the buffer
+				// on the display with every frame, and the backend reports each one.
+				// Only there skip a repeat of what is already shown (same size,
+				// layout and format); machines without `gpu` keep every event.
 				const shown = this.displayModeValue;
 				if (
+					this.spec.gpu &&
 					mode &&
 					shown &&
 					mode.width === shown.width &&
