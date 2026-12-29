@@ -188,8 +188,10 @@ A manual optional workflow lives in `.github/workflows/guest-gl.yml`
 
 ## Limits
 
-- Functional path only: GL 2.1 / GLES 3.0 through Mesa's `virpipe`, no page
-  presentation, no desktop, no X/Wayland session, no DRI3/GBM.
+- Functional path only: GL 2.1 / GLES 3.0 through Mesa's `virpipe` (readback
+  path) or a KMS client using GBM/EGL (`glscanout`, `kmscube`), with page
+  presentation requiring both `gl` and `gpu` and a WebGL2-capable browser. No
+  desktop, no X/Wayland session and no DRI3 protocol support are claimed.
 - Guest GL is slow under SwiftShader; no hardware WebGL2 was available on this
   host. The renderer string proves virgl, not throughput. It has since been
   rerun on a second host (Intel UHD 620, ANGLE/Vulkan, Mesa 26.0.8) with
@@ -205,8 +207,10 @@ A manual optional workflow lives in `.github/workflows/guest-gl.yml`
   presentation of a guest GL client requires both `gl: true` and `gpu: true`
   and a WebGL2-capable browser; see the presentation gate in
   `tests/browser/guest-gl.spec.ts`.
-- Worker mode, snapshot/restore of a machine with a loaded renderer, and
-  WebGL2 context-loss recovery are unverified here.
+- Worker mode and snapshot/restore of a machine with a loaded renderer are
+  unverified here. WebGL2 context loss is recovered: the loss is reported, the
+  next GL client gets a new renderer, and the presentation gate asserts it
+  presents again; all loader contexts are released on stop/failure.
 - The guest's `GL_RENDERER` string is truncated by Mesa to 64 characters;
   `eglinfo` and the probe both show the truncated form, ending `(Sub...`.
 

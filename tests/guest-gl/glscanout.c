@@ -146,11 +146,12 @@ int main(int argc, char **argv) {
 	const int w = mode->hdisplay, h = mode->vdisplay;
 
 	void *device = gbm_create_device(fd);
+	if (!device) fail("gbm_create_device");
 	void *surface = gbm_surface_create(device, w, h, FOURCC_XRGB8888, GBM_BO_USE_SCANOUT | GBM_BO_USE_RENDERING);
 	if (!surface) fail("gbm_surface_create");
 	void *dpy = eglGetPlatformDisplay(EGL_PLATFORM_GBM, device, NULL);
 	if (!dpy || !eglInitialize(dpy, NULL, NULL)) fail("eglInitialize on GBM");
-	eglBindAPI(0x30A0);
+	if (!eglBindAPI(0x30A0)) fail("eglBindAPI(EGL_OPENGL_ES_API)");
 	const int attr[] = {0x3033, 0x0004, 0x3040, 0x0004, 0x3024, 8, 0x3023, 8, 0x3022, 8, 0x3038};
 	void *configs[128], *config = NULL;
 	int count = 0;

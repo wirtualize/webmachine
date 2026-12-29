@@ -1328,7 +1328,12 @@ notes). F6 is closed by the browser trust store and F14 by the
      (ADR-0015). Remaining: the backend's own guest image (needs Unkernel to lend
      the held memory on commit and to fill new memory through a loader on
      restore); worker/SMP and custom-kernel disks.
-  6. Guest-GL page presentation, context-loss recovery and `gpu`/virtio scanout.
+  6. ~~Guest-GL page presentation, context-loss recovery and `gpu`/virtio scanout.~~
+     **2026-12-29:** done for the SDK/demo: `machine.gpu`/`ScanoutPresenter`
+     present a KMS GL client's scanout with `gl` + `gpu` + WebGL2, context
+     loss/renewal and bounded guest sizes are handled (ADR-0016;
+     `tests/browser/guest-gl.spec.ts`, `tests/bench/guest-gl.mjs`). Worker-mode
+     virtio-gpu command guard remains unverified.
   7. Safari on a Mac host (WebKit/WPE is already green) and a second
      non-Alpine x86 image.
 

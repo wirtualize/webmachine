@@ -11,7 +11,7 @@ function fakeContext() {
 	let lost = false;
 	return {
 		isContextLost: () => lost,
-		getExtension: () => ({
+		getExtension: (_name?: string) => ({
 			loseContext: () => {
 				lost = true;
 			},
@@ -215,6 +215,54 @@ test("a late boot failure stops the kernel, emits one terminal state and settles
 		new Promise<false>((resolve) => setTimeout(() => resolve(false), 2_000)),
 	]);
 	assert.equal(exited, true, "the created kernel is stopped on a late failure");
+});
+
+test("a late boot failure with gl+gpu releases the GpuScanout and its context", async (t) => {
+	const Ctor = WebMachine as unknown as new (spec: Record<string, unknown>) => WebMachine;
+	const context = fakeContext();
+	let releases = 0;
+	const fakeGpu = {
+		scanout: null,
+		scanoutLost: false,
+		stats: {
+			presents: 0,
+			reads: 0,
+			errors: 0,
+			glErrors: 0,
+			lastError: "",
+			contextLost: false,
+			losses: 0,
+			renewals: 0,
+		},
+		drawFrame: () => null,
+		release() {
+			releases++;
+			context.getExtension("WEBGL_lose_context")?.loseContext();
+		},
+	};
+	const originalOf = GpuScanout.of;
+	GpuScanout.of = (() => fakeGpu) as unknown as typeof GpuScanout.of;
+	t.after(() => {
+		GpuScanout.of = originalOf;
+	});
+	const machine = new Ctor({ memoryMiB: 128, display: false, gl: true, gpu: true });
+	let kernel: { exited: Promise<unknown>; stop(): Promise<unknown> } | undefined;
+	const unsubscribe = machine.on("state", (state) => {
+		if (state !== "running") return;
+		kernel = (machine as unknown as { kernel: typeof kernel }).kernel;
+		throw new Error("late gl+gpu failure");
+	});
+	try {
+		await assert.rejects(() => machine.start(), /late gl\+gpu failure/);
+		assert.equal(releases, 1, "GpuScanout.release ran on the failure path");
+		assert.equal(context.isContextLost(), true, "the scanout WebGL2 context was lost");
+		assert.equal(machine.gpu, undefined, "the graphics handle is dropped");
+		assert.throws(() => machine.kernel, /not running/);
+		assert.ok(await Promise.race([machine.exited, new Promise((r) => setTimeout(() => r(null), 2_000))]));
+	} finally {
+		unsubscribe();
+		await kernel?.stop().catch(() => undefined);
+	}
 });
 
 test("a boot failure with a pending disk close does not emit stopped then failed", async () => {
