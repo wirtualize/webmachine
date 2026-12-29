@@ -39,6 +39,7 @@ import {
 	type PresenceMode,
 	type SharedFolderRemoteChange,
 	type SharedFolderSyncStatus,
+	type SyncTimers,
 } from "./shared-folder-sync.ts";
 
 export type SharedFolderBackendKind = "opfs" | "indexeddb" | "memory";
@@ -630,7 +631,19 @@ export interface SharedFolderOptions {
 	onStatusChange?: (status: SharedFolderStatus) => void;
 	/** Called after another tab's change was queued for reload. */
 	onRemoteChange?: (change: SharedFolderRemoteChange) => void;
+	/** Base delay for retrying a failed remote refresh; doubles per retry. */
+	refreshRetryBaseMs?: number;
+	/** Timer implementation used for refresh retries (tests can inject). */
+	timers?: SyncTimers;
 }
+
+const MAX_REFRESH_ATTEMPTS = 3;
+const DEFAULT_REFRESH_RETRY_BASE_MS = 250;
+
+const defaultRefreshTimers: SyncTimers = {
+	setTimeout: (callback, ms) => globalThis.setTimeout(callback, ms),
+	clearTimeout: (handle) => globalThis.clearTimeout(handle as ReturnType<typeof setTimeout>),
+};
 
 export class SharedFolder {
 	readonly fs: MemoryFs;
@@ -650,6 +663,12 @@ export class SharedFolder {
 	private readonly unpersisted = new Set<string>();
 	private refreshQueued = false;
 	private refreshDeferred = false;
+	private refreshAttempt = 0;
+	private retryTimer: unknown;
+	private closed = false;
+	private readonly pendingRemoteChanges: SharedFolderRemoteChange[] = [];
+	private readonly refreshRetryBaseMs: number;
+	private readonly timers: SyncTimers;
 	private readonly onStatusChange?: (status: SharedFolderStatus) => void;
 	private readonly onRemoteChangeCallback?: (change: SharedFolderRemoteChange) => void;
 
@@ -657,6 +676,8 @@ export class SharedFolder {
 		this.fs = options.fs;
 		this.backend = options.backend;
 		this.sync = options.sync ?? new SharedFolderSync({ locks: null, channel: null });
+		this.refreshRetryBaseMs = options.refreshRetryBaseMs ?? DEFAULT_REFRESH_RETRY_BASE_MS;
+		this.timers = options.timers ?? defaultRefreshTimers;
 		this.onStatusChange = options.onStatusChange;
 		this.onRemoteChangeCallback = options.onRemoteChange;
 		this.status = {
@@ -695,12 +716,21 @@ export class SharedFolder {
 		if (!this.initialized) {
 			this.detach = this.fs.onChange((change) => this.onGuestChange(change));
 			this.initialized = true;
+			const changes = this.pendingRemoteChanges.splice(0);
+			if (changes.length > 0 && !this.closed) {
+				this.report("another tab changed the shared folder; reloading /mnt/work");
+				this.scheduleRefresh();
+				for (const change of changes) this.onRemoteChangeCallback?.(change);
+			}
 		}
 		return this.status;
 	}
 
 	/** Stop mirroring guest writes and leave the presence channel. */
 	close(): void {
+		this.closed = true;
+		this.clearRetryTimer();
+		this.pendingRemoteChanges.length = 0;
 		this.detach?.();
 		this.detach = undefined;
 		this.initialized = false;
@@ -900,19 +930,63 @@ export class SharedFolder {
 
 	/** Queue a coalesced reload after another tab announced a change. */
 	private scheduleRefresh(): void {
-		if (this.refreshQueued) return;
+		if (this.closed) return;
+		this.clearRetryTimer();
+		this.refreshAttempt = 0;
+		this.queueRefresh();
+	}
+
+	private queueRefresh(): void {
+		if (this.closed || this.refreshQueued) return;
 		this.refreshQueued = true;
 		void this.run(async () => {
 			this.refreshQueued = false;
+			if (this.closed) return;
 			await this.refreshTree();
-		}).catch((error) => {
-			this.refreshQueued = false;
-			this.report(`could not reload the shared folder from ${this.backend.kind}: ${errorMessage(error)}`);
-		});
+		})
+			.then(() => {
+				this.refreshAttempt = 0;
+			})
+			.catch((error) => {
+				this.refreshQueued = false;
+				this.report(
+					`could not reload the shared folder from ${this.backend.kind}: ${errorMessage(error)}`,
+				);
+				if (this.closed || this.refreshQueued) return;
+				this.scheduleRefreshRetry();
+			});
+	}
+
+	private scheduleRefreshRetry(): void {
+		if (this.closed || this.refreshQueued) return;
+		if (this.refreshAttempt >= MAX_REFRESH_ATTEMPTS - 1) {
+			this.refreshAttempt = 0;
+			return;
+		}
+		const delay = this.refreshRetryBaseMs * 2 ** this.refreshAttempt;
+		this.refreshAttempt++;
+		this.retryTimer = this.timers.setTimeout(() => {
+			this.retryTimer = undefined;
+			if (this.closed) return;
+			this.queueRefresh();
+		}, delay);
+	}
+
+	private clearRetryTimer(): void {
+		if (this.retryTimer === undefined) return;
+		this.timers.clearTimeout(this.retryTimer);
+		this.retryTimer = undefined;
 	}
 
 	private onRemoteChange(change: SharedFolderRemoteChange): void {
-		if (!this.initialized) return;
+		if (this.closed) return;
+		if (!this.initialized) {
+			for (const pending of this.pendingRemoteChanges) {
+				if (pending.tab === change.tab && pending.at === change.at) return;
+			}
+			this.pendingRemoteChanges.push(change);
+			return;
+		}
 		this.report("another tab changed the shared folder; reloading /mnt/work");
 		this.scheduleRefresh();
 		this.onRemoteChangeCallback?.(change);
