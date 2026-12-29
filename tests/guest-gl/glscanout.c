@@ -206,7 +206,7 @@ int main(int argc, char **argv) {
 		if (!file || fwrite(rgb, 3, (size_t)w * h, file) != (size_t)w * h || fclose(file)) fail("cannot write the readback");
 	}
 
-	eglSwapBuffers(dpy, win);
+	if (!eglSwapBuffers(dpy, win)) fail("eglSwapBuffers failed: the frame was not presented");
 	void *bo = gbm_surface_lock_front_buffer(surface);
 	uint32_t fb = 0;
 	if (!bo || drmModeAddFB(fd, w, h, 24, 32, gbm_bo_get_stride(bo), gbm_bo_get_handle(bo).u32, &fb)) fail("drmModeAddFB");
