@@ -103,6 +103,8 @@ remaining Windows/v64 follow-ups (non-stripped media, stability matrix).
   `image verify --trusted`, and `--require-trusted` on `unpack`/`boot`.
 - [x] Browser-side author trust: a per-origin IndexedDB trust store, signer
   badge/panel and `?requireTrusted=1` against the same Ed25519 keys (F6).
+- [x] Trust bundles: export and reviewed import between the CLI keyring and the
+  browser store, with monotonic distrust (ADR-0017).
 - [ ] A self-contained kernel layer in the browser (the loader still needs the
   SDK/kernel asset next to the image).
 - Snapshots, restore and migration between tabs/devices.
