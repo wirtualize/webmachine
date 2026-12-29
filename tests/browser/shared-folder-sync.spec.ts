@@ -212,9 +212,16 @@ test("a write queues behind another tab's held lock and still completes", async 
 	const queued = await second.evaluate(() => (window as TabWindow).__wmQueuedWrite!.done);
 	expect(queued.result.persisted).toBe(true);
 	expect(queued.elapsedMs).toBeGreaterThan(400);
-	expect(await page.evaluate(() => (window as TabWindow).__webmachine!.workFs.readText("/queued.txt"))).toBe(
-		"queued\n",
-	);
+	// A learns of B's write from a broadcast and then reloads storage, so its
+	// view follows B's completed write rather than coinciding with it.
+	await expect
+		.poll(() =>
+			page.evaluate(() => {
+				const { workFs } = (window as TabWindow).__webmachine!;
+				return workFs.list("/").includes("queued.txt") ? workFs.readText("/queued.txt") : undefined;
+			}),
+		)
+		.toBe("queued\n");
 	expect(pageErrors).toEqual([]);
 	await second.close();
 });
