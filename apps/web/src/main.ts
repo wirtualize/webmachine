@@ -17,6 +17,7 @@ import {
 } from "@wirtualize/webmachine";
 import { BTN_LEFT, BTN_MIDDLE, BTN_RIGHT, MemoryFs, createAudioOut, domCodeToLinux, type CowDisk } from "unkernel";
 import { WebGpuPresenter, type WebGpuPresenterStats } from "./present-webgpu";
+import { damageScanEngine } from "./damage-scan";
 import { Canvas2dPresenter } from "./present-2d";
 import { ScanoutPresenter } from "./present-scanout";
 import { SnapshotStore, storedBytes, storedManifest } from "./snapshot-store";
@@ -1487,6 +1488,7 @@ function displayInfo(): Record<string, unknown> {
 		active: presenter?.active ?? false,
 		format: presenter?.format,
 		adapter: presenter?.adapter,
+		damageScan: damageScanEngine(),
 		stats: presenter ? { ...presenter.stats } : undefined,
 		swapchainCopy: presenter?.swapchainCopy,
 		scanout: scanoutInfo(),

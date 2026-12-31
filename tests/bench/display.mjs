@@ -323,6 +323,7 @@ try {
 
 	// Adapter facts come from the WebGPU page; keep one copy at the top level.
 	const adapter = verification.webgpu?.adapter ?? pageInfo.webgpu?.adapter;
+	const damageScan = pageInfo.webgpu?.damageScan ?? pageInfo["2d"]?.damageScan ?? null;
 	const pass =
 		notes.length === 0 &&
 		Object.values(results).every((result) => result && result.frames === frames && result.distinctHashes >= 2) &&
@@ -346,6 +347,7 @@ try {
 		browser: browserVersion,
 		flags: WEBGPU_ARGS,
 		adapter,
+		damageScan,
 		adapterNote: SOFTWARE_ADAPTER
 			? "SwiftShader via launch flags: software rasterisation, not GPU performance"
 			: "hardware adapter; launch flags in report.flags (no SwiftShader)",
@@ -373,6 +375,7 @@ try {
 		`adapter  ${adapter?.vendor ?? "?"}/${adapter?.device ?? adapter?.architecture ?? "?"} ` +
 			`(${SOFTWARE_ADAPTER ? "software: SwiftShader" : "hardware"})`,
 	);
+	console.log(`scan     ${damageScan ?? "?"}`);
 	console.log(`flags    ${WEBGPU_ARGS.join(" ")}`);
 	console.log("");
 	console.log("path        median ms   p95 ms   max ms     fps   maxChannelDiff");

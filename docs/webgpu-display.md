@@ -1,10 +1,13 @@
 # WebGPU display presentation
 
-Status: 2026-12-04. Implemented for the Unkernel `/dev/fb0` framebuffer with a
-2D canvas fallback. Both paths now do rectangle damage tracking, and both are
-measured at 640×480, 1280×720 and 1920×1080. This is **framebuffer
-presentation only**: it does not accelerate guest OpenGL, Vulkan or the
-emulated CPU, and the app does not claim guest 3D or Windows acceleration.
+Status: 2026-12-31. Implemented for the Unkernel `/dev/fb0` framebuffer with a
+2D canvas fallback. Both paths do rectangle damage tracking, and both are
+measured at 640×480, 1280×720 and 1920×1080. The full-frame damage compare now
+runs in a small WebAssembly SIMD module over a two-slot shadow copy instead of
+a JavaScript loop (2026-12-31; browser re-measure pending). This is
+**framebuffer presentation only**: it does not accelerate guest OpenGL, Vulkan
+or the emulated CPU, and the app does not claim guest 3D or Windows
+acceleration.
 
 Design background, capability matrix and the original measurements are in
 [`docs/research/webgpu.md`](research/webgpu.md).
@@ -64,6 +67,21 @@ Design background, capability matrix and the original measurements are in
    produces one box that covers its old and new position (both really changed
    in the guest framebuffer).
 
+   **The compare itself** (`apps/web/src/damage-scan.ts`): on a word-aligned
+   view the tracker uses a 496-byte WebAssembly SIMD module (`v128` loads and
+   `i32x4.ne`, 16 bytes per iteration) over a `WebAssembly.Memory` holding two
+   frame slots. `inspect()` copies the borrowed view into the unused slot
+   (native memcpy) and scans it against the baseline slot; `commit()` swaps the
+   slots instead of copying the baseline again. The module is hand-assembled
+   by `scripts/build-damage-scan-wasm.mjs` (which embeds the source of the
+   bytes and has a `--check` mode) and cross-checked against the JavaScript
+   implementation in `apps/web/test/damage-scan.test.ts`. Engines without wasm
+   SIMD, allocation failures, and non-word-aligned strides fall back to the
+   JavaScript scan, so byte-exactness never depends on the module. The
+   `damageMs` statistic includes the staging copy as well as the scan.
+   `display.info().damageScan` reports `"wasm"` or `"js"`; the display
+   benchmark records and prints it.
+
    `present()` is the only caller that counts upload statistics. `verify()`
    and `renderOffscreen()` always upload the whole frame (their semantics are
    unchanged) and they re-commit the damage baseline, because they overwrite
@@ -91,7 +109,7 @@ Design background, capability matrix and the original measurements are in
    | `presentedPixels` | pixels drawn (`width*height` per `present()`) |
    | `lastUploadPixels`, `lastUploadRect` | the most recent upload's area/rectangle; 0/`undefined` on a skip |
    | `uploadMs`, `lastUploadMs` | CPU time in the damage scan **plus** `writeTexture` |
-   | `damageMs`, `lastDamageMs` | the scan alone (a subset of `uploadMs`) |
+   | `damageMs`, `lastDamageMs` | the scan (and, on the wasm path, the staging copy) alone; a subset of `uploadMs` |
    | `drawMs`, `lastDrawMs` | encode + `queue.submit` |
 
    `uploadedPixels / presentedPixels` is the honest measure of how much the
@@ -316,6 +334,35 @@ Committed run: `bench/results/2026-12-04T07-58-18Z-display-webgpu.json`
 (the pre-change full-frame baseline is
 `bench/results/2026-12-04T01-08-54Z-display-webgpu.json`).
 
+### SIMD damage scan (implemented 2026-12-31, browser re-measure pending)
+
+The 2026-12-04 measurements left the JavaScript compare as the bottleneck at
+720p+ (16.4 ms scan at 1920×1080 against a 2.3 ms full `writeTexture`). The
+tracker now keeps the baseline and a staging slot in one `WebAssembly.Memory`
+and compares them with a 496-byte wasm SIMD module; `commit()` swaps the slots,
+removing the old full-frame baseline copy as well. The copy of the borrowed
+`FrameView` into the staging slot (native memcpy) is the only per-frame full
+copy and is included in `damageMs`.
+
+Measured on Node 26 on this shared host (not a browser run; the host load was
+high, so take these as a ratio, not an absolute benchmark), tracker
+`inspect()` + `commit()` on a 1920×1080 XRGB8888 frame:
+
+| Scene | Engine | Median | Min |
+| --- | --- | ---: | ---: |
+| unchanged | JavaScript | 12.8 ms | 11.8 ms |
+| unchanged | wasm SIMD + staging copy | **4.3 ms** | **3.8 ms** |
+| moving 64×64 block | JavaScript | 105 ms | 11.6 ms |
+| moving 64×64 block | wasm SIMD + staging copy | **24.7 ms** | **5.3 ms** |
+
+The wasm path is about 2.5–3× cheaper at 1080p on this host; the isolated
+module scan alone measured ~2.5 ms for a full 1080p compare and the staging
+copy ~1.4 ms, versus ~10 ms for the optimized JavaScript compare. The browser
+numbers under SwiftShader and the hardware-Vulkan re-measure still have to be
+taken with `pnpm bench:display`; `tests/bench/display.mjs` now records
+`damageScan` and prints it, and `synthetic` stats keep reporting
+`medianDamageMs` per size.
+
 ## Limitations
 
 - **Software only here.** No hardware WebGPU adapter on this host. Firefox and
@@ -329,15 +376,24 @@ Committed run: `bench/results/2026-12-04T07-58-18Z-display-webgpu.json`
 - **Headless page-canvas capture is unreliable.** Tests verify the offscreen
   readback, not the compositor. A headed GPU job is still required to prove
   compositor pixels.
-- **Damage tracking is a full-frame scan.** Every presented frame compares two
-  full framebuffers in JavaScript because the guest exposes no dirty
-  information (1.8 ms at 640×480, 5.7 ms at 720p and 11.5 ms at 1080p on this
-  host). Unchanged frames pay that scan to skip the upload; the worst case for
-  a scene with small changes is measured above. The rectangle is a single
-  bounding box: two distant changes merge into a large box (and at 50% of the
-  frame the presenter writes the whole frame instead). The 2D fallback uses the
-  same scan, where skipping the full-frame swizzle + `putImageData` more than
-  pays for it at 640×480–1920×1080.
+- **Damage tracking is still a full-frame compare.** The guest exposes no
+  dirty information (`unkernel`'s `DisplayHost` only lends `pixels()`), so
+  every presented frame still copies the view into the staging slot and
+  compares every visible byte, now with wasm SIMD instead of a JavaScript
+  loop. The two frame slots cost about `2 × width × height × 4` bytes of
+  WebAssembly memory (16 MiB at 1920×1080) per tracker/presenter. Engines
+  without wasm SIMD use the slower JavaScript scan; non-word-aligned strides
+  always use it. Unchanged frames pay the copy + scan to skip the upload; the
+  worst case for a scene with small changes is measured above. The rectangle
+  is a single bounding box: two distant changes merge into a large box (and at
+  50% of the frame the presenter writes the whole frame instead). The 2D
+  fallback uses the same scan, where skipping the full-frame swizzle +
+  `putImageData` more than pays for it at 640×480–1920×1080.
+- **Browser re-measure pending for the SIMD scan.** The wasm change was
+  validated with Node unit tests and a Node microbenchmark; the browser
+  `bench:display` run under SwiftShader (and the hardware Vulkan ICD run) had
+  not been re-executed in this worktree. `damageScan` in the report says which
+  engine the page actually used.
 - **720p+ is measured, not a hardware claim.** 1280×720 and 1920×1080 are
   byte-exact on both paths under SwiftShader. The WebGPU copy is queued in
   software, so its CPU time understates the real GPU copy cost, and the
