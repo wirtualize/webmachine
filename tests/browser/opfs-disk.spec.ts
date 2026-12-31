@@ -43,6 +43,7 @@ test("OpfsDisk stores, flushes and reopens a sparse image byte-for-byte", async 
 					get(start: number, length: number): Promise<Uint8Array>;
 					flush(cb?: (error?: unknown) => void): void;
 					close(cb?: (error?: unknown) => void): void;
+					mark(): number;
 					generation(): number;
 				};
 				deleteOpfsDisk(name: string): Promise<void>;
@@ -53,6 +54,10 @@ test("OpfsDisk stores, flushes and reopens a sparse image byte-for-byte", async 
 		const sizeMiB = 48; // three 16 MiB segments, so 20 MiB lands in segment 1
 		const disk = new OpfsDisk(sizeMiB * 1024 * 1024, name);
 		await disk.load();
+		const initialGeneration = disk.generation();
+		// A snapshot reference taken at generation 0: the first write after it
+		// advances the generation once (not per set), before the segment bytes.
+		disk.mark();
 
 		const first = new Uint8Array(64 * 1024);
 		for (let index = 0; index < first.length; index++) first[index] = (index * 31 + 7) & 0xff;
@@ -70,6 +75,7 @@ test("OpfsDisk stores, flushes and reopens a sparse image byte-for-byte", async 
 
 		const reopened = new OpfsDisk(sizeMiB * 1024 * 1024, name);
 		await reopened.load();
+		const reopenedGeneration = reopened.generation();
 		const afterReopen = await reopened.get(20 * 1024 * 1024 + 1234, second.length);
 		await new Promise<void>((resolve) => reopened.close(() => resolve()));
 
@@ -88,7 +94,9 @@ test("OpfsDisk stores, flushes and reopens a sparse image byte-for-byte", async 
 			second: same(second, readSecond),
 			zeros: zeros.every((value) => value === 0),
 			reopened: same(second, afterReopen),
+			initialGeneration,
 			generation,
+			reopenedGeneration,
 			segments: segments.sort(),
 		};
 	}, DISK_NAME);
@@ -97,8 +105,10 @@ test("OpfsDisk stores, flushes and reopens a sparse image byte-for-byte", async 
 	expect(result.second).toBe(true);
 	expect(result.zeros).toBe(true);
 	expect(result.reopened).toBe(true);
-	expect(result.generation).toBe(2);
-	expect(result.segments).toEqual(["seg-000000.bin", "seg-000001.bin"]);
+	expect(result.initialGeneration).toBe(0);
+	expect(result.generation).toBe(1);
+	expect(result.reopenedGeneration).toBe(1);
+	expect(result.segments).toEqual(["meta.json", "seg-000000.bin", "seg-000001.bin"]);
 });
 
 async function isChromium(page: Page): Promise<boolean> {
