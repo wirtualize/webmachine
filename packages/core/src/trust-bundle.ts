@@ -108,6 +108,19 @@ function byName(a: TrustRecord, b: TrustRecord): number {
 	return a.name < b.name ? -1 : a.name > b.name ? 1 : 0;
 }
 
+/**
+ * A free key name for a hidden removal tombstone whose name is being reused by
+ * another key, so the old key's removal is never lost from exports.
+ */
+export function displacedRemovalName(name: string, fingerprint: string, taken: Iterable<string>): string {
+	const used = new Set<string>();
+	for (const value of taken) used.add(value.toLowerCase());
+	const stem = `${name.slice(0, 40)}.removed-${fingerprint.slice(0, 8)}`;
+	let candidate = stem;
+	for (let suffix = 2; used.has(candidate.toLowerCase()); suffix++) candidate = `${stem}-${suffix}`;
+	return candidate;
+}
+
 /** The one byte representation of a set of entries. */
 function canonicalText(entries: readonly TrustRecord[]): string {
 	const bundle = {
@@ -413,7 +426,11 @@ export interface TrustImportDecisions {
 }
 
 function trustedAt(record: TrustRecord, nowMs: number): boolean {
-	return record.revokedAt === undefined && (record.expiresAt === undefined || Date.parse(record.expiresAt) > nowMs);
+	return (
+		record.revokedAt === undefined &&
+		record.removedAt === undefined &&
+		(record.expiresAt === undefined || Date.parse(record.expiresAt) > nowMs)
+	);
 }
 
 /**
@@ -448,10 +465,15 @@ export async function planTrustImport(
 		if (!NAME.test(name)) throw new Error(`invalid trusted key name ${JSON.stringify(name.slice(0, 80))}`);
 	}
 
+	// A hidden removal tombstone is not an active local pin. Stores filter it
+	// before calling us; filter here too so unfiltered callers cannot make a
+	// removed key look live or like a trusted rotation signer.
+	const active = local.filter((record) => record.removedAt === undefined);
+
 	// Case-insensitive: on a case-insensitive filesystem "Alice.json" and
 	// "alice.json" are one file, so writing one would replace the other.
-	const names = new Map(local.map((record) => [record.name.toLowerCase(), record]));
-	const working = new Map(local.map((record) => [record.name, { ...record }]));
+	const names = new Map(active.map((record) => [record.name.toLowerCase(), record]));
+	const working = new Map(active.map((record) => [record.name, { ...record }]));
 	const tightened = new Set<string>();
 	const touched = new Set<string>();
 	const added: TrustRecord[] = [];
@@ -557,8 +579,8 @@ export async function planTrustImport(
 	// The old key must be trusted here: before this import (`wm key rotate
 	// --revoke-old` revokes it in the same bundle) or once it is applied (both
 	// keys approved together). Accepting both keeps a second import a no-op.
-	const known = [...local, ...added];
-	const signers = [...local, ...working.values(), ...added].filter((record) => trustedAt(record, nowMs));
+	const known = [...active, ...added];
+	const signers = [...active, ...working.values(), ...added].filter((record) => trustedAt(record, nowMs));
 	for (const { entry, records, added: item } of rotations) {
 		const rotation = entry.rotation!;
 		const signer = signers.find((record) => record.fingerprint === rotation.fromFingerprint);

@@ -42,6 +42,7 @@ import { homedir } from "node:os";
 import { dirname, join } from "node:path";
 import {
 	decodeBase64,
+	displacedRemovalName,
 	encodeBase64,
 	rotationPayloadBytes,
 	verifyTrustRotation,
@@ -420,24 +421,44 @@ export async function applyTrustWrites(directory: string, writes: readonly Trust
 	for (const { op, record } of writes) {
 		let exclusive = op === "add";
 		if (exclusive) {
-			// A hidden removal tombstone is not a live entry; a new imported key
-			// may take its name (the removal is superseded by the import).
 			const target = entryPath(directory, record.name);
 			const info = await lstat(target).catch((error: NodeJS.ErrnoException) => {
 				if (error.code === "ENOENT") return undefined;
 				throw error;
 			});
 			if (info?.isFile()) {
+				let existing: TrustedKey | undefined;
 				try {
-					const existing = decodeEntry(record.name, target, JSON.parse(await readFile(target, "utf8")));
-					if (existing.removedAt !== undefined) exclusive = false;
+					existing = decodeEntry(record.name, target, JSON.parse(await readFile(target, "utf8")));
 				} catch {
 					// A malformed entry is still protected by the exclusive add.
+				}
+				if (existing?.removedAt !== undefined) {
+					if (existing.fingerprint === record.fingerprint) {
+						// Same key: an explicit import/revocation or an approved
+						// live re-pin supersedes the hidden removal tombstone.
+						exclusive = false;
+					} else {
+						// Another key takes this name: keep the old key's removal
+						// under a free name so it is never lost from exports.
+						await preserveRemovedEntry(directory, existing, [record.name]);
+					}
 				}
 			}
 		}
 		await writeEntryFile(directory, record.name, storedRecord(record), { exclusive });
 	}
+}
+
+/** Move a hidden removal tombstone to a free name before its name is reused. */
+async function preserveRemovedEntry(directory: string, entry: TrustedKey, extraNames: Iterable<string> = []): Promise<string> {
+	const all = await listTrustedKeys(directory, { includeRemoved: true });
+	const taken = new Set<string>(all.map((candidate) => candidate.name.toLowerCase()));
+	for (const name of extraNames) taken.add(name.toLowerCase());
+	const newName = displacedRemovalName(entry.name, entry.fingerprint, taken);
+	await writeEntryFile(directory, newName, storedRecord({ ...entry, name: newName }), { exclusive: true });
+	await rm(entry.file);
+	return newName;
 }
 
 /** Rewrite an existing entry with rotated/revocation tombstones. */
@@ -472,18 +493,24 @@ export async function trustKey(
 		throw error;
 	});
 	if (existing?.isSymbolicLink()) throw new Error(`refusing to replace symlinked trust store entry: ${target}`);
-	if (existing && !force) {
-		// A hidden removal tombstone is not a live pin, so re-trusting the same
-		// name is not a --force replacement; it supersedes the stale tombstone.
-		let hiddenRemoved = false;
-		if (existing.isFile()) {
-			try {
-				hiddenRemoved = decodeEntry(name, target, JSON.parse(await readFile(target, "utf8"))).removedAt !== undefined;
-			} catch {
-				hiddenRemoved = false;
-			}
+	const fingerprint = publicKeyFingerprint(publicKeySpki);
+	let existingEntry: TrustedKey | undefined;
+	if (existing?.isFile()) {
+		try {
+			existingEntry = decodeEntry(name, target, JSON.parse(await readFile(target, "utf8")));
+		} catch {
+			existingEntry = undefined;
 		}
-		if (!hiddenRemoved) throw new Error(`already trusted: ${name} (use --force)`);
+	}
+	if (existingEntry?.removedAt !== undefined) {
+		if (existingEntry.fingerprint === fingerprint) {
+			// Same key: a live re-pin supersedes the stale removal tombstone.
+		} else {
+			// Another key takes the name: keep the old key's removal in exports.
+			await preserveRemovedEntry(directory, existingEntry, [name]);
+		}
+	} else if (existing && !force) {
+		throw new Error(`already trusted: ${name} (use --force)`);
 	}
 	const stored = storedEntry(name, publicKeySpki, { ...(expiresAt ? { expiresAt } : {}) });
 	const file = await writeEntryFile(directory, name, stored);
@@ -491,7 +518,7 @@ export async function trustKey(
 		name,
 		publicKeySpki,
 		publicKey: stored.publicKey,
-		fingerprint: publicKeyFingerprint(publicKeySpki),
+		fingerprint,
 		addedAt: stored.addedAt,
 		...(expiresAt ? { expiresAt } : {}),
 		file,

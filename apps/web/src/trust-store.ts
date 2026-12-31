@@ -32,6 +32,7 @@
  */
 import {
 	decodeBase64,
+	displacedRemovalName,
 	encodeBase64,
 	importEd25519PublicKey,
 	type TrustImportWrite,
@@ -411,15 +412,30 @@ class BrowserTrustStore implements TrustStore {
 					transaction.abort();
 					return;
 				}
+				const taken = new Set<string>();
+				for (const value of current.result) {
+					const old = value as { name?: unknown } | null;
+					if (old && typeof old === "object" && typeof old.name === "string") taken.add(old.name.toLowerCase());
+				}
+				for (const { record } of writes) taken.add(record.name.toLowerCase());
+				const handled = new Set<string>();
 				for (const { op, record } of writes) {
-					// A hidden removal tombstone under the same name (another key) or
-					// same fingerprint is superseded by the imported record.
+					// A hidden removal tombstone with the same fingerprint is superseded
+					// by the imported record. One holding this name for another key is
+					// displaced to a free name so the old key's removal still exports.
 					for (const value of current.result) {
 						const old = value as { fingerprint?: unknown; name?: unknown; removedAt?: unknown } | null;
 						if (!old || typeof old !== "object" || old.removedAt === undefined) continue;
-						const sameName =
-							typeof old.name === "string" && old.name.toLowerCase() === record.name.toLowerCase() && old.fingerprint !== record.fingerprint;
-						if (old.fingerprint === record.fingerprint || sameName) store.delete(String(old.fingerprint));
+						if (typeof old.fingerprint !== "string" || handled.has(old.fingerprint)) continue;
+						if (old.fingerprint === record.fingerprint) {
+							store.delete(old.fingerprint);
+							handled.add(old.fingerprint);
+						} else if (typeof old.name === "string" && old.name.toLowerCase() === record.name.toLowerCase()) {
+							const newName = displacedRemovalName(old.name, old.fingerprint, taken);
+							taken.add(newName.toLowerCase());
+							store.put({ ...old, name: newName }, old.fingerprint);
+							handled.add(old.fingerprint);
+						}
 					}
 					if (op === "add") store.add(storedRecord(record), record.fingerprint);
 					else store.put(storedRecord(record), record.fingerprint);
@@ -475,17 +491,22 @@ class BrowserTrustStore implements TrustStore {
 			addedAt: previous?.addedAt ?? new Date().toISOString(),
 			...(expiresAt ? { expiresAt } : {}),
 		};
-		// Re-pinning the same key wins over its stale removal tombstone; reusing
-		// a removed key's name for another key drops the hidden old tombstone so
-		// the exported bundle never has duplicate names.
-		const stale = (await this.exportRecords()).filter(
-			(key) =>
-				isRemovedTrustRecord(key) &&
-				key.fingerprint !== fingerprint &&
-				key.name.toLowerCase() === keyName.toLowerCase(),
-		);
+		// Re-pinning the same key wins over its stale removal tombstone. If
+		// another key's hidden removal tombstone holds this name, displace it to
+		// a free name so the old key's removal is never lost from exports.
+		const all = await this.exportRecords();
+		const taken = new Set(all.map((key) => key.name.toLowerCase()));
+		taken.add(keyName.toLowerCase());
+		const displaced: TrustedKey[] = [];
+		for (const old of all) {
+			if (!isRemovedTrustRecord(old) || old.fingerprint === fingerprint) continue;
+			if (old.name.toLowerCase() !== keyName.toLowerCase()) continue;
+			const newName = displacedRemovalName(old.name, old.fingerprint, taken);
+			taken.add(newName.toLowerCase());
+			displaced.push({ ...old, name: newName });
+		}
 		await this.run("readwrite", (store) => {
-			for (const old of stale) store.delete(old.fingerprint);
+			for (const old of displaced) store.put(old, old.fingerprint);
 			return store.put(record, fingerprint);
 		});
 		return record;

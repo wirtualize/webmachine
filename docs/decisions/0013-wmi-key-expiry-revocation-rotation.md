@@ -57,8 +57,9 @@ records; the two stores are still separate per ADR-0008 and are not synced.
    removal tombstone (`removedAt`) so a later trust bundle carries the removal
    as a revocation (ADR-0017). Re-pinning with `wm key trust <name> <key>`
    (with or without `--force`) writes a fresh entry without tombstones — a
-   live re-pin wins over the stale removal tombstone. Revocation wins over
-   expiry.
+   live re-pin wins over the stale removal tombstone; reusing a removed name
+   for another key displaces the old tombstone to `<name>.removed-<fp8>` so
+   the old removal still exports. Revocation wins over expiry.
 3. **Rotation** produces a verifiable chain: `wm key rotate <old> <new>
    <new-public-key> --old-private-key <old-pkcs8>` requires the caller to hold
    the old private key (its fingerprint must match the old entry), signs the

@@ -445,7 +445,9 @@ file. It never holds private keys and it is not signed. Format, limits (1 MiB,
 - revocations and earlier expiries apply on import without asking;
 - a new key is added only when you name its fingerprint (`--trust`, or the
   checkbox), and a later or removed expiry only with `--extend`;
-- a name already used by another key is never overwritten
+- a live name already used by another key is never overwritten; a hidden
+  removal tombstone holding a reused name is displaced to
+  `<name>.removed-<fp8>` so its revocation still exports
   (`--rename <fingerprint>=<name>`);
 - `--dry-run` prints the same JSON without writing; exit status 3 means some
   items still wait for a decision;

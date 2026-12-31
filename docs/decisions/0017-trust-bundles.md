@@ -84,7 +84,8 @@ to every local pin of that key.
 | --- | --- | --- |
 | revoked | live | revoke every live pin, automatically |
 | revoked | unknown | store the tombstone, automatically |
-| revoked, name held by another key | unknown | store under `<name>.revoked-<fp8>` |
+| revoked, active name held by another key | unknown | store under `<name>.revoked-<fp8>` |
+| revoked, name held only by a hidden removal tombstone | unknown | displace old tombstone to `<name>.removed-<fp8>`, store new under `<name>` |
 | live | revoked | stays revoked; noted |
 | revoked | revoked | unchanged (the local time and reason stay) |
 | earlier expiry, or an expiry where there is none | live | shorten, automatically |
@@ -93,10 +94,15 @@ to every local pin of that key.
 | live, name held by another key | unknown | conflict: only under another name, plus approval |
 | live, different name | same key | name ignored; other rules apply |
 
-- **Nothing is overwritten.** No rule replaces the key behind a name. Names are
-  compared case-insensitively, because on a case-insensitive filesystem
-  `Alice.json` and `alice.json` are one file; the CLI also creates new entries
-  with a no-clobber link.
+- **No live key is overwritten.** No rule replaces the key behind an active
+  name. A hidden removal tombstone (`removedAt`) that holds a name is not a
+  live pin: when another key takes the name, the old removal is displaced to
+  `<name>.removed-<fp8>` (so its revocation still exports) and the new entry
+  takes the name; when the same key is re-pinned, the stale removal tombstone
+  is superseded. Names are compared case-insensitively, because on a
+  case-insensitive filesystem `Alice.json` and `alice.json` are one file; the
+  CLI creates new active entries with a no-clobber link (except replacing a
+  same-key hidden tombstone).
 - **New trust is opt-in per key.** A bundle proves nothing about who wrote it.
   Approval names the fingerprint (`--trust <fingerprint>`, or a checkbox next
   to it), never just the name, which the bundle chooses.
@@ -206,9 +212,9 @@ key into either store.
 - `untrust` / **remove** keep a hidden removal tombstone so the removal
   travels as a revocation; locally the key is still untrusted. A later live
   re-pin of the same key supersedes that stale tombstone. Reusing a removed
-  key's name for a different key drops the old hidden tombstone (as before,
-  the name slot was overwritten); explicit `revoke` remains the durable,
-  visible local tombstone.
+  key's name for a different key displaces the old hidden tombstone to
+  `<name>.removed-<fp8>`, so its removal still exports; explicit `revoke`
+  remains the durable, visible local tombstone.
 - A bundle is a snapshot with no sequence number. An old bundle cannot undo
   anything, but it can offer a key that has since been removed locally.
 - The origin in a snapshot record is as trustworthy as the page origin, like
