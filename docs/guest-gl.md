@@ -50,8 +50,17 @@ bound is enforced at every layer, before Unkernel allocates:
   `RESOURCE_CREATE_2D` or `RESOURCE_CREATE_3D` command to zero dimensions
   before `VirtioGpu` can allocate its `4 * w * h` 2D host backing or record a
   scanout mode. (`VirtioGpu` is Unkernel's; the guard is the SDK boundary
-  around it.) Worker-mode kernels keep the device in the worker thread, so
-  that hook does not reach them.
+  around it.)
+- Worker-mode kernels run `VirtioGpu` inside Unkernel's kernel worker, where
+  there is no host object to patch and the worker's 2D `SET_SCANOUT` would
+  allocate its host backing before the page-side renderer guard saw a message.
+  `packages/core/src/worker-gpu-guard.ts` therefore intercepts the kernel
+  worker source at spawn (`Blob` on the web, `Worker` on Node) and routes each
+  virtio-gpu command read through the same bound before the worker processes
+  it. The transformation is pinned to the Unkernel worker layout and fails
+  loudly if a kernel worker no longer matches. (`tests/browser` worker+GL was
+  not rerun in this pass; the Node worker path and the guard transformation
+  are covered by `packages/core/test/worker-gpu-guard.test.ts`.)
 - `packages/core/src/scanout.ts` refuses an out-of-range renderer scanout in
   `GpuScanout.scanout`, and wraps `GpuRenderer.call/post` to reject oversized
   `SET_SCANOUT`/`RESOURCE_CREATE_3D` commands before Unkernel's renderer resizes
@@ -207,8 +216,10 @@ A manual optional workflow lives in `.github/workflows/guest-gl.yml`
   presentation of a guest GL client requires both `gl: true` and `gpu: true`
   and a WebGL2-capable browser; see the presentation gate in
   `tests/browser/guest-gl.spec.ts`.
-- Worker mode and snapshot/restore of a machine with a loaded renderer are
-  unverified here. WebGL2 context loss is recovered: the loss is reported, the
+- Worker-mode virtio-gpu command bounds are enforced in the worker source
+  (Node worker boot and the transformation are tested; a browser worker+GL
+  run was not part of this pass). Snapshot/restore of a machine with a loaded
+  renderer is unverified here. WebGL2 context loss is recovered: the loss is reported, the
   next GL client gets a new renderer, and the presentation gate asserts it
   presents again; all loader contexts are released on stop/failure.
 - The guest's `GL_RENDERER` string is truncated by Mesa to 64 characters;

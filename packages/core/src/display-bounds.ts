@@ -9,7 +9,9 @@
  *
  * Enforcement is layered: Unkernel's `GpuRenderer` and `VirtioGpu` are
  * guarded before they resize or allocate (`scanout.ts` / `gpu-guard.ts`),
- * `WebMachine` ignores out-of-range display modes and refuses `frame()`,
+ * worker-mode kernel scripts route their `VirtioGpu` reads through the same
+ * command bound (`worker-gpu-guard.ts`), `WebMachine` ignores out-of-range
+ * display modes and refuses `frame()`,
  * `frameView()` and `readFrame()`, and the web presenters check again before
  * touching the page canvas.
  */
