@@ -6,19 +6,26 @@ import test from "node:test";
 import { Worker } from "node:worker_threads";
 
 import { WebMachine } from "../dist/index.js";
+import { boundVirtioGpuCommand } from "../dist/gpu-guard.js";
 import {
 	guardWorkerGpuSource,
 	installBlobKernelWorkerGuard,
 	withKernelWorkerGuard,
+	workerGuardTransformCount,
 } from "../dist/worker-gpu-guard.js";
 
 const require = createRequire(import.meta.url);
 
-function command(type: number, width: number, height: number): Uint8Array {
-	const cmd = new Uint8Array(48);
+function command(type: number, width: number, height: number, depth = 1): Uint8Array {
+	const transfer = type === 517 || type === 518;
+	const cmd = new Uint8Array(transfer ? 72 : 48);
 	const dv = new DataView(cmd.buffer);
 	dv.setUint32(0, type, true);
-	if (type === 516) {
+	if (transfer) {
+		dv.setUint32(36, width, true);
+		dv.setUint32(40, height, true);
+		dv.setUint32(44, depth, true);
+	} else if (type === 516) {
 		dv.setUint32(40, width, true);
 		dv.setUint32(44, height, true);
 	} else {
@@ -28,9 +35,12 @@ function command(type: number, width: number, height: number): Uint8Array {
 	return cmd;
 }
 
-function dimensions(cmd: Uint8Array): [number, number] {
+function dimensions(cmd: Uint8Array): [number, number] | [number, number, number] {
 	const dv = new DataView(cmd.buffer, cmd.byteOffset, cmd.byteLength);
 	const type = dv.getUint32(0, true);
+	if (type === 517 || type === 518) {
+		return [dv.getUint32(36, true), dv.getUint32(40, true), dv.getUint32(44, true)];
+	}
 	return type === 516
 		? [dv.getUint32(40, true), dv.getUint32(44, true)]
 		: [dv.getUint32(32, true), dv.getUint32(36, true)];
@@ -96,6 +106,42 @@ test("guarded worker command drain bounds out-of-range commands", () => {
 	assert.deepEqual(dimensions(run(bad3d)), [0, 0]);
 	const good = command(259, 640, 480);
 	assert.equal(run(good), good);
+
+	// A zero dimension does not make an oversized other dimension harmless,
+	// especially for RESOURCE_CREATE_3D where the backend forwards it.
+	for (const type of [516, 257, 259]) {
+		const mixedSizes: Array<[number, number]> = [
+			[0, 0xffffffff],
+			[0xffffffff, 0],
+		];
+		for (const [w, h] of mixedSizes) {
+			const mixed = command(type, w, h);
+			assert.deepEqual(dimensions(run(mixed)), [0, 0], `${type} ${w}x${h} is bounded`);
+			assert.deepEqual(dimensions(boundVirtioGpuCommand(mixed)), [0, 0], `inline ${type} ${w}x${h} is bounded`);
+		}
+	}
+
+	// 3D transfers allocate row * nby * depth from the guest box.
+	for (const type of [517, 518]) {
+		const badBoxes: Array<[number, number, number]> = [
+			[16384, 16384, 1],
+			[0, 0xffffffff, 1],
+			[0xffffffff, 0, 1],
+			[1, 1, 0xffffffff],
+		];
+		for (const [w, h, d] of badBoxes) {
+			const badTransfer = command(type, w, h, d);
+			assert.deepEqual(dimensions(run(badTransfer)), [0, 0, 0], `${type} ${w}x${h}x${d} is bounded`);
+			assert.deepEqual(
+				dimensions(boundVirtioGpuCommand(badTransfer)),
+				[0, 0, 0],
+				`inline ${type} ${w}x${h}x${d} is bounded`,
+			);
+		}
+		const goodTransfer = command(type, 640, 480, 1);
+		assert.equal(run(goodTransfer), goodTransfer);
+		assert.equal(boundVirtioGpuCommand(goodTransfer), goodTransfer);
+	}
 
 	// Without the transform, the same fake worker passes the command through.
 	const g = globalThis as unknown as { __wmTestCommand?: Uint8Array; __wmTestResult?: Uint8Array | null };
@@ -178,10 +224,42 @@ parentPort.on("message", (cmd) => {
 	assert.equal(new DataView(Uint8Array.from(guarded).buffer).getUint32(32, true), 0);
 });
 
+test("a failed guard install does not wedge the queue", async () => {
+	let ran = 0;
+	await assert.rejects(
+		() =>
+			withKernelWorkerGuard(
+				async () => {
+					ran++;
+					return 1;
+				},
+				async () => {
+					throw new Error("install failed");
+				},
+			),
+		/install failed/,
+	);
+	assert.equal(ran, 0, "run is not called when install fails");
+	let restored = 0;
+	const result = await withKernelWorkerGuard(
+		async () => 42,
+		async () => () => {
+			restored++;
+		},
+	);
+	assert.equal(result, 42);
+	assert.equal(restored, 1);
+});
+
 test("worker mode with gpu boots with the guarded worker source", async (t) => {
+	const before = workerGuardTransformCount();
 	const machine = await WebMachine.boot({ memoryMiB: 128, worker: true, gpu: true });
 	t.after(() => machine.stop().catch(() => undefined));
 	assert.equal(machine.state, "running");
+	assert.ok(
+		workerGuardTransformCount() > before,
+		"worker-mode boot passed the kernel worker source through guardWorkerGpuSource",
+	);
 	const uname = await machine.exec("uname", ["-m"]);
 	assert.match(uname.stdout, /aarch64/);
 });

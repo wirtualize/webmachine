@@ -11,12 +11,19 @@
  * `scanout.ts`) so an out-of-range size is refused before those allocations.
  */
 
-import { validScanoutSize } from "./display-bounds.js";
+import {
+	MAX_SCANOUT_HEIGHT,
+	MAX_SCANOUT_PIXELS,
+	MAX_SCANOUT_WIDTH,
+	validScanoutSize,
+} from "./display-bounds.js";
 
 const HDR = 24;
 const GPU_CMD_RESOURCE_CREATE_2D = 257;
 const GPU_CMD_SET_SCANOUT = 259;
 const GPU_CMD_RESOURCE_CREATE_3D = 516;
+const GPU_CMD_TRANSFER_TO_HOST_3D = 517;
+const GPU_CMD_TRANSFER_FROM_HOST_3D = 518;
 
 /** Virtio-gpu response code: invalid parameter. */
 export const GPU_RESP_ERR_INVALID_PARAMETER = 4613;
@@ -51,6 +58,26 @@ export function boundVirtioGpuCommand(cmd: Uint8Array): Uint8Array {
 	if (cmd.byteLength < HDR + 4) return cmd;
 	const dv = new DataView(cmd.buffer, cmd.byteOffset, cmd.byteLength);
 	const type = dv.getUint32(0, true);
+	if (type === GPU_CMD_TRANSFER_TO_HOST_3D || type === GPU_CMD_TRANSFER_FROM_HOST_3D) {
+		if (cmd.byteLength < 48) return cmd;
+		const width = dv.getUint32(36, true);
+		const height = dv.getUint32(40, true);
+		const depth = dv.getUint32(44, true);
+		if (
+			width <= MAX_SCANOUT_WIDTH &&
+			height <= MAX_SCANOUT_HEIGHT &&
+			depth <= MAX_SCANOUT_HEIGHT &&
+			width * height * depth <= MAX_SCANOUT_PIXELS
+		) {
+			return cmd;
+		}
+		const bounded = cmd.slice();
+		const bdv = new DataView(bounded.buffer, bounded.byteOffset, bounded.byteLength);
+		bdv.setUint32(36, 0, true);
+		bdv.setUint32(40, 0, true);
+		bdv.setUint32(44, 0, true);
+		return bounded;
+	}
 	let widthAt: number;
 	let heightAt: number;
 	if (type === GPU_CMD_SET_SCANOUT || type === GPU_CMD_RESOURCE_CREATE_2D) {
@@ -66,9 +93,15 @@ export function boundVirtioGpuCommand(cmd: Uint8Array): Uint8Array {
 	}
 	const width = dv.getUint32(widthAt, true);
 	const height = dv.getUint32(heightAt, true);
-	// Zero dimensions mean detach/clear for SET_SCANOUT and are rejected by
-	// RESOURCE_CREATE_*; leave valid sizes alone.
-	if (!width || !height || validScanoutSize(width, height)) return cmd;
+	// An out-of-range dimension is bounded even when the other is zero: a
+	// zero/huge mix is not a harmless detach for RESOURCE_CREATE_3D.
+	if (
+		width <= MAX_SCANOUT_WIDTH &&
+		height <= MAX_SCANOUT_HEIGHT &&
+		width * height <= MAX_SCANOUT_PIXELS
+	) {
+		return cmd;
+	}
 	const bounded = cmd.slice();
 	const bdv = new DataView(bounded.buffer, bounded.byteOffset, bounded.byteLength);
 	bdv.setUint32(widthAt, 0, true);
@@ -119,6 +152,21 @@ export function forbidRendererCommand(cmd: Uint8Array): string | undefined {
 		const height = dv.getUint32(44, true);
 		if (validScanoutSize(width, height)) return undefined;
 		return `RESOURCE_CREATE_3D ${width}x${height}`;
+	}
+	if (type === GPU_CMD_TRANSFER_TO_HOST_3D || type === GPU_CMD_TRANSFER_FROM_HOST_3D) {
+		if (cmd.byteLength < 48) return undefined;
+		const width = dv.getUint32(36, true);
+		const height = dv.getUint32(40, true);
+		const depth = dv.getUint32(44, true);
+		if (
+			width <= MAX_SCANOUT_WIDTH &&
+			height <= MAX_SCANOUT_HEIGHT &&
+			depth <= MAX_SCANOUT_HEIGHT &&
+			width * height * depth <= MAX_SCANOUT_PIXELS
+		) {
+			return undefined;
+		}
+		return `TRANSFER_3D ${width}x${height}x${depth}`;
 	}
 	return undefined;
 }

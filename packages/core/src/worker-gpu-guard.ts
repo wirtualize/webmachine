@@ -27,6 +27,19 @@ function workerGpuGuardSource(): string {
 	if (!(cmd instanceof Uint8Array) || cmd.byteLength < 28) return cmd;
 	const dv = new DataView(cmd.buffer, cmd.byteOffset, cmd.byteLength);
 	const type = dv.getUint32(0, true);
+	if (type === 517 || type === 518) {
+		if (cmd.byteLength < 48) return cmd;
+		const width = dv.getUint32(36, true);
+		const height = dv.getUint32(40, true);
+		const depth = dv.getUint32(44, true);
+		if (width <= ${MAX_SCANOUT_WIDTH} && height <= ${MAX_SCANOUT_HEIGHT} && depth <= ${MAX_SCANOUT_HEIGHT} && width * height * depth <= ${MAX_SCANOUT_PIXELS}) return cmd;
+		const bounded = cmd.slice();
+		const bdv = new DataView(bounded.buffer, bounded.byteOffset, bounded.byteLength);
+		bdv.setUint32(36, 0, true);
+		bdv.setUint32(40, 0, true);
+		bdv.setUint32(44, 0, true);
+		return bounded;
+	}
 	let widthAt;
 	let heightAt;
 	if (type === 259 || type === 257) {
@@ -42,13 +55,20 @@ function workerGpuGuardSource(): string {
 	}
 	const width = dv.getUint32(widthAt, true);
 	const height = dv.getUint32(heightAt, true);
-	if (!width || !height || (width <= ${MAX_SCANOUT_WIDTH} && height <= ${MAX_SCANOUT_HEIGHT} && width * height <= ${MAX_SCANOUT_PIXELS})) return cmd;
+	if (width <= ${MAX_SCANOUT_WIDTH} && height <= ${MAX_SCANOUT_HEIGHT} && width * height <= ${MAX_SCANOUT_PIXELS}) return cmd;
 	const bounded = cmd.slice();
 	const bdv = new DataView(bounded.buffer, bounded.byteOffset, bounded.byteLength);
 	bdv.setUint32(widthAt, 0, true);
 	bdv.setUint32(heightAt, 0, true);
 	return bounded;
 }`;
+}
+
+let transformCount = 0;
+
+/** Number of kernel-worker scripts transformed by the guard (test/diagnostic seam). */
+export function workerGuardTransformCount(): number {
+	return transformCount;
 }
 
 /**
@@ -70,6 +90,7 @@ export function guardWorkerGpuSource(source: string): string {
 			`unkernel worker GPU guard: expected one virtio-gpu command read in the kernel worker script, found ${matches}; this Unkernel build's worker layout is not the pinned one`,
 		);
 	}
+	transformCount++;
 	return `${rewritten}\n;${workerGpuGuardSource()}\n`;
 }
 
@@ -143,21 +164,28 @@ let guardQueue: Promise<void> = Promise.resolve();
  * tiny install/call section keeps concurrent boots from restoring each other's
  * global wrapper early.
  */
-export function withKernelWorkerGuard<T>(run: () => Promise<T>): Promise<T> {
+export function withKernelWorkerGuard<T>(
+	run: () => Promise<T>,
+	install: () => Promise<() => void> = installKernelWorkerGuard,
+): Promise<T> {
 	const previous = guardQueue;
 	let release!: () => void;
 	guardQueue = new Promise<void>((resolve) => {
 		release = resolve;
 	});
 	return previous.catch(() => undefined).then(async () => {
-		const restore = await installKernelWorkerGuard();
-		let result: Promise<T>;
+		let restore: (() => void) | undefined;
 		try {
-			result = run();
+			restore = await install();
+			let result: Promise<T>;
+			try {
+				result = run();
+			} finally {
+				restore();
+			}
+			return result;
 		} finally {
-			restore();
 			release();
 		}
-		return result;
 	});
 }
