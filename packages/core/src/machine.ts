@@ -35,6 +35,7 @@ import { displayHostOf, frameViewOf, type FrameView } from "./frame-view.js";
 import { createGlContextTracker, type GlContextTracker } from "./gl-contexts.js";
 import { guardVirtioGpu, virtioGpuOf } from "./gpu-guard.js";
 import { GpuScanout } from "./scanout.js";
+import { withKernelWorkerGuard } from "./worker-gpu-guard.js";
 import {
 	compressSnapshotBytes,
 	decodeSnapshotBytes,
@@ -768,7 +769,9 @@ export class WebMachine {
 			const kernelOptions = this.buildKernelOptions(disks, options);
 
 			if (options.signal?.aborted) throw options.signal.reason ?? new Error("boot aborted");
-			const handle = await createKernel(kernelOptions as CreateKernelOptions);
+			const handle = this.spec.worker
+				? await withKernelWorkerGuard(() => createKernel(kernelOptions as CreateKernelOptions))
+				: await createKernel(kernelOptions as CreateKernelOptions);
 			this.handle = handle;
 			if (kernelOptions.restore) {
 				// The guest runs from its own memory now, but the kernel keeps its

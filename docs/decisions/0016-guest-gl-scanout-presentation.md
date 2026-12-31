@@ -81,6 +81,7 @@ bounded guest-driven memory/contexts. `bitmap-2d` is what the demo uses; the
 other variants remain benchmarked for comparison.
 
 Negative: presentation requires `gl` + `gpu` + WebGL2 (no 3D on a non-WebGL2
-browser), the inline virtio-gpu command guard does not reach worker-mode
-kernels, and these measurements are SwiftShader software numbers on a loaded
-host, not a hardware GPU frame-rate claim.
+browser), worker-mode command bounds depend on a version-pinned transformation
+of Unkernel's kernel-worker script (the inline guard cannot reach the worker),
+and these measurements are SwiftShader software numbers on a loaded host, not
+a hardware GPU frame-rate claim.
