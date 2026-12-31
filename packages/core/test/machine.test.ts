@@ -86,12 +86,23 @@ test("rejects invalid memory sizes", async () => {
 	await assert.rejects(() => WebMachine.boot({ memoryMiB: 8 }), /memoryMiB/);
 });
 
-test("refuses a persistent-disk restore in worker mode", async () => {
-	// The worker builds the disk from a spec, so the SDK cannot retain or
-	// check the CowDisk. Refuse before reading the snapshot.
+test("accepts a worker persistent-disk restore spec", async () => {
+	// Worker mode builds the disk inside the worker from the spec; Unkernel
+	// opens the same IndexedDB store and checks the snapshot's disk state.
+	// It must not be refused before the snapshot is read (a real disk snapshot
+	// is a browser test). The invalid manifest fails on its own merits.
 	await assert.rejects(
-		() => WebMachine.restore({} as never, { worker: true, persistence: true }),
-		/worker mode is not supported/,
+		() => WebMachine.restoreFromChunks({}, () => undefined, { worker: true, persistence: true }),
+		(error: Error) => !/worker mode is not supported/.test(error.message),
+	);
+});
+
+test("refuses an already-open dataDisk in worker mode", async () => {
+	// A CowDisk object cannot cross to the worker; reopening the store by
+	// persistence: true is the supported path.
+	await assert.rejects(
+		() => WebMachine.restore({} as never, { worker: true, dataDisk: {} as never }),
+		/already-open dataDisk/,
 	);
 });
 

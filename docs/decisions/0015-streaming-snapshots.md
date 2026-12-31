@@ -184,3 +184,38 @@ Negative:
 - The publishing transaction asks for `strict` durability, chunk writes use the
   browser's default. A closed or crashed tab is covered and tested. Power loss is
   not tested; a chunk lost that way would be refused by its hash.
+
+## Upstream follow-up for the pinned Unkernel 0.2.0-261127 (2026-12-31)
+
+Worker/SMP and custom-kernel persistent-disk snapshots now stream through the
+same path (ADR-0003 addendum). Two Unkernel-owned copies of guest memory remain,
+and one is worker-specific:
+
+1. **Save and restore image.** `Kernel.snapshotPoint()` still calls
+   `copySnapshotMemory()` (`node_modules/unkernel/dist/_chunks/core.mjs:17422`)
+   before the commit callback, and `Kernel.loadSnapshot()` still requires the
+   complete `s.memory` (`core.mjs:17342-17347`). Removing it needs (a)
+   `snapshot({ commit })` to lend a stable view of the parked kernel's live
+   memory and free-page map instead of a copy, and (b) `restore` to accept a
+   loader called with the new `WebAssembly.Memory` before `kw_resume`, whose
+   rejection cancels the boot.
+2. **Worker restore pins the image.** Inline, the SDK clears
+   `kernelOptions.restore.memory` after `createKernel()` returns
+   (`packages/core/src/machine.ts`), which works because the options object is
+   shared. In worker mode the snapshot memory is transferred to the worker and
+   `Kernel` keeps it for life: `Kernel` stores `this.opts = opts` at
+   `core.mjs:16950`, `createKernelOn()` passes `restore: opts.restore` at
+   `core.mjs:21797`, `Kernel.boot()` reads `const { module, restore } =
+   this.opts` at `core.mjs:17622`, copies it in `loadSnapshot()` at
+   `core.mjs:17689`, and `startCpu()` still tests `resume:
+   !!this.opts.restore` at `core.mjs:17119`. The worker boot path keeps the
+   `WorkerBootSpec` (including `restore`, `core.mjs:21368-21395`) for the
+   worker's lifetime. Exact upstream change: in `Kernel`'s constructor capture
+   `this.restored = !!opts.restore` and store an options copy without
+   `restore`; in `Kernel.boot()` call `loadSnapshot(restore)` and then drop the
+   local `restore` reference (and detach its memory) while using
+   `this.restored` for `kw_resume` and `startCpu`'s `resume` flag; in the
+   worker boot handler clear `spec.restore` after `createKernelOn()` resolves
+   (or add `WorkerKernel.releaseRestore()` that posts a message doing so). The
+   SDK then no longer needs the inline `kernelOptions.restore.memory = new
+   Uint8Array(0)` workaround.

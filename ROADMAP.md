@@ -51,9 +51,15 @@ interactive, persistent and programmable.
 - [x] Streaming snapshots: suspend and resume run through bounded chunks and a
   crash-safe store, so the SDK and storage share of peak memory no longer grows
   with the guest (ADR-0015).
+- [x] Worker/SMP and inline custom-kernel persistent-disk snapshots: worker
+  builds the disk from its spec and Unkernel checks the same store on restore;
+  inline custom kernels load their module once to open the disk in the SDK; the
+  demo saves worker/cpus/kernelUrl for resume (2026-12-31, ADR-0003 addendum;
+  browser gate added to `tests/browser/snapshot-streaming.spec.ts`).
 - [ ] Remove the backend's own guest image from suspend/resume (needs Unkernel to
   lend the held memory on commit and to fill new memory through a loader on
-  restore); worker/SMP and custom-kernel persistent-disk snapshots.
+  restore, and to clear `Kernel.opts.restore`/the worker boot spec after
+  `loadSnapshot()`; exact change in ADR-0015).
 - [x] Package the SDK and CLI as installable npm tarballs; document embedding
   and hosting headers (`docs/embedding.md`, `pnpm pack:check`).
 - [x] SMP machine with 2 CPUs (SMP kernel bundle + workers); measured

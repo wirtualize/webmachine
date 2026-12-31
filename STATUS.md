@@ -42,6 +42,7 @@ the tests cover.
 | Durable suspend across reload | Playwright “resumes a saved snapshot after a page reload” (chunk manifest + 12 × 256 KiB records for a 64 MiB guest; 2.93 MB container, reload + *resume saved*); “resumes a legacy single-record snapshot after a page reload” still reads the old `{ bytes }` record |
 | Compressed snapshots (gzip container, optional) | Node test “compresses a snapshot, restores it, and rejects damaged containers”: 128 MiB base shell 16.1 MB → 2.95 MB (18.3%), gzip 0.28–0.32 s, decode 0.11–0.28 s, restore 0.18 s; Alpine 3.24 19.0 MB → 3.94 MB (20.8%), 0.28–0.33 s; truncated/flipped/wrong-version data rejected; ADR-0009 |
 | Chunked durable snapshots (manifest + SHA-256 per chunk) | `splitSnapshotChunks`/`joinSnapshotChunks` split the unchanged `KWZIP01` container into 4 MiB pieces by default; Node test rejects corrupt/missing/reordered/duplicate/extra/mis-sized chunks by index; Playwright deletes `latest:chunk:2` and gets a clear missing-chunk error. Browser: 128 MiB Alpine + 6 MiB fill 10.35 MB → 3 chunks, save 113.8 ms with 7 IndexedDB transactions, read 57.7 ms + join 24.9 ms in 1 read transaction; ADR-0009 |
+| Worker/SMP and custom-kernel persistent-disk snapshots (2026-12-31) | Worker/SMP builds the data disk inside the worker from the spec; Unkernel opens the same IndexedDB store there and checks identity/generation/stamp on restore, and the SDK reads `WorkerKernel.disks` to report `persistence.snapshot`. Inline custom kernels (`kernelUrl`) load their module once in the SDK, read `unkernel.datadisk`, open the `CowDisk` with `openDataDisk()` and pass module + disk to `createKernel()`. `MachineSpec.dataDisk` + `worker` is refused (a CowDisk cannot cross the worker); `persistence: true` reopens the store. The demo records `worker`/`cpus`/`kernelUrl` with a streamed snapshot and omits the 9p mount for worker resumes. Node tests `accepts a worker persistent-disk restore spec` and `refuses an already-open dataDisk in worker mode` pass; browser cases added in `tests/browser/snapshot-streaming.spec.ts` (worker demo suspend/reload/resume, custom-kernel disk, gated 2-CPU SMP) were not run by this lane (parent serializes browser gates). ADR-0003 addendum |
 | Streaming suspend/resume with bounded SDK memory (ADR-0015, 2026-12-24) | `snapshotToChunks()`/`restoreFromChunks()` and the demo stream guest pages → gzip → 4 MiB chunks → IndexedDB and back. Peak renderer memory above Unkernel's own guest image, guests a quarter full of random data: save 118 → 24, 196 → 23, 368 → 26, 607 → 33 MB and restore 109 → 18, 126 → 17, 242 → 25, 404 → 26 MB at 64/128/256/512 MiB (one sampled run per cell, load 3–5; the restore floor is derived). Restores are 0.06–0.55 s slower. An interrupted, corrupt or failed suspend keeps the previous snapshot. Also fixed: each stored chunk record used to clone the whole container (98.6 MB written for 19.7 MB). `tests/browser/snapshot-streaming.spec.ts`, `packages/core/test/snapshot-stream.test.ts`, `bench/results/2026-12-24T01-57-08-151Z-snapshot-streaming.json` |
 | Host↔guest shared folder over 9p | Playwright “shares files between host and guest over 9p” (both directions) |
 | Shared-folder directories and durable trees | Playwright “uploads a directory tree over 9p, downloads it, and persists it across a reload”: nested directory upload, `find /mnt/work`, breadcrumb/create-folder, byte-checked download, reload, and API rejection of `..`/absolute/backslash/empty segments; `apps/web/test/shared-folder.test.ts` covers normalisation and both backends |
@@ -1132,25 +1133,30 @@ notes). F6 is closed by the browser trust store and F14 by the
 - SMP is verified with 2 CPUs and the release SMP kernel; more CPUs are
   untested. The measured parallel speedup is 1.35× (68% of ideal) on two
   shell loops; SMP adds boot time and worker transport overhead.
-- Snapshots work with the persistent disk inline with the bundled kernel:
-  same-session resume reuses the sealed `CowDisk`, and a reload reopens the
-  store only while its identity and write generation still match. Any boot or
-  other writer after the snapshot advances the generation and is refused
-  (surfaced, never bypassed). Worker/SMP and custom-kernel machines still use
-  a spec-built disk, report `persistence.snapshot: false`, and hide suspend;
-  Wisp-enabled machines also hide it because the network identity is not
-  proven.
+- Snapshots work with the persistent disk inline with the bundled kernel or an
+  inline custom kernel, and in worker/SMP mode: same-session inline resume
+  reuses the sealed `CowDisk`; a reload, custom-kernel or worker/SMP resume
+  reopens the same IndexedDB store only while its identity, write generation
+  and stamp still match. Any boot or other writer after the snapshot advances
+  the generation and is refused (surfaced, never bypassed). Worker/SMP cannot
+  take a `dataDisk` object across the worker boundary; pass `persistence: true`
+  to reopen the store. Wisp-enabled machines still hide suspend because the
+  network identity is not proven.
 - Streaming suspend/resume (ADR-0015) bounds what the SDK and the page add, not
   Unkernel's own copy: one full guest image per direction remains, because the
   backend copies the used pages before a caller sees a snapshot and resumes only
   from a complete image. In worker mode the kernel keeps that image after a
-  restore. A suspend needs room for the old and the new snapshot until it
-  commits; if the store fails, the compressed snapshot stays in memory only. If
-  the final commit completes only after its 10-minute deadline, the guest runs on
-  and both stored snapshots are dropped. While one tab is suspended, a second
-  tab's suspend is memory-only. `start()` on a machine that was resumed and then
-  stopped throws. Firefox, WebKit, power loss and guests above 512 MiB are
-  unmeasured.
+  restore (`Kernel.opts.restore`, Unkernel 0.2.0-261127 `core.mjs:16950`,
+  `17622`, `17689`; the worker boot spec keeps it too), so the exact upstream
+  fix is to clear the restore reference after `loadSnapshot()` and keep a
+  boolean for `kw_resume`/secondary-CPU resume, plus clearing `spec.restore`
+  in the worker boot handler (design in ADR-0015). A suspend needs room for the
+  old and the new snapshot until it commits; if the store fails, the compressed
+  snapshot stays in memory only. If the final commit completes only after its
+  10-minute deadline, the guest runs on and both stored snapshots are dropped.
+  While one tab is suspended, a second tab's suspend is memory-only. `start()`
+  on a machine that was resumed and then stopped throws. Firefox, WebKit,
+  power loss and guests above 512 MiB are unmeasured.
 - The buffered snapshot calls are optional and CPU-bound: `snapshotCompressedBytes()`
   gzips the whole raw encoding on the calling thread (raw and compressed
   buffers are held together), and `restoreCompressedBytes()` decompresses the
@@ -1159,8 +1165,10 @@ notes). F6 is closed by the browser trust store and F14 by the
   (larger encodings are refused, not truncated). It is not a compatibility
   change: a restore still requires the same kernel build and devices, and
   `capabilities.snapshotCompression` is false where the stream classes are
-  missing. Worker/SMP and custom-kernel persistent disks remain unsupported as
-  before (ADR-0003). `splitSnapshotChunks()`/`joinSnapshotChunks()` (ADR-0009) still
+  missing. Worker/SMP and inline custom-kernel persistent disks now stream
+  through the same path (ADR-0003 addendum); worker restores still pin
+  Unkernel's copy of the restore image until the upstream change above.
+  `splitSnapshotChunks()`/`joinSnapshotChunks()` (ADR-0009) still
   need the complete container in memory; `snapshotToChunks()` and
   `restoreFromChunks()` (ADR-0015) do not. The default 4 MiB
   chunk is larger than the current idle ~3.9 MB Alpine container, so that
@@ -1330,9 +1338,12 @@ notes). F6 is closed by the browser trust store and F14 by the
       full-frame scan (dirty-region hints, worker-side diff), and re-run on a
       host with a hardware Vulkan ICD.
   5. ~~Streaming snapshots.~~ **2026-12-24:** done for the SDK and storage share
-     (ADR-0015). Remaining: the backend's own guest image (needs Unkernel to lend
-     the held memory on commit and to fill new memory through a loader on
-     restore); worker/SMP and custom-kernel disks.
+     (ADR-0015). **2026-12-31:** worker/SMP and inline custom-kernel persistent
+     disks also snapshot/restore (ADR-0003 addendum; browser gate in
+     `tests/browser/snapshot-streaming.spec.ts`). Remaining: the backend's own
+     guest image (needs Unkernel to lend the held memory on commit and to fill
+     new memory through a loader on restore), and clearing the restore image in
+     worker mode after boot; exact API change in ADR-0015.
   6. ~~Guest-GL page presentation, context-loss recovery and `gpu`/virtio scanout.~~
      **2026-12-29:** done for the SDK/demo: `machine.gpu`/`ScanoutPresenter`
      present a KMS GL client's scanout with `gl` + `gpu` + WebGL2, context

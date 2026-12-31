@@ -162,11 +162,21 @@ const SNAPSHOT_CHUNK_SIZE =
 		? Math.min(Math.max(snapshotChunkKiB * 1024, SNAPSHOT_CHUNK_MIN_BYTES), SNAPSHOT_CHUNK_MAX_BYTES)
 		: DEFAULT_SNAPSHOT_CHUNK_BYTES;
 
+interface MachineRuntime {
+	worker?: boolean;
+	cpus?: number;
+	kernelUrl?: string;
+}
+
 interface SavedSnapshotMeta {
 	createdAt: string;
 	memoryMiB: number;
 	distroUrl?: string;
 	persistence: boolean;
+	/** How the guest ran, so a worker/SMP/custom-kernel snapshot resumes the same way. */
+	worker?: boolean;
+	cpus?: number;
+	kernelUrl?: string;
 	/** The data disk's write generation at the snapshot, when it had one. */
 	diskGen?: number;
 	diskIdentity?: string;
@@ -216,9 +226,22 @@ function savedSnapshotMeta(value: unknown): SavedSnapshotMeta {
 			: currentDistroUrl
 				? { distroUrl: currentDistroUrl }
 				: {}),
+		...(record.worker === true ? { worker: true } : {}),
+		...(typeof record.cpus === "number" && Number.isInteger(record.cpus) && record.cpus > 1
+			? { cpus: record.cpus }
+			: {}),
+		...(typeof record.kernelUrl === "string" && record.kernelUrl ? { kernelUrl: record.kernelUrl } : {}),
 		...(typeof record.diskGen === "number" ? { diskGen: record.diskGen } : {}),
 		...(typeof record.diskIdentity === "string" ? { diskIdentity: record.diskIdentity } : {}),
 		...(origin ? { origin } : {}),
+	};
+}
+
+function runtimeOf(machine: WebMachine): MachineRuntime {
+	return {
+		...(machine.spec.worker ? { worker: true } : {}),
+		...((machine.spec.cpus ?? 1) > 1 ? { cpus: machine.spec.cpus } : {}),
+		...(machine.spec.kernelUrl ? { kernelUrl: machine.spec.kernelUrl } : {}),
 	};
 }
 
@@ -252,7 +275,11 @@ function savedSnapshotAvailable(saved: SavedSnapshot): boolean {
 
 /** Resume the stored snapshot, one verified chunk at a time. */
 async function restoreSaved(saved: SavedSnapshot, disk?: CowDisk): Promise<WebMachine> {
-	const spec = restoreSpec(saved.persistence, disk, saved.origin);
+	const spec = restoreSpec(saved.persistence, disk, saved.origin, {
+		...(saved.worker ? { worker: true } : {}),
+		...(saved.cpus ? { cpus: saved.cpus } : {}),
+		...(saved.kernelUrl ? { kernelUrl: saved.kernelUrl } : {}),
+	});
 	if ("bytes" in saved) return WebMachine.restoreBytes(saved.bytes, spec);
 	const store = await snapshotStore();
 	if (!store) throw new Error("snapshot: IndexedDB is unavailable, so the saved chunks cannot be read");
@@ -294,6 +321,7 @@ async function suspendToStore(current: WebMachine): Promise<{
 		createdAt,
 		memoryMiB: current.memoryMiB,
 		persistence,
+		...runtimeOf(current),
 		...(currentDistroUrl ? { distroUrl: currentDistroUrl } : {}),
 		...(disk ? { diskGen: disk.gen, ...(disk.identity ? { diskIdentity: disk.identity } : {}) } : {}),
 		...(origin ? { origin } : {}),
@@ -472,6 +500,8 @@ const machineOrigins = new WeakMap<WebMachine, MachineOrigin>();
 
 interface SuspendedMachine {
 	origin?: MachineOrigin;
+	/** How the guest ran, so a worker/SMP/custom-kernel snapshot resumes the same way. */
+	runtime?: MachineRuntime;
 	/** The exact CowDisk the snapshot sealed, kept for an in-session resume. */
 	disk?: CowDisk;
 	persistent: boolean;
@@ -2887,10 +2917,7 @@ function attachMachine(created: WebMachine): void {
 	if (created.displayMode) onDisplayMode(created.displayMode);
 
 	const suspendable =
-		!currentWisp &&
-		!created.spec.worker &&
-		(created.stats()?.cpus ?? 1) === 1 &&
-		(!created.persistence.enabled || created.persistence.snapshot === true);
+		!currentWisp && (!created.persistence.enabled || created.persistence.snapshot === true);
 	suspendBtn.hidden = !suspendable;
 	suspendBtn.textContent = "suspend";
 	suspendBtn.disabled = false;
@@ -2996,14 +3023,17 @@ function attachMachine(created: WebMachine): void {
 	};
 }
 
-function restoreSpec(persistent = false, disk?: CowDisk, origin?: MachineOrigin) {
+function restoreSpec(persistent = false, disk?: CowDisk, origin?: MachineOrigin, runtime: MachineRuntime = {}) {
 	// A session known to be image-free must not be handed a later image's disk.
 	const distroDisk = origin?.kind === "builtin" ? undefined : imageDisk;
 	return {
 		display: displayRequested,
 		sound: params.get("sound") === "0" ? false : audio,
 		network: "none" as const,
-		mounts: { "/mnt/work": workFs },
+		...(runtime.worker ? {} : { mounts: { "/mnt/work": workFs } }),
+		...(runtime.worker ? { worker: true } : {}),
+		...(runtime.cpus && runtime.cpus > 1 ? { cpus: runtime.cpus } : {}),
+		...(runtime.kernelUrl ? { kernelUrl: runtime.kernelUrl } : {}),
 		...(glRequested ? { gl: true } : {}),
 		...(gpuRequested ? { gpu: true } : {}),
 		...(distroDisk ? { distroDisk } : currentDistroUrl ? { distroUrl: currentDistroUrl } : {}),
@@ -3037,7 +3067,8 @@ async function toggleSuspend(): Promise<void> {
 		const disk = current.dataDisk;
 		const persistent = current.persistence.enabled;
 		const origin = machineOrigins.get(current);
-		const held = { persistent, ...(disk ? { disk } : {}), ...(origin ? { origin } : {}) };
+		const runtime = runtimeOf(current);
+		const held = { persistent, runtime, ...(disk ? { disk } : {}), ...(origin ? { origin } : {}) };
 		let info: NonNullable<Window["__wmSuspend"]>;
 		let durable = true;
 		try {
@@ -3091,7 +3122,7 @@ async function resumeMachine(): Promise<void> {
 	try {
 		const refusal = await savedTrustRefusal(held.origin);
 		if (refusal) throw new Error(refusal);
-		const created = await held.restore(restoreSpec(held.persistent, held.disk, held.origin));
+		const created = await held.restore(restoreSpec(held.persistent, held.disk, held.origin, held.runtime));
 		if (held.origin) machineOrigins.set(created, held.origin);
 		suspended = undefined;
 		held.release?.();
