@@ -12,6 +12,29 @@ export { OpfsDisk, deleteOpfsDisk } from "./opfs-disk.js";
 export { checkV64Support } from "./support.js";
 export { ReplayBuffer } from "./serial.js";
 export {
+	V64_SNAPSHOT_FORMAT,
+	V64_SNAPSHOT_VERSION,
+	checkV64SnapshotDisk,
+	compareV64SnapshotArtifacts,
+	compareV64SnapshotConfig,
+	compareV64SnapshotIso,
+	crc32,
+	decodeV64Snapshot,
+	encodeV64Snapshot,
+	sealV64Snapshot,
+	specFromV64Snapshot,
+	validateV64Snapshot,
+	type V64Snapshot,
+	type V64SnapshotCpuFeatures,
+	type V64SnapshotDiskConfig,
+	type V64SnapshotDiskState,
+	type V64SnapshotIsoConfig,
+	type V64SnapshotIsoInfo,
+	type V64SnapshotMachineConfig,
+	type V64SnapshotMediaDisk,
+	type V64SnapshotSerial,
+} from "./snapshot.js";
+export {
 	buildExecCommand,
 	createMarkerToken,
 	execMarkers,

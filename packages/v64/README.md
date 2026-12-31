@@ -124,6 +124,8 @@ a failure; `start()` and `stop()` are idempotent only where documented.
 | `canvasStats()` | Width, height, lit pixels and colour count of the live VGA canvas |
 | `screenshot()` / `frame()` | PNG data URL / copied RGBA frame |
 | `typeText()` / `sendScancodes()` | Raw pass-through to v64's PS/2 keyboard (not in the gate) |
+| `snapshot()` / `snapshotBytes()` | Capture the running machine (see Snapshots below) |
+| `V64Machine.restore(snapshot, spec?)` / `restoreBytes(bytes, spec?)` | Restore into a fresh machine with matching config and disk state |
 | `capabilities` | Honest static capability report |
 
 ### `exec` is honest, with limits
@@ -175,7 +177,7 @@ The default login prompt is `localhost login:` and the default shell prompt is
   "tpm": false,
   "network": [],
   "audio": false,
-  "snapshots": false,
+  "snapshots": true,
   "pty": false,
   "exec": true,
   "runtimeResize": false
@@ -754,6 +756,70 @@ is opt-in:
 WM_V64_I440FX=1 pnpm exec playwright test tests/browser/v64-demo.spec.ts -g i440fx
 ```
 
+## Snapshots
+
+`machine.snapshot()` captures a running machine with v64's own `save_state()`
+and returns a self-describing `V64Snapshot`; `snapshotBytes()` serializes it
+into one `WMV64SNP` byte array (magic, version, JSON header, and a CRC-32 over
+the header and state bytes). `V64Machine.restore(snapshot, spec?)` (or `restoreBytes(bytes, spec?)`)
+creates a fresh machine and restores the state before running the guest.
+
+```ts
+const snapshot = await machine.snapshot();      // or machine.snapshotBytes()
+// later, in the same page or after a reload
+const restored = await V64Machine.restore(snapshot); // or restoreBytes(bytes)
+const out = await restored.exec("cat", ["/tmp/before-snapshot"]);
+```
+
+What is captured:
+
+- v64 emulator state: CPU, guest RAM, devices, VGA, writable OVMF variables and
+  the in-memory TPM store, exactly as `save_state()` returns it;
+- the machine configuration (memory, CPUs, firmware, machine type, CPU
+  features, ACPI/TPM/Secure Boot, ISO config, disk backend/name/size, cmdline,
+  display, login prompts) plus the resolved ISO URL/size/SHA-256;
+- SHA-256 digests of every artifact the boot used, so restoring against a
+  different v64 wasm, VGA adapter, BIOS/OVMF or plugin fails before the guest
+  starts;
+- the bounded serial replay text, serial byte counter and whether the serial
+  shell was ready;
+- for an `IdbDisk`/`OpfsDisk`, only a v64 write-back reference: the image's
+  identity UUID, size and monotonic generation. The disk's bytes stay in
+  IndexedDB/OPFS and are not copied into the snapshot.
+
+What is refused:
+
+- `network: "wisp"` machines (v64's state holds NIC registers, not the host
+  Wisp connection);
+- `mediaDisks` (v64's single-buffer state copies every read-only `SyncBuffer`
+  in full, which is huge for installer media);
+- machines over 2048 MiB of RAM (extended RAM needs v64's `save_state_stream`,
+  not implemented here);
+- snapshotting while an `exec` is in flight, or a second snapshot while one is
+  running;
+- restoring a snapshot whose configuration, ISO provenance or artifact digests
+  differ, or whose persistent disk was written after the snapshot (the
+  generation check is persisted in a metadata record for IdbDisk and in
+  `meta.json` for OpfsDisk, so it survives reloads; a streamed ISO is checked
+  by URL, size and recorded SHA-256, not by rehashing its bytes);
+- corrupt, truncated or wrong-version `WMV64SNP` bytes (the CRC-32 covers the
+  header and state and is verified before the header is parsed or trusted).
+
+Limits: the snapshot is v64's single-buffer state (no compression or chunked
+storage, and `snapshot()`/`restore()` hold the full state in memory; `snapshot()`
+stops the emulator briefly and resumes it). A memory disk and an
+`iso.verify: true` CD are `SyncBuffer`s, so their full bytes are part of the
+state; use `IdbDisk`/`OpfsDisk` for large disks and streamed ISO mode for large
+ISOs. Host tools that write IdbDisk chunks directly (`preload-disk.mjs`,
+`patch-idb-chunks.mjs`, `experiments/windows/nano11/idb-ntfs.mjs`) bypass the
+metadata generation. Opening an existing IdbDisk/OpfsDisk with a different size
+refuses instead of re-identifying its data. The VGA device state is
+restored, but the page canvas may stay blank until the guest next updates the
+display. Restoring a snapshot does not wait for a login prompt; `exec` works
+when the snapshot recorded a ready serial shell. The browser proof has not yet
+been extended to snapshot/restore; unit tests cover the container, config/disk
+checks, IdbDisk persistence and the real OPFS worker protocol over a fake OPFS.
+
 ## In-memory disk
 
 `V64BootSpec.disk: { sizeMiB }` attaches an ATA/IDE `hda` backed by a
@@ -771,9 +837,11 @@ page exposes it as `?disk=<MiB>` (1–4096). Capabilities report
 - **Text-mode VGA only.** The `bochs_vga` adapter draws the Alpine console. No
   X server, Wayland, framebuffer app, GPU, WebGPU or audio. `runtimeResize` is
   false; the canvas can be scaled with CSS but the guest video mode is fixed.
-- **No audio, PTY or snapshot/restore.** The ISO is a read-only live image; a
-  memory or IndexedDB `IdbDisk` survives the session. The TPM's state is in
-  memory too.
+- **No audio or PTY.** The ISO is a read-only live image; a memory or
+  IndexedDB `IdbDisk` survives the session. Snapshots exist with the limits
+  above (no Wisp connection, media disks, >2048 MiB RAM, streaming or
+  compression); the TPM's permanent state lives in memory unless captured in a
+  snapshot.
 - **Networking is opt-in** (`network: "wisp"` + `wispUrl`): public TCP egress
   only, no inbound, UDP or IPv6, fixed `192.168.86.100/24`, and a relay
   dependency. The default is still no NIC.
@@ -812,7 +880,7 @@ page exposes it as `?disk=<MiB>` (1–4096). Capabilities report
 ## Tests
 
 ```sh
-pnpm --filter @wirtualize/webmachine-v64 test   # 30 pure unit tests, no VM
+pnpm --filter @wirtualize/webmachine-v64 test   # Node unit tests, no VM
 pnpm test:v64-sdk                              # real Alpine proof, ~70-90 s
 pnpm test:v64-network                          # e1000 + Wisp DHCP/DNS/HTTP proof, ~60-90 s
 pnpm setup:v64-debian                          # optional Debian netinst ISO (~795 MB)
@@ -832,8 +900,10 @@ LTS ISO is not staged. It writes `results/tpm.json` and `results/tpm-serial.txt`
 
 Unit tests cover shell quoting, marker generation, command framing, output and
 exit-status parsing, chunk/boundary handling, CRLF normalisation, the bounded
-replay buffer, capability reporting and spec validation. They do not need a
-browser or a VM. The browser proof is the only compatibility claim.
+replay buffer, capability reporting, spec validation, the snapshot container and
+its config/artifact/ISO/disk checks, IdbDisk's persisted generation and the
+real OPFS worker's metadata protocol over a fake OPFS directory. They do not
+need a browser or a VM. The browser proof is the only compatibility claim.
 
 ## Licences and provenance
 

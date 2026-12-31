@@ -59,6 +59,7 @@ the tests cover.
 | Support detection and clear boot failure | `checkSupport()` gate in `WebMachine.start()` |
 | v64 x86-64 SDK backend boots Alpine and execs through `V64Machine` | `pnpm test:v64-sdk`; `packages/v64/results/latest.json` |
 | v64 SDK attaches an in-memory IDE disk | `V64BootSpec.disk` / `?disk=<MiB>`; Alpine sees `/dev/sda` (64 MiB, 131072 sectors) and random-sector writes read back identical within the session; Playwright test in `tests/browser/v64-demo.spec.ts` |
+| v64 SDK snapshot/restore (2026-12-31) | `V64Machine.snapshot()`/`snapshotBytes()` and `V64Machine.restore()`/`restoreBytes()` capture v64 `save_state()` (CPU/RAM/devices/VGA/OVMF vars/TPM store) plus machine config, artifact digests, ISO provenance, serial replay and a persistent-disk write-back reference; `WMV64SNP` container with CRC-32. IdbDisk persists identity UUID + generation in a metadata record (index -1) and OpfsDisk in `meta.json`; writes after a snapshot are refused across reloads. Refused: Wisp networking, media disks, >2048 MiB RAM, exec-in-flight/concurrent snapshot; no compression/chunking or browser gate yet (Node unit tests: snapshot container/checks, IdbDisk reload/generation, real OPFS worker over fake OPFS). ADR-0018; `packages/v64/test/{snapshot,idb-disk,opfs-disk}.test.ts` |
 | v64 guest networking over Wisp (real e1000) | `pnpm test:v64-network`: Alpine 3.24 boots with `network: "wisp"`, binds Intel `8086:100e` to `e1000`, DHCPs v64's `192.168.86.100/24` from `192.168.86.1`, reads a default route from `/proc/net/route`, gets `nameserver 192.168.86.1`, and `wget http://example.com` returns `Example Domain` (exit 0, 278–371 ms); `packages/v64/results/network.json` |
 | v64 network is off unless requested | Default `network: "none"` passes `net_device: {type:"none"}`; unit test asserts `capabilities.network == []`, and the existing `/v64.html` gate still boots with no NIC |
 | v64 SDK boot order: CD-first or disk-first | `V64BootSpec.bootOrder: "cd"` (default, v64 `0x123`) or `"hd"` (`0x312`, requires a disk) so an installed system can boot while driver/tool media stays attached; `iso: "none"` attaches no CD and skips the ISO probe. Unit tests cover validation and the null ISO; `/windows.html?boot=hd&iso=none` is gated in `windows-lab.spec.ts` |
@@ -440,8 +441,8 @@ was 69.1–75.9 s on the shared host; the 52 s spike number is not a guarantee.
 Evidence: `packages/v64/results/`.
 
 Limits: one guest CPU in the Linux lab, text-mode VGA only, read-only live
-ISO, no persistence of guest RAM/snapshots, no audio or PTY, and no Linux
-graphical desktop. The Windows path reaches a stripped tiny10 Explorer desktop
+ISO, no audio or PTY, and no Linux graphical desktop; snapshots use v64's
+single-buffer state with the limits in ADR-0018. The Windows path reaches a stripped tiny10 Explorer desktop
 (no Start/search, no activation); no Windows gaming or DOS claim.
 Networking is opt-in (`network: "wisp"` + `wispUrl`): an e1000 and v64's Wisp
 adapter give the guest `192.168.86.100/24` and public TCP egress only; there is
@@ -659,7 +660,8 @@ live ISO with no disk; additional query options exist for the lab experiments
 `?cpus=<1-8>`, `?net=wisp&wisp=<relay>`), and only the 64 MiB disk + ACPI
 Alpine test is gated (its name mentions OVMF, but see the limitation below).
 There is no network by default (the opt-in e1000 + Wisp path is gated) and no
-audio, USB, TPM control, snapshot, PTY, GUI or Windows/DOS claim on this page;
+audio, USB, TPM control, PTY, GUI or Windows/DOS claim on this page (snapshots
+are SDK-only, not wired into this page);
 the Windows lab is `/windows.html`. The keyboard map is physical
 PS/2 set-1 for the emulated US layout; the gate proves delivery to the guest
 kernel, not VGA text readback without OCR.
@@ -1068,7 +1070,7 @@ notes). F6 is closed by the browser trust store and F14 by the
   `NUMBER_OF_PROCESSORS=2`, NIC/HTTP working; the interpreted path reached no
   sign-in in 62.6 min (`experiments/windows/smp/`). Guest networking is opt-in
   (`network: "wisp"`),
-  and the backend has no audio, USB or snapshots, and no Linux graphical
+  and the backend has no audio or USB, and no Linux graphical
   desktop; `capabilities.display` says `text-vga`
   even when a guest draws graphics. No general Windows, gaming or DOS support
   is claimed beyond the measured stripped tiny10 desktop. The

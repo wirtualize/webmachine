@@ -25,7 +25,7 @@ test("reports honest MVP capabilities before boot", () => {
 		tpm: false,
 		network: [],
 		audio: false,
-		snapshots: false,
+		snapshots: true,
 		pty: false,
 		exec: true,
 		runtimeResize: false,
@@ -233,6 +233,36 @@ test("start fails with explicit reasons outside a browser", async () => {
 	const machine = new V64Machine();
 	await assert.rejects(() => machine.start(), /v64 cannot start here/);
 	assert.equal(machine.state, "created");
+});
+
+test("stop waits for an in-flight snapshot before destroying the emulator", async () => {
+	const machine = new V64Machine();
+	let release!: () => void;
+	const gate = new Promise<void>((resolve) => {
+		release = resolve;
+	});
+	const calls: string[] = [];
+	const internals = machine as unknown as Record<string, unknown>;
+	internals.stateValue = "running";
+	internals.snapshotInFlight = true;
+	internals.snapshotDone = gate;
+	internals.emulator = {
+		stop: async () => {
+			calls.push("stop");
+		},
+		destroy: async () => {
+			calls.push("destroy");
+		},
+	};
+
+	const stopping = machine.stop();
+	await Promise.resolve();
+	assert.equal(machine.state, "stopping");
+	assert.deepEqual(calls, [], "stop must not touch the emulator while the snapshot is running");
+	release();
+	await stopping;
+	assert.deepEqual(calls, ["stop", "destroy"]);
+	assert.equal(machine.state, "stopped");
 });
 
 test("support detection names every missing prerequisite", () => {

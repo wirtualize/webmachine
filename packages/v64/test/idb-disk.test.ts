@@ -15,8 +15,18 @@ import { IdbDisk } from "../dist/index.js";
 
 const CHUNK = 1024 * 1024;
 
+interface DiskMeta {
+	index: number;
+	kind: string;
+	version: number;
+	uuid: string;
+	generation: number;
+	sizeBytes: number;
+}
+
 interface FakeStore {
 	records: Map<number, { index: number; data: ArrayBuffer }>;
+	meta?: DiskMeta;
 	puts: number;
 	gets: number;
 	failGets: boolean;
@@ -91,14 +101,19 @@ function installFakeIndexedDb() {
 							objectStore: () => ({
 								get: (index: number) =>
 									tx.op(() => {
+										if (index === -1) return active.meta;
 										active.gets++;
 										if (active.failGets) throw new Error("simulated read failure");
 										return active.records.get(index);
 									}),
-								put: (record: { index: number; data: ArrayBuffer }) =>
+								put: (record: { index: number; data?: ArrayBuffer }) =>
 									tx.op(() => {
+										if (record.index === -1) {
+											active.meta = record as DiskMeta;
+											return undefined;
+										}
 										active.puts++;
-										active.records.set(record.index, record);
+										active.records.set(record.index, record as { index: number; data: ArrayBuffer });
 										return undefined;
 									}),
 								count: () => tx.op(() => active.records.size),
@@ -196,12 +211,69 @@ test("snapshot calls refuse dirty state and accept a flushed disk", async () => 
 	await disk.set(0, new Uint8Array([1]));
 	assert.throws(() => disk.mark(), /dirty chunk/);
 	assert.throws(() => disk.get_state(), /dirty chunk/);
-	assert.throws(() => disk.set_state({ kind: "v64-idb-disk", name: "snapshots", generation: 1 }), /dirty chunk/);
+	assert.throws(
+		() => disk.set_state(["v86-writeback", 1, "{}", "1", 8 * CHUNK]),
+		/dirty chunk/,
+	);
 
 	await new Promise<void>((resolve) => disk.flush(() => resolve()));
 	assert.equal(disk.mark(), 1);
-	assert.equal(disk.get_state().generation, 1);
+	const reference = disk.get_state();
+	assert.deepEqual(reference.slice(0, 2), ["v86-writeback", 1]);
+	assert.equal(reference[3], "1");
+	assert.equal(reference[4], 8 * CHUNK);
+	const identity = JSON.parse(reference[2]) as { kind: string; name: string; size: number; uuid: string };
+	assert.equal(identity.kind, "v64-idb-disk");
+	assert.equal(identity.name, "snapshots");
+	assert.equal(identity.size, 8 * CHUNK);
+	assert.ok(identity.uuid.length > 0);
+
+	// v64's restore path calls check_state/set_state with the saved reference.
+	assert.doesNotThrow(() => disk.check_state(reference));
+	assert.doesNotThrow(() => disk.set_state(reference));
+	assert.throws(
+		() => disk.check_state(["v86-writeback", 1, reference[2], "0", reference[4]]),
+		/generation 0.*written after the snapshot/,
+	);
+	assert.throws(
+		() => disk.set_state(["v86-writeback", 1, JSON.stringify({ ...identity, uuid: "other" }), "1", reference[4]]),
+		/different image/,
+	);
+	assert.throws(() => disk.set_state({ kind: "v64-idb-disk", name: "snapshots", generation: 1 }), /not a v64 write-back/);
 	disk.close();
+});
+
+test("identity and generation persist across reloads; a later write is refused", async () => {
+	const first = await freshDisk("reload-snap");
+	const store = storeFor("reload-snap");
+	assert.ok(store.meta, "loading a new disk persists its identity metadata");
+	const originalUuid = store.meta.uuid;
+	assert.equal(store.meta.generation, 0);
+
+	await first.set(0, new Uint8Array([5]));
+	await new Promise<void>((resolve) => first.flush(() => resolve()));
+	const before = first.get_state();
+	assert.equal(before[3], "1");
+	await new Promise<void>((resolve) => first.close(() => resolve()));
+
+	const second = await freshDisk("reload-snap");
+	const after = second.get_state();
+	assert.equal(after[2], before[2], "the same stored image keeps its identity");
+	assert.equal(after[3], "1", "the generation survives a reload");
+	assert.equal((store.meta as DiskMeta).uuid, originalUuid);
+	assert.doesNotThrow(() => second.check_state(before));
+
+	// A write after the snapshot advances the generation (and persists it on
+	// flush), so restoring the old reference is refused even after a reload.
+	await second.set(CHUNK, new Uint8Array([6]));
+	await new Promise<void>((resolve) => second.flush(() => resolve()));
+	assert.throws(() => second.check_state(before), /generation 1.*written after the snapshot/);
+	await new Promise<void>((resolve) => second.close(() => resolve()));
+
+	const third = await freshDisk("reload-snap");
+	assert.equal(third.get_state()[3], "2");
+	assert.throws(() => third.check_state(before), /generation 1.*written after the snapshot/);
+	third.close();
 });
 
 test("read errors propagate instead of returning zeroes", async () => {
@@ -272,4 +344,17 @@ test("the read cache is bounded", async () => {
 	await disk.get(0, 1);
 	assert.equal(store.gets, 201, "the least recently used chunk was evicted");
 	disk.close();
+});
+
+test("a size mismatch refuses to re-identify an existing disk", async () => {
+	const disk = await freshDisk("size-refuse");
+	const store = storeFor("size-refuse");
+	const before = store.meta;
+	assert.ok(before);
+	await new Promise<void>((resolve) => disk.close(() => resolve()));
+
+	const bigger = new IdbDisk(16 * CHUNK, "size-refuse");
+	await assert.rejects(() => bigger.load(), /refusing to re-identify existing data/);
+	assert.equal(store.meta?.uuid, before.uuid);
+	assert.equal(store.meta?.generation, before.generation);
 });

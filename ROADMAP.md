@@ -184,7 +184,12 @@ Research complete; decision in ADR-0002.
     reached first logon on 2026-12-29 using lab patches and `--no-hpet`
     (`experiments/windows/nano11/results/2026-12-29-25h2-oobe-to-signin.json`);
     the default build without diagnostics has not booted Windows.
-  - [ ] Snapshot/restore for the v64 SDK.
+  - [x] Snapshot/restore for the v64 SDK: `V64Machine.snapshot()`/
+    `snapshotBytes()` and `V64Machine.restore()`/`restoreBytes()` use v64's
+    `save_state()`/`restore_state()` with artifact/ISO/config checks and a
+    persisted IdbDisk/OpfsDisk identity/generation reference (ADR-0018).
+    Refused: Wisp networking, read-only media disks, >2048 MiB RAM (needs
+    v64's streaming API); no compression/chunking or browser gate yet.
 - [ ] Stage 2: legacy 32-bit Windows/DOS images with documented recipes.
 - [ ] box64 inside Unkernel for x86-64 Linux user binaries, measured against
   the v64 path before investing further.

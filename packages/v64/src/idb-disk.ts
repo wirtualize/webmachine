@@ -24,16 +24,35 @@
  * Windows reads 4-10 KiB at a time, and each of those used to structured-clone
  * a whole 1 MiB record out of IndexedDB.
  *
+ * Snapshots: v64's state holds a write-back reference, not the disk's bytes
+ * (see disk-state.ts). The image has a persisted identity UUID and a
+ * monotonic generation in a metadata record (index -1 of the same store, which
+ * the chunk tools ignore). A flush records the new generation before the
+ * chunks, so a crash can only refuse an old snapshot, never accept a changed
+ * disk; a disk with dirty chunks refuses mark/get_state/set_state instead of
+ * snapshotting uncommitted data.
+ *
  * Limits: one IndexedDB database per disk name; get_buffer (whole-image
  * snapshots) is refused above SNAPSHOT_MAX because a multi-GiB copy is not
- * viable in a browser; a disk with dirty chunks refuses mark/get_state/
- * set_state instead of snapshotting uncommitted data; there is no cross-tab
- * writer lock (pre-existing, see packages/core/src/machine.ts for that guard).
+ * viable in a browser; there is no cross-tab writer lock (pre-existing, see
+ * packages/core/src/machine.ts for that guard); host tools that write chunks
+ * directly bypass the metadata generation.
  */
+
+import {
+	checkWritebackState,
+	makeWritebackState,
+	randomDiskUuid,
+	type V64DiskIdentity,
+	type V64WritebackState,
+} from "./disk-state.js";
 
 const CHUNK_SIZE = 1024 * 1024;
 const SNAPSHOT_MAX = 256 * 1024 * 1024;
 const DB_PREFIX = "v64-disk:";
+const META_INDEX = -1;
+const META_KIND = "v64-idb-disk-meta";
+const META_VERSION = 1;
 /** Upper bound on uncommitted data; beyond this a set() commits before returning. */
 const DIRTY_LIMIT_BYTES = 32 * 1024 * 1024;
 /** Longest a written byte may stay only in memory without a guest flush. */
@@ -44,6 +63,29 @@ const READ_CACHE_CHUNKS = 128;
 interface ChunkRecord {
 	index: number;
 	data: ArrayBuffer;
+}
+
+interface DiskMetaRecord {
+	index: number;
+	kind: typeof META_KIND;
+	version: number;
+	uuid: string;
+	generation: number;
+	sizeBytes: number;
+}
+
+function isDiskMetaRecord(value: unknown): value is DiskMetaRecord {
+	if (typeof value !== "object" || value === null) return false;
+	const record = value as Partial<DiskMetaRecord>;
+	return (
+		record.kind === META_KIND &&
+		record.version === META_VERSION &&
+		typeof record.uuid === "string" &&
+		record.uuid.length > 0 &&
+		Number.isSafeInteger(record.generation) &&
+		(record.generation as number) >= 0 &&
+		Number.isSafeInteger(record.sizeBytes)
+	);
 }
 
 /** Disk callbacks follow v64's `(buffer, error)` / `(error)` conventions. */
@@ -59,6 +101,7 @@ export class IdbDisk {
 	private generationValue = 0;
 
 	private db: IDBDatabase | null = null;
+	private diskId = "";
 	private marked = 0;
 	private queue: Promise<unknown> = Promise.resolve();
 	/** Dirty 1 MiB chunks, keyed by index; reads must prefer these. */
@@ -93,8 +136,58 @@ export class IdbDisk {
 			request.onsuccess = () => resolve(request.result);
 			request.onerror = () => reject(request.error ?? new Error(`cannot open ${this.dbName()}`));
 		});
+		await this.loadMeta();
 		this.startFlushTimer();
 		this.onload?.({ buffer: this });
+	}
+
+	private async loadMeta(): Promise<void> {
+		const db = this.requireDb();
+		const record = await new Promise<unknown>((resolve, reject) => {
+			const request = db.transaction("chunks", "readonly").objectStore("chunks").get(META_INDEX);
+			request.onsuccess = () => resolve(request.result);
+			request.onerror = () => reject(request.error ?? new Error(`cannot read ${this.dbName()} metadata`));
+		});
+		if (record === undefined || record === null) {
+			// A new or legacy image (no metadata yet): give it an identity and
+			// generation 0. The identity is persisted now so a later instance can
+			// recognise the same image even before any write.
+			this.diskId = randomDiskUuid();
+			this.generationValue = 0;
+			await this.writeMeta();
+			return;
+		}
+		if (!isDiskMetaRecord(record)) {
+			throw new Error(
+				`IdbDisk ${this.name}: the metadata record is invalid; refusing to overwrite an existing disk's identity`,
+			);
+		}
+		if (record.sizeBytes !== this.byteLength) {
+			throw new Error(
+				`IdbDisk ${this.name}: the stored image is ${record.sizeBytes} bytes but this disk is ` +
+					`${this.byteLength} bytes; refusing to re-identify existing data (use deleteIdbDisk for a reset)`,
+			);
+		}
+		this.diskId = record.uuid;
+		this.generationValue = record.generation;
+	}
+
+	private async writeMeta(): Promise<void> {
+		const db = this.requireDb();
+		const record: DiskMetaRecord = {
+			index: META_INDEX,
+			kind: META_KIND,
+			version: META_VERSION,
+			uuid: this.diskId,
+			generation: this.generationValue,
+			sizeBytes: this.byteLength,
+		};
+		await new Promise<void>((resolve, reject) => {
+			const tx = db.transaction("chunks", "readwrite");
+			tx.objectStore("chunks").put(record);
+			tx.oncomplete = () => resolve();
+			tx.onerror = () => reject(tx.error ?? new Error(`cannot write ${this.dbName()} metadata`));
+		});
 	}
 
 	private startFlushTimer(): void {
@@ -184,6 +277,10 @@ export class IdbDisk {
 	private flushAll(): Promise<void> {
 		return this.enqueue(async () => {
 			const entries = [...this.dirty.entries()];
+			if (entries.length === 0) return;
+			// Record the generation before the chunks land: a crash between the
+			// two can only refuse an old snapshot, never accept a changed disk.
+			await this.writeMeta();
 			for (const [index, chunk] of entries) {
 				await this.writeChunk({ index, data: chunk.buffer as ArrayBuffer });
 				this.dirty.delete(index);
@@ -328,6 +425,11 @@ export class IdbDisk {
 		}
 	}
 
+	private identity(): V64DiskIdentity {
+		if (!this.diskId) throw new Error(`IdbDisk ${this.name} is not loaded`);
+		return { kind: "v64-idb-disk", name: this.name, size: this.byteLength, uuid: this.diskId };
+	}
+
 	/** Snapshot contract: mark the generation that a snapshot refers to. */
 	mark(): number {
 		this.assertClean("marking a snapshot");
@@ -335,21 +437,27 @@ export class IdbDisk {
 		return this.marked;
 	}
 
-	get_state(): { kind: "v64-idb-disk"; name: string; size: number; generation: number } {
-		this.assertClean("reading disk state");
-		return { kind: "v64-idb-disk", name: this.name, size: this.byteLength, generation: this.generationValue };
+	/** v64's write-back reference: identity, generation and size, never bytes. */
+	get_state(): V64WritebackState {
+		const generation = this.mark();
+		return makeWritebackState(this.identity(), generation, this.byteLength);
 	}
 
-	set_state(state: { kind?: string; name?: string; generation?: number }): void {
-		if (state.kind !== "v64-idb-disk" || state.name !== this.name) {
-			throw new Error("IdbDisk state does not belong to this disk");
-		}
+	check_state(state: unknown): void {
+		checkWritebackState(state, {
+			kind: "v64-idb-disk",
+			name: this.name,
+			size: this.byteLength,
+			uuid: this.diskId,
+			generation: this.generationValue,
+			byteLength: this.byteLength,
+		});
+	}
+
+	set_state(state: unknown): void {
 		this.assertClean("restoring disk state");
-		this.generationValue = Number(state.generation ?? 0);
-	}
-
-	check_state(state: { generation?: number }): boolean {
-		return Number(state.generation ?? 0) === this.generationValue;
+		this.check_state(state);
+		this.marked = this.generationValue;
 	}
 
 	/** Whole-image reads are limited to small disks (snapshots). */

@@ -329,7 +329,8 @@ export interface V64Capabilities {
 	/** A NIC is attached and guest TCP is relayed: `["wisp"]`, else `[]`. */
 	network: readonly string[];
 	audio: false;
-	snapshots: false;
+	/** `snapshot()`/`snapshotBytes()`/`restore()` are available with the limits documented in README. */
+	snapshots: true;
 	pty: false;
 	exec: true;
 	/** The VGA text mode is fixed; the canvas can be scaled, not re-moded. */

@@ -140,5 +140,7 @@ not bumped.
 - Every `pnpm setup:v64` build now has the fix; `libv86.js` differs from the
   unpatched pin, `v86.wasm` does not.
 - A machine state saved by an unpatched build with LEG_RT_CNF set would be
-  restored with the route still on. The SDK has no snapshots.
+  restored with the route still on. The SDK now has snapshots (ADR-0018), but
+  they pin the wasm/plugins/firmware digests, not `libv86.js`; the patched
+  default build is what the lab loads.
 - We own a diff against upstream until B or an upstream fix replaces it.

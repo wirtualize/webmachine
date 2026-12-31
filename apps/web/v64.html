@@ -165,7 +165,7 @@
 							<li><b>1–8 guest CPUs</b> in the SDK; this page boots one. 512 MiB RAM, fixed 1024×768 text VGA.</li>
 							<li><b>SeaBIOS or OVMF UEFI</b> (q35 + ACPI). The UEFI gate checks <code>/sys/firmware/efi</code> and the disk inside the guest. TPM 2.0 is gated in the SDK with Alpine's LTS image but not exposed here.</li>
 							<li><b>Serial shell</b> for commands. <code>exec</code> frames commands with markers and merges stderr into stdout.</li>
-							<li><b>Optional Wisp networking</b> through a real Intel e1000 NIC: guest TCP is relayed, DHCP is v64's fixed <code>192.168.86.100</code>. Public egress only, no inbound/UDP/IPv6. No audio, snapshots or PTY.</li>
+							<li><b>Optional Wisp networking</b> through a real Intel e1000 NIC: guest TCP is relayed, DHCP is v64's fixed <code>192.168.86.100</code>. Public egress only, no inbound/UDP/IPv6. No audio or PTY; snapshots are SDK-only (no Wisp/media-disk/>2 GiB RAM).</li>
 							<li><b>Not a desktop and not Windows.</b> No GUI, framebuffer app, GPU, DOS or 32-bit guest claim.</li>
 							<li>Boot takes tens of seconds: firmware + kernel + initramfs full-system emulation, not a unikernel.</li>
 						</ul>
