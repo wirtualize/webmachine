@@ -59,6 +59,12 @@ export interface TrustRecord {
 	expiresAt?: string;
 	revokedAt?: string;
 	revokedReason?: string;
+	/**
+	 * Local-only marker: the key was removed with `untrust` / the browser's
+	 * remove action. It is hidden from local trust and exported as a revocation
+	 * tombstone at this instant. Never serialized in a bundle.
+	 */
+	removedAt?: string;
 	rotatedTo?: string;
 	rotation?: TrustRotationRecord;
 }
@@ -100,6 +106,19 @@ async function fingerprintOf(spki: Uint8Array): Promise<string> {
 
 function byName(a: TrustRecord, b: TrustRecord): number {
 	return a.name < b.name ? -1 : a.name > b.name ? 1 : 0;
+}
+
+/**
+ * A free key name for a hidden removal tombstone whose name is being reused by
+ * another key, so the old key's removal is never lost from exports.
+ */
+export function displacedRemovalName(name: string, fingerprint: string, taken: Iterable<string>): string {
+	const used = new Set<string>();
+	for (const value of taken) used.add(value.toLowerCase());
+	const stem = `${name.slice(0, 40)}.removed-${fingerprint.slice(0, 8)}`;
+	let candidate = stem;
+	for (let suffix = 2; used.has(candidate.toLowerCase()); suffix++) candidate = `${stem}-${suffix}`;
+	return candidate;
 }
 
 /** The one byte representation of a set of entries. */
@@ -288,9 +307,11 @@ function exportedReason(reason: string | undefined, name: string, warnings: stri
  * Turn a store's records into a bundle with one entry per public key.
  *
  * A keyring may pin one key under several names. The bundle must not lose a
- * revocation that way, so a key with any revoked pin is exported as revoked
- * even if another pin is still live. Otherwise the latest expiry wins, which is
- * what the exporting keyring enforces.
+ * revocation that way, so a key with any explicitly revoked pin is exported as
+ * revoked even if another pin is still live. A hidden removal tombstone
+ * (`removedAt`, from untrust/remove) is exported as a revocation when the key
+ * has no live pin, but a live re-pin supersedes it. Otherwise the latest expiry
+ * wins, which is what the exporting keyring enforces.
  */
 export async function createTrustBundle(records: readonly TrustRecord[]): Promise<TrustBundleExport> {
 	const groups = new Map<string, TrustRecord[]>();
@@ -303,8 +324,12 @@ export async function createTrustBundle(records: readonly TrustRecord[]): Promis
 	const collapsed: TrustRecord[] = [];
 	for (const group of groups.values()) {
 		const revoked = group.filter((record) => record.revokedAt !== undefined);
-		const live = group.filter((record) => record.revokedAt === undefined);
-		const chosen = revoked[0] ?? live[0]!;
+		const live = group.filter((record) => record.revokedAt === undefined && record.removedAt === undefined);
+		const removed = group.filter((record) => record.revokedAt === undefined && record.removedAt !== undefined);
+		// An explicit revocation always travels. A removal tombstone is weaker:
+		// a live re-pin of the same key wins over it, while with no live pin it is
+		// exported as a revocation so untrust/remove still reaches other machines.
+		const chosen = revoked[0] ?? live[0] ?? removed[0]!;
 		if (revoked.length > 0 && live.length > 0) {
 			warnings.push(
 				`key ${chosen.fingerprint} is revoked as "${chosen.name}" but still pinned as "${live[0]!.name}"; it is exported as revoked`,
@@ -316,6 +341,7 @@ export async function createTrustBundle(records: readonly TrustRecord[]): Promis
 				? live.map((record) => record.expiresAt!).sort().at(-1)
 				: undefined;
 		}
+		const revokedAt = revoked.length > 0 ? chosen.revokedAt : live.length === 0 ? chosen.removedAt : undefined;
 		const rotation = chosen.rotation ?? group.find((record) => record.rotation)?.rotation;
 		const rotatedTo = chosen.rotatedTo ?? group.find((record) => record.rotatedTo)?.rotatedTo;
 		const reason = exportedReason(chosen.revokedReason, chosen.name, warnings);
@@ -325,8 +351,8 @@ export async function createTrustBundle(records: readonly TrustRecord[]): Promis
 			fingerprint: chosen.fingerprint,
 			addedAt: chosen.addedAt || new Date(0).toISOString(),
 			...(expiresAt !== undefined ? { expiresAt } : {}),
-			...(chosen.revokedAt !== undefined ? { revokedAt: chosen.revokedAt } : {}),
-			...(chosen.revokedAt !== undefined && reason !== undefined ? { revokedReason: reason } : {}),
+			...(revokedAt !== undefined ? { revokedAt } : {}),
+			...(revokedAt !== undefined && reason !== undefined ? { revokedReason: reason } : {}),
 			...(rotatedTo !== undefined ? { rotatedTo } : {}),
 			...(rotation ? { rotation } : {}),
 		});
@@ -400,7 +426,11 @@ export interface TrustImportDecisions {
 }
 
 function trustedAt(record: TrustRecord, nowMs: number): boolean {
-	return record.revokedAt === undefined && (record.expiresAt === undefined || Date.parse(record.expiresAt) > nowMs);
+	return (
+		record.revokedAt === undefined &&
+		record.removedAt === undefined &&
+		(record.expiresAt === undefined || Date.parse(record.expiresAt) > nowMs)
+	);
 }
 
 /**
@@ -435,10 +465,15 @@ export async function planTrustImport(
 		if (!NAME.test(name)) throw new Error(`invalid trusted key name ${JSON.stringify(name.slice(0, 80))}`);
 	}
 
+	// A hidden removal tombstone is not an active local pin. Stores filter it
+	// before calling us; filter here too so unfiltered callers cannot make a
+	// removed key look live or like a trusted rotation signer.
+	const active = local.filter((record) => record.removedAt === undefined);
+
 	// Case-insensitive: on a case-insensitive filesystem "Alice.json" and
 	// "alice.json" are one file, so writing one would replace the other.
-	const names = new Map(local.map((record) => [record.name.toLowerCase(), record]));
-	const working = new Map(local.map((record) => [record.name, { ...record }]));
+	const names = new Map(active.map((record) => [record.name.toLowerCase(), record]));
+	const working = new Map(active.map((record) => [record.name, { ...record }]));
 	const tightened = new Set<string>();
 	const touched = new Set<string>();
 	const added: TrustRecord[] = [];
@@ -544,8 +579,8 @@ export async function planTrustImport(
 	// The old key must be trusted here: before this import (`wm key rotate
 	// --revoke-old` revokes it in the same bundle) or once it is applied (both
 	// keys approved together). Accepting both keeps a second import a no-op.
-	const known = [...local, ...added];
-	const signers = [...local, ...working.values(), ...added].filter((record) => trustedAt(record, nowMs));
+	const known = [...active, ...added];
+	const signers = [...active, ...working.values(), ...added].filter((record) => trustedAt(record, nowMs));
 	for (const { entry, records, added: item } of rotations) {
 		const rotation = entry.rotation!;
 		const signer = signers.find((record) => record.fingerprint === rotation.fromFingerprint);

@@ -17,6 +17,11 @@
  * as Ed25519 SPKI, so a corrupt or hand-edited record cannot silently become
  * a trust anchor.
  *
+ * Removing a key keeps a hidden removal tombstone (`removedAt`) in the same
+ * record: the key is untrusted and absent from `list`/`find` locally, while
+ * bundle export turns the tombstone into a revocation. A live re-pin
+ * overwrites it.
+ *
  * Records can be moved to and from the CLI keyring as a trust bundle; the
  * format and merge rules live in the SDK (`trust-bundle.ts`, ADR-0017).
  *
@@ -27,6 +32,7 @@
  */
 import {
 	decodeBase64,
+	displacedRemovalName,
 	encodeBase64,
 	importEd25519PublicKey,
 	type TrustImportWrite,
@@ -59,6 +65,11 @@ export interface TrustedKey {
 	revokedAt?: string;
 	/** Reason recorded when the key was revoked. */
 	revokedReason?: string;
+	/**
+	 * ISO instant the key was removed with the panel's remove action. Hidden
+	 * from local trust and list, exported as a revocation. Never in a bundle.
+	 */
+	removedAt?: string;
 	/** Fingerprint of the successor key, from a rotation made with the CLI. */
 	rotatedTo?: string;
 	/** The old key's signature endorsing this one, carried for re-export. */
@@ -165,6 +176,20 @@ export function evaluateTrustedKey(
 	return { status: "trusted" };
 }
 
+/** A hidden removal tombstone is not an active trust record. */
+export function isRemovedTrustRecord(record: Pick<TrustedKey, "removedAt">): boolean {
+	return record.removedAt !== undefined;
+}
+
+/**
+ * Turn an active record into a hidden removal tombstone. Existing revocation
+ * metadata is preserved so a revoked-then-removed key still exports its
+ * revocation time and reason.
+ */
+export function removedTrustRecord(record: TrustedKey, nowMs: number = Date.now()): TrustedKey {
+	return { ...record, removedAt: new Date(nowMs).toISOString() };
+}
+
 /**
  * Match a signing key against the trusted set and report the entry's current
  * status. An expired or revoked entry still matches by bytes (so the UI can
@@ -204,6 +229,7 @@ export async function parseTrustedKeyRecord(value: unknown): Promise<TrustedKey>
 	}
 	const expiresAt = optionalTimestamp(record, "expiresAt", name);
 	const revokedAt = optionalTimestamp(record, "revokedAt", name);
+	const removedAt = optionalTimestamp(record, "removedAt", name);
 	const spki = await validateTrustedPublicKey(record.publicKey);
 	return {
 		name,
@@ -213,6 +239,7 @@ export async function parseTrustedKeyRecord(value: unknown): Promise<TrustedKey>
 		...(expiresAt ? { expiresAt } : {}),
 		...(revokedAt ? { revokedAt } : {}),
 		...(typeof record.revokedReason === "string" ? { revokedReason: record.revokedReason } : {}),
+		...(removedAt ? { removedAt } : {}),
 		...rotationMetadata(record),
 	};
 }
@@ -267,9 +294,14 @@ export interface TrustStore {
 	trust(name: string, publicKey: string, options?: { expiresAt?: string }): Promise<TrustedKey>;
 	/** Mark a record revoked (kept as a tombstone). Returns `undefined` if absent. */
 	revoke(fingerprint: string, reason?: string): Promise<TrustedKey | undefined>;
-	/** Remove a record by fingerprint. Returns false when it was absent. */
+	/**
+	 * Remove a record by fingerprint, keeping a hidden removal tombstone for
+	 * export. Returns false when it was absent.
+	 */
 	untrust(fingerprint: string): Promise<boolean>;
-	/** The valid records plus an opaque token for the exact stored state. */
+	/** Active records plus hidden removal tombstones, for bundle export. */
+	exportRecords(): Promise<TrustedKey[]>;
+	/** The active records plus an opaque token for the exact stored state. */
 	snapshot(): Promise<{ keys: TrustedKey[]; token: string }>;
 	/**
 	 * Apply a reviewed import plan in one transaction. Nothing is written if the
@@ -282,7 +314,7 @@ export interface TrustStore {
 
 /** Only the fields a record stores, whatever else the object carries. */
 function storedRecord(record: TrustRecord): TrustedKey {
-	const { name, publicKey, fingerprint, addedAt, expiresAt, revokedAt, revokedReason, rotatedTo, rotation } = record;
+	const { name, publicKey, fingerprint, addedAt, expiresAt, revokedAt, revokedReason, removedAt, rotatedTo, rotation } = record;
 	return {
 		name,
 		publicKey,
@@ -291,6 +323,7 @@ function storedRecord(record: TrustRecord): TrustedKey {
 		...(expiresAt !== undefined ? { expiresAt } : {}),
 		...(revokedAt !== undefined ? { revokedAt } : {}),
 		...(revokedReason !== undefined ? { revokedReason } : {}),
+		...(removedAt !== undefined ? { removedAt } : {}),
 		...(rotatedTo !== undefined ? { rotatedTo } : {}),
 		...(rotation !== undefined ? { rotation } : {}),
 	};
@@ -341,10 +374,10 @@ class BrowserTrustStore implements TrustStore {
 		return (await this.snapshot()).keys;
 	}
 
-	async snapshot(): Promise<{ keys: TrustedKey[]; token: string }> {
-		const values = await this.run<unknown[]>("readonly", (store) => store.getAll());
+	private async parseAll(): Promise<{ keys: TrustedKey[]; raw: unknown[] }> {
+		const raw = await this.run<unknown[]>("readonly", (store) => store.getAll());
 		const keys: TrustedKey[] = [];
-		for (const value of values) {
+		for (const value of raw) {
 			try {
 				keys.push(await parseTrustedKeyRecord(value));
 			} catch {
@@ -353,7 +386,16 @@ class BrowserTrustStore implements TrustStore {
 			}
 		}
 		keys.sort((a, b) => a.name.localeCompare(b.name) || a.fingerprint.localeCompare(b.fingerprint));
-		return { keys, token: JSON.stringify(values) };
+		return { keys, raw };
+	}
+
+	async snapshot(): Promise<{ keys: TrustedKey[]; token: string }> {
+		const { keys, raw } = await this.parseAll();
+		return { keys: keys.filter((key) => !isRemovedTrustRecord(key)), token: JSON.stringify(raw) };
+	}
+
+	async exportRecords(): Promise<TrustedKey[]> {
+		return (await this.parseAll()).keys;
 	}
 
 	applyImport(writes: readonly TrustImportWrite[], token: string): Promise<void> {
@@ -370,7 +412,31 @@ class BrowserTrustStore implements TrustStore {
 					transaction.abort();
 					return;
 				}
+				const taken = new Set<string>();
+				for (const value of current.result) {
+					const old = value as { name?: unknown } | null;
+					if (old && typeof old === "object" && typeof old.name === "string") taken.add(old.name.toLowerCase());
+				}
+				for (const { record } of writes) taken.add(record.name.toLowerCase());
+				const handled = new Set<string>();
 				for (const { op, record } of writes) {
+					// A hidden removal tombstone with the same fingerprint is superseded
+					// by the imported record. One holding this name for another key is
+					// displaced to a free name so the old key's removal still exports.
+					for (const value of current.result) {
+						const old = value as { fingerprint?: unknown; name?: unknown; removedAt?: unknown } | null;
+						if (!old || typeof old !== "object" || old.removedAt === undefined) continue;
+						if (typeof old.fingerprint !== "string" || handled.has(old.fingerprint)) continue;
+						if (old.fingerprint === record.fingerprint) {
+							store.delete(old.fingerprint);
+							handled.add(old.fingerprint);
+						} else if (typeof old.name === "string" && old.name.toLowerCase() === record.name.toLowerCase()) {
+							const newName = displacedRemovalName(old.name, old.fingerprint, taken);
+							taken.add(newName.toLowerCase());
+							store.put({ ...old, name: newName }, old.fingerprint);
+							handled.add(old.fingerprint);
+						}
+					}
 					if (op === "add") store.add(storedRecord(record), record.fingerprint);
 					else store.put(storedRecord(record), record.fingerprint);
 				}
@@ -389,8 +455,8 @@ class BrowserTrustStore implements TrustStore {
 		try {
 			const key = await parseTrustedKeyRecord(value);
 			// Never return a record whose recomputed identity differs from the
-			// key it was stored under.
-			return key.fingerprint === fingerprint ? key : undefined;
+			// key it was stored under. A hidden removal tombstone is not active.
+			return key.fingerprint === fingerprint && !isRemovedTrustRecord(key) ? key : undefined;
 		} catch {
 			return undefined;
 		}
@@ -425,7 +491,24 @@ class BrowserTrustStore implements TrustStore {
 			addedAt: previous?.addedAt ?? new Date().toISOString(),
 			...(expiresAt ? { expiresAt } : {}),
 		};
-		await this.run("readwrite", (store) => store.put(record, fingerprint));
+		// Re-pinning the same key wins over its stale removal tombstone. If
+		// another key's hidden removal tombstone holds this name, displace it to
+		// a free name so the old key's removal is never lost from exports.
+		const all = await this.exportRecords();
+		const taken = new Set(all.map((key) => key.name.toLowerCase()));
+		taken.add(keyName.toLowerCase());
+		const displaced: TrustedKey[] = [];
+		for (const old of all) {
+			if (!isRemovedTrustRecord(old) || old.fingerprint === fingerprint) continue;
+			if (old.name.toLowerCase() !== keyName.toLowerCase()) continue;
+			const newName = displacedRemovalName(old.name, old.fingerprint, taken);
+			taken.add(newName.toLowerCase());
+			displaced.push({ ...old, name: newName });
+		}
+		await this.run("readwrite", (store) => {
+			for (const old of displaced) store.put(old, old.fingerprint);
+			return store.put(record, fingerprint);
+		});
 		return record;
 	}
 
@@ -444,8 +527,9 @@ class BrowserTrustStore implements TrustStore {
 
 	async untrust(fingerprint: string): Promise<boolean> {
 		if (!FINGERPRINT_PATTERN.test(fingerprint)) throw new Error("invalid trusted key fingerprint");
-		if (!(await this.find(fingerprint))) return false;
-		await this.run("readwrite", (store) => store.delete(fingerprint));
+		const record = await this.find(fingerprint);
+		if (!record) return false;
+		await this.run("readwrite", (store) => store.put(removedTrustRecord(record), fingerprint));
 		return true;
 	}
 

@@ -52,10 +52,14 @@ records; the two stores are still separate per ADR-0008 and are not synced.
 2. **Revocation** is a durable tombstone, distinct from `untrust`:
    `wm key revoke <name> [--reason <text>]` keeps the record on disk and it
    never satisfies trust again, so the reason is still visible after the fact.
-   `wm key untrust` deletes the record and with it any memory of revocation
-   (documented footgun). Re-pinning with `wm key trust <name> <key> --force`
-   writes a fresh entry without tombstones — an explicit operator decision.
-   Revocation wins over expiry.
+   `wm key untrust` hides the entry locally (the key is untrusted, absent from
+   `wm key list` and reports `untrusted`, not `revoked`) but keeps a hidden
+   removal tombstone (`removedAt`) so a later trust bundle carries the removal
+   as a revocation (ADR-0017). Re-pinning with `wm key trust <name> <key>`
+   (with or without `--force`) writes a fresh entry without tombstones — a
+   live re-pin wins over the stale removal tombstone; reusing a removed name
+   for another key displaces the old tombstone to `<name>.removed-<fp8>` so
+   the old removal still exports. Revocation wins over expiry.
 3. **Rotation** produces a verifiable chain: `wm key rotate <old> <new>
    <new-public-key> --old-private-key <old-pkcs8>` requires the caller to hold
    the old private key (its fingerprint must match the old entry), signs the
@@ -132,4 +136,11 @@ records; the two stores are still separate per ADR-0008 and are not synced.
   the badge becomes `signed · revoked key`, `requireTrusted` rejects the
   reload without touching the running machine, and re-pinning with a past
   expiry shows `signed · expired key` before removal returns it to untrusted.
+- `packages/cli/test/trust-bundle.test.ts`: `wm key untrust` stays locally
+  untrusted/absent from `list` but exports a revoked entry that revokes the
+  key on another machine; a re-pin exports live and import stays monotonic;
+  revoke-then-untrust preserves the revocation reason.
+- `apps/web/test/trust-store.test.ts`: the hidden `removedAt` marker is parsed
+  and normalized, removal preserves revocation metadata, and a live record is
+  not removed.
 - `docs/wmi.md`: commands, semantics and the `WM_NOW` test hook.
