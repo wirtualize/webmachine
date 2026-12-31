@@ -1,0 +1,210 @@
+{
+ "date": "2026-12-31",
+ "stage": "Windows 11 25H2 (nano11, 10.0.26200.5074) visible desktop rendered on v64 q35/SeaBIOS from v64-disk:win25-v2: the Administrator session paints a 1024x768x32 desktop with Task Manager, Explorer and console windows at 15:33:55Z (elapsed ~+4354 s) and stays visible until 15:56:47Z. The black canvas after Welcome is Windows' own monitor power-off (Kernel-Power 566) plus a very long user-session shell initialisation, not a v64 VGA/display-mode failure.",
+ "disk": "v64-disk:win25-v2",
+ "run": {
+  "dir": "/tmp/opencode/nano11-desktop-run1",
+  "command": "run-fat.mjs --no-media --bios --machine q35 --cpus 2 --mem 2048 --disk 12289 --diskname win25-v2 --port 4310 --minutes 120 --interval 30 --parallel --bare-metal --no-hpet --cdp 9333",
+  "startedAt": "2026-12-31T14:21:22.337Z",
+  "finishedAt": "2026-12-31T16:21:40.652Z",
+  "elapsedSeconds": 7218,
+  "checkpoints": 239,
+  "hostLoad": "load average 23-25 during the run (other agent builds), so wall-clock timings are slower than an idle host"
+ },
+ "timeline": [
+  {
+   "hostUtc": "2026-12-31T14:22:25Z",
+   "elapsed": 63,
+   "event": "boot logo on 1024x768x24 VBE (dispi 0x41, svga enabled)"
+  },
+  {
+   "hostUtc": "2026-12-31T14:39:40Z",
+   "elapsed": 1098,
+   "event": "VGA mode reset (legacy attribute/CRTC sequence + dispi) to 1024x768x32; from here to the end of the run the adapter stays 1024x768x32, dispi 0x41, svga enabled"
+  },
+  {
+   "hostUtc": "2026-12-31T14:44:31Z",
+   "elapsed": 1389,
+   "event": "LogonUI.exe (PID 524) and dwm.exe (PID 536) start"
+  },
+  {
+   "hostUtc": "2026-12-31T14:47:43Z",
+   "elapsed": 1580,
+   "event": "boot spinner fades to black"
+  },
+  {
+   "hostUtc": "2026-12-31T14:52:19Z",
+   "elapsed": 1857,
+   "event": "Windows 11 lock screen paints (clock); Space sent"
+  },
+  {
+   "hostUtc": "2026-12-31T14:57:23Z",
+   "elapsed": 2161,
+   "event": "Administrator sign-in 'Welcome' screen paints (lit 31743)"
+  },
+  {
+   "hostUtc": "2026-12-31T14:59:35Z",
+   "elapsed": 2293,
+   "event": "Winlogon 7001 logon S-1-5-21-...-500; Administrator ntuser.dat loaded 14:59:51"
+  },
+  {
+   "hostUtc": "2026-12-31T15:00:08Z",
+   "elapsed": 2326,
+   "event": "Kernel-Power 566 (Reason 12): monitor power-off (previous on-session 2202.9 s). Guest clears the framebuffer; canvas lit=0 from 15:00:15Z, vram nz=0; no VGA mode change"
+  },
+  {
+   "hostUtc": "2026-12-31T15:05:30Z",
+   "elapsed": 2648,
+   "event": "explorer.exe (PID 208) starts ~15:05:30Z; LogonUI exits by 15:04:30Z"
+  },
+  {
+   "hostUtc": "2026-12-31T15:14:39Z",
+   "elapsed": 3197,
+   "event": "Kernel-Power 566 (Reason 31): monitor power-on (off-session 871.3 s), coinciding with a legacy VGA mode re-set at 15:14:38Z (input wake; Win+R sent 15:14:41Z). Screen still black because the shell has not painted"
+  },
+  {
+   "hostUtc": "2026-12-31T15:16:11Z",
+   "elapsed": 3289,
+   "event": "Ctrl+Shift+Esc launches LaunchTM.exe then Taskmgr.exe (PID 932)"
+  },
+  {
+   "hostUtc": "2026-12-31T15:22:41Z",
+   "elapsed": 3679,
+   "event": "ShellHost.exe Application Error 1000: c0000409 in ControlCenter.dll 0.0.0.0+0x123066 (repeats 15:29:48, 15:32:11, 15:37:50, 15:49:31)"
+  },
+  {
+   "hostUtc": "2026-12-31T15:33:55Z",
+   "elapsed": 4354,
+   "event": "First full-screen desktop paint: 1024x768x32, lit 786432, vram nz 76726; dark desktop background; console windows tzsync.exe and net.exe, Explorer window and Task Manager paint over 15:34-15:36Z"
+  },
+  {
+   "hostUtc": "2026-12-31T15:38:43Z",
+   "elapsed": 4641,
+   "event": "Explorer.EXE Application Error 1000: c0000409 at Explorer.EXE+0xd7384"
+  },
+  {
+   "hostUtc": "2026-12-31T15:46:38Z",
+   "elapsed": 5116,
+   "event": "Task Manager process list renders (Apps: Task Manager; Background processes 20; CPU/Memory/Disk/Network columns) - visible desktop proof"
+  },
+  {
+   "hostUtc": "2026-12-31T15:47:15Z",
+   "elapsed": 5153,
+   "event": "explorer.exe PID 208 still present; by 15:49:20Z exited (slui.exe present); dwm.exe PID 536 and Taskmgr PID 932 continue"
+  },
+  {
+   "hostUtc": "2026-12-31T15:56:47Z",
+   "elapsed": 5725,
+   "event": "Last visible desktop frame (Task Manager over dark desktop, lit 784002)"
+  },
+  {
+   "hostUtc": "2026-12-31T15:56:52Z",
+   "elapsed": 5730,
+   "event": "Kernel-Power 566 (Reason 12): monitor power-off (on-session 2533.7 s); framebuffer zeroed, canvas lit=0, vram nz=0 to run end; no VGA mode change"
+  },
+  {
+   "hostUtc": "2026-12-31T16:21:40Z",
+   "elapsed": 7218,
+   "event": "run ends: state running, no bugcheck (KiBugCheckData all 0), no reset, serial 0B, TPR 0, APIC ISR [209] (0xD1 clock), eip alternates among 0x9ab734f8 (0xD1 stub), 0x2ea8ff22 and other kernel idle/clock addresses"
+  }
+ ],
+ "vga": {
+  "adapter": "v64 bochs_vga (PCI 1234:1111, bound to Microsoft Basic Display Adapter, Service BasicDisplay, driver {4d36e968-...}\\0000)",
+  "distinctStates": [
+   {
+    "mode": "1024x768x24",
+    "from": "2026-12-31T14:22:58Z",
+    "to": "2026-12-31T14:39:40Z",
+    "note": "boot logo; VBE dispi=0x41 (enable|LFB), svga_version 0xB0C5"
+   },
+   {
+    "mode": "1024x768x32",
+    "from": "2026-12-31T14:39:40Z",
+    "to": "2026-12-31T16:21:40Z",
+    "note": "from boot-logo to spinner onward; never changed again"
+   }
+  ],
+  "modeChangeAtBlackTransitions": false,
+  "framebufferAtBlackTransitions": "all-zero (vramStats nz=0 across 8 MiB VRAM sample); guest cleared its own LFB",
+  "events": [
+   "t=1093780..1094425 ms: legacy VGA set_graphical_mode(8bpp 320x406) then set_size_graphical(1024x768x32), port 3D4/3D5 writes",
+   "t=3192575..3192644 ms (15:14:38Z): same legacy VGA reset sequence back to 1024x768x32; no VGA writes after that"
+  ]
+ },
+ "displayDriver": {
+  "device": "VEN_1234&DEV_1111 Microsoft Basic Display Adapter; ConfigFlags 0; Service BasicDisplay; BasicDisplay.sys present in DriverStore basicdisplay.inf_amd64_2753efdbb0d9a226",
+  "graphicsConfig": "ControlSet001\\Control\\GraphicsDrivers\\Configuration\\MSBDD_NOEDID_1234_1111_...: PrimSurfSize 1024x768, PixelFormat 21 (B8G8R8A8_UNORM), ActiveSize 1024x768"
+ },
+ "shellHealth": {
+  "shellHostCrashes": [
+   "15:22:41.353Z",
+   "15:29:48.954Z",
+   "15:32:11.151Z",
+   "15:37:50.431Z",
+   "15:49:31.128Z"
+  ],
+  "shellHostFault": "Application Error 1000: ShellHost.exe 10.0.26100.5074 | ControlCenter.dll 0.0.0.0 | exception c0000409 | offset 0x123066",
+  "explorerCrash": "15:38:43.580Z Application Error 1000: Explorer.EXE 10.0.26100.5074 | Explorer.EXE | exception c0000409 | offset 0xd7384",
+  "note": "ShellHost crash-loops and Explorer.EXE crashes/exits; this is a Windows/nano11 shell issue, not the display adapter. Task Manager stayed alive and visible over the desktop after explorer exited."
+ },
+ "monitorPower": {
+  "events": [
+   {
+    "hostUtc": "2026-12-31T15:00:08.125Z",
+    "reason": 12,
+    "prevSessionType": 0,
+    "nextSessionType": 1,
+    "prevDurationUs": 2202881922
+   },
+   {
+    "hostUtc": "2026-12-31T15:14:39.470Z",
+    "reason": 31,
+    "prevSessionType": 1,
+    "nextSessionType": 0,
+    "prevDurationUs": 871278684
+   },
+   {
+    "hostUtc": "2026-12-31T15:56:52.967Z",
+    "reason": 12,
+    "prevSessionType": 0,
+    "nextSessionType": 1,
+    "prevDurationUs": 2533748484
+   }
+  ],
+  "interpretation": "Kernel-Power 566 monitor power transitions: monitor off at 15:00:08 (reason 12), on at 15:14:39 (reason 31, after input), off again at 15:56:52 (reason 12, 42.2 min after the wake / 40.7 min after the last key). The off events coincide with the two black canvas periods and the guest zeroing the framebuffer.",
+  "sessionTypeMeaning": "session type 1 = monitor off; session type 0 = monitor on (derived from the 15:14:39Z wake coinciding with input and the 15:56:52Z blank)"
+ },
+ "conclusions": [
+  "A visible Windows 11 25H2 desktop is achieved and measured: 1024x768x32 desktop background, console windows (tzsync.exe, net.exe), File Explorer window and Task Manager (including its populated process list) painted between 15:33:55Z and 15:56:47Z (22.9 min), from v64-disk:win25-v2.",
+  "The black canvas after Administrator Welcome (15:00:15Z-15:33:55Z, 33.7 min) is NOT a v64 display-mode failure: the adapter stayed 1024x768x32 with dispi 0x41 and svga enabled; no VGA register/mode writes occurred at the transition; the guest itself zeroed the framebuffer when Windows powered the monitor off (Kernel-Power 566 at 15:00:08Z).",
+  "After the monitor was woken at 15:14:39Z the screen remained black because the user-session shell was still initialising (explorer.exe started ~15:05Z and loaded shell modules for ~28 min under host load ~23); it finally painted at 15:33:55Z. More wall-clock time was needed, not a different mode.",
+  "The second black at 15:56:51Z is another Windows monitor power-off (Kernel-Power 566 at 15:56:52Z, 42.2 min after the wake, 40.7 min after the last input); the guest zeroed the framebuffer again and no input arrived to wake it before the run ended at 16:21:40Z.",
+  "No v64 bugcheck, reset or kernel wedge: KiBugCheckData all zero, lastReset null, state running, TPR 0, APIC ISR [209] (0xD1 clock), serial 0 bytes; final CPU sample EIP is a clock-interrupt stub with EFlags 0x46 at a slice boundary while the other core is halted.",
+  "Windows-side shell defects remain: ShellHost.exe crash-loops (c0000409 in ControlCenter.dll 0.0.0.0) and Explorer.EXE crashes (c0000409 at Explorer.EXE+0xd7384) and exits by ~15:49Z. These are independent of the VGA/display path."
+ ],
+ "nextProbes": [
+  "When the machine is free: boot win25-v2 again with periodic input (Space/mouse every few minutes) to prevent the monitor power-off, confirm the desktop paints and stays visible, and test that input wakes the monitor after a Kernel-Power 566 off event.",
+  "Capture a desktop frame with taskbar/Start if the shell stays up; log in as wm (password Wm2026Lab#) or fix the Administrator profile/shell crash (ControlCenter.dll / Explorer.EXE c0000409) to get a stable shell.",
+  "Disable the display idle timeout offline (power plan / powercfg) or add a keep-alive to run-fat.mjs so the monitor is not blanked during long desktop observation.",
+  "Extract WER reports / shell logs for the ControlCenter.dll and Explorer.EXE crashes; identify whether nano11 stripped a shell dependency."
+ ],
+ "evidence": [
+  "results/2026-12-31-25h2-desktop-run1-result.json",
+  "results/2026-12-31-25h2-desktop-run1-monitor.log",
+  "results/2026-12-31-25h2-desktop-run1-vga-timeline.json",
+  "results/2026-12-31-25h2-desktop-run1-vga-events.jsonl",
+  "results/2026-12-31-25h2-desktop-run1-lit.log",
+  "results/2026-12-31-25h2-desktop-run1-events.txt",
+  "results/2026-12-31-25h2-desktop-run1-events.json",
+  "results/2026-12-31-25h2-lock-screen.png",
+  "results/2026-12-31-25h2-signin-welcome.png",
+  "results/2026-12-31-25h2-boot-logo.png",
+  "results/2026-12-31-25h2-desktop-first-paint.png",
+  "results/2026-12-31-25h2-desktop-tzsync-console.png",
+  "results/2026-12-31-25h2-desktop-taskmgr-explorer.png",
+  "results/2026-12-31-25h2-desktop-taskmgr-net.png",
+  "results/2026-12-31-25h2-desktop-task-manager.png",
+  "results/2026-12-31-25h2-desktop-last-visible.png",
+  "results/2026-12-31-25h2-desktop-monitor-off-black.png"
+ ]
+}
