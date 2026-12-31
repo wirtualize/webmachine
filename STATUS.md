@@ -1354,12 +1354,15 @@ notes). F6 is closed by the browser trust store and F14 by the
       fallback when SIMD is unavailable; `apps/web/src/damage-scan.ts`,
       `scripts/build-damage-scan-wasm.mjs`, `apps/web/test/damage-scan.test.ts`).
       Node 26 microbenchmark at 1080p: unchanged 4.3 ms vs 12.8 ms, moving block
-      5.3 ms min vs 11.6 ms min (browser `bench:display` re-measure pending;
-      report records the actual last-scan engine `damageScan: wasm|js`).
-      Remaining: re-run `pnpm
-      bench:display` (SwiftShader + a host with a hardware Vulkan ICD), and
-      consider guest/backend dirty-region hints or a worker-side diff if the
-      staging copy is still the bottleneck.
+      5.3 ms min vs 11.6 ms min. Browser `pnpm bench:display` (SwiftShader,
+      2026-12-31, `bench/results/2026-12-31T19-50-33Z-display-webgpu.json`,
+      verified, all `maxChannelDiff` 0): 2D 1080p partial 4.19 ms vs 23.99 ms
+      full (0.17×); WebGPU 1080p partial 4.92 ms vs 2.41 ms full (2.04× — still
+      scan-bound at 1080p, down from 18.3 ms). The report records the actual
+      last-scan engine `damageScan: wasm|js`.
+      Remaining: re-run on a host with a hardware Vulkan ICD, and consider
+      guest/backend dirty-region hints or a worker-side diff if the staging
+      copy is still the bottleneck.
   5. ~~Streaming snapshots.~~ **2026-12-24:** done for the SDK and storage share
      (ADR-0015). **2026-12-31:** worker/SMP and inline custom-kernel persistent
      disks also snapshot/restore (ADR-0003 addendum; browser gate in
