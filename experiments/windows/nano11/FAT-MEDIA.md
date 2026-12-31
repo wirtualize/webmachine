@@ -1614,3 +1614,85 @@ ISR/IRR empty, EFlags 0x286 (IF=1), EIP `0x744078f4`, CR3 0x7e10f000, IPI sent
 
 Evidence: `results/2026-12-29-24h2-hpet-fixed.json`,
 `results/2026-12-29-24h2-hpet-fixed.png`.
+
+## 2026-12-31: Windows 11 25H2 visible desktop; the black canvas is monitor power-off + long shell initialisation
+
+The 2026-12-29 run stopped 11 min after `explorer.exe` started and claimed no
+visible desktop. A 120-minute run on the same `v64-disk:win25-v2` (post-run13
+state; `run-fat.mjs --no-media --bios --machine q35 --cpus 2 --mem 2048
+--disk 12289 --diskname win25-v2 --port 4310 --interval 30 --parallel
+--bare-metal --no-hpet`, started 14:21:22Z, ended 16:21:40Z, 239 checkpoints)
+**does render the desktop**, and explains both black periods:
+
+- **15:33:55Z (elapsed ~+4354 s): first full-screen desktop paint** —
+  1024×768×32, lit 786 432, 76 726 non-zero sampled VRAM bytes. The dark
+  desktop background is followed by `C:\Windows\System32\tzsync.exe` and
+  `net.exe` console windows, a File Explorer window and Task Manager
+  (`results/2026-12-31-25h2-desktop-first-paint.png`,
+  `...-desktop-tzsync-console.png`, `...-desktop-taskmgr-explorer.png`,
+  `...-desktop-taskmgr-net.png`). At **15:46:38Z** Task Manager's populated
+  process list (Apps: Task Manager; Background processes 20; CPU/Memory/Disk/
+  Network columns) is on the canvas (`...-desktop-task-manager.png`). The
+  desktop stays visible until **15:56:47Z** (22.9 min;
+  `...-desktop-last-visible.png`).
+- **The VGA/display path never breaks.** The v64 `bochs_vga` adapter
+  (PCI 1234:1111, bound to `Microsoft Basic Display Adapter`, service
+  `BasicDisplay`, `basicdisplay.inf_amd64_2753efdbb0d9a226`, registry
+  `GraphicsDrivers\Configuration\MSBDD_NOEDID_1234_1111_…`: 1024×768,
+  PixelFormat 21 = B8G8R8A8_UNORM) has exactly two states all run:
+  `1024×768×24` (boot logo, VBE dispi `0x41`) until **14:39:40Z**, then
+  `1024×768×32` (dispi `0x41`, svga enabled) from the logo→spinner handoff
+  to the end. A second legacy VGA reset at 15:14:38Z (the input wake) returns
+  to the same `1024×768×32` state. There is **no VGA register/mode write at
+  either black transition**; the guest itself zeroes the framebuffer
+  (`vramStats nz = 0` across the 8 MiB VRAM sample).
+- **What the black after Administrator "Welcome" is** (15:00:15Z–15:33:55Z,
+  33.7 min): Windows turns the monitor off at **15:00:08Z**
+  (`Microsoft-Windows-Kernel-Power` event 566, `Reason 12`, monitor off;
+  previous on-session 2202.9 s) and the driver clears the LFB. Input at
+  **15:14:39Z** wakes the monitor (event 566, `Reason 31`, off-session
+  871.3 s) and coincides with the VGA reset, but the screen stays black
+  because the **user-session shell is still initialising**: `explorer.exe`
+  PID 208 starts ~15:05Z and loads shell modules for ~28 min under host load
+  ~23; `LogonUI.exe` exits, `Ctrl+Shift+Esc` launches `Taskmgr.exe` (PID 932)
+  at 15:16Z, and the desktop finally paints at 15:33:55Z. It needed more
+  wall-clock time, not a different mode.
+- **The second black** (15:56:51Z→run end) is another Windows monitor
+  power-off: event 566 at **15:56:52Z** (`Reason 12`, monitor off; on-session
+  2533.7 s = 42.2 min after the wake, 40.7 min after the last key at
+  15:16:11Z), framebuffer zeroed, no VGA mode change, no input afterwards to
+  wake it. Session type 1 = monitor off, type 0 = monitor on (derived from the
+  15:14:39Z wake and 15:56:52Z blank).
+- **Shell defects are Windows/nano11-side, not display.** `ShellHost.exe`
+  crash-loops with `Application Error 1000` `c0000409` in
+  `ControlCenter.dll 0.0.0.0+0x123066` (15:22:41, 15:29:48, 15:32:11,
+  15:37:50, 15:49:31Z); `Explorer.EXE` crashes `c0000409` at
+  `Explorer.EXE+0xd7384` (15:38:43Z) and `explorer.exe` PID 208 is gone by
+  15:49:20Z (`slui.exe` appears). `dwm.exe` PID 536 and `Taskmgr.exe` PID 932
+  stay alive and Task Manager remains on the visible desktop after explorer
+  exits. The lock screen (`...-lock-screen.png`) and Administrator Welcome
+  (`...-signin-welcome.png`) paint normally earlier.
+- **Kernel healthy at the end**: state `running`, `KiBugCheckData` all zero,
+  `lastReset` null, serial 0 B, TPR 0, APIC ISR `[209]` (0xD1 clock), final
+  sample EIP `0x9ab734f8` (0xD1 stub) / other core halted, EFlags `0x46` at a
+  slice boundary; no reset or wedge. Evidence includes the raw event-log
+  excerpt (`results/2026-12-31-25h2-desktop-run1-events.txt`), VGA timeline
+  and events, monitor log, 2-second canvas samples, and the run result.
+
+What remains: a *stable* shell (taskbar/Start not observed; Explorer/
+ShellHost crash in nano11), a keep-alive or power-timeout change so the
+monitor is not blanked during long observation, and a re-boot test that
+input wakes the monitor after a Kernel-Power 566 off event.
+
+Evidence: `results/2026-12-31-25h2-desktop.json`,
+`results/2026-12-31-25h2-desktop-run1-result.json`,
+`results/2026-12-31-25h2-desktop-run1-monitor.log`,
+`results/2026-12-31-25h2-desktop-run1-vga-timeline.json`,
+`results/2026-12-31-25h2-desktop-run1-vga-events.jsonl`,
+`results/2026-12-31-25h2-desktop-run1-lit.log`,
+`results/2026-12-31-25h2-desktop-run1-events.txt`,
+`results/2026-12-31-25h2-desktop-run1-events.json`,
+`results/2026-12-31-25h2-desktop-first-paint.png`,
+`results/2026-12-31-25h2-desktop-task-manager.png`,
+`results/2026-12-31-25h2-desktop-last-visible.png`,
+`results/2026-12-31-25h2-desktop-monitor-off-black.png`.

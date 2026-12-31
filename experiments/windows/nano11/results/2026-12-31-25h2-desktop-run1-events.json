@@ -1,0 +1,404 @@
+[
+ {
+  "log": "System",
+  "rawTime": "2026-12-24 12:25:30.453770+00:00",
+  "hostUtc": "2026-12-24T04:25:30.453770Z",
+  "level": "4",
+  "provider": "Microsoft-Windows-Kernel-General",
+  "eventId": "16",
+  "data": [
+   "31",
+   "\\??\\C:\\Users\\Default\\NTUSER.DAT",
+   "32",
+   "12"
+  ]
+ },
+ {
+  "log": "Application",
+  "rawTime": "2026-12-24 13:03:43.155851+00:00",
+  "hostUtc": "2026-12-24T05:03:43.155851Z",
+  "level": "2",
+  "provider": "Application Error",
+  "eventId": "1000",
+  "data": [
+   "dwm.exe",
+   "10.0.26100.3624",
+   "b9885ec0",
+   "dwmcore.dll",
+   "10.0.26100.5074",
+   "aed68c9c",
+   "8898000a",
+   "0000000000249ac2",
+   "0x00000650",
+   "0x01dd93a6e6906100",
+   "C:\\Windows\\system32\\dwm.exe",
+   "C:\\Windows\\system32\\dwmcore.dll",
+   "f5ee1331-3a12-4427-97ff-8dda65c2ef0a"
+  ]
+ },
+ {
+  "log": "System",
+  "rawTime": "2026-12-30 02:22:06.354576+00:00",
+  "hostUtc": "2026-12-29T18:22:06.354576Z",
+  "level": "4",
+  "provider": "Microsoft-Windows-Kernel-Power",
+  "eventId": "566",
+  "data": [
+   "1",
+   "12",
+   "0",
+   "0",
+   "787928772",
+   "0",
+   "0",
+   "0",
+   "0",
+   "1",
+   "1",
+   "True",
+   "12"
+  ]
+ },
+ {
+  "log": "System",
+  "rawTime": "2026-12-30 02:23:50.704580+00:00",
+  "hostUtc": "2026-12-29T18:23:50.704580Z",
+  "level": "4",
+  "provider": "Microsoft-Windows-Kernel-Power",
+  "eventId": "566",
+  "data": [
+   "1",
+   "31",
+   "1",
+   "1",
+   "104304531",
+   "0",
+   "0",
+   "0",
+   "0",
+   "3",
+   "0",
+   "True",
+   "31"
+  ]
+ },
+ {
+  "log": "System",
+  "rawTime": "2026-12-30 03:12:55.645655+00:00",
+  "hostUtc": "2026-12-29T19:12:55.645655Z",
+  "level": "4",
+  "provider": "Microsoft-Windows-Kernel-Power",
+  "eventId": "566",
+  "data": [
+   "1",
+   "12",
+   "0",
+   "0",
+   "780227110",
+   "0",
+   "0",
+   "0",
+   "0",
+   "1",
+   "1",
+   "True",
+   "12"
+  ]
+ },
+ {
+  "log": "System",
+  "rawTime": "2026-12-30 03:13:53.833759+00:00",
+  "hostUtc": "2026-12-29T19:13:53.833759Z",
+  "level": "4",
+  "provider": "Microsoft-Windows-Winlogon",
+  "eventId": "7001",
+  "data": [
+   "1",
+   "S-1-5-21-1943735275-2240056548-1667912332-500"
+  ]
+ },
+ {
+  "log": "System",
+  "rawTime": "2026-12-30 03:24:28.069939+00:00",
+  "hostUtc": "2026-12-29T19:24:28.069939Z",
+  "level": "4",
+  "provider": "Microsoft-Windows-Kernel-Power",
+  "eventId": "566",
+  "data": [
+   "1",
+   "32",
+   "1",
+   "1",
+   "691191580",
+   "0",
+   "0",
+   "0",
+   "0",
+   "3",
+   "0",
+   "True",
+   "32"
+  ]
+ },
+ {
+  "log": "System",
+  "rawTime": "2026-12-31 22:43:20.714230+00:00",
+  "hostUtc": "2026-12-31T14:43:20.714230Z",
+  "level": "4",
+  "provider": "Microsoft-Windows-Kernel-General",
+  "eventId": "16",
+  "data": [
+   "56",
+   "\\??\\C:\\Windows\\ServiceProfiles\\NetworkService\\NTUSER.DAT",
+   "569",
+   "35"
+  ]
+ },
+ {
+  "log": "System",
+  "rawTime": "2026-12-31 22:45:16.179853+00:00",
+  "hostUtc": "2026-12-31T14:45:16.179853Z",
+  "level": "4",
+  "provider": "Microsoft-Windows-Kernel-General",
+  "eventId": "16",
+  "data": [
+   "54",
+   "\\??\\C:\\Windows\\ServiceProfiles\\LocalService\\NTUSER.DAT",
+   "570",
+   "35"
+  ]
+ },
+ {
+  "log": "System",
+  "rawTime": "2026-12-31 22:59:35.409937+00:00",
+  "hostUtc": "2026-12-31T14:59:35.409937Z",
+  "level": "4",
+  "provider": "Microsoft-Windows-Winlogon",
+  "eventId": "7001",
+  "data": [
+   "1",
+   "S-1-5-21-1943735275-2240056548-1667912332-500"
+  ]
+ },
+ {
+  "log": "System",
+  "rawTime": "2026-12-31 22:59:51.625952+00:00",
+  "hostUtc": "2026-12-31T14:59:51.625952Z",
+  "level": "4",
+  "provider": "Microsoft-Windows-Kernel-General",
+  "eventId": "16",
+  "data": [
+   "37",
+   "\\??\\C:\\Users\\Administrator\\ntuser.dat",
+   "1346",
+   "71"
+  ]
+ },
+ {
+  "log": "System",
+  "rawTime": "2026-12-31 23:00:08.125225+00:00",
+  "hostUtc": "2026-12-31T15:00:08.125225Z",
+  "level": "4",
+  "provider": "Microsoft-Windows-Kernel-Power",
+  "eventId": "566",
+  "data": [
+   "2",
+   "12",
+   "0",
+   "0",
+   "2202881922",
+   "0",
+   "0",
+   "0",
+   "0",
+   "1",
+   "1",
+   "True",
+   "12"
+  ]
+ },
+ {
+  "log": "System",
+  "rawTime": "2026-12-31 23:14:39.470255+00:00",
+  "hostUtc": "2026-12-31T15:14:39.470255Z",
+  "level": "4",
+  "provider": "Microsoft-Windows-Kernel-Power",
+  "eventId": "566",
+  "data": [
+   "2",
+   "31",
+   "1",
+   "1",
+   "871278684",
+   "0",
+   "0",
+   "0",
+   "0",
+   "3",
+   "0",
+   "True",
+   "31"
+  ]
+ },
+ {
+  "log": "Application",
+  "rawTime": "2026-12-31 23:22:41.353861+00:00",
+  "hostUtc": "2026-12-31T15:22:41.353861Z",
+  "level": "2",
+  "provider": "Application Error",
+  "eventId": "1000",
+  "data": [
+   "ShellHost.exe",
+   "10.0.26100.5074",
+   "77bd643a",
+   "ControlCenter.dll",
+   "0.0.0.0",
+   "a33ff3fb",
+   "c0000409",
+   "0000000000123066",
+   "0x000008e4",
+   "0x01dd997d4eb45174",
+   "C:\\Windows\\System32\\ShellHost.exe",
+   "C:\\Windows\\System32\\ControlCenter.dll",
+   "6abaaffa-dc75-4de5-8226-7826f093fbc2"
+  ]
+ },
+ {
+  "log": "Application",
+  "rawTime": "2026-12-31 23:29:48.954586+00:00",
+  "hostUtc": "2026-12-31T15:29:48.954586Z",
+  "level": "2",
+  "provider": "Application Error",
+  "eventId": "1000",
+  "data": [
+   "ShellHost.exe",
+   "10.0.26100.5074",
+   "77bd643a",
+   "ControlCenter.dll",
+   "0.0.0.0",
+   "a33ff3fb",
+   "c0000409",
+   "0000000000123066",
+   "0x00000680",
+   "0x01dd997eb93c0e72",
+   "C:\\Windows\\System32\\ShellHost.exe",
+   "C:\\Windows\\System32\\ControlCenter.dll",
+   "4339074f-7ae3-487e-8fb1-fdce20255fed"
+  ]
+ },
+ {
+  "log": "Application",
+  "rawTime": "2026-12-31 23:32:11.151628+00:00",
+  "hostUtc": "2026-12-31T15:32:11.151628Z",
+  "level": "2",
+  "provider": "Application Error",
+  "eventId": "1000",
+  "data": [
+   "ShellHost.exe",
+   "10.0.26100.5074",
+   "77bd643a",
+   "ControlCenter.dll",
+   "0.0.0.0",
+   "a33ff3fb",
+   "c0000409",
+   "0000000000123066",
+   "0x00000960",
+   "0x01dd997f0f2c869a",
+   "C:\\Windows\\System32\\ShellHost.exe",
+   "C:\\Windows\\System32\\ControlCenter.dll",
+   "8564e0ea-d321-411b-84d5-c1fb0b1d9f20"
+  ]
+ },
+ {
+  "log": "Application",
+  "rawTime": "2026-12-31 23:37:50.431835+00:00",
+  "hostUtc": "2026-12-31T15:37:50.431835Z",
+  "level": "2",
+  "provider": "Application Error",
+  "eventId": "1000",
+  "data": [
+   "ShellHost.exe",
+   "10.0.26100.5074",
+   "77bd643a",
+   "ControlCenter.dll",
+   "0.0.0.0",
+   "a33ff3fb",
+   "c0000409",
+   "0000000000123066",
+   "0x00000a68",
+   "0x01dd997f51b26d6b",
+   "C:\\Windows\\System32\\ShellHost.exe",
+   "C:\\Windows\\System32\\ControlCenter.dll",
+   "a569ed9f-ea98-4d50-a01f-fe4967942791"
+  ]
+ },
+ {
+  "log": "Application",
+  "rawTime": "2026-12-31 23:38:43.580351+00:00",
+  "hostUtc": "2026-12-31T15:38:43.580351Z",
+  "level": "2",
+  "provider": "Application Error",
+  "eventId": "1000",
+  "data": [
+   "Explorer.EXE",
+   "10.0.26100.5074",
+   "affdcb8f",
+   "Explorer.EXE",
+   "10.0.26100.5074",
+   "affdcb8f",
+   "c0000409",
+   "00000000000d7384",
+   "0x000000d0",
+   "0x01dd997b5eb007a6",
+   "C:\\Windows\\Explorer.EXE",
+   "C:\\Windows\\Explorer.EXE",
+   "27efefca-33e9-4f25-b450-25aef02b2569"
+  ]
+ },
+ {
+  "log": "Application",
+  "rawTime": "2026-12-31 23:49:31.128641+00:00",
+  "hostUtc": "2026-12-31T15:49:31.128641Z",
+  "level": "2",
+  "provider": "Application Error",
+  "eventId": "1000",
+  "data": [
+   "ShellHost.exe",
+   "10.0.26100.5074",
+   "77bd643a",
+   "ControlCenter.dll",
+   "0.0.0.0",
+   "a33ff3fb",
+   "c0000409",
+   "0000000000123066",
+   "0x00000c78",
+   "0x01dd9981721cb399",
+   "C:\\Windows\\System32\\ShellHost.exe",
+   "C:\\Windows\\System32\\ControlCenter.dll",
+   "93dd7df5-9951-43d7-b300-d746810e7215"
+  ]
+ },
+ {
+  "log": "System",
+  "rawTime": "2026-12-31 23:56:52.967981+00:00",
+  "hostUtc": "2026-12-31T15:56:52.967981Z",
+  "level": "4",
+  "provider": "Microsoft-Windows-Kernel-Power",
+  "eventId": "566",
+  "data": [
+   "2",
+   "12",
+   "3",
+   "0",
+   "2533748484",
+   "0",
+   "0",
+   "0",
+   "0",
+   "4",
+   "1",
+   "True",
+   "12"
+  ]
+ }
+]

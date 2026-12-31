@@ -1,0 +1,44 @@
+Windows event log excerpt from the win25-v2 IdbDisk at the end of run1 (2026-12-31).
+Guest event-log FILETIME is 8 h ahead of host UTC (guest clock +8 h; guest timezone UTC-8, so guest local time = host UTC).
+hostUtc below is the FILETIME minus 8 h; rawTime is the evtx SystemTime as stored.
+
+2026-12-24T04:25:30.453770Z  [System] Microsoft-Windows-Kernel-General 16 (lvl 4) raw=2026-12-24 12:25:30.453770+00:00
+    31 | \??\C:\Users\Default\NTUSER.DAT | 32 | 12
+2026-12-24T05:03:43.155851Z  [Application] Application Error 1000 (lvl 2) raw=2026-12-24 13:03:43.155851+00:00
+    dwm.exe | 10.0.26100.3624 | b9885ec0 | dwmcore.dll | 10.0.26100.5074 | aed68c9c | 8898000a | 0000000000249ac2 | 0x00000650 | 0x01dd93a6e6906100 | C:\Windows\system32\dwm.exe | C:\Windows\system32\dwmcore.dll
+2026-12-29T18:22:06.354576Z  [System] Microsoft-Windows-Kernel-Power 566 (lvl 4) raw=2026-12-30 02:22:06.354576+00:00
+    1 | 12 | 0 | 0 | 787928772 | 0 | 0 | 0 | 0 | 1 | 1 | True
+2026-12-29T18:23:50.704580Z  [System] Microsoft-Windows-Kernel-Power 566 (lvl 4) raw=2026-12-30 02:23:50.704580+00:00
+    1 | 31 | 1 | 1 | 104304531 | 0 | 0 | 0 | 0 | 3 | 0 | True
+2026-12-29T19:12:55.645655Z  [System] Microsoft-Windows-Kernel-Power 566 (lvl 4) raw=2026-12-30 03:12:55.645655+00:00
+    1 | 12 | 0 | 0 | 780227110 | 0 | 0 | 0 | 0 | 1 | 1 | True
+2026-12-29T19:13:53.833759Z  [System] Microsoft-Windows-Winlogon 7001 (lvl 4) raw=2026-12-30 03:13:53.833759+00:00
+    1 | S-1-5-21-1943735275-2240056548-1667912332-500
+2026-12-29T19:24:28.069939Z  [System] Microsoft-Windows-Kernel-Power 566 (lvl 4) raw=2026-12-30 03:24:28.069939+00:00
+    1 | 32 | 1 | 1 | 691191580 | 0 | 0 | 0 | 0 | 3 | 0 | True
+2026-12-31T14:43:20.714230Z  [System] Microsoft-Windows-Kernel-General 16 (lvl 4) raw=2026-12-31 22:43:20.714230+00:00
+    56 | \??\C:\Windows\ServiceProfiles\NetworkService\NTUSER.DAT | 569 | 35
+2026-12-31T14:45:16.179853Z  [System] Microsoft-Windows-Kernel-General 16 (lvl 4) raw=2026-12-31 22:45:16.179853+00:00
+    54 | \??\C:\Windows\ServiceProfiles\LocalService\NTUSER.DAT | 570 | 35
+2026-12-31T14:59:35.409937Z  [System] Microsoft-Windows-Winlogon 7001 (lvl 4) raw=2026-12-31 22:59:35.409937+00:00
+    1 | S-1-5-21-1943735275-2240056548-1667912332-500
+2026-12-31T14:59:51.625952Z  [System] Microsoft-Windows-Kernel-General 16 (lvl 4) raw=2026-12-31 22:59:51.625952+00:00
+    37 | \??\C:\Users\Administrator\ntuser.dat | 1346 | 71
+2026-12-31T15:00:08.125225Z  [System] Microsoft-Windows-Kernel-Power 566 (lvl 4) raw=2026-12-31 23:00:08.125225+00:00
+    2 | 12 | 0 | 0 | 2202881922 | 0 | 0 | 0 | 0 | 1 | 1 | True
+2026-12-31T15:14:39.470255Z  [System] Microsoft-Windows-Kernel-Power 566 (lvl 4) raw=2026-12-31 23:14:39.470255+00:00
+    2 | 31 | 1 | 1 | 871278684 | 0 | 0 | 0 | 0 | 3 | 0 | True
+2026-12-31T15:22:41.353861Z  [Application] Application Error 1000 (lvl 2) raw=2026-12-31 23:22:41.353861+00:00
+    ShellHost.exe | 10.0.26100.5074 | 77bd643a | ControlCenter.dll | 0.0.0.0 | a33ff3fb | c0000409 | 0000000000123066 | 0x000008e4 | 0x01dd997d4eb45174 | C:\Windows\System32\ShellHost.exe | C:\Windows\System32\ControlCenter.dll
+2026-12-31T15:29:48.954586Z  [Application] Application Error 1000 (lvl 2) raw=2026-12-31 23:29:48.954586+00:00
+    ShellHost.exe | 10.0.26100.5074 | 77bd643a | ControlCenter.dll | 0.0.0.0 | a33ff3fb | c0000409 | 0000000000123066 | 0x00000680 | 0x01dd997eb93c0e72 | C:\Windows\System32\ShellHost.exe | C:\Windows\System32\ControlCenter.dll
+2026-12-31T15:32:11.151628Z  [Application] Application Error 1000 (lvl 2) raw=2026-12-31 23:32:11.151628+00:00
+    ShellHost.exe | 10.0.26100.5074 | 77bd643a | ControlCenter.dll | 0.0.0.0 | a33ff3fb | c0000409 | 0000000000123066 | 0x00000960 | 0x01dd997f0f2c869a | C:\Windows\System32\ShellHost.exe | C:\Windows\System32\ControlCenter.dll
+2026-12-31T15:37:50.431835Z  [Application] Application Error 1000 (lvl 2) raw=2026-12-31 23:37:50.431835+00:00
+    ShellHost.exe | 10.0.26100.5074 | 77bd643a | ControlCenter.dll | 0.0.0.0 | a33ff3fb | c0000409 | 0000000000123066 | 0x00000a68 | 0x01dd997f51b26d6b | C:\Windows\System32\ShellHost.exe | C:\Windows\System32\ControlCenter.dll
+2026-12-31T15:38:43.580351Z  [Application] Application Error 1000 (lvl 2) raw=2026-12-31 23:38:43.580351+00:00
+    Explorer.EXE | 10.0.26100.5074 | affdcb8f | Explorer.EXE | 10.0.26100.5074 | affdcb8f | c0000409 | 00000000000d7384 | 0x000000d0 | 0x01dd997b5eb007a6 | C:\Windows\Explorer.EXE | C:\Windows\Explorer.EXE
+2026-12-31T15:49:31.128641Z  [Application] Application Error 1000 (lvl 2) raw=2026-12-31 23:49:31.128641+00:00
+    ShellHost.exe | 10.0.26100.5074 | 77bd643a | ControlCenter.dll | 0.0.0.0 | a33ff3fb | c0000409 | 0000000000123066 | 0x00000c78 | 0x01dd9981721cb399 | C:\Windows\System32\ShellHost.exe | C:\Windows\System32\ControlCenter.dll
+2026-12-31T15:56:52.967981Z  [System] Microsoft-Windows-Kernel-Power 566 (lvl 4) raw=2026-12-31 23:56:52.967981+00:00
+    2 | 12 | 3 | 0 | 2533748484 | 0 | 0 | 0 | 0 | 4 | 1 | True
