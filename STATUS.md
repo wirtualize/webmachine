@@ -1333,7 +1333,8 @@ notes). F6 is closed by the browser trust store and F14 by the
       `scripts/build-damage-scan-wasm.mjs`, `apps/web/test/damage-scan.test.ts`).
       Node 26 microbenchmark at 1080p: unchanged 4.3 ms vs 12.8 ms, moving block
       5.3 ms min vs 11.6 ms min (browser `bench:display` re-measure pending;
-      report records `damageScan: wasm|js`). Remaining: re-run `pnpm
+      report records the actual last-scan engine `damageScan: wasm|js`).
+      Remaining: re-run `pnpm
       bench:display` (SwiftShader + a host with a hardware Vulkan ICD), and
       consider guest/backend dirty-region hints or a worker-side diff if the
       staging copy is still the bottleneck.

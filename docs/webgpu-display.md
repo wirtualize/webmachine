@@ -75,12 +75,17 @@ Design background, capability matrix and the original measurements are in
    slots instead of copying the baseline again. The module is hand-assembled
    by `scripts/build-damage-scan-wasm.mjs` (which embeds the source of the
    bytes and has a `--check` mode) and cross-checked against the JavaScript
-   implementation in `apps/web/test/damage-scan.test.ts`. Engines without wasm
-   SIMD, allocation failures, and non-word-aligned strides fall back to the
-   JavaScript scan, so byte-exactness never depends on the module. The
+   implementation in `apps/web/test/damage-scan.test.ts`, which also runs the
+   generator's `--check` so embedded bytes cannot drift. Engines without wasm
+   SIMD, allocation/copy failures, oversized frames (safe-integer layout math
+   rejects anything past the wasm32 memory limit instead of wrapping a 32-bit
+   offset), and non-word-aligned strides fall back to the JavaScript scan, so
+   byte-exactness never depends on the module. The
    `damageMs` statistic includes the staging copy as well as the scan.
-   `display.info().damageScan` reports `"wasm"` or `"js"`; the display
-   benchmark records and prints it.
+   `display.info().damageScan` reports the engine that actually performed the
+   most recent scan (`"wasm"` or `"js"`; absent before any scan and while the
+   scanout presenter owns the display), and the display benchmark re-reads it
+   after the timed frames and records/prints it.
 
    `present()` is the only caller that counts upload statistics. `verify()`
    and `renderOffscreen()` always upload the whole frame (their semantics are

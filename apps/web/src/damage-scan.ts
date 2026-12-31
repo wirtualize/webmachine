@@ -26,8 +26,41 @@
  *
  * Engines without wasm SIMD fail `WebAssembly.validate` (or instantiation);
  * the tracker then falls back to its JavaScript scan, so correctness never
- * depends on the module being available.
+ * depends on the module being available. `FrameDamageTracker.engine` reports
+ * the engine that performed the most recent scan (`"wasm"` or `"js"`), which
+ * is what `display.info().damageScan` and the display benchmark expose.
  */
+
+/** Engine that actually performed a damage scan. */
+export type DamageScanEngine = "wasm" | "js";
+
+/** Byte layout of one wasm damage-scan memory, or undefined when it cannot be expressed. */
+export interface DamageScanLayout {
+	/** 16-byte-aligned bytes per frame slot (two slots live in the memory). */
+	slotBytes: number;
+	/** Offset of the 16-byte result block after both slots. */
+	resultOffset: number;
+	/** 64 KiB pages to allocate. */
+	pages: number;
+}
+
+/**
+ * Compute the wasm memory layout for a frame of `expected` bytes using safe
+ * integer math. Returns undefined for non-finite/unsafe lengths or frames
+ * whose two slots would exceed the wasm32 4 GiB memory limit, so the caller
+ * can fall back to the JavaScript scan instead of wrapping a 32-bit offset.
+ */
+export function damageScanLayout(expected: number): DamageScanLayout | undefined {
+	if (!Number.isSafeInteger(expected) || expected <= 0) return undefined;
+	const slotBytes = Math.ceil(expected / 16) * 16;
+	if (!Number.isSafeInteger(slotBytes) || slotBytes < expected) return undefined;
+	const resultOffset = slotBytes * 2;
+	const total = resultOffset + 16;
+	if (!Number.isSafeInteger(resultOffset) || !Number.isSafeInteger(total)) return undefined;
+	const pages = Math.ceil(total / 65536);
+	if (!Number.isSafeInteger(pages) || pages <= 0 || pages > 65536) return undefined;
+	return { slotBytes, resultOffset, pages };
+}
 
 /** A compiled damage-scan module plus the memory it imports. */
 export interface WasmDamageScan {
@@ -78,7 +111,3 @@ export function instantiateDamageScan(module: WebAssembly.Module, pages: number)
 	return { memory, scan: scan as WasmDamageScan["scan"] };
 }
 
-/** Which damage-scan engine this browser will use. */
-export function damageScanEngine(): "wasm" | "js" {
-	return loadDamageScanModule() ? "wasm" : "js";
-}

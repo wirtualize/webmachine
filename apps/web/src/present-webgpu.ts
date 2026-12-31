@@ -24,7 +24,13 @@
  */
 
 import type { FrameView } from "@wirtualize/webmachine";
-import { loadDamageScanModule, instantiateDamageScan, type WasmDamageScan } from "./damage-scan.ts";
+import {
+	damageScanLayout,
+	loadDamageScanModule,
+	instantiateDamageScan,
+	type DamageScanEngine,
+	type WasmDamageScan,
+} from "./damage-scan.ts";
 
 const SHADER = /* wgsl */ `
 struct VertexOut {
@@ -187,9 +193,15 @@ export class FrameDamageTracker {
 	/** View copied into the staging slot by the last `inspect()`, if any. */
 	private stagedView: FrameView | undefined;
 	private stagedData: Uint8Array | undefined;
+	private lastEngine: DamageScanEngine | undefined;
 
 	constructor(options: FrameDamageTrackerOptions = {}) {
 		this.wasmRequested = options.wasm ?? true;
+	}
+
+	/** Engine that performed the most recent damage scan, if any frame has been scanned. */
+	get engine(): DamageScanEngine | undefined {
+		return this.lastEngine;
 	}
 
 	/**
@@ -205,9 +217,12 @@ export class FrameDamageTracker {
 			this.disableWasm();
 			return undefined;
 		}
-		const slotBytes = (expected + 15) & ~15;
-		const resultOffset = slotBytes * 2;
-		const pages = Math.ceil((resultOffset + 16) / 65536);
+		const layout = damageScanLayout(expected);
+		if (!layout) {
+			this.disableWasm();
+			return undefined;
+		}
+		const { slotBytes, resultOffset, pages } = layout;
 		try {
 			if (!this.wasm) {
 				this.wasm = instantiateDamageScan(module, pages);
@@ -227,12 +242,15 @@ export class FrameDamageTracker {
 
 	private disableWasm(): void {
 		if (this.wasm && this.baselineLength > 0) {
-			const previous = new Uint8Array(
-				this.wasm.memory.buffer,
-				this.baseSlot * this.slotBytes,
-				this.baselineLength,
-			);
-			this.pixels = previous.slice();
+			const layout = damageScanLayout(this.baselineLength);
+			if (layout) {
+				const previous = new Uint8Array(
+					this.wasm.memory.buffer,
+					this.baseSlot * layout.slotBytes,
+					this.baselineLength,
+				);
+				this.pixels = previous.slice();
+			}
 		}
 		this.wasm = undefined;
 		this.wasmUnavailable = true;
@@ -273,29 +291,55 @@ export class FrameDamageTracker {
 			if (wasm) {
 				const baseOffset = this.baseSlot * this.slotBytes;
 				const currentOffset = (1 - this.baseSlot) * this.slotBytes;
-				const memory = new Uint8Array(wasm.memory.buffer);
-				memory.set(view.data.subarray(0, expected), currentOffset);
-				this.stagedView = view;
-				this.stagedData = view.data;
-				// `largeArea` can be fractional (odd pixel count); the wasm
-				// module takes an integer and checks `>=`, so round it up.
-				const code = wasm.scan(
-					baseOffset,
-					currentOffset,
-					stride,
-					width,
-					height,
-					Math.ceil(largeArea),
-					this.resultOffset,
-				);
-				if (code !== 0) return { kind: "full", reason: "large" };
-				const bounds = new Int32Array(wasm.memory.buffer, this.resultOffset, 4);
-				const minX = bounds[0]!;
-				const maxX = bounds[1]!;
-				const minY = bounds[2]!;
-				const maxY = bounds[3]!;
-				if (maxY < 0) return { kind: "none" };
-				return { kind: "partial", rect: { x: minX, y: minY, width: maxX - minX, height: maxY - minY + 1 } };
+				let copied = false;
+				try {
+					const memory = new Uint8Array(wasm.memory.buffer);
+					memory.set(view.data.subarray(0, expected), currentOffset);
+					copied = true;
+				} catch {
+					// Allocation or copy failed: migrate the baseline and let
+					// the JavaScript scan below handle this frame.
+					this.disableWasm();
+				}
+				if (copied) {
+					this.stagedView = view;
+					this.stagedData = view.data;
+					this.lastEngine = "wasm";
+					try {
+						// `largeArea` can be fractional (odd pixel count); the wasm
+						// module takes an integer and checks `>=`, so round it up.
+						const code = wasm.scan(
+							baseOffset,
+							currentOffset,
+							stride,
+							width,
+							height,
+							Math.ceil(largeArea),
+							this.resultOffset,
+						);
+						if (code !== 0) return { kind: "full", reason: "large" };
+						const bounds = new Int32Array(wasm.memory.buffer, this.resultOffset, 4);
+						const minX = bounds[0]!;
+						const maxX = bounds[1]!;
+						const minY = bounds[2]!;
+						const maxY = bounds[3]!;
+						if (maxY < 0) {
+							// The staged copy is not needed for a skip; clear it so a
+							// later commit() cannot swap in stale bytes after the view
+							// is mutated in place.
+							this.stagedView = undefined;
+							this.stagedData = undefined;
+							return { kind: "none" };
+						}
+						return { kind: "partial", rect: { x: minX, y: minY, width: maxX - minX, height: maxY - minY + 1 } };
+					} catch {
+						// A trap or bounds failure must not break presentation:
+						// migrate the baseline and fall through to the JS scan.
+						this.stagedView = undefined;
+						this.stagedData = undefined;
+						this.disableWasm();
+					}
+				}
 			}
 		}
 
@@ -303,6 +347,7 @@ export class FrameDamageTracker {
 			? new Uint8Array(this.wasm.memory.buffer, this.baseSlot * this.slotBytes, expected)
 			: this.pixels;
 		if (!baseline) return { kind: "full", reason: "first-frame" };
+		this.lastEngine = "js";
 
 		// 32-bit compares are the fast path; both byte offsets must be aligned
 		// and the stride must be whole pixels for rows to line up.
@@ -398,7 +443,11 @@ export class FrameDamageTracker {
 
 	/** True when `view` has not been uploaded yet or any visible byte changed. */
 	differs(view: FrameView): boolean {
-		return this.inspect(view).kind !== "none";
+		const damage = this.inspect(view);
+		// `differs()` never uploads or commits, so do not leave a staged copy.
+		this.stagedView = undefined;
+		this.stagedData = undefined;
+		return damage.kind !== "none";
 	}
 
 	/** Snapshot `view` as the new baseline after a successful upload. */
@@ -413,21 +462,35 @@ export class FrameDamageTracker {
 				this.width === view.width &&
 				this.height === view.height &&
 				this.stride === view.stride;
+			let committed = false;
 			if (staged) {
 				// `inspect()` already copied this exact view into the other slot.
 				this.baseSlot = 1 - this.baseSlot;
+				committed = true;
 			} else {
-				const memory = new Uint8Array(wasm.memory.buffer);
-				memory.set(view.data.subarray(0, Math.min(view.data.byteLength, length)), this.baseSlot * this.slotBytes);
+				try {
+					const memory = new Uint8Array(wasm.memory.buffer);
+					memory.set(
+						view.data.subarray(0, Math.min(view.data.byteLength, length)),
+						this.baseSlot * this.slotBytes,
+					);
+					committed = true;
+				} catch {
+					// Allocation or copy failed: keep the baseline in the JS
+					// copy and fall through to the JavaScript commit below.
+					this.disableWasm();
+				}
 			}
-			this.stagedView = undefined;
-			this.stagedData = undefined;
-			this.pixels = undefined;
-			this.width = view.width;
-			this.height = view.height;
-			this.stride = view.stride;
-			this.baselineLength = length;
-			return;
+			if (committed) {
+				this.stagedView = undefined;
+				this.stagedData = undefined;
+				this.pixels = undefined;
+				this.width = view.width;
+				this.height = view.height;
+				this.stride = view.stride;
+				this.baselineLength = length;
+				return;
+			}
 		}
 		this.stagedView = undefined;
 		this.stagedData = undefined;
@@ -572,6 +635,11 @@ export class WebGpuPresenter {
 	/** Drop the damage baseline; the next frame always uploads the whole frame. */
 	resetDamage(): void {
 		this.damage.reset();
+	}
+
+	/** Engine that performed the most recent damage scan, if any. */
+	get damageScan(): DamageScanEngine | undefined {
+		return this.damage.engine;
 	}
 
 	private async initialize(): Promise<void> {

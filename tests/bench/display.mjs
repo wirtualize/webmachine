@@ -317,6 +317,10 @@ try {
 			}
 		}
 
+		// Re-read after the benchmark frames so the report records the engine
+		// that actually scanned them rather than module availability.
+		pageInfo[mode] = await page.evaluate(() => window.__webmachine.display.info());
+
 		if (pageErrors.length) notes.push(`${mode}: page errors: ${pageErrors.join(" | ")}`);
 		await context.close();
 	}

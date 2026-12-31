@@ -1,12 +1,15 @@
 import assert from "node:assert/strict";
+import { spawnSync } from "node:child_process";
+import { dirname, join } from "node:path";
 import test from "node:test";
+import { fileURLToPath } from "node:url";
 
 import type { FrameView } from "@wirtualize/webmachine";
 
 import { FrameDamageTracker } from "../src/present-webgpu.ts";
 import {
 	damageScanBytes,
-	damageScanEngine,
+	damageScanLayout,
 	instantiateDamageScan,
 	loadDamageScanModule,
 } from "../src/damage-scan.ts";
@@ -30,7 +33,13 @@ test("the embedded damage-scan module validates and exports scan", () => {
 	assert.ok(module, "wasm SIMD module should compile on this engine");
 	const scan = instantiateDamageScan(module!, 1);
 	assert.equal(typeof scan.scan, "function");
-	assert.equal(damageScanEngine(), "wasm");
+});
+
+test("the embedded damage-scan wasm matches the generator script", () => {
+	const root = dirname(dirname(dirname(dirname(fileURLToPath(import.meta.url)))));
+	const script = join(root, "scripts", "build-damage-scan-wasm.mjs");
+	const result = spawnSync(process.execPath, [script, "--check"], { encoding: "utf8" });
+	assert.equal(result.status, 0, result.stderr || result.stdout);
 });
 
 test("wasm and JavaScript damage scans agree on random frames", () => {
@@ -137,4 +146,100 @@ test("wasm scan memory grows on a mode change and keeps the baseline after reset
 	});
 	tracker.reset();
 	assert.deepEqual(tracker.inspect(large), { kind: "full", reason: "first-frame" });
+});
+
+test("inspect() returning none does not let commit swap in a stale staged copy", () => {
+	const tracker = new FrameDamageTracker({ wasm: true });
+	const view = viewOf(8, 8);
+	view.data.fill(10);
+	tracker.commit(view);
+
+	assert.deepEqual(tracker.inspect(view), { kind: "none" });
+	// Mutate in place and commit without an upload: commit must snapshot the
+	// current bytes, not the stale copy staged by inspect().
+	view.data[0] = 20;
+	tracker.commit(view);
+	// The committed baseline is now 20, so the old 10 is a real change.
+	view.data[0] = 10;
+	assert.deepEqual(tracker.inspect(view), {
+		kind: "partial",
+		rect: { x: 0, y: 0, width: 1, height: 1 },
+	});
+	// The committed bytes themselves compare unchanged.
+	view.data[0] = 20;
+	assert.deepEqual(tracker.inspect(view), { kind: "none" });
+});
+
+test("tracker reports the engine that actually scanned the last frame", () => {
+	const tracker = new FrameDamageTracker({ wasm: true });
+	const view = viewOf(8, 8);
+	view.data.fill(1);
+	tracker.commit(view);
+	assert.equal(tracker.engine, undefined, "no scan ran before the first inspect");
+	view.data[0] = 2;
+	assert.equal(tracker.inspect(view).kind, "partial");
+	assert.equal(tracker.engine, "wasm");
+
+	// A stride that is not a whole number of pixels takes the JS fallback even
+	// though the wasm module compiled.
+	const odd = viewOf(8, 8, 8 * 4 + 2);
+	const oddTracker = new FrameDamageTracker({ wasm: true });
+	oddTracker.commit(odd);
+	odd.data[0] = 1;
+	assert.equal(oddTracker.inspect(odd).kind, "full");
+	assert.equal(oddTracker.engine, "js");
+
+	const jsTracker = new FrameDamageTracker({ wasm: false });
+	const jsView = viewOf(8, 8);
+	jsView.data.fill(3);
+	jsTracker.commit(jsView);
+	jsView.data[0] = 4;
+	assert.equal(jsTracker.inspect(jsView).kind, "partial");
+	assert.equal(jsTracker.engine, "js");
+});
+
+test("allocation failure falls back to the JavaScript scan and reports js", (t) => {
+	const original = Object.getOwnPropertyDescriptor(WebAssembly, "Memory");
+	let attempts = 0;
+	Object.defineProperty(WebAssembly, "Memory", {
+		configurable: true,
+		writable: true,
+		value: function ThrowingMemory() {
+			attempts++;
+			throw new RangeError("simulated wasm memory allocation failure");
+		},
+	});
+	t.after(() => {
+		if (original) Object.defineProperty(WebAssembly, "Memory", original);
+	});
+
+	const tracker = new FrameDamageTracker({ wasm: true });
+	const view = viewOf(8, 6);
+	view.data.fill(4);
+	tracker.commit(view);
+	assert.ok(attempts > 0, "wasm memory allocation was attempted");
+	view.data[3] = 9;
+	assert.deepEqual(tracker.inspect(view), {
+		kind: "partial",
+		rect: { x: 0, y: 0, width: 1, height: 1 },
+	});
+	assert.equal(tracker.engine, "js");
+});
+
+test("damage scan layout uses safe integer math and rejects oversized frames", () => {
+	const normal = damageScanLayout(1920 * 1080 * 4);
+	assert.ok(normal);
+	assert.equal(normal.slotBytes % 16, 0);
+	assert.ok(normal.slotBytes >= 1920 * 1080 * 4);
+	assert.equal(normal.resultOffset, normal.slotBytes * 2);
+	assert.ok(normal.pages >= 1 && normal.pages <= 65536);
+
+	assert.equal(damageScanLayout(0), undefined);
+	assert.equal(damageScanLayout(-1), undefined);
+	assert.equal(damageScanLayout(Number.NaN), undefined);
+	assert.equal(damageScanLayout(Number.POSITIVE_INFINITY), undefined);
+	// Values past 2^31 must not wrap through the old 32-bit bitwise rounding.
+	assert.equal(damageScanLayout(2 ** 31 + 4), undefined);
+	assert.equal(damageScanLayout(Number.MAX_SAFE_INTEGER), undefined);
+	assert.equal(damageScanLayout(Number.MAX_SAFE_INTEGER - 7), undefined);
 });
