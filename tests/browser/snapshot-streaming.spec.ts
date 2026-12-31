@@ -2,6 +2,7 @@
  * Streamed, crash-safe suspend and resume (ADR-0015) through the demo page and
  * its real IndexedDB store. The base shell is enough: no staged assets needed.
  */
+import { existsSync, readFileSync } from "node:fs";
 import { expect, test, type Page } from "@playwright/test";
 
 const PAGE = "/?distro=none&persist=0&mem=64&chunkKiB=256";
@@ -402,4 +403,169 @@ test("a persistent disk written after a streamed snapshot is still refused", asy
 	});
 	expect(result.files).toBe("kept\ndisk\n");
 	expect(result.refused).toMatch(/written after the snapshot/);
+});
+
+
+test("suspends, reloads and resumes a worker-mode machine with its persistent disk", async ({ page }) => {
+	test.setTimeout(240_000);
+	await page.goto("/?distro=none&persist=1&mem=64&worker=1&chunkKiB=256");
+	await running(page);
+	expect(await page.evaluate(() => window.__webmachine!.machine.persistence)).toMatchObject({
+		enabled: true,
+		snapshot: true,
+	});
+	await guest(page, "echo worker-stream > /tmp/marker; echo worker-disk > /data/marker; sync");
+	const saved = await suspend(page);
+	expect(saved.persistence).toBe(true);
+	expect(saved.chunked).toBe(true);
+
+	await button(page, "resume").click();
+	await running(page);
+	expect(await guest(page, "cat /tmp/marker /data/marker")).toBe("worker-stream\nworker-disk");
+	// A persistent-disk snapshot cannot survive an in-session resume: the
+	// running guest may write to the disk and advance its generation, so the
+	// demo drops the stored snapshot explicitly. Suspend again for the reload.
+	const cleared = await readStore(page);
+	expect(cleared.latest).toBeUndefined();
+	expect([...cleared.first, ...cleared.second]).toEqual([]);
+
+	const second = await suspend(page);
+	expect(second.persistence).toBe(true);
+	expect(second.chunked).toBe(true);
+	expect(second.sha256).not.toBe(saved.sha256);
+	await page.reload();
+	await expect(button(page, "resume saved")).toBeVisible({ timeout: 60_000 });
+	await resumeSaved(page);
+	expect(await guest(page, "cat /tmp/marker /data/marker")).toBe("worker-stream\nworker-disk");
+});
+
+test("streams a custom-kernel machine with its persistent disk out and back", async ({ page }) => {
+	test.setTimeout(180_000);
+	const wasm = readFileSync("node_modules/unkernel/dist/unkernel.wasm");
+	await page.route("**/kernels/custom-stream.wasm", (route) =>
+		route.fulfill({ status: 200, contentType: "application/wasm", body: wasm }),
+	);
+	await page.goto("/?distro=none&persist=0&mem=64");
+	await running(page);
+	const result = await page.evaluate(async () => {
+		type Chunks = { write(index: number, bytes: Uint8Array): void; commit(manifest: unknown): void };
+		interface Machine {
+			persistence: { enabled: boolean; snapshot?: boolean; notice?: string };
+			dataDisk?: { gen: number; identity?: string };
+			exec(file: string, args: string[]): Promise<{ stdout: string; exitCode: number | null }>;
+			snapshotToChunks(sink: Chunks, options: { stop: boolean }): Promise<unknown>;
+			exited: Promise<unknown>;
+			stop(): Promise<unknown>;
+			closeDataDisk(): Promise<void>;
+		}
+		const api = window.__webmachine!.WebMachine as unknown as {
+			boot(spec: object): Promise<Machine>;
+			restoreFromChunks(
+				manifest: unknown,
+				read: (index: number) => Uint8Array | undefined,
+				spec: object,
+			): Promise<Machine>;
+		};
+		await window.__webmachine!.machine.stop();
+		const spec = {
+			memoryMiB: 64,
+			display: false,
+			persistence: true,
+			kernelUrl: "/kernels/custom-stream.wasm",
+		};
+		const machine = await api.boot(spec);
+		const persistence = { ...machine.persistence };
+		const hasDisk = Boolean(machine.dataDisk);
+		await machine.exec("sh", ["-c", "echo custom-kept > /tmp/marker; echo custom-disk > /data/marker; sync"]);
+		const chunks: Uint8Array[] = [];
+		const manifest = await machine.snapshotToChunks(
+			{ write: (_, bytes) => void chunks.push(bytes.slice()), commit: () => undefined },
+			{ stop: true },
+		);
+		await machine.exited;
+		await machine.closeDataDisk();
+		const read = (index: number) => chunks[index];
+		const restored = await api.restoreFromChunks(manifest, read, {
+			display: false,
+			persistence: true,
+			kernelUrl: spec.kernelUrl,
+		});
+		const files = (await restored.exec("sh", ["-c", "cat /tmp/marker /data/marker"])).stdout;
+		await restored.exec("sh", ["-c", "echo changed > /data/marker; sync"]);
+		await restored.stop();
+		await restored.closeDataDisk();
+		const refused = await api
+			.restoreFromChunks(manifest, read, {
+				display: false,
+				persistence: true,
+				kernelUrl: spec.kernelUrl,
+			})
+			.then(
+				() => "resumed",
+				(error: Error) => error.message,
+			);
+		return { persistence, hasDisk, files, refused };
+	});
+	expect(result.persistence).toMatchObject({ enabled: true, snapshot: true });
+	expect(result.hasDisk).toBe(true);
+	expect(result.files).toBe("custom-kept\ncustom-disk\n");
+	expect(result.refused).toMatch(/written after the snapshot/);
+});
+
+const smpKernel = "apps/web/public/kernels/unkernel-smp.wasm";
+
+test("streams a two-CPU SMP machine with its persistent disk out and back", async ({ page }) => {
+	test.skip(!existsSync(smpKernel), "SMP kernel absent; run `pnpm setup:smp`");
+	test.setTimeout(240_000);
+	await page.goto("/?distro=none&persist=0&mem=64");
+	await running(page);
+	const result = await page.evaluate(async () => {
+		type Chunks = { write(index: number, bytes: Uint8Array): void; commit(manifest: unknown): void };
+		interface Machine {
+			persistence: { enabled: boolean; snapshot?: boolean; notice?: string };
+			exec(file: string, args: string[]): Promise<{ stdout: string; exitCode: number | null }>;
+			snapshotToChunks(sink: Chunks, options: { stop: boolean }): Promise<unknown>;
+			exited: Promise<unknown>;
+			stats(): { cpus: number } | undefined;
+		}
+		const api = window.__webmachine!.WebMachine as unknown as {
+			boot(spec: object): Promise<Machine>;
+			restoreFromChunks(
+				manifest: unknown,
+				read: (index: number) => Uint8Array | undefined,
+				spec: object,
+			): Promise<Machine>;
+		};
+		await window.__webmachine!.machine.stop();
+		const spec = {
+			memoryMiB: 64,
+			display: false,
+			worker: true,
+			cpus: 2,
+			persistence: true,
+			kernelUrl: "/kernels/unkernel-smp.wasm",
+		};
+		const machine = await api.boot(spec);
+		const persistence = { ...machine.persistence };
+		await machine.exec("sh", ["-c", "echo smp-kept > /tmp/marker; echo smp-disk > /data/marker; sync"]);
+		const chunks: Uint8Array[] = [];
+		const manifest = await machine.snapshotToChunks(
+			{ write: (_, bytes) => void chunks.push(bytes.slice()), commit: () => undefined },
+			{ stop: true },
+		);
+		await machine.exited;
+		const restored = await api.restoreFromChunks(manifest, (index) => chunks[index], {
+			display: false,
+			worker: true,
+			cpus: 2,
+			persistence: true,
+			kernelUrl: spec.kernelUrl,
+		});
+		const files = (await restored.exec("sh", ["-c", "cat /tmp/marker /data/marker"])).stdout;
+		const cpus = restored.stats()?.cpus ?? 0;
+		return { persistence, files, cpus };
+	});
+	expect(result.persistence).toMatchObject({ enabled: true, snapshot: true });
+	expect(result.files).toBe("smp-kept\nsmp-disk\n");
+	expect(result.cpus).toBe(2);
 });

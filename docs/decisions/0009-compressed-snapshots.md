@@ -200,5 +200,6 @@ corrupt chunk invalidates the whole snapshot. Restore still needs the same
 kernel build and device configuration, and the format does not deduplicate
 across snapshots. The u32 raw length caps a single compressed snapshot at
 4 GiB - 1 of raw encoding; the SDK rejects a larger one rather than truncating.
-Worker/SMP and custom-kernel persistent disks still do not support snapshots
-for the reasons in ADR-0003 (unchanged by compression).
+Worker/SMP and inline custom-kernel persistent disks were unsupported when
+this ADR was written; since 2026-12-31 they use the same container and chunk
+formats (ADR-0003 addendum, ADR-0015).

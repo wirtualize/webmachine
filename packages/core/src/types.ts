@@ -221,11 +221,12 @@ export interface PersistenceStatus {
 	/** Set when persistence was requested but could not be attached. */
 	notice?: string;
 	/**
-	 * True when the SDK holds the data disk object, so a snapshot records the
-	 * store's identity and write generation and a restore can prove they still
-	 * match. False when Unkernel builds the disk from a spec (worker mode or a
-	 * custom kernel): the SDK cannot inspect it, and snapshots with that disk
-	 * stay unsupported.
+	 * True when a snapshot can record the data disk's store identity and write
+	 * generation and a restore can prove they still match. Inline machines hold
+	 * the CowDisk in the SDK; worker/SMP machines let Unkernel build it in the
+	 * worker and check the same state on restore; inline custom kernels load
+	 * their module once to open the disk in the SDK. False when the SDK had to
+	 * fall back to a spec-built disk it cannot verify.
 	 */
 	snapshot?: boolean;
 }

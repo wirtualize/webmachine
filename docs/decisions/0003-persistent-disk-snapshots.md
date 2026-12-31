@@ -65,3 +65,36 @@ needs no writes between snapshot and resume, because any boot or other writer
 advances the store generation. Worker/SMP and custom-kernel machines keep the
 spec path and do not support snapshots with persistence. Snapshots still carry
 full guest memory; compressed storage is ADR-0009, streaming is separate work.
+
+## Worker/SMP and custom-kernel disks (2026-12-31)
+
+Decision 2 above is superseded for these two cases:
+
+- **Worker/SMP machines** build the data disk from `{ kind: "data", template:
+  "bundled" }` inside the worker. In a browser the worker has IndexedDB and
+  `openDataDisk()` opens the same `kwdisk:kwdata-v1` store as inline mode.
+  `Kernel.snapshot()` seals it in the worker and records its state in the
+  snapshot; on restore the worker rebuilds the disk from the spec and
+  `snapshotDiskMismatch()` refuses a store whose identity or write generation
+  moved on (the data-disk `CowDisk` has no `stamp`; that field is for a
+  `DistroDisk`). The SDK reads `WorkerKernel.disks` (`DiskState.persistent`)
+  after boot to report `persistence.snapshot` honestly. A worker restore
+  cannot accept a `MachineSpec.dataDisk` object (Unkernel refuses BlockDevice
+  objects across the worker boundary); `persistence: true` reopens the store
+  instead, and the SDK refuses `dataDisk` + `worker` explicitly.
+- **Inline custom kernels** (`kernelUrl`, `worker: false`) load their module
+  once in the SDK (`loadKernelModule()` from `unkernel/web`), read its
+  `unkernel.datadisk` template, open the data disk with `openDataDisk()`, and
+  pass both the compiled module and the `CowDisk` to `createKernel()`. The
+  SDK therefore holds the disk and reports `persistence.snapshot: true` just
+  like the bundled kernel.
+
+The demo stores the runtime fields (`worker`, `cpus`, `kernelUrl`) with a
+streamed snapshot so an in-session or after-reload resume reconstructs the
+same worker/SMP/custom-kernel machine; a worker snapshot omits the host 9p
+mount. Streaming snapshot formats, chunk verification and the crash-safe store
+are unchanged (ADR-0015).
+
+The remaining upstream limitation is Unkernel's own copy of guest memory
+(ADR-0015), plus in worker mode Unkernel keeps `opts.restore.memory` after a
+restore. See ADR-0015 for the exact Unkernel API change needed.

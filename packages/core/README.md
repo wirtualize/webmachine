@@ -41,12 +41,16 @@ served with HTTP Range support.
 
 ## Persistent disk and snapshots
 
-Inline browser boot with the bundled kernel opens the IndexedDB data disk in
-the SDK (`openDataDisk()` from `unkernel/web`) and passes the `CowDisk` to
-Unkernel. `machine.persistence` reports whether that disk is genuinely
-persistent, any `notice`, and `snapshot: true` when the SDK holds the disk.
-Worker mode and custom kernels leave the disk to the backend and report
-`snapshot: false`.
+Inline browser boot opens the IndexedDB data disk in the SDK (`openDataDisk()`
+from `unkernel/web`) and passes the `CowDisk` to Unkernel. For a custom kernel
+(`kernelUrl`) the SDK loads that kernel once, reads its `unkernel.datadisk`
+template, and passes the compiled module on to `createKernel()`. Worker/SMP
+machines let Unkernel build the same data disk inside the worker from the spec
+and read its `DiskState` back; Unkernel still opens the same IndexedDB store
+and checks the snapshot's disk identity and write generation on restore.
+`machine.persistence` reports whether the disk is genuinely persistent, any
+`notice`, and `snapshot: true` when a snapshot can record and check it (the
+SDK holds the `CowDisk` inline; the worker checks it in worker mode).
 
 A snapshot records every disk's identity and write generation. `snapshot()`
 seals the data disk and waits for its IndexedDB commit before resolving, so a
@@ -146,10 +150,13 @@ one per chunk. The default chunk size is 4 MiB (4 KiB-64 MiB allowed).
 
 With `persistence: true` and no `dataDisk`, Unkernel's own check rejects a
 disk that changed after the snapshot; the SDK surfaces that error rather than
-retrying with another disk. An in-session resume needs the object; a reload
-resume additionally needs the app not to boot the persistent disk first.
+retrying with another disk. An in-session inline resume can reuse the object;
+a reload resume (or a worker/SMP resume, where the worker reopens the store)
+additionally needs the app not to boot the persistent disk first.
 `machine.closeDataDisk()` closes the SDK-held store when the machine is
-stopped. Worker-mode restore with persistence is refused explicitly.
+stopped. A worker restore cannot take an already-open `dataDisk` object (it
+cannot cross to the worker); pass `persistence: true` so the worker reopens
+the store instead.
 
 Requires `?persist=1` (or `persistence: true`) and a browser with IndexedDB.
 

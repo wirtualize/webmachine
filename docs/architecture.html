@@ -1717,9 +1717,11 @@
 
 					<p class="callout" style="margin-top: 16px">
 						<b>Not everywhere.</b> Snapshots are supported inline with the bundled kernel and its
-						SDK-held <code>CowDisk</code>. Worker/SMP and custom-kernel machines use a spec-built
-						disk and report <code>persistence.snapshot: false</code>; Wisp-enabled machines hide
-						suspend because the network identity is not proven. v64 has no snapshot/restore yet.
+						SDK-held <code>CowDisk</code>, inline custom kernels (the SDK loads the kernel once to
+						open its disk), and worker/SMP machines (the worker builds the disk from the spec and
+						Unkernel checks the same IndexedDB store on restore; a worker restore cannot take an
+						already-open <code>dataDisk</code> object). Wisp-enabled machines hide suspend because
+						the network identity is not proven. v64 has no snapshot/restore yet.
 					</p>
 				</div>
 			</section>
