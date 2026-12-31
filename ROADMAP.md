@@ -71,8 +71,9 @@ interactive, persistent and programmable.
   (boot, commands, file I/O, suspend/resume); a longer walkthrough waits on
   recordable UI flows.
 
-Next immediate work: guest GL presentation, a longer demo recording, and the
-remaining Windows/v64 follow-ups (non-stripped media, stability matrix).
+Next immediate work: a longer demo recording, and the remaining Windows/v64
+follow-ups (Windows 11 desktop visibility and stability, non-stripped media,
+v64 snapshot/restore, v64 patch 0001).
 
 ## Phase 2 — Runtime infrastructure
 
@@ -122,13 +123,26 @@ remaining Windows/v64 follow-ups (non-stripped media, stability matrix).
   (`docs/webgpu-display.md`; median 0.81 ms/frame vs 1.19 ms allocating 2D at
   640×480, `maxChannelDiff` 0, software adapter).
 - [ ] `/dev/fb0` path for 2D and a WebGPU compositor (covered by the above).
-- [ ] 1280×720 presentation and damage tracking; headed GPU compositor test.
+- [x] 1280×720 presentation and damage tracking (2026-12-04): both display
+  paths are byte-exact at 640×480, 1280×720 and 1920×1080; the 2D damage path
+  writes 0.4–1.6% of pixels and is 1.7–2.4× faster than forced-full
+  (`bench/results/2026-12-04T07-58-18Z-display-webgpu.json`,
+  `docs/webgpu-display.md`).
+- [ ] Headed GPU compositor test: headless tests verify offscreen readback, not
+  compositor pixels (`docs/webgpu-display.md`).
 - [x] virgl/WebGL2 path for OpenGL guests (`gl: true`, `?gl=1`): real Debian
   13.7 + Mesa 25.0.7 guest, `eglinfo` renderer `virgl (...)`, GLES 3.0, and a
   64×64 draw read back non-blank; functional only (readback, not page
   presentation, no throughput claim). `pnpm test:gl`; see `docs/guest-gl.md`.
-- [ ] Guest-GL performance versus software, virtio-gpu/KMS scanout (`gpu`), and
-  presentation of a GL client's frames.
+- [x] virtio-gpu/KMS scanout (`gpu`) and presentation of a GL client's frames
+  in the page (2026-12-29, ADR-0016): `machine.gpu`/`ScanoutPresenter` need
+  both `gl` and `gpu` plus WebGL2, with bounded guest sizes and context
+  loss/release; `tests/browser/guest-gl.spec.ts`, `tests/bench/guest-gl.mjs`,
+  `bench/results/2026-12-29T18-31-44-611Z-guest-gl.json`. Presentation variants
+  were measured on SwiftShader only (`bitmap-2d` 0.03/0.035 ms at
+  640×480/1280×720); hardware guest-GL throughput is not claimed.
+- [ ] Guest-GL performance versus software on hardware, and the worker-mode
+  virtio-gpu command guard.
 - Evaluate Vulkan→WebGPU (wgpu/Naga, vkd3d-proton) with real workloads.
 - Zero-copy frame transport via SharedArrayBuffer; shader/pipeline caches.
 - Benchmarks: frame time, command submission, shader compile, readback.
@@ -160,7 +174,10 @@ Research complete; decision in ADR-0002.
   - [x] Committed, verified v64 patch set applied by `pnpm setup:v64`, with the
     non-legacy HPET that Windows 11 24H2/25H2 needs (ADR-0014).
   - [ ] Upstream or replace v64 patch 0001 (QEMU-style legacy route with a MADT
-    override); re-run Windows 11 25H2 on the default patched build.
+    override); re-run Windows 11 25H2 on the default patched build. 25H2
+    reached first logon on 2026-12-29 using lab patches and `--no-hpet`
+    (`experiments/windows/nano11/results/2026-12-29-25h2-oobe-to-signin.json`);
+    the default build without diagnostics has not booted Windows.
   - [ ] Snapshot/restore for the v64 SDK.
 - [ ] Stage 2: legacy 32-bit Windows/DOS images with documented recipes.
 - [ ] box64 inside Unkernel for x86-64 Linux user binaries, measured against
@@ -280,38 +297,23 @@ separate proprietary/anti-cheat gate).
     time. One profile, one run; upstream still calls the multicore JIT
     experimental, and `parallel: true` vCPU workers, a Task Manager Performance
     capture and a stability matrix remain open (`experiments/windows/smp/`).
-  - [ ] Windows 11 / nano11: 25H2 still hangs at the logo under BIOS. On
-    q35+OVMF a synchronous 598 MB trimmed CD reaches BDS and the UEFI Shell in
-    ~4.5 min (the old BDS stall was measured with the asynchronous 2.3 GB CD);
-    the full ISO does not fit the synchronous load and the trimmed medium is
-    not a complete boot image. UDF readability remains
-    (`docs/research/nano11-boot.md`, `experiments/windows/nano11/`).
-    The FAT ESP path now boots the Windows boot manager and winload under q35
-    and i440fx/IDE, and a valid-WIM probe measures the boot.wim read at
-    11–17 MB/s (q35, 1–2 vCPU) and 3.9 MB/s (i440fx IDE); 8 KiB FAT clusters are
-    the largest OVMF accepts. `wimlib-imagex` trims boot.wim from 579 MB to
-    284–315 MB, but the real WIM (original and trimmed) still produces no frame
-    and no target-disk write after the handoff for 15–22 min on q35 (1 and 2
-    vCPU, x86-64-v2, 2048 and 4096 MiB) and 35 min on i440fx, so the open
-    blocker is the winload/WinPE phase, not the FAT/AHCI read. Setup UI and
-    install are not claimed (`experiments/windows/nano11/FAT-MEDIA.md`).
-    **Measured discriminator (2026-11-30):** a tiny10 (Windows 10 19044) WinPE
-    on the identical FAT ESP/OVMF q35 machine reaches the Setup language page
-    at **+181 s** (running at +31 s), while the 25H2 WinPE paints only
-    TianoCore; nano11's `install.esd` + tree with that 19044 WinPE reaches
-    "Setup is starting" and then the old Setup's *media driver missing* page
-    without writing the target. The same instrumentation (`winpeshl.ini` →
-    cmd → `wpeinit` → `diskpart`) writes 4.3 MB to the target from the 19044
-    WinPE but the 25H2 probe never reaches user mode, so the 25H2 kernel stops
-    **before WinPE user mode**. The full tiny10 tree on the same FAT ESP
-    reaches "Copying Windows files (0%)" at +740 s with the target store
-    growing 72 KiB → 1.4 MB, so the firmware/display handoff, FAT ESP,
-    bootmgr/BCD, winload, Setup and disk configuration are proven and the
-    remaining blocker is the **25H2 WinPE kernel after handoff**. Next:
-    serial/EMS or boot logging for that WinPE, or a Windows 11 22H2/23H2 WinPE
-    to separate "25H2" from "any Win11 WinPE".
-    TPM 2.0 is gated on SeaBIOS and OVMF, and Secure Boot is wired but not
-    gated (no signed media).
+  - [ ] Windows 11 / nano11: 25H2 boots past OOBE to the lock screen and
+    first logon on a host-applied, IndexedDB-preloaded disk under SeaBIOS
+    (measured 2026-12-29): after an offline setup-dialog fix and an OOBE
+    console skip creating local admin `wm`, the next boot reached the Windows
+    11 lock screen (+3550 s), Administrator "Welcome" (+3640 s) and running
+    `explorer.exe`, with no bugcheck. The VGA canvas was black after Welcome,
+    so a **visible desktop is not yet claimed**. The run used `--no-hpet` and
+    lab v64 patches (TSC timekeeping, RDTSC/ARAT); the default patched build
+    (ADR-0014) has not booted Windows. Earlier blockers were resolved along the
+    way: the HPET phase-0 interrupt (default patch set, ADR-0014), the UEFI
+    bootmgr `0xc0000428` rejection (BIOS path), and the 25H2 WinPE kernel
+    stall after the FAT ESP/winload handoff. TPM 2.0 is gated on SeaBIOS and
+    OVMF, and Secure Boot is wired but not gated (no signed media). Evidence:
+    `experiments/windows/nano11/FAT-MEDIA.md`,
+    `experiments/windows/nano11/results/2026-12-29-25h2-oobe-to-signin.json`,
+    `results/2026-12-29-25h2-lock-screen.png`,
+    `results/2026-12-29-25h2-signin-welcome.png`.
   - [x] Reproducible UEFI/TPM assets: OVMF, Secure Boot and libtpms files are
     staged and hash-checked by `pnpm setup:v64`/`setup:v64-demo`.
   - Windows evaluation media (activation not required). tiny10/nano11 are not a

@@ -1,4 +1,4 @@
-# STATUS — 2026-12-24
+# STATUS — 2026-12-31
 
 ## Where the project stands
 
@@ -1237,7 +1237,7 @@ notes). F6 is closed by the browser trust store and F14 by the
   `docs/research/x86-strategy.md`, `docs/research/webgpu.md`,
   `docs/research/wine.md`, `docs/research/steam-frame.md` (Steam Frame/ARM64
   plus Proton/FEX, with Verified/Reported/Unclear labels), and
-  ADR-0001/0002/0003/0004/0005/0006.
+  ADRs 0001–0017.
 - x86-64 browser lab merged and verified: `/v64.html` boots Alpine, serial
   exec and evdev keyboard delivery; assets are staged locally and gitignored.
 - Persistent-disk snapshots merged: SDK-held CowDisk, in-session and reload
@@ -1249,19 +1249,19 @@ notes). F6 is closed by the browser trust store and F14 by the
   and still reads the legacy single-record format. Storage chunking only: no
   encoder or streaming change; ADR-0009.
 - Windows-on-v64 track: the SDK gained OVMF UEFI, 1–8 CPUs, `extended_memory_size`
-  above 2 GiB and the sparse IDB disk (ADR-0007). Win10 22H2, Win8.1 eval and
-  tiny10 Setup render but list no disks, while WinPE's `diskpart` partitions and
-  formats the same disk. nano11 25H2 hangs at the logo under BIOS; on
-  q35+OVMF a synchronous 598 MB trimmed CD reaches BDS/UEFI Shell (the old BDS
-  stall used the async 2.3 GB CD). **2026-11-30 discriminator:** on the same
-  MBR/FAT32 ESP under OVMF q35/AHCI a tiny10 (Windows 10 19044) WinPE reaches
-  the Windows Setup language page at +181 s, while the 25H2 `boot.wim` paints
-  only TianoCore for 15–35 min; nano11's `install.esd` with that 19044 WinPE
-  reaches "Setup is starting" then the old Setup's media-driver page without
-  writing the target. The boot stack is proven end to end and the remaining
-  blocker is the 25H2 WinPE kernel after handoff (next: serial/EMS boot
-  logging, or a Windows 11 22H2/23H2 WinPE). Analysis:
-  `docs/research/nano11-boot.md`, `experiments/windows/nano11/`.
+  above 2 GiB and the sparse IDB disk (ADR-0007). tiny10 (Windows 10 19044)
+  installs from rebuilt ISO9660+Joliet media and reaches a local-account
+  Explorer desktop with an e1000/Wisp NIC (`experiments/windows/{media,driver,oobe}/`);
+  the earlier "Setup lists no disks" reading came from unreadable media and is
+  not established. The HPET phase-0 interrupt was the Windows 11 24H2/25H2 HAL
+  deadlock and its fix is in the default v64 patch set (ADR-0014). **2026-12-29:**
+  nano11 25H2 on a host-applied, IndexedDB-preloaded disk under SeaBIOS boots
+  past OOBE to the Windows 11 lock screen and first logon (`explorer.exe`
+  running) after an offline setup-dialog fix and an OOBE console skip creating
+  local admin `wm`; the VGA canvas was black after Welcome, so a **visible
+  desktop is not claimed**. The run used `--no-hpet` and lab v64 patches (TSC
+  timekeeping, RDTSC/ARAT); the default patched build has not booted Windows.
+  Analysis: `docs/research/nano11-boot.md`, `experiments/windows/nano11/`.
   `feat/windows-readable-media` rebuilt tiny10 with ISO9660+Joliet
   (`experiments/windows/media/`): WinPE reads `install.esd` and Setup reads its
   metadata, then stops on the answer file's Home key vs the ESD's
@@ -1269,8 +1269,14 @@ notes). F6 is closed by the browser trust store and F14 by the
 - Guest OpenGL merged: opt-in `gl`/`gpu`, `machine.gl` status and an optional
   Debian gate. Debian 13.7 Mesa 25 reports `virgl`; host is virglrenderer
   (wasm) on WebGL2; a 64×64 GLES2 draw read back 4096 non-zero pixels
-  (red/green halves). No page presentation. Verified on SwiftShader and on
-  hardware WebGL2 (Intel UHD 620, ANGLE/Vulkan).
+  (red/green halves). Verified on SwiftShader and on hardware WebGL2 (Intel
+  UHD 620, ANGLE/Vulkan). **2026-12-29 (ADR-0016):** a guest GL KMS client's
+  scanout is presented in the page via `machine.gpu`/`ScanoutPresenter`
+  (`gl` + `gpu` + WebGL2), with bounded guest sizes, source-aware display
+  events and context-loss release; `tests/browser/guest-gl.spec.ts`,
+  `tests/bench/guest-gl.mjs`, `bench/results/2026-12-29T18-31-44-611Z-guest-gl.json`.
+  Presentation variants were measured on SwiftShader only; worker-mode
+  virtio-gpu command guard remains unverified.
 - WebGPU presenter merged: `frameView()` + `WebGpuPresenter`, WGSL fullscreen
   draw, byte-exact offscreen readback and 2D fallbacks. Unchanged frames skip
   the upload (`cb81ace`): node tests 4/4, and `display-webgpu` asserts the
@@ -1291,7 +1297,11 @@ notes). F6 is closed by the browser trust store and F14 by the
 - Next implementation (in priority order):
   0. Windows follow-ups: the stripped tiny10 image is installed, first-boots,
      has a working e1000/Wisp NIC and reaches a local-account Explorer desktop
-     (`experiments/windows/oobe/`). `V64BootSpec.smpJit`
+     (`experiments/windows/oobe/`). Windows 11 25H2 now reaches the lock screen
+     and first logon on a preloaded disk under SeaBIOS (2026-12-29), but a
+     visible desktop is not yet claimed and the run used lab patches/`--no-hpet`
+     rather than the default patched build; re-run on the default build and
+     capture the desktop. `V64BootSpec.smpJit`
      (`experimental_smp_jit`) is exposed and measured: 2 vCPUs reached the `wm`
      desktop in 16.3 min with `NUMBER_OF_PROCESSORS=2`, `wmic cpu` 2/2 and
      working NIC/HTTP (`experiments/windows/smp/`); without it the interpreter
@@ -1339,8 +1349,8 @@ notes). F6 is closed by the browser trust store and F14 by the
      loss/renewal and bounded guest sizes are handled (ADR-0016;
      `tests/browser/guest-gl.spec.ts`, `tests/bench/guest-gl.mjs`). Worker-mode
      virtio-gpu command guard remains unverified.
-  7. Safari on a Mac host (WebKit/WPE is already green) and a second
-     non-Alpine x86 image.
+  7. Safari on a Mac host (WebKit/WPE is already green). The second
+     non-Alpine x86 image (Debian 13 installer screen) landed 2026-11-29.
 
 ## Branches and worktrees
 
@@ -1389,10 +1399,26 @@ notes). F6 is closed by the browser trust store and F14 by the
   clean-room offline install (`pnpm check:install`) and `docs/embedding.md`.
 - `feat/damage-rect`: merged into `main`; partial rectangle uploads with node
   tests, a byte-exact WebGPU gate and a moving-block benchmark.
-- `feat/present-720` (current, not yet merged): 2D rectangle damage via
-  `Canvas2dPresenter`, synthetic 720p/1080p benchmarks on both display paths,
-  a browser gate for 1280×720/1920×1080 byte-exactness, and the measured rows
-  above. Based on `a583a3f`.
+- `feat/present-720`: merged into `main` at `303a9ab` (2026-12-04); 2D
+  rectangle damage via `Canvas2dPresenter`, synthetic 720p/1080p benchmarks on
+  both display paths and a browser gate for 1280×720/1920×1080 byte-exactness.
+- `feat/streaming-snapshots`: merged into `main` at `2760c20`; bounded
+  streaming suspend/resume (ADR-0015).
+- `feat/v64-patch-set`: merged into `main` at `8ced111`; committed v64 patches
+  with the non-legacy HPET fix (ADR-0014).
+- `feat/x86-differential-tests`: merged into `main` at `1aab611`; differential
+  instruction tester in `tests/x86-diff/`.
+- `feat/trust-bundles`: merged into `main` at `4e69fb9`; `.wmi` trust bundle
+  export/import and session origin checks (ADR-0017).
+- `fix/shared-folder-robustness`: merged into `main` at `0399d02`; replay
+  remote shared-folder changes during init and retry failed refreshes.
+- `feat/guest-gl-scanout`: merged into `main` at `4945013`; page presentation
+  of a guest GL client's scanout (ADR-0016).
+- `research/nano11-25h2-boot`: merged into `main` at `b8f82cb`; 25H2 through
+  OOBE to first logon, TSC timekeeping/RDTSC/ARAT patches and offline disk
+  tools. Note: several recent merged branches still have their T3 worktrees
+  under `.t3/worktrees/webmachine/`; `git branch --merged main` lists them all
+  as merged, so those worktrees are safe to remove when idle.
 - `research/security-audit`: merged; `docs/research/security-audit.md` is the
   read-only audit (F1–F17).
 - `fix/security-findings`: merged into `main`; F1/F2/F3/F5/F7–F11/F14 closed,
@@ -1487,15 +1513,16 @@ notes). F6 is closed by the browser trust store and F14 by the
   blocker is solved: `boot=hd` + an Intel PRO/1000 driver CD (`experiments/
   windows/driver/`) binds `oem2.inf` to `8086:100E`, DHCPs
   `192.168.86.100/24` from `192.168.86.1` and fetches `http://example.com`
-  through the Wisp relay. **The open blocker is OOBE itself**: after the
-  "Why did my PC restart?" page its update/account phase returns to the region
-  page, with `[msoobe.exe] COMMIT: failed for plugin LocalUser Plugin with
-  hr=0x800700490` and `StartService for appsvc failed [0x8007042C]` in
-  `C:\Windows\Panther\UnattendGC\setuperr.log`. Ctrl+Shift+F3 audit mode
-  reaches the logon screen but no desktop appears; the OOBE-skip registry plus
-  a local `wm` account later produced a real Explorer desktop
+  through the Wisp relay. OOBE's own update/account phase returned to the region
+  page (`[msoobe.exe] COMMIT: failed for plugin LocalUser Plugin with
+  hr=0x800700490`, `StartService for appsvc failed [0x8007042C]` in
+  `C:\Windows\Panther\UnattendGC\setuperr.log`), and Ctrl+Shift+F3 audit
+  mode reached the logon screen without a desktop; the OOBE-skip registry plus
+  a local `wm` account then produced a real Explorer desktop
   (`experiments/windows/oobe/`), so the desktop is measured, while activation
-  and update completion are not. The 2-vCPU probe on that same disk
+  and update completion are not. Windows 11 25H2 reached its lock screen and
+  first logon on 2026-12-29 (no visible desktop claimed yet; see the verified
+  rows and `experiments/windows/nano11/`). The 2-vCPU probe on that same disk
   (`experiments/windows/smp/`) ran both APs (APIC 0/1, IPIs); interpreted it
   reached no sign-in in 62.6 min, but with `smpJit` it reached the `wm` desktop
   in **16.3 min**, `NUMBER_OF_PROCESSORS=2`, NIC/HTTP working, no BSOD in
@@ -1506,9 +1533,9 @@ notes). F6 is closed by the browser trust store and F14 by the
   engine both see Disk 0 (AHCI `Started` on `mshdc.inf`, `v86 ATA HD` on
   `disk.inf`, `storahci` not bound). Method, screenshots and timings:
   `experiments/windows/media/`, `experiments/windows/driver/` and
-  `experiments/windows/unattended/`. nano11 25H2 and the q35/async-CD retest
-  are documented in `docs/research/nano11-boot.md` and
-  `experiments/windows/nano11/`.
+  `experiments/windows/unattended/`. nano11 25H2 (now through OOBE to first
+  logon) and the q35/async-CD retest are documented in
+  `docs/research/nano11-boot.md` and `experiments/windows/nano11/`.
 - **neurovoid GPU evidence**: host access is now verified from a local test
   worktree on `feat/gpu-neurovoid`. RX 9070 XT / RADV GFX1201, Mesa 26.3.1,
   Chromium 159: WebGPU adapter `amd/rdna-4`, page and offscreen canvases,
