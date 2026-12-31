@@ -18,14 +18,15 @@
  */
 
 import { V64IntegrityError, V64StateError, V64UnsupportedError } from "./errors.js";
-import type { V64WritebackState } from "./disk-state.js";
+import { parseGeneration, type V64WritebackState } from "./disk-state.js";
 import type { V64BootSpec, V64IsoInfo, V64IsoSource } from "./types.js";
 
 export const V64_SNAPSHOT_FORMAT = "wm-v64-snapshot";
 export const V64_SNAPSHOT_VERSION = 1;
 
 const SNAPSHOT_MAGIC = "WMV64SNP";
-const FIXED_HEADER_BYTES = 13;
+/** 8-byte magic, version byte, u32 header length, u32 CRC-32 of header + state. */
+const FIXED_HEADER_BYTES = 17;
 const MAX_HEADER_BYTES = 16 * 1024 * 1024;
 
 export type V64SnapshotCpuFeatures = "x86-64-v1" | "x86-64-v2" | "x86-64-v3";
@@ -89,7 +90,7 @@ export interface V64SnapshotIsoInfo {
 export interface V64SnapshotDiskState extends V64SnapshotDiskConfig {
 	byteLength: number;
 	identity: string | null;
-	generation: string | null;
+	generation: number | null;
 	/** v64 write-back reference for idb/opfs; null for a memory disk or no disk. */
 	reference: V64WritebackState | null;
 }
@@ -110,7 +111,8 @@ export interface V64Snapshot {
 	iso: V64SnapshotIsoInfo | null;
 	serial: V64SnapshotSerial;
 	stateBytes: number;
-	stateCrc32: number;
+	/** CRC-32 over the canonical JSON header followed by the state bytes. */
+	contentCrc32: number;
 	state: ArrayBuffer;
 }
 
@@ -124,13 +126,41 @@ const CRC_TABLE = (() => {
 	return table;
 })();
 
-/** Standard IEEE CRC-32 (the same polynomial as zlib/v64's stream records). */
-export function crc32(bytes: Uint8Array): number {
-	let crc = 0xffffffff;
+function crc32Update(crc: number, bytes: Uint8Array): number {
 	for (let index = 0; index < bytes.byteLength; index++) {
 		crc = (CRC_TABLE[(crc ^ (bytes[index] ?? 0)) & 0xff] ?? 0) ^ (crc >>> 8);
 	}
+	return crc;
+}
+
+/** Standard IEEE CRC-32 (the same polynomial as zlib/v64's stream records). */
+export function crc32(bytes: Uint8Array): number {
+	return (crc32Update(0xffffffff, bytes) ^ 0xffffffff) >>> 0;
+}
+
+function contentCrc32(headerBytes: Uint8Array, stateBytes: Uint8Array): number {
+	const crc = crc32Update(crc32Update(0xffffffff, headerBytes), stateBytes);
 	return (crc ^ 0xffffffff) >>> 0;
+}
+
+type V64SnapshotHeader = Omit<V64Snapshot, "state" | "contentCrc32">;
+
+function snapshotHeader(snapshot: Omit<V64Snapshot, "state" | "contentCrc32">): V64SnapshotHeader {
+	return {
+		format: snapshot.format,
+		version: snapshot.version,
+		createdAt: snapshot.createdAt,
+		machine: snapshot.machine,
+		disk: snapshot.disk,
+		artifacts: snapshot.artifacts,
+		iso: snapshot.iso,
+		serial: snapshot.serial,
+		stateBytes: snapshot.stateBytes,
+	};
+}
+
+function headerBytesOf(header: V64SnapshotHeader): Uint8Array {
+	return new TextEncoder().encode(JSON.stringify(header));
 }
 
 function isRecord(value: unknown): value is Record<string, unknown> {
@@ -295,7 +325,9 @@ function validateDiskState(value: unknown, config: V64SnapshotDiskConfig | null)
 		};
 	}
 	if (!isString(value.identity) || !value.identity) throw new V64StateError("snapshot: persistent disk identity is missing");
-	if (!isString(value.generation)) throw new V64StateError("snapshot: persistent disk generation is missing");
+	if (!isInt(value.generation, 0)) {
+		throw new V64StateError("snapshot: persistent disk generation is not a non-negative integer");
+	}
 	const reference = value.reference;
 	if (
 		!Array.isArray(reference) ||
@@ -303,7 +335,7 @@ function validateDiskState(value: unknown, config: V64SnapshotDiskConfig | null)
 		reference[0] !== "v86-writeback" ||
 		reference[1] !== 1 ||
 		reference[2] !== value.identity ||
-		String(reference[3]) !== value.generation ||
+		parseGeneration(reference[3]) !== value.generation ||
 		reference[4] !== value.byteLength
 	) {
 		throw new V64StateError("snapshot: persistent disk reference is invalid");
@@ -334,8 +366,7 @@ function validateIsoInfo(value: unknown): V64SnapshotIsoInfo | null {
 	};
 }
 
-/** Validate a snapshot object and its state CRC before use. */
-export function validateV64Snapshot(value: unknown): V64Snapshot {
+function normalizeV64Snapshot(value: unknown): Omit<V64Snapshot, "contentCrc32"> {
 	if (!isRecord(value)) throw new V64StateError("snapshot: value is not an object");
 	if (value.format !== V64_SNAPSHOT_FORMAT) throw new V64StateError("snapshot: unknown format");
 	if (value.version !== V64_SNAPSHOT_VERSION) {
@@ -366,12 +397,6 @@ export function validateV64Snapshot(value: unknown): V64Snapshot {
 			`snapshot: state is ${value.state.byteLength} bytes but the header says ${String(value.stateBytes)}`,
 		);
 	}
-	const digest = crc32(new Uint8Array(value.state));
-	if (!isInt(value.stateCrc32, 0) || value.stateCrc32 !== digest) {
-		throw new V64StateError(
-			`snapshot: state failed its CRC-32 check (header ${String(value.stateCrc32)}, actual ${digest})`,
-		);
-	}
 	return {
 		format: V64_SNAPSHOT_FORMAT,
 		version: V64_SNAPSHOT_VERSION,
@@ -382,24 +407,45 @@ export function validateV64Snapshot(value: unknown): V64Snapshot {
 		iso,
 		serial,
 		stateBytes: value.stateBytes,
-		stateCrc32: value.stateCrc32,
 		state: value.state,
 	};
+}
+
+/** Validate a snapshot object and its header+state CRC before use. */
+export function validateV64Snapshot(value: unknown): V64Snapshot {
+	const normalized = normalizeV64Snapshot(value);
+	const digest = contentCrc32(headerBytesOf(snapshotHeader(normalized)), new Uint8Array(normalized.state));
+	const provided = isRecord(value) ? value.contentCrc32 : undefined;
+	if (!isInt(provided, 0) || provided !== digest) {
+		throw new V64StateError(
+			`snapshot: header/state failed its CRC-32 check (header ${String(provided)}, actual ${digest})`,
+		);
+	}
+	return { ...normalized, contentCrc32: provided };
+}
+
+/** Validate a snapshot's fields and compute its header+state CRC. */
+export function sealV64Snapshot(value: unknown): V64Snapshot {
+	const normalized = normalizeV64Snapshot(value);
+	const digest = contentCrc32(headerBytesOf(snapshotHeader(normalized)), new Uint8Array(normalized.state));
+	return { ...normalized, contentCrc32: digest };
 }
 
 /** Serialize a snapshot to one self-describing byte array. */
 export function encodeV64Snapshot(snapshot: V64Snapshot): Uint8Array {
 	const validated = validateV64Snapshot(snapshot);
-	const { state, ...header } = validated;
-	const headerBytes = new TextEncoder().encode(JSON.stringify(header));
+	const headerBytes = headerBytesOf(snapshotHeader(validated));
 	if (headerBytes.byteLength === 0 || headerBytes.byteLength > MAX_HEADER_BYTES) {
 		throw new V64StateError("snapshot: header is too large");
 	}
-	const stateBytes = new Uint8Array(state);
+	const stateBytes = new Uint8Array(validated.state);
+	const digest = contentCrc32(headerBytes, stateBytes);
 	const out = new Uint8Array(FIXED_HEADER_BYTES + headerBytes.byteLength + stateBytes.byteLength);
 	out.set(new TextEncoder().encode(SNAPSHOT_MAGIC), 0);
 	out[8] = V64_SNAPSHOT_VERSION;
-	new DataView(out.buffer, out.byteOffset, out.byteLength).setUint32(9, headerBytes.byteLength, true);
+	const view = new DataView(out.buffer, out.byteOffset, out.byteLength);
+	view.setUint32(9, headerBytes.byteLength, true);
+	view.setUint32(13, digest, true);
 	out.set(headerBytes, FIXED_HEADER_BYTES);
 	out.set(stateBytes, FIXED_HEADER_BYTES + headerBytes.byteLength);
 	return out;
@@ -419,20 +465,29 @@ export function decodeV64Snapshot(input: Uint8Array | ArrayBuffer): V64Snapshot 
 	if (version !== V64_SNAPSHOT_VERSION) {
 		throw new V64StateError(`snapshot: unsupported version ${String(version)} (this build reads ${V64_SNAPSHOT_VERSION})`);
 	}
-	const headerLength = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength).getUint32(9, true);
+	const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
+	const headerLength = view.getUint32(9, true);
 	if (headerLength === 0 || headerLength > MAX_HEADER_BYTES || FIXED_HEADER_BYTES + headerLength > bytes.byteLength) {
 		throw new V64StateError(`snapshot: invalid header length ${headerLength}`);
 	}
+	const storedCrc = view.getUint32(13, true);
+	const headerBytes = bytes.subarray(FIXED_HEADER_BYTES, FIXED_HEADER_BYTES + headerLength);
+	const stateView = bytes.subarray(FIXED_HEADER_BYTES + headerLength);
+	const actualCrc = contentCrc32(headerBytes, stateView);
+	if (actualCrc !== storedCrc) {
+		throw new V64StateError(
+			`snapshot: header/state failed its CRC-32 check (header ${storedCrc}, actual ${actualCrc})`,
+		);
+	}
 	let header: unknown;
 	try {
-		header = JSON.parse(new TextDecoder().decode(bytes.subarray(FIXED_HEADER_BYTES, FIXED_HEADER_BYTES + headerLength)));
+		header = JSON.parse(new TextDecoder().decode(headerBytes));
 	} catch {
 		throw new V64StateError("snapshot: header is not valid JSON");
 	}
 	if (!isRecord(header)) throw new V64StateError("snapshot: header is not an object");
-	const stateView = bytes.subarray(FIXED_HEADER_BYTES + headerLength);
 	const state = stateView.slice().buffer;
-	return validateV64Snapshot({ ...header, state });
+	return validateV64Snapshot({ ...header, contentCrc32: storedCrc, state });
 }
 
 /** Rebuild the boot spec a snapshot was taken with (artifacts default unless supplied). */
@@ -513,11 +568,20 @@ export function compareV64SnapshotConfig(
 		"wispUrl",
 		"bootOrder",
 		"cmdline",
+		"autoLogin",
+		"waitForLogin",
+		"loginUser",
+		"loginPrompt",
+		"shellPrompt",
 	] as const;
 	for (const field of fields) {
 		if (expected[field] !== actual[field]) {
 			return `${field} is ${JSON.stringify(expected[field])} in the snapshot but ${JSON.stringify(actual[field])} here`;
 		}
+	}
+	if (expected.display.width !== actual.display.width || expected.display.height !== actual.display.height) {
+		return `display is ${expected.display.width}x${expected.display.height} in the snapshot but ` +
+			`${actual.display.width}x${actual.display.height} here`;
 	}
 	const iso = isoConfigMismatch(expected.iso, actual.iso);
 	if (iso) return iso;
@@ -594,11 +658,19 @@ export function checkV64SnapshotDisk(expected: V64SnapshotDiskState | null, actu
 	if (actual[2] !== expected.identity) {
 		throw new V64StateError(`snapshot: disk ${expected.name} is a different image (identity mismatch)`);
 	}
-	if (String(actual[3]) !== expected.generation) {
-		const suffix =
-			Number(actual[3]) > Number(expected.generation) ? " (the disk was written after the snapshot)" : "";
+	if (expected.generation === null) {
+		throw new V64StateError(`snapshot: disk ${expected.name} has no generation`);
+	}
+	const actualGeneration = parseGeneration(actual[3]);
+	if (actualGeneration === null) {
 		throw new V64StateError(
-			`snapshot: disk ${expected.name} is at generation ${String(actual[3])}, ` +
+			`snapshot: disk ${expected.name} reports an invalid generation ${JSON.stringify(actual[3])}`,
+		);
+	}
+	if (actualGeneration !== expected.generation) {
+		const suffix = actualGeneration > expected.generation ? " (the disk was written after the snapshot)" : "";
+		throw new V64StateError(
+			`snapshot: disk ${expected.name} is at generation ${actualGeneration}, ` +
 				`the snapshot has ${expected.generation}${suffix}`,
 		);
 	}

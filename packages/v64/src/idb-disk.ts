@@ -148,17 +148,28 @@ export class IdbDisk {
 			request.onsuccess = () => resolve(request.result);
 			request.onerror = () => reject(request.error ?? new Error(`cannot read ${this.dbName()} metadata`));
 		});
-		if (isDiskMetaRecord(record) && record.sizeBytes === this.byteLength) {
-			this.diskId = record.uuid;
-			this.generationValue = record.generation;
+		if (record === undefined || record === null) {
+			// A new or legacy image (no metadata yet): give it an identity and
+			// generation 0. The identity is persisted now so a later instance can
+			// recognise the same image even before any write.
+			this.diskId = randomDiskUuid();
+			this.generationValue = 0;
+			await this.writeMeta();
 			return;
 		}
-		// A new or legacy image (no metadata yet): give it an identity and
-		// generation 0. The identity is persisted now so a later instance can
-		// recognise the same image even before any write.
-		this.diskId = randomDiskUuid();
-		this.generationValue = 0;
-		await this.writeMeta();
+		if (!isDiskMetaRecord(record)) {
+			throw new Error(
+				`IdbDisk ${this.name}: the metadata record is invalid; refusing to overwrite an existing disk's identity`,
+			);
+		}
+		if (record.sizeBytes !== this.byteLength) {
+			throw new Error(
+				`IdbDisk ${this.name}: the stored image is ${record.sizeBytes} bytes but this disk is ` +
+					`${this.byteLength} bytes; refusing to re-identify existing data (use deleteIdbDisk for a reset)`,
+			);
+		}
+		this.diskId = record.uuid;
+		this.generationValue = record.generation;
 	}
 
 	private async writeMeta(): Promise<void> {
@@ -438,7 +449,7 @@ export class IdbDisk {
 			name: this.name,
 			size: this.byteLength,
 			uuid: this.diskId,
-			generation: String(this.generationValue),
+			generation: this.generationValue,
 			byteLength: this.byteLength,
 		});
 	}

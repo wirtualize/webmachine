@@ -211,6 +211,10 @@ test("snapshot calls refuse dirty state and accept a flushed disk", async () => 
 	await disk.set(0, new Uint8Array([1]));
 	assert.throws(() => disk.mark(), /dirty chunk/);
 	assert.throws(() => disk.get_state(), /dirty chunk/);
+	assert.throws(
+		() => disk.set_state(["v86-writeback", 1, "{}", "1", 8 * CHUNK]),
+		/dirty chunk/,
+	);
 
 	await new Promise<void>((resolve) => disk.flush(() => resolve()));
 	assert.equal(disk.mark(), 1);
@@ -340,4 +344,17 @@ test("the read cache is bounded", async () => {
 	await disk.get(0, 1);
 	assert.equal(store.gets, 201, "the least recently used chunk was evicted");
 	disk.close();
+});
+
+test("a size mismatch refuses to re-identify an existing disk", async () => {
+	const disk = await freshDisk("size-refuse");
+	const store = storeFor("size-refuse");
+	const before = store.meta;
+	assert.ok(before);
+	await new Promise<void>((resolve) => disk.close(() => resolve()));
+
+	const bigger = new IdbDisk(16 * CHUNK, "size-refuse");
+	await assert.rejects(() => bigger.load(), /refusing to re-identify existing data/);
+	assert.equal(store.meta?.uuid, before.uuid);
+	assert.equal(store.meta?.generation, before.generation);
 });

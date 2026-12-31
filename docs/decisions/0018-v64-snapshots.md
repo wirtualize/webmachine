@@ -43,17 +43,22 @@ Two SDK-side blockers had to be fixed for a real slice:
    `ArrayBuffer`, the normalized machine config, artifact SHA-256 digests,
    resolved ISO provenance, the bounded serial replay/shell-ready flag, and the
    persistent disk write-back reference. `snapshotBytes()` wraps it in a
-   `WMV64SNP` container: 8-byte magic, version byte, u32 header length, JSON
-   header and the state bytes; the header carries `stateBytes` and CRC-32 of
-   the state. `decodeV64Snapshot`/`validateV64Snapshot` reject wrong magic,
-   version, truncated headers, length mismatches and CRC failures.
+   `WMV64SNP` container: 8-byte magic, version byte, u32 header length, u32
+   CRC-32 and the JSON header + state bytes. The CRC-32 covers the header and
+   the state; `decodeV64Snapshot` verifies it before parsing or trusting any
+   header field, and `validateV64Snapshot` rejects wrong magic, version,
+   truncated headers, length mismatches and CRC failures. `sealV64Snapshot`
+   computes the checksum for a freshly built snapshot.
    `specFromV64Snapshot` rebuilds a boot spec when the caller omits one.
 2. **Snapshot pauses, flushes and resumes.** `snapshot()` refuses unless the
    machine is running and no `exec` is in flight, stops the emulator (which
    makes v64 flush writeback disks), calls `save_state()`, captures the disk
    reference, and resumes the emulator in `finally`. Our emulator-started/
    stopped listeners ignore the pause so timings/state stay consistent.
-   Writes, execs and input are refused while the snapshot is in flight.
+   Writes, execs and input are refused while the snapshot is in flight, and
+   `stop()` sets `stopping` then waits for the snapshot's completion promise
+   before stopping/destroying the emulator and disk, so a concurrent stop
+   cannot race the snapshot's resume.
 3. **Disk reference contract.** `IdbDisk` and `OpfsDisk` now return v64's
    `["v86-writeback", 1, identityJson, generation, byteLength]` array and
    implement throwing `check_state(state)` and reference-only `set_state`.
@@ -65,9 +70,19 @@ Two SDK-side blockers had to be fixed for a real slice:
      generation **before** the chunks, so a crash can only refuse an old
      snapshot, never accept changed data.
    - OpfsDisk keeps `meta.json` in its `v64-opfs:<name>` directory. The worker
-     reads/creates it on `open`, returns it to the main thread, and writes the
-     generation before flushing segments on `flush`/`close`. OpfsDisk refuses
-     `get_state()`/`mark()` until writes are flushed (`flushedGeneration`).
+     reads/creates it on `open` and returns it to the main thread. After a
+     snapshot mark or restore, the main thread advances the generation once
+     and sends it with the first `set`; the worker writes `meta.json` **before**
+     writing any segment bytes (and rejects a backwards generation). A write
+     that survives a crash without a later flush therefore already carries the
+     newer generation, so an old snapshot is refused rather than accepted.
+     `flush`/`close` also persist the generation before flushing segments.
+     OpfsDisk refuses `get_state()`/`mark()` until the generation is persisted
+     and segments are flushed (`persistedGeneration`/`flushedGeneration`).
+   - Both backends refuse to open an existing disk whose stored metadata size
+     differs from the requested size (or whose metadata record is malformed)
+     instead of silently rotating its UUID and generation; reset requires
+     deleting the disk explicitly.
 4. **Restore into a fresh machine.** `V64Machine.restore(snapshot, spec?)`
    validates the snapshot, refuses unsupported configurations, builds a fresh
    `V64Machine` (using the spec or `specFromV64Snapshot`), and checks the
@@ -85,8 +100,9 @@ Two SDK-side blockers had to be fixed for a real slice:
      RAM; streaming is not wired yet);
    - a state that exceeds v64's 2 GiB single-buffer limit (surfaced as
      `V64UnsupportedError`);
-   - restoring with a different config/ISO/artifact digest, or a persistent
-     disk whose identity/generation moved on.
+   - restoring with a different config (including display and login fields),
+     ISO provenance or artifact digest, or a persistent disk whose identity or
+     safe-integer generation moved on.
    A memory disk and an `iso.verify: true` CD are `SyncBuffer`s, so their
    bytes are part of the state; persistent disks are references only. There
    is no compression, chunked storage or streaming. Host tools that write
@@ -102,9 +118,9 @@ Commands run in the lane worktree with `TMPDIR=/home/agent/.t3/tmp/wm-test-tmp`:
 
 - `pnpm build` — pass (all workspace packages + Vite app build).
 - `pnpm typecheck` — pass (core, v64, cli, runtime, web).
-- `pnpm test` — all workspace packages pass: core 61/61, v64 69/73 (4
+- `pnpm test` — all workspace packages pass: core 61/61, v64 73/77 (4
   v64-patch tests skip without a v64 checkout), runtime 2/2, web 73/73, cli
-  47/47; 256 tests, 252 pass, 4 skip, 0 fail.
+  47/47; 260 tests, 256 pass, 4 skip, 0 fail.
 - `pnpm check:syntax` — 77 scripts parse.
 
 Tests added/updated:

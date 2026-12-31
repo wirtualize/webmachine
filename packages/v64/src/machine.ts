@@ -10,7 +10,7 @@
 
 import { IdbDisk } from "./idb-disk.js";
 import { OpfsDisk } from "./opfs-disk.js";
-import type { V64WritebackState } from "./disk-state.js";
+import { parseGeneration, type V64WritebackState } from "./disk-state.js";
 import { V64Error, V64IntegrityError, V64StateError, V64TimeoutError, V64UnsupportedError } from "./errors.js";
 import { buildExecCommand, createMarkerToken, parseExecOutput, type ParsedExecOutput } from "./exec.js";
 import {
@@ -28,9 +28,9 @@ import {
 	compareV64SnapshotArtifacts,
 	compareV64SnapshotConfig,
 	compareV64SnapshotIso,
-	crc32,
 	decodeV64Snapshot,
 	encodeV64Snapshot,
+	sealV64Snapshot,
 	specFromV64Snapshot,
 	validateV64Snapshot,
 	type V64Snapshot,
@@ -634,6 +634,7 @@ export class V64Machine {
 	private execChain: Promise<unknown> = Promise.resolve();
 	private execInFlight = 0;
 	private snapshotInFlight = false;
+	private snapshotDone: Promise<void> | null = null;
 	private pausingForSnapshot = false;
 	private diskHandle: IdbDisk | OpfsDisk | null = null;
 	private restoreSnapshot: V64Snapshot | null = null;
@@ -942,6 +943,12 @@ export class V64Machine {
 		this.shellReady = false;
 		this.progress("stopping", "stopping v64");
 
+		// A snapshot briefly pauses the emulator and resumes it before its
+		// finally clears snapshotDone; wait for that to finish before destroying
+		// the emulator and disk it is still using.
+		const pendingSnapshot = this.snapshotDone;
+		if (pendingSnapshot) await pendingSnapshot;
+
 		const emulator = this.emulator;
 		try {
 			if (emulator) {
@@ -1046,6 +1053,16 @@ export class V64Machine {
 		}
 
 		this.snapshotInFlight = true;
+		let finishSnapshot!: () => void;
+		this.snapshotDone = new Promise<void>((resolve) => {
+			finishSnapshot = resolve;
+		});
+		const releaseSnapshot = () => {
+			this.pausingForSnapshot = false;
+			this.snapshotInFlight = false;
+			this.snapshotDone = null;
+			finishSnapshot();
+		};
 		this.pausingForSnapshot = true;
 		let paused = false;
 		try {
@@ -1064,7 +1081,7 @@ export class V64Machine {
 			if (!(state instanceof ArrayBuffer)) {
 				throw new V64Error("v64 save_state did not return an ArrayBuffer");
 			}
-			const snapshot: V64Snapshot = {
+			return sealV64Snapshot({
 				format: V64_SNAPSHOT_FORMAT,
 				version: V64_SNAPSHOT_VERSION,
 				createdAt: new Date().toISOString(),
@@ -1085,23 +1102,22 @@ export class V64Machine {
 					bytes: this.serialBytes,
 				},
 				stateBytes: state.byteLength,
-				stateCrc32: crc32(new Uint8Array(state)),
 				state,
-			};
-			return snapshot;
+			});
 		} finally {
+			let resumeError: unknown = null;
 			if (paused) {
 				try {
 					await emulator.run();
 				} catch (error) {
-					this.pausingForSnapshot = false;
-					this.snapshotInFlight = false;
-					this.fail(error);
-					throw error;
+					resumeError = error;
 				}
 			}
-			this.pausingForSnapshot = false;
-			this.snapshotInFlight = false;
+			releaseSnapshot();
+			if (resumeError !== null) {
+				this.fail(resumeError);
+				throw resumeError;
+			}
 		}
 	}
 
@@ -1195,13 +1211,19 @@ export class V64Machine {
 				`snapshot: disk ${disk.name} cannot be referenced: ${error instanceof Error ? error.message : String(error)}`,
 			);
 		}
+		const generation = parseGeneration(reference[3]);
+		if (generation === null) {
+			throw new V64StateError(
+				`snapshot: disk ${disk.name} reported an invalid generation ${JSON.stringify(reference[3])}`,
+			);
+		}
 		return {
 			backend: disk.backend,
 			sizeMiB: disk.sizeMiB,
 			name: disk.name,
 			byteLength,
 			identity: String(reference[2]),
-			generation: String(reference[3]),
+			generation,
 			reference,
 		};
 	}

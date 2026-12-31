@@ -70,9 +70,10 @@ export class OpfsDisk {
 	/** Prefetched 64 KiB blocks, LRU by insertion order. */
 	private readCache = new Map<number, Uint8Array>();
 	private generationValue = 0;
+	private persistedGeneration = 0;
 	private flushedGeneration = 0;
 	private diskId = "";
-	private marked = 0;
+	private marked: number | null = null;
 	private flushTimer: ReturnType<typeof setInterval> | null = null;
 	private writesInFlight = 0;
 
@@ -133,6 +134,7 @@ export class OpfsDisk {
 		}>({ op: "open", name: this.name, size: this.byteLength }).then((reply) => {
 			this.diskId = reply.meta.uuid;
 			this.generationValue = reply.meta.generation;
+			this.persistedGeneration = this.generationValue;
 			this.flushedGeneration = this.generationValue;
 		});
 		await this.ready;
@@ -230,11 +232,18 @@ export class OpfsDisk {
 			return;
 		}
 		this.writesInFlight++;
-		// Advance before posting so a concurrent flush records this write's
-		// generation; a failed write only makes the generation stricter.
-		this.generationValue++;
+		// The generation advances once after a snapshot mark or restore, before
+		// the first segment byte; the worker persists meta.json first so a crash
+		// with surviving writes cannot match the old snapshot.
+		let generation = this.generationValue;
+		if (this.marked !== null) {
+			this.marked = null;
+			this.generationValue++;
+			generation = this.generationValue;
+		}
 		try {
-			await this.request({ op: "set", start, data: source.buffer });
+			await this.request({ op: "set", start, data: source.buffer, generation });
+			this.persistedGeneration = Math.max(this.persistedGeneration, generation);
 			this.invalidate(start, source.byteLength);
 		} catch (error) {
 			fn?.(error);
@@ -268,6 +277,7 @@ export class OpfsDisk {
 		const generation = this.generationValue;
 		void this.request({ op: "flush", generation }).then(
 			() => {
+				this.persistedGeneration = Math.max(this.persistedGeneration, generation);
 				this.flushedGeneration = Math.max(this.flushedGeneration, generation);
 				fn?.();
 			},
@@ -297,6 +307,9 @@ export class OpfsDisk {
 		if (this.writesInFlight > 0) {
 			throw new Error(`OpfsDisk ${this.name} has writes in flight; flush before ${operation}`);
 		}
+		if (this.generationValue !== this.persistedGeneration) {
+			throw new Error(`OpfsDisk ${this.name} has an unpersisted generation; flush before ${operation}`);
+		}
 		if (this.generationValue !== this.flushedGeneration) {
 			throw new Error(`OpfsDisk ${this.name} has writes not flushed yet; flush before ${operation}`);
 		}
@@ -324,7 +337,7 @@ export class OpfsDisk {
 			name: this.name,
 			size: this.byteLength,
 			uuid: this.diskId,
-			generation: String(this.generationValue),
+			generation: this.generationValue,
 			byteLength: this.byteLength,
 		});
 	}

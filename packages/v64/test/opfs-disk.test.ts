@@ -118,6 +118,7 @@ const workerScope: FakeWorkerScope = {
 	},
 };
 let lastWorker: FakeWorker | null = null;
+const workers: FakeWorker[] = [];
 
 class FakeWorker {
 	onmessage: ((event: { data: unknown }) => void) | null = null;
@@ -126,6 +127,7 @@ class FakeWorker {
 
 	constructor(_url: URL, _options?: { type?: string }) {
 		lastWorker = this;
+		workers.push(this);
 	}
 
 	postMessage(message: unknown): void {
@@ -213,4 +215,45 @@ test("OpfsDisk persists identity/generation in meta.json and speaks v64's refere
 	assert.equal(third.get_state()[3], "2");
 	assert.throws(() => third.check_state(after), /generation 1.*written after the snapshot/);
 	await close(third);
+});
+
+test("a write surviving a crash without flush already has the newer generation", async () => {
+	const disk = await freshDisk("crash");
+	const snapshot = disk.get_state();
+	assert.equal(snapshot[3], "0");
+
+	// set() writes a segment immediately; no flush() or close() happens. The
+	// worker must persist meta.json's generation before the segment bytes so a
+	// surviving write cannot match the old snapshot.
+	await disk.set(0, new Uint8Array([7]));
+	const worker = workers[workers.length - 1];
+	assert.ok(worker);
+	worker.terminate();
+	(disk as unknown as { stopFlushTimer?: () => void }).stopFlushTimer?.();
+
+	const reloaded = await freshDisk("crash");
+	const reference = reloaded.get_state();
+	assert.equal(reference[3], "1", "the crash-surviving write advanced the persisted generation");
+	assert.throws(
+		() => reloaded.check_state(snapshot),
+		/generation 0.*written after the snapshot/,
+	);
+	assert.deepEqual([...(await reloaded.get(0, 1))], [7], "the unflushed segment survived in the fake OPFS");
+	await close(reloaded);
+});
+
+test("a size mismatch refuses to re-identify an existing disk", async () => {
+	const disk = await freshDisk("size-refuse");
+	const dir = root.entries.get("v64-opfs:size-refuse");
+	assert.ok(dir instanceof FakeDirectoryHandle);
+	const metaFile = dir.entries.get("meta.json");
+	assert.ok(metaFile instanceof FakeFileHandle);
+	const before = JSON.parse(new TextDecoder().decode(metaFile.data)) as { uuid: string; generation: number };
+	await close(disk);
+
+	const bigger = new OpfsDisk(64 * 1024 * 1024, "size-refuse");
+	await assert.rejects(() => bigger.load(), /refusing to re-identify existing data/);
+	const after = JSON.parse(new TextDecoder().decode(metaFile.data)) as { uuid: string; generation: number };
+	assert.equal(after.uuid, before.uuid);
+	assert.equal(after.generation, before.generation);
 });

@@ -69,6 +69,8 @@ interface SetRequest {
 	op: "set";
 	start: number;
 	data: ArrayBuffer;
+	/** Generation to persist before writing any segment (after a snapshot mark). */
+	generation: number;
 }
 interface FlushRequest {
 	id: number;
@@ -114,31 +116,44 @@ function newUuid(): string {
 
 async function readMeta(): Promise<DiskMeta | null> {
 	if (!directory) return null;
+	let file: FileSystemFileHandle;
 	try {
-		const file = await directory.getFileHandle(META_FILE);
-		const handle = await file.createSyncAccessHandle();
-		try {
-			const size = handle.getSize();
-			const buffer = new Uint8Array(size);
-			handle.read(buffer, { at: 0 });
-			const parsed = JSON.parse(new TextDecoder().decode(buffer)) as Partial<DiskMeta>;
-			if (
-				parsed.version === META_VERSION &&
-				typeof parsed.uuid === "string" &&
-				parsed.uuid.length > 0 &&
-				Number.isSafeInteger(parsed.generation) &&
-				(parsed.generation as number) >= 0 &&
-				parsed.size === diskSize
-			) {
-				return { version: META_VERSION, uuid: parsed.uuid, generation: parsed.generation as number, size: diskSize };
-			}
-		} finally {
-			handle.close();
-		}
-	} catch {
-		// Missing or malformed metadata is treated like a new image below.
+		file = await directory.getFileHandle(META_FILE);
+	} catch (error) {
+		if ((error as { name?: string } | null)?.name === "NotFoundError") return null;
+		throw error;
 	}
-	return null;
+	const handle = await file.createSyncAccessHandle();
+	try {
+		const size = handle.getSize();
+		const buffer = new Uint8Array(size);
+		handle.read(buffer, { at: 0 });
+		let parsed: Partial<DiskMeta>;
+		try {
+			parsed = JSON.parse(new TextDecoder().decode(buffer)) as Partial<DiskMeta>;
+		} catch {
+			throw new Error("opfs disk metadata is not valid JSON; refusing to overwrite it");
+		}
+		if (
+			parsed.version !== META_VERSION ||
+			typeof parsed.uuid !== "string" ||
+			parsed.uuid.length === 0 ||
+			!Number.isSafeInteger(parsed.generation) ||
+			(parsed.generation as number) < 0 ||
+			!Number.isSafeInteger(parsed.size)
+		) {
+			throw new Error("opfs disk metadata is invalid; refusing to overwrite it");
+		}
+		if (parsed.size !== diskSize) {
+			throw new Error(
+				`opfs disk metadata is ${parsed.size} bytes but this disk is ${diskSize} bytes; ` +
+					"refusing to re-identify existing data (delete the disk directory for a reset)",
+			);
+		}
+		return { version: META_VERSION, uuid: parsed.uuid, generation: parsed.generation as number, size: diskSize };
+	} finally {
+		handle.close();
+	}
 }
 
 async function writeMeta(): Promise<void> {
@@ -228,6 +243,10 @@ async function get(request: GetRequest): Promise<Uint8Array> {
 }
 
 async function set(request: SetRequest): Promise<void> {
+	// Persist the generation before any segment byte: if the write survives a
+	// crash without a later flush, the meta file already names a newer
+	// generation, so an old snapshot is refused rather than accepted.
+	await recordGeneration(request.generation);
 	const data = new Uint8Array(request.data);
 	const first = Math.floor(request.start / SEGMENT_SIZE);
 	const last = Math.floor((request.start + data.length - 1) / SEGMENT_SIZE);
@@ -244,10 +263,15 @@ async function set(request: SetRequest): Promise<void> {
 }
 
 async function recordGeneration(generation: number): Promise<void> {
-	if (!meta || meta.generation === generation) return;
+	if (!meta) throw new Error("opfs worker: disk is not open");
+	if (!Number.isSafeInteger(generation) || generation < 0) {
+		throw new Error(`opfs worker: invalid disk generation ${String(generation)}`);
+	}
+	if (generation < meta.generation) {
+		throw new Error(`opfs worker: disk generation ${generation} would move backwards from ${meta.generation}`);
+	}
+	if (meta.generation === generation) return;
 	meta.generation = generation;
-	// Before the segment flushes: a crash can only leave an old snapshot
-	// refused, never accepted against changed data.
 	await writeMeta();
 }
 

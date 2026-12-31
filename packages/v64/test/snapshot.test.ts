@@ -9,6 +9,7 @@ import {
 	crc32,
 	decodeV64Snapshot,
 	encodeV64Snapshot,
+	sealV64Snapshot,
 	specFromV64Snapshot,
 	V64_SNAPSHOT_FORMAT,
 	V64_SNAPSHOT_VERSION,
@@ -63,8 +64,8 @@ function baseConfig(): V64SnapshotMachineConfig {
 }
 
 function sampleSnapshot(overrides: Partial<V64Snapshot> = {}): V64Snapshot {
-	const state = new Uint8Array([1, 2, 3, 4, 5, 6, 7, 8]).buffer;
-	return {
+	const state = (overrides.state as ArrayBuffer | undefined) ?? new Uint8Array([1, 2, 3, 4, 5, 6, 7, 8]).buffer;
+	return sealV64Snapshot({
 		format: V64_SNAPSHOT_FORMAT,
 		version: V64_SNAPSHOT_VERSION,
 		createdAt: "2026-12-31T00:00:00.000Z",
@@ -78,11 +79,10 @@ function sampleSnapshot(overrides: Partial<V64Snapshot> = {}): V64Snapshot {
 			name: "alpine-virt-3.24.0-x86_64.iso",
 		},
 		serial: { text: "localhost:~# ", shellReady: true, bytes: 14 },
-		stateBytes: state.byteLength,
-		stateCrc32: crc32(new Uint8Array(state)),
-		state,
 		...overrides,
-	};
+		stateBytes: state.byteLength,
+		state,
+	});
 }
 
 function persistentSnapshot(): V64Snapshot {
@@ -104,7 +104,7 @@ function persistentSnapshot(): V64Snapshot {
 			name: "v64-hda",
 			byteLength: 64 * 1024 * 1024,
 			identity,
-			generation: "3",
+			generation: 3,
 			reference,
 		},
 	});
@@ -140,7 +140,13 @@ test("decode rejects truncated, wrong-version, bad-magic and corrupt snapshots",
 
 	const corrupt = bytes.slice();
 	corrupt[corrupt.byteLength - 1] = (corrupt[corrupt.byteLength - 1] ?? 0) ^ 1;
-	assert.throws(() => decodeV64Snapshot(corrupt), /CRC-32 check/);
+	assert.throws(() => decodeV64Snapshot(corrupt), /header\/state failed its CRC-32 check/);
+
+	// The JSON header is inside the checksum, so changing a header byte is
+	// rejected before it is parsed or trusted.
+	const badHeader = bytes.slice();
+	badHeader[17 + 2] = (badHeader[17 + 2] ?? 0) ^ 1;
+	assert.throws(() => decodeV64Snapshot(badHeader), /header\/state failed its CRC-32 check/);
 
 	const badLength = bytes.slice();
 	badLength[9] = 0;
@@ -158,6 +164,11 @@ test("validation rejects inconsistent metadata and disk references", () => {
 	assert.throws(
 		() => validateV64Snapshot({ ...sampleSnapshot(), artifacts: { wasm: "short" } }),
 		/artifact wasm digest/,
+	);
+	const valid = sampleSnapshot();
+	assert.throws(
+		() => validateV64Snapshot({ ...valid, machine: { ...valid.machine, memoryMiB: 256 } }),
+		/header\/state failed its CRC-32 check/,
 	);
 
 	const persistent = persistentSnapshot();
@@ -217,6 +228,18 @@ test("machine config comparison names the first difference", () => {
 	const media = baseConfig();
 	media.mediaDisks = [{ name: "boot.img", bytes: 4096 }];
 	assert.match(compareV64SnapshotConfig(expected, media) ?? "", /mediaDisks/);
+
+	const display = baseConfig();
+	display.display = { width: 800, height: 600 };
+	assert.match(compareV64SnapshotConfig(expected, display) ?? "", /display is 1024x768.*800x600/);
+
+	const login = baseConfig();
+	login.loginPrompt = "other login:";
+	assert.match(compareV64SnapshotConfig(expected, login) ?? "", /loginPrompt/);
+
+	const autoLogin = baseConfig();
+	autoLogin.autoLogin = false;
+	assert.match(compareV64SnapshotConfig(expected, autoLogin) ?? "", /autoLogin/);
 });
 
 test("artifact and ISO checks refuse a different build or image", () => {
@@ -264,6 +287,10 @@ test("persistent disk references must match identity, generation and size", () =
 		() => checkV64SnapshotDisk(disk, [disk.reference![0], 1, disk.reference![2], "3", disk.byteLength + 1]),
 		/is .* bytes, the snapshot has/,
 	);
+	assert.throws(
+		() => checkV64SnapshotDisk(disk, [disk.reference![0], 1, disk.reference![2], "3x", disk.byteLength]),
+		/invalid generation/,
+	);
 	assert.throws(() => checkV64SnapshotDisk(disk, null), /missing from this machine/);
 	assert.throws(() => checkV64SnapshotDisk(null, disk.reference), /persistent disk the snapshot did not/);
 });
@@ -299,23 +326,24 @@ test("restore validates the snapshot and config before booting", async () => {
 		/snapshot does not match this machine: disk presence/,
 	);
 
-	const media = sampleSnapshot();
-	media.machine.mediaDisks = [{ name: "boot.img", bytes: 4096 }];
+	const base = baseConfig();
+	const media = sampleSnapshot({
+		machine: { ...base, mediaDisks: [{ name: "boot.img", bytes: 4096 }] },
+	});
 	await assert.rejects(
 		() => V64Machine.restore(media),
 		(error: unknown) => error instanceof V64UnsupportedError && /media disks/.test(error.message),
 	);
 
-	const wisp = sampleSnapshot();
-	wisp.machine.network = "wisp";
-	wisp.machine.wispUrl = "wisp://relay.example/";
+	const wisp = sampleSnapshot({
+		machine: { ...base, network: "wisp", wispUrl: "wisp://relay.example/" },
+	});
 	await assert.rejects(
 		() => V64Machine.restore(wisp),
 		(error: unknown) => error instanceof V64UnsupportedError && /Wisp/.test(error.message),
 	);
 
-	const large = sampleSnapshot();
-	large.machine.memoryMiB = 4096;
+	const large = sampleSnapshot({ machine: { ...base, memoryMiB: 4096 } });
 	await assert.rejects(
 		() => V64Machine.restore(large),
 		(error: unknown) => error instanceof V64UnsupportedError && /2048 MiB/.test(error.message),

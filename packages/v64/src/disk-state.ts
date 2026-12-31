@@ -29,8 +29,24 @@ export interface V64DiskStateExpectation {
 	name: string;
 	size: number;
 	uuid: string;
-	generation: string;
+	generation: number;
 	byteLength: number;
+}
+
+/**
+ * Parse a disk generation as a non-negative safe integer. Both a JSON number
+ * and a canonical decimal string are accepted; anything else (including
+ * floats, signs, whitespace or non-numeric strings) is rejected.
+ */
+export function parseGeneration(value: unknown): number | null {
+	if (typeof value === "number") {
+		return Number.isSafeInteger(value) && value >= 0 ? value : null;
+	}
+	if (typeof value === "string" && /^(?:0|[1-9][0-9]*)$/.test(value)) {
+		const parsed = Number(value);
+		return Number.isSafeInteger(parsed) ? parsed : null;
+	}
+	return null;
 }
 
 export function diskIdentityJson(identity: V64DiskIdentity): string {
@@ -89,13 +105,17 @@ export function checkWritebackState(state: unknown, expected: V64DiskStateExpect
 				`this machine's is ${JSON.stringify({ kind: expected.kind, name: expected.name, size: expected.size, uuid: expected.uuid })}`,
 		);
 	}
-	if (String(state[3]) !== expected.generation) {
-		const suffix =
-			Number(expected.generation) > Number(state[3])
-				? " (the disk was written after the snapshot)"
-				: "";
+	const savedGeneration = parseGeneration(state[3]);
+	if (savedGeneration === null) {
 		throw new Error(
-			`snapshot's disk ${name} has generation ${String(state[3])}, ` +
+			`snapshot's disk ${name} has an invalid generation ${JSON.stringify(state[3])} (expected a non-negative integer)`,
+		);
+	}
+	if (savedGeneration !== expected.generation) {
+		const suffix =
+			expected.generation > savedGeneration ? " (the disk was written after the snapshot)" : "";
+		throw new Error(
+			`snapshot's disk ${name} has generation ${savedGeneration}, ` +
 				`this machine's has ${expected.generation}${suffix}`,
 		);
 	}

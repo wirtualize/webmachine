@@ -21,6 +21,7 @@ export {
 	crc32,
 	decodeV64Snapshot,
 	encodeV64Snapshot,
+	sealV64Snapshot,
 	specFromV64Snapshot,
 	validateV64Snapshot,
 	type V64Snapshot,

@@ -760,8 +760,8 @@ WM_V64_I440FX=1 pnpm exec playwright test tests/browser/v64-demo.spec.ts -g i440
 
 `machine.snapshot()` captures a running machine with v64's own `save_state()`
 and returns a self-describing `V64Snapshot`; `snapshotBytes()` serializes it
-into one `WMV64SNP` byte array (magic, version, JSON header, CRC-32 of the
-state). `V64Machine.restore(snapshot, spec?)` (or `restoreBytes(bytes, spec?)`)
+into one `WMV64SNP` byte array (magic, version, JSON header, and a CRC-32 over
+the header and state bytes). `V64Machine.restore(snapshot, spec?)` (or `restoreBytes(bytes, spec?)`)
 creates a fresh machine and restores the state before running the guest.
 
 ```ts
@@ -802,7 +802,8 @@ What is refused:
   generation check is persisted in a metadata record for IdbDisk and in
   `meta.json` for OpfsDisk, so it survives reloads; a streamed ISO is checked
   by URL, size and recorded SHA-256, not by rehashing its bytes);
-- corrupt, truncated or wrong-version `WMV64SNP` bytes (CRC-32 checked).
+- corrupt, truncated or wrong-version `WMV64SNP` bytes (the CRC-32 covers the
+  header and state and is verified before the header is parsed or trusted).
 
 Limits: the snapshot is v64's single-buffer state (no compression or chunked
 storage, and `snapshot()`/`restore()` hold the full state in memory; `snapshot()`
@@ -810,7 +811,9 @@ stops the emulator briefly and resumes it). A memory disk and an
 `iso.verify: true` CD are `SyncBuffer`s, so their full bytes are part of the
 state; use `IdbDisk`/`OpfsDisk` for large disks and streamed ISO mode for large
 ISOs. Host tools that write IdbDisk chunks directly (`preload-disk.mjs`,
-`patch-idb-chunks.mjs`) bypass the metadata generation. The VGA device state is
+`patch-idb-chunks.mjs`, `experiments/windows/nano11/idb-ntfs.mjs`) bypass the
+metadata generation. Opening an existing IdbDisk/OpfsDisk with a different size
+refuses instead of re-identifying its data. The VGA device state is
 restored, but the page canvas may stay blank until the guest next updates the
 display. Restoring a snapshot does not wait for a login prompt; `exec` works
 when the snapshot recorded a ready serial shell. The browser proof has not yet
