@@ -103,6 +103,33 @@ test("export never loses a revocation behind a second name for the key", async (
 	assert.equal(forever.entries[0]!.expiresAt, undefined);
 });
 
+test("a removed entry exports as a revocation, while a live re-pin wins over it", async () => {
+	const removed = await key("alice", { removedAt: REVOKED });
+	const { text, entries, warnings } = await createTrustBundle([removed.record]);
+	assert.deepEqual(warnings, []);
+	assert.equal(entries[0]!.name, "alice");
+	assert.equal(entries[0]!.revokedAt, REVOKED);
+	assert.equal("removedAt" in entries[0]!, false);
+	assert.deepEqual(await parseTrustBundle(text), entries);
+
+	// Revoked then removed keeps the original revocation time and reason.
+	const revoked = await key("bob", {
+		revokedAt: "2026-12-02T00:00:00.000Z",
+		revokedReason: "leak",
+		removedAt: REVOKED,
+	});
+	const kept = await createTrustBundle([revoked.record]);
+	assert.equal(kept.entries[0]!.revokedAt, "2026-12-02T00:00:00.000Z");
+	assert.equal(kept.entries[0]!.revokedReason, "leak");
+
+	// A live re-pin of the same key supersedes its stale removal tombstone.
+	const live = await createTrustBundle([removed.record, as(removed, { name: "alice-new", removedAt: undefined })]);
+	assert.equal(live.entries.length, 1);
+	assert.equal(live.entries[0]!.name, "alice-new");
+	assert.equal(live.entries[0]!.revokedAt, undefined);
+	assert.deepEqual(live.warnings, []);
+});
+
 test("export cleans a reason the other side would refuse", async () => {
 	const bad = await key("bob", { revokedAt: REVOKED, revokedReason: `a\u001b[31m\u202eb${"x".repeat(400)}` });
 	const { entries, warnings } = await createTrustBundle([bad.record]);

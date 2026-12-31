@@ -14,6 +14,7 @@
  *     "expiresAt": "2027-11-29T...Z"?,                 // optional expiry
  *     "revokedAt": "2026-12-01T...Z"?,                 // optional revocation
  *     "revokedReason": "key compromise"?,              //   tombstone fields
+ *     "removedAt": "2026-12-02T...Z"?,                 // hidden untrust tombstone
  *     "rotatedTo": "<fingerprint>"?,                   // set on the old key
  *     "rotation": { "fromName", "fromFingerprint",     // set on the new key:
  *                   "signedAt", "signature" }? }       //  old key signed it
@@ -27,6 +28,10 @@
  * revoked or expired key no longer satisfies `--trusted` /
  * `--require-trusted`, and is reported with a distinct reason. `WM_NOW`
  * (an ISO timestamp) overrides the clock for tests.
+ *
+ * `wm key untrust` keeps the entry as a hidden removal tombstone (`removedAt`):
+ * it is ignored locally (the key is untrusted and absent from `wm key list`)
+ * but exported as a revocation so other machines stop trusting it.
  *
  * Records move to and from the browser store as a trust bundle; the format and
  * merge rules live in the SDK (`trust-bundle.ts`, ADR-0017).
@@ -125,6 +130,8 @@ export interface TrustedKey {
 	revokedAt?: string;
 	/** Operator-supplied reason recorded with the revocation. */
 	revokedReason?: string;
+	/** ISO instant the key was removed with untrust (hidden locally, exported as revoked). */
+	removedAt?: string;
 	/** Fingerprint of the replacement key, set on the rotated-away key. */
 	rotatedTo?: string;
 	/** Rotation record: the old key's signature over this key's fingerprint. */
@@ -141,6 +148,7 @@ interface StoredTrustedKey {
 	expiresAt?: string;
 	revokedAt?: string;
 	revokedReason?: string;
+	removedAt?: string;
 	rotatedTo?: string;
 	rotation?: KeyRotation;
 }
@@ -209,6 +217,7 @@ function decodeEntry(name: string, file: string, value: unknown): TrustedKey {
 	}
 	const expiresAt = optionalTimestamp(record, "expiresAt", file);
 	const revokedAt = optionalTimestamp(record, "revokedAt", file);
+	const removedAt = optionalTimestamp(record, "removedAt", file);
 	const rotation = optionalRotation(record, file);
 	return {
 		name,
@@ -216,6 +225,7 @@ function decodeEntry(name: string, file: string, value: unknown): TrustedKey {
 		...(expiresAt ? { expiresAt } : {}),
 		...(revokedAt ? { revokedAt } : {}),
 		...(typeof record.revokedReason === "string" ? { revokedReason: record.revokedReason } : {}),
+		...(removedAt ? { removedAt } : {}),
 		...(record.rotatedTo !== undefined ? { rotatedTo: record.rotatedTo as string } : {}),
 		...(rotation ? { rotation } : {}),
 		publicKeySpki,
@@ -225,8 +235,11 @@ function decodeEntry(name: string, file: string, value: unknown): TrustedKey {
 	};
 }
 
-/** All trusted keys, sorted by name. A missing keyring is an empty keyring. */
-export async function listTrustedKeys(directory: string): Promise<TrustedKey[]> {
+/**
+ * Trusted keys, sorted by name. A missing keyring is an empty keyring. Hidden
+ * removal tombstones are skipped unless `includeRemoved` is set (export only).
+ */
+export async function listTrustedKeys(directory: string, options: { includeRemoved?: boolean } = {}): Promise<TrustedKey[]> {
 	let names: string[];
 	try {
 		names = await readdir(directory);
@@ -245,7 +258,9 @@ export async function listTrustedKeys(directory: string): Promise<TrustedKey[]> 
 		} catch (error) {
 			throw new Error(`malformed trust store entry ${path}: ${error instanceof Error ? error.message : String(error)}`);
 		}
-		entries.push(decodeEntry(file.slice(0, -".json".length), path, parsed));
+		const entry = decodeEntry(file.slice(0, -".json".length), path, parsed);
+		if (entry.removedAt !== undefined && !options.includeRemoved) continue;
+		entries.push(entry);
 	}
 	return entries;
 }
@@ -328,8 +343,9 @@ export interface TrustedKeyStatus {
 
 /**
  * Evaluate an entry against the clock. Revocation wins over expiry: a revoked
- * key is revoked regardless of any expiry. Revocation never lapses — removing
- * a tombstone is an explicit `wm key untrust`.
+ * key is revoked regardless of any expiry. Revocation never lapses locally;
+ * `wm key untrust` hides the entry (untrusted locally) while keeping an
+ * exportable removal tombstone.
  */
 export function keyStatus(entry: Pick<TrustedKey, "expiresAt" | "revokedAt" | "revokedReason">, nowMs: number = nowMilliseconds()): TrustedKeyStatus {
 	if (entry.revokedAt !== undefined) {
@@ -390,6 +406,7 @@ function storedRecord(record: TrustRecord): StoredTrustedKey {
 		...(record.expiresAt ? { expiresAt: record.expiresAt } : {}),
 		...(record.revokedAt ? { revokedAt: record.revokedAt } : {}),
 		...(record.revokedReason ? { revokedReason: record.revokedReason } : {}),
+		...(record.removedAt ? { removedAt: record.removedAt } : {}),
 		...(record.rotatedTo ? { rotatedTo: record.rotatedTo } : {}),
 		...(record.rotation ? { rotation: record.rotation } : {}),
 	};
@@ -401,7 +418,25 @@ function storedRecord(record: TrustRecord): StoredTrustedKey {
  */
 export async function applyTrustWrites(directory: string, writes: readonly TrustImportWrite[]): Promise<void> {
 	for (const { op, record } of writes) {
-		await writeEntryFile(directory, record.name, storedRecord(record), { exclusive: op === "add" });
+		let exclusive = op === "add";
+		if (exclusive) {
+			// A hidden removal tombstone is not a live entry; a new imported key
+			// may take its name (the removal is superseded by the import).
+			const target = entryPath(directory, record.name);
+			const info = await lstat(target).catch((error: NodeJS.ErrnoException) => {
+				if (error.code === "ENOENT") return undefined;
+				throw error;
+			});
+			if (info?.isFile()) {
+				try {
+					const existing = decodeEntry(record.name, target, JSON.parse(await readFile(target, "utf8")));
+					if (existing.removedAt !== undefined) exclusive = false;
+				} catch {
+					// A malformed entry is still protected by the exclusive add.
+				}
+			}
+		}
+		await writeEntryFile(directory, record.name, storedRecord(record), { exclusive });
 	}
 }
 
@@ -437,7 +472,19 @@ export async function trustKey(
 		throw error;
 	});
 	if (existing?.isSymbolicLink()) throw new Error(`refusing to replace symlinked trust store entry: ${target}`);
-	if (existing && !force) throw new Error(`already trusted: ${name} (use --force)`);
+	if (existing && !force) {
+		// A hidden removal tombstone is not a live pin, so re-trusting the same
+		// name is not a --force replacement; it supersedes the stale tombstone.
+		let hiddenRemoved = false;
+		if (existing.isFile()) {
+			try {
+				hiddenRemoved = decodeEntry(name, target, JSON.parse(await readFile(target, "utf8"))).removedAt !== undefined;
+			} catch {
+				hiddenRemoved = false;
+			}
+		}
+		if (!hiddenRemoved) throw new Error(`already trusted: ${name} (use --force)`);
+	}
 	const stored = storedEntry(name, publicKeySpki, { ...(expiresAt ? { expiresAt } : {}) });
 	const file = await writeEntryFile(directory, name, stored);
 	return {
@@ -452,10 +499,11 @@ export async function trustKey(
 }
 
 /**
- * Revoke `name`: keep the record as a tombstone so the key can never satisfy
- * trust again, unlike `untrust`, which deletes the record (and forgets the
- * revocation with it). Already-revoked entries are refused; re-pinning with
- * `wm key trust --force` clears the tombstone deliberately.
+ * Revoke `name`: keep the record as a visible tombstone so the key can never
+ * satisfy trust again. `untrust` instead hides the record (untrusted locally)
+ * but keeps an exportable removal tombstone. Already-revoked entries are
+ * refused; re-pinning with `wm key trust --force` clears the tombstone
+ * deliberately.
  */
 export async function revokeKey(directory: string, name: string, reason?: string, nowMs: number = nowMilliseconds()): Promise<TrustedKey> {
 	const entry = (await listTrustedKeys(directory)).find((candidate) => candidate.name === name);
@@ -542,8 +590,16 @@ export async function rotateKey(
 	return { trusted, previous: updatedPrevious };
 }
 
-/** Remove `name` from the keyring. A missing name is an error, not a no-op. */
-export async function untrustKey(directory: string, name: string): Promise<string> {
+/**
+ * Remove `name` from the keyring. A missing name is an error, not a no-op.
+ *
+ * The entry is rewritten as a hidden removal tombstone rather than deleted:
+ * locally it is untrusted and absent from `wm key list`, while `wm key export`
+ * carries it as a revocation so other machines stop trusting the key. A later
+ * `wm key trust` of the same name (or a live re-pin of the same key) wins over
+ * the stale tombstone.
+ */
+export async function untrustKey(directory: string, name: string, nowMs: number = nowMilliseconds()): Promise<string> {
 	const target = entryPath(directory, name);
 	const info = await lstat(target).catch((error: NodeJS.ErrnoException) => {
 		if (error.code === "ENOENT") return undefined;
@@ -551,6 +607,14 @@ export async function untrustKey(directory: string, name: string): Promise<strin
 	});
 	if (!info) throw new Error(`not trusted: ${name}`);
 	if (info.isDirectory()) throw new Error(`not a trust store entry: ${target}`);
-	await rm(target);
+	if (info.isSymbolicLink()) throw new Error(`refusing to replace symlinked trust store entry: ${target}`);
+	let existing: TrustedKey;
+	try {
+		existing = decodeEntry(name, target, JSON.parse(await readFile(target, "utf8")));
+	} catch (error) {
+		throw new Error(`malformed trust store entry ${target}: ${error instanceof Error ? error.message : String(error)}`);
+	}
+	if (existing.removedAt !== undefined) throw new Error(`not trusted: ${name}`);
+	await updateEntry(existing, { removedAt: new Date(nowMs).toISOString() });
 	return target;
 }

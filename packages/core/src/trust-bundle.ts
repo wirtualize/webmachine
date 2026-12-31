@@ -59,6 +59,12 @@ export interface TrustRecord {
 	expiresAt?: string;
 	revokedAt?: string;
 	revokedReason?: string;
+	/**
+	 * Local-only marker: the key was removed with `untrust` / the browser's
+	 * remove action. It is hidden from local trust and exported as a revocation
+	 * tombstone at this instant. Never serialized in a bundle.
+	 */
+	removedAt?: string;
 	rotatedTo?: string;
 	rotation?: TrustRotationRecord;
 }
@@ -288,9 +294,11 @@ function exportedReason(reason: string | undefined, name: string, warnings: stri
  * Turn a store's records into a bundle with one entry per public key.
  *
  * A keyring may pin one key under several names. The bundle must not lose a
- * revocation that way, so a key with any revoked pin is exported as revoked
- * even if another pin is still live. Otherwise the latest expiry wins, which is
- * what the exporting keyring enforces.
+ * revocation that way, so a key with any explicitly revoked pin is exported as
+ * revoked even if another pin is still live. A hidden removal tombstone
+ * (`removedAt`, from untrust/remove) is exported as a revocation when the key
+ * has no live pin, but a live re-pin supersedes it. Otherwise the latest expiry
+ * wins, which is what the exporting keyring enforces.
  */
 export async function createTrustBundle(records: readonly TrustRecord[]): Promise<TrustBundleExport> {
 	const groups = new Map<string, TrustRecord[]>();
@@ -303,8 +311,12 @@ export async function createTrustBundle(records: readonly TrustRecord[]): Promis
 	const collapsed: TrustRecord[] = [];
 	for (const group of groups.values()) {
 		const revoked = group.filter((record) => record.revokedAt !== undefined);
-		const live = group.filter((record) => record.revokedAt === undefined);
-		const chosen = revoked[0] ?? live[0]!;
+		const live = group.filter((record) => record.revokedAt === undefined && record.removedAt === undefined);
+		const removed = group.filter((record) => record.revokedAt === undefined && record.removedAt !== undefined);
+		// An explicit revocation always travels. A removal tombstone is weaker:
+		// a live re-pin of the same key wins over it, while with no live pin it is
+		// exported as a revocation so untrust/remove still reaches other machines.
+		const chosen = revoked[0] ?? live[0] ?? removed[0]!;
 		if (revoked.length > 0 && live.length > 0) {
 			warnings.push(
 				`key ${chosen.fingerprint} is revoked as "${chosen.name}" but still pinned as "${live[0]!.name}"; it is exported as revoked`,
@@ -316,6 +328,7 @@ export async function createTrustBundle(records: readonly TrustRecord[]): Promis
 				? live.map((record) => record.expiresAt!).sort().at(-1)
 				: undefined;
 		}
+		const revokedAt = revoked.length > 0 ? chosen.revokedAt : live.length === 0 ? chosen.removedAt : undefined;
 		const rotation = chosen.rotation ?? group.find((record) => record.rotation)?.rotation;
 		const rotatedTo = chosen.rotatedTo ?? group.find((record) => record.rotatedTo)?.rotatedTo;
 		const reason = exportedReason(chosen.revokedReason, chosen.name, warnings);
@@ -325,8 +338,8 @@ export async function createTrustBundle(records: readonly TrustRecord[]): Promis
 			fingerprint: chosen.fingerprint,
 			addedAt: chosen.addedAt || new Date(0).toISOString(),
 			...(expiresAt !== undefined ? { expiresAt } : {}),
-			...(chosen.revokedAt !== undefined ? { revokedAt: chosen.revokedAt } : {}),
-			...(chosen.revokedAt !== undefined && reason !== undefined ? { revokedReason: reason } : {}),
+			...(revokedAt !== undefined ? { revokedAt } : {}),
+			...(revokedAt !== undefined && reason !== undefined ? { revokedReason: reason } : {}),
 			...(rotatedTo !== undefined ? { rotatedTo } : {}),
 			...(rotation ? { rotation } : {}),
 		});

@@ -129,7 +129,7 @@ Usage:
   wm key revoke <name>          Revoke a trusted key (durable tombstone)
   wm key rotate <old> <new> <key>
                                 Rotate to a successor the old key signed
-  wm key untrust <name>         Remove the entry entirely
+  wm key untrust <name>         Remove trust (exported as a revocation)
   wm key list                   List keys, fingerprints and status
   wm key export [--out <file>]  Write a trust bundle of public keys
   wm key import <file>          Merge a trust bundle (see --dry-run)
@@ -185,7 +185,8 @@ Key commands:
                                 Trust <new> with a rotation record signed by
                                 <old> (needs --old-private-key <pkcs8>);
                                 --revoke-old also revokes the old key
-  wm key untrust <name>         Remove the entry entirely
+  wm key untrust <name>         Remove trust; the removal is exported as a
+                                revocation so other machines stop trusting it
   wm key list                   Print names, fingerprints, status and path
   wm key export                 Write the keyring as a trust bundle to stdout,
                                 or to --out <file> (--force replaces it)
@@ -1712,7 +1713,7 @@ async function keyExport(parsed: Parsed): Promise<number> {
 	const directory = resolve(keyringDirectory(parsed.flags.get("keyring")));
 	const out = parsed.flags.get("out");
 	try {
-		const { text, entries, warnings } = await createTrustBundle(await listTrustedKeys(directory));
+		const { text, entries, warnings } = await createTrustBundle(await listTrustedKeys(directory, { includeRemoved: true }));
 		for (const warning of warnings) console.error(`wm: warning: ${safeText(warning)}`);
 		if (!out) {
 			process.stdout.write(text);

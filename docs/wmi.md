@@ -117,7 +117,7 @@ pnpm exec wm key revoke alpine-maintainers --reason "laptop lost"
 pnpm exec wm key rotate alpine-maintainers alpine-2027 ./keys-2027/public.spki \
   --old-private-key ./keys/private.pkcs8 --revoke-old
 
-# Remove it entirely (forgets a revocation tombstone).
+# Remove trust; locally untrusted, and exported as a revocation tombstone.
 pnpm exec wm key untrust alpine-maintainers
 
 # Carry trust to another machine or the browser (ADR-0017).
@@ -252,7 +252,8 @@ Design and alternatives: [ADR-0008](decisions/0008-wmi-author-trust.md) and
 
 `wm key trust <name> <public-key-file-or-pem>` stores a named Ed25519 public
 key. `wm key list` prints each name, fingerprint and status; `wm key untrust
-<name>` removes one. The keyring is a directory of one JSON file per name:
+<name>` removes local trust while keeping an exportable removal tombstone. The
+keyring is a directory of one JSON file per name:
 
 ```json
 {
@@ -295,10 +296,13 @@ Trust metadata is evaluated at verification time against a clock:
 - **Revocation.** `wm key revoke <name> [--reason <text>]` keeps the entry as
   a tombstone that never satisfies trust again; the reason stays visible in
   `wm key list` and in verification errors (`reason: "revoked"`). This is
-  deliberately different from `wm key untrust`, which deletes the record and
-  with it any memory that the key was revoked. Re-pinning the same key with
-  `wm key trust <name> <key> --force` writes a fresh entry without
-  tombstones — an explicit operator decision. Revocation wins over expiry.
+  deliberately different from `wm key untrust`, which hides the entry locally
+  (the key is untrusted, absent from `wm key list`, and reports `untrusted`)
+  but keeps a hidden removal tombstone that `wm key export` carries as a
+  revocation so other machines stop trusting it. Re-pinning the same key with
+  `wm key trust <name> <key>` writes a fresh entry and supersedes a stale
+  removal tombstone — an explicit operator decision. Revocation wins over
+  expiry.
 - **Rotation.** `wm key rotate <old> <new> <new-public-key> --old-private-key
   <old-pkcs8>` trusts the new key under `<new>` with a rotation record: the
   canonical payload `webmachine-key-rotation/v1\nfrom: <oldFp>\nto:
@@ -391,8 +395,10 @@ After a container is loaded, the machine-source area shows one of:
 The badge opens a small panel with the full signer fingerprint, a **trust this
 signer** action that asks for a name and an optional expiry, and the list of
 pinned keys, each with its current status and **revoke** / **remove** actions.
-Revoking keeps the record as a tombstone (with a generated reason); removing
-deletes it. Trusting is trust-on-first-use: the panel can only pin the key
+Revoking keeps the record as a visible tombstone (with a generated reason);
+removing hides it locally and keeps a removal tombstone that an exported trust
+bundle carries as a revocation. Re-pinning the key clears that stale
+tombstone. Trusting is trust-on-first-use: the panel can only pin the key
 that is in the loaded image, so only do it when that key reached you through a
 channel you trust. Removing a key immediately returns the loaded image to
 `signed · untrusted`, and revoking it turns the badge into
@@ -443,7 +449,9 @@ file. It never holds private keys and it is not signed. Format, limits (1 MiB,
   (`--rename <fingerprint>=<name>`);
 - `--dry-run` prints the same JSON without writing; exit status 3 means some
   items still wait for a decision;
-- a key revoked under any name is exported as revoked.
+- a key revoked under any name is exported as revoked; a key removed with
+  `wm key untrust` or the browser's **remove** is exported as revoked too
+  (a live re-pin supersedes a stale removal tombstone).
 
 ## Container layout
 
@@ -542,9 +550,9 @@ files leave the running machine untouched.
   `wm image verify --trusted`. `image verify` checks the signature only: for a
   sidecar it does not read local or remote layer bytes, and reports
   `layerBytesVerified: false`.
-- The keyring pins named keys locally. It has no revocation, expiry or remote
-  lookup, and trusting a key is trust-on-first-use unless that key came from a
-  channel you trust.
+- The keyring pins named keys locally. Revocation, expiry and rotation are
+  local metadata (no automatic distribution or remote lookup), and trusting a
+  key is trust-on-first-use unless that key came from a channel you trust.
 - The browser demo's trust store is a separate per-origin IndexedDB database of
   public keys. It is unencrypted, is not shared with the CLI, and is only as
   strong as the page origin and browser profile. `?requireTrusted=1` pins the

@@ -7,9 +7,11 @@ import {
 	decodePublicKeySpki,
 	evaluateTrustedKey,
 	findTrustedKey,
+	isRemovedTrustRecord,
 	isTrustName,
 	matchTrustedKey,
 	parseTrustedKeyRecord,
+	removedTrustRecord,
 	publicKeyFingerprint,
 	validateTrustedPublicKey,
 } from "../src/trust-store.ts";
@@ -185,4 +187,36 @@ test("matchTrustedKey reports the status of the pinned key without dropping the 
 	assert.equal(revoked?.status, "revoked");
 	assert.equal(revoked?.key.name, "bob");
 	assert.equal(matchTrustedKey(undefined, alice.spki, now), undefined);
+});
+
+test("remove keeps a hidden removal tombstone that exports as revoked and re-pin clears it", async () => {
+	const key = keyPair();
+	const active = await parseTrustedKeyRecord({ name: "alice", publicKey: key.publicKey, addedAt: ADDED_AT });
+	assert.equal(isRemovedTrustRecord(active), false);
+
+	const removed = removedTrustRecord(active, Date.parse("2026-12-03T00:00:00.000Z"));
+	assert.equal(isRemovedTrustRecord(removed), true);
+	assert.equal(removed.removedAt, "2026-12-03T00:00:00.000Z");
+	assert.equal(removed.revokedAt, undefined);
+
+	// The marker round-trips through the stored record format.
+	const parsed = await parseTrustedKeyRecord(removed);
+	assert.equal(parsed.removedAt, "2026-12-03T00:00:00.000Z");
+	assert.equal(isRemovedTrustRecord(parsed), true);
+	await assert.rejects(
+		() => parseTrustedKeyRecord({ name: "bob", publicKey: key.publicKey, addedAt: ADDED_AT, removedAt: "yesterday" }),
+		/invalid removedAt/,
+	);
+
+	// A revoked-then-removed record keeps its revocation metadata for export.
+	const revoked = await parseTrustedKeyRecord({
+		name: "alice",
+		publicKey: key.publicKey,
+		addedAt: ADDED_AT,
+		revokedAt: "2026-12-02T00:00:00.000Z",
+		revokedReason: "key compromise",
+	});
+	const both = removedTrustRecord(revoked, Date.parse("2026-12-03T00:00:00.000Z"));
+	assert.equal(both.revokedAt, "2026-12-02T00:00:00.000Z");
+	assert.equal(both.revokedReason, "key compromise");
 });

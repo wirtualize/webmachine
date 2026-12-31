@@ -138,6 +138,61 @@ test("a revocation travels, the dry run changes nothing and a second import is a
 	assert.deepEqual(await contents(there), after);
 });
 
+test("untrust leaves an exportable revocation, and a re-pin clears it", async (t) => {
+	const dir = await tempDir(t);
+	const keys = await keygen(join(dir, "keys"));
+	const image = await signedImage(dir, "shipped", keys.privateKey);
+	const source = join(dir, "source");
+	const target = join(dir, "target");
+	const bundle = join(dir, "bundle.json");
+	const liveBundle = join(dir, "live.json");
+	await wm("key", "trust", "alice", keys.publicKey, "--keyring", source);
+
+	// Untrust still means untrusted locally: absent from list, reason untrusted.
+	await wm("key", "untrust", "alice", "--keyring", source);
+	assert.equal(JSON.parse((await wm("key", "list", "--keyring", source)).stdout).keys.length, 0);
+	const locally = await fails(1, ["image", "verify", image, "--trusted", "--keyring", source]);
+	assert.equal(JSON.parse(locally.stdout).reason, "untrusted");
+	await fails(1, ["key", "untrust", "alice", "--keyring", source]);
+
+	// The removal is exported as a revocation tombstone.
+	await wm("key", "export", "--keyring", source, "--out", bundle);
+	const exported = JSON.parse(await readFile(bundle, "utf8"));
+	assert.equal(exported.entries.length, 1);
+	assert.equal(exported.entries[0].name, "alice");
+	assert.match(exported.entries[0].revokedAt, /^\d{4}-\d{2}-\d{2}T/);
+
+	await wm("key", "trust", "bob-knows-alice", keys.publicKey, "--keyring", target);
+	await wm("key", "import", bundle, "--keyring", target);
+	assert.match((await fails(1, ["image", "verify", image, "--trusted", "--keyring", target])).stderr, /revoked at/);
+
+	// Re-pinning the same key locally wins over the stale removal tombstone.
+	await wm("key", "trust", "alice", keys.publicKey, "--keyring", source);
+	await wm("key", "export", "--keyring", source, "--out", liveBundle);
+	const live = JSON.parse(await readFile(liveBundle, "utf8"));
+	assert.equal(live.entries.length, 1);
+	assert.equal(live.entries[0].revokedAt, undefined);
+	const verified = JSON.parse((await wm("image", "verify", image, "--trusted", "--keyring", source)).stdout);
+	assert.equal(verified.trusted.name, "alice");
+
+	// Import stays monotonic: the live bundle cannot undo the revocation.
+	await wm("key", "import", liveBundle, "--keyring", target);
+	assert.match((await fails(1, ["image", "verify", image, "--trusted", "--keyring", target])).stderr, /revoked at/);
+});
+
+test("revoke then untrust keeps the revocation reason for export", async (t) => {
+	const dir = await tempDir(t);
+	const keys = await keygen(join(dir, "keys"));
+	const keyring = join(dir, "trust");
+	const bundle = join(dir, "bundle.json");
+	await wm("key", "trust", "alice", keys.publicKey, "--keyring", keyring);
+	await wm("key", "revoke", "alice", "--reason", "laptop lost", "--keyring", keyring);
+	await wm("key", "untrust", "alice", "--keyring", keyring);
+	await wm("key", "export", "--keyring", keyring, "--out", bundle);
+	const exported = JSON.parse(await readFile(bundle, "utf8"));
+	assert.equal(exported.entries[0].revokedReason, "laptop lost");
+});
+
 test("a new key needs its fingerprint, and then boot --require-trusted accepts its image", async (t) => {
 	const dir = await tempDir(t);
 	const keys = await keygen(join(dir, "keys"));

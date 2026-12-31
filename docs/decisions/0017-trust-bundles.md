@@ -67,9 +67,13 @@ A bundle has one entry per public key, while the CLI may pin a key under
 several names. A key with **any** revoked pin is exported as revoked, even if
 another name still pins it live (which the exporting keyring accepts, per
 ADR-0013). Losing a revocation in transit is the failure this feature exists
-to prevent, so export takes the distrustful reading and warns; `wm key untrust
-<revoked-name>` drops the tombstone if that is not what was meant. Otherwise
-the latest expiry among the live pins is exported.
+to prevent, so export takes the distrustful reading and warns. An explicit
+revocation always wins over a live pin. `wm key untrust` and the browser's
+remove action keep a hidden local removal tombstone (`removedAt`): the key is
+untrusted and absent from local lists, but export carries it as a revoked
+entry. A live re-pin of the same key supersedes a stale removal tombstone,
+and only removal tombstones (not explicit revocations) yield that way.
+Otherwise the latest expiry among the live pins is exported.
 
 ### Merge
 
@@ -199,8 +203,12 @@ key into either store.
 
 - Distribution is still manual. A revocation reaches another machine only when
   someone imports a bundle that carries it. There is no CRL or lookup.
-- `untrust` / **remove** delete the record, so there is nothing to export; use
-  revoke for distrust that should travel.
+- `untrust` / **remove** keep a hidden removal tombstone so the removal
+  travels as a revocation; locally the key is still untrusted. A later live
+  re-pin of the same key supersedes that stale tombstone. Reusing a removed
+  key's name for a different key drops the old hidden tombstone (as before,
+  the name slot was overwritten); explicit `revoke` remains the durable,
+  visible local tombstone.
 - A bundle is a snapshot with no sequence number. An old bundle cannot undo
   anything, but it can offer a key that has since been removed locally.
 - The origin in a snapshot record is as trustworthy as the page origin, like
@@ -223,7 +231,11 @@ key into either store.
 - `packages/core/test/trust-bundle.test.ts`: rejection cases and the merge
   table, including idempotence.
 - `packages/cli/test/trust-bundle.test.ts`: `wm key export`/`import`, dry run,
-  exit status, permissions, and CLI-side boot with an imported key.
+  exit status, permissions, CLI-side boot with an imported key, and
+  `untrust` exporting a revocation that a re-pin clears.
+- `packages/core/test/trust-bundle.test.ts`: a `removedAt` entry exports as
+  revoked (keeping explicit revocation metadata when present) and a live
+  re-pin supersedes a stale removal tombstone.
 - `tests/browser/trust-bundle.spec.ts`: CLI revocation imported in the browser
   refuses the image there; browser pin exported and imported lets `wm` accept
   it; cancel applies nothing; a revoked image's session is refused by both

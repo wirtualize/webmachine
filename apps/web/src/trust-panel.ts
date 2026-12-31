@@ -121,7 +121,7 @@ export function initTrustPanel(host: TrustPanelHost): void {
 
 	async function exportBundle(): Promise<void> {
 		const store = await requireStore();
-		const { text, entries, warnings } = await createTrustBundle(await store.list());
+		const { text, entries, warnings } = await createTrustBundle(await store.exportRecords());
 		const url = URL.createObjectURL(new Blob([text], { type: "application/json" }));
 		const link = element("a");
 		link.href = url;
