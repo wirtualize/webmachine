@@ -1,0 +1,6 @@
+2026-12-31T20:38:00.550Z monitor-off detected (lit=0)
+2026-12-31T20:38:05.684Z before wake lit=0 colours=0 up=2749
+2026-12-31T20:38:05.795Z sent Shift wake input
+2026-12-31T20:38:09.888Z after Shift lit=783074 colours=80 up=2753
+2026-12-31T20:38:09.905Z WAKE OK desktop restored
+2026-12-31T20:38:09.905Z keepalive resumed

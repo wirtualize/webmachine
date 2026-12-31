@@ -1696,3 +1696,67 @@ Evidence: `results/2026-12-31-25h2-desktop.json`,
 `results/2026-12-31-25h2-desktop-task-manager.png`,
 `results/2026-12-31-25h2-desktop-last-visible.png`,
 `results/2026-12-31-25h2-desktop-monitor-off-black.png`.
+
+### Run2 (2026-12-31 19:52–20:55Z): fast desktop, keep-alive, wake test, shell crashes persist
+
+Same `v64-disk:win25-v2`, same flags, 150-minute window, on a quiet host
+(load ~3–4 vs ~23 in run1), with a CDP watcher sending Shift every 90 s and
+capturing the canvas:
+
+- **Boot/desktop is much faster on a quiet host**: 32bpp VGA handoff at
+  **19:56:04Z (+228 s)**, LogonUI/dwm at +388 s, lock screen at +573 s,
+  Administrator Welcome at +663 s, **desktop background at +819 s
+  (20:05:55Z)** (solid dark, lit 786 432), and **Task Manager + process list
+  at +1626 s (20:19:22Z)** (`results/2026-12-31-25h2-run2-task-manager.png`,
+  `...-task-manager-stable.png`). That is +4354 s → +819/+1626 s.
+- **Wake test PASSED**: with the keep-alive disabled at 20:22Z, Windows
+  powered the monitor off at **20:37:42.531Z** (`Kernel-Power` 566, Reason
+  12; previous on-session 2688.1 s), the canvas went lit=0 and VRAM nz=0 with
+  no VGA mode change. A single Shift keypress at **20:38:05.795Z** produced
+  the monitor-on event 566 (Reason 31, off-session 23.48 s) at
+  **20:38:06.072Z** and the same Task Manager desktop repainted (lit 783 074)
+  at **20:38:09.888Z** (`...-run2-monitor-off-black.png`,
+  `...-run2-wake-restored.png`). The 90 s Shift keep-alive then held the
+  desktop visible to the stop at 20:54:56Z, 16.7 min after wake — past the
+  ~15.8 min idle timeout that had turned the monitor off. The idle timeout
+  is therefore ~15.8 min from the last input in this guest, and input wakes
+  it in ~0.3 s.
+- **Shell crash loop persists at low load**: `ShellHost.exe` fails-fast
+  (`c0000409`, `ControlCenter.dll 0.0.0.0+0x123066`) at 20:15:27, 20:33:35,
+  20:47:35 and 20:53:10Z; `Explorer.EXE` fails-fast (`c0000409`,
+  `Explorer.EXE+0xd7384`) at 20:19:30Z. Static disassembly of the image
+  files: the Explorer site is a fail-fast helper call from
+  `pcshell\shell\explorer\tray.cpp` line 737 (helper sets E_UNEXPECTED
+  `0x8000ffff`); the ControlCenter site is a fail-fast helper call from
+  `pcshell\shell\ControlCenter\Dll\XamlApplication.cpp` line 143 (with an
+  HRESULT argument). ControlCenter.dll on disk is version
+  10.0.26100.5074 while WER reports 0.0.0.0. Run2 had **no** StateRepository
+  7022 ServiceHang (run1 did), yet the same crashes recur; other services
+  still timed out (Audiosrv/BFE/LanmanWorkstation 45 s, Inventory/Storage/
+  cbdhsvc/Health/Security 7022, Windows Search 30 s) and DCOM 10010
+  `Windows.Internal.StateRepository.User` fired at 20:09:36Z. So
+  StateRepository startup timeout alone is not the cause; XAML/AppX
+  activation or a nano11 shell dependency is the remaining suspect.
+  Actionable: `SYSTEM\ControlSet001\Control\ServicesPipeTimeout` is absent
+  (30 s default); an offline hivex patch adding 300000 ms was prepared
+  (1512-byte / 36-run diff, patchable with `idb-ntfs --patch`) but not yet
+  tested.
+- **Session state**: no auto-login — Winlogon has no AutoAdminLogon /
+  DefaultUserName / DefaultPassword keys; the lock screen needed Space twice
+  (20:01:49Z, 20:02:58Z) before Administrator Welcome. ProfileList contains
+  only Administrator (SID `…-500`); `wm` has no profile and was not logged
+  in. No taskbar/Start appeared; the Win key only moved selection to the
+  Task Manager list (`...-run2-win-key-no-start.png`), Win+R + `cmd` did not
+  open a Run dialog or cmd.exe, and Task Manager's File→Run new task (F10)
+  did not open its dialog. Ctrl+Shift+Esc and mouse clicks work.
+- **Kernel healthy**: no bugcheck (monitor KiBugCheckData 0 in all 29
+  samples; `lastReset` null; final state running). One WER 1001 labelled
+  `BlueScreen` at 20:52:23Z has no matching KiBugCheckData/state change and
+  is recorded as an anomaly.
+
+Evidence: `results/2026-12-31-25h2-desktop-run2.json`,
+`results/2026-12-31-25h2-desktop-run2-result.json`,
+`...-run2-monitor.log`, `...-run2-vga-timeline.json`,
+`...-run2-vga-events.jsonl`, `...-run2-watcher.log`, `...-run2-wake.log`,
+`...-run2-lit.log`, `...-run2-events.txt`, `...-run2-events.json`, and the
+run2 screenshots.

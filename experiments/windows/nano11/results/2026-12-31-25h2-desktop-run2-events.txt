@@ -1,0 +1,67 @@
+Windows event log excerpt from the win25-v2 IdbDisk at the end of run2 (2026-12-31 19:52-20:55 UTC).
+Guest event-log FILETIME is 8 h ahead of host UTC; hostUtc = FILETIME - 8 h.
+
+2026-12-31T20:02:34.223507Z  [System] Microsoft-Windows-DistributedCOM 10010 (lvl 2) raw=2027-01-01 04:02:34.223507+00:00
+    {4991D34B-80A1-4291-83B6-3328366B9097}
+2026-12-31T20:03:21.598471Z  [System] Microsoft-Windows-DistributedCOM 10010 (lvl 2) raw=2027-01-01 04:03:21.598471+00:00
+    {72566E27-1ABB-4EB3-B4F0-EB431CB1CB32}
+2026-12-31T20:03:37.087652Z  [System] Microsoft-Windows-Winlogon 7001 (lvl 4) raw=2027-01-01 04:03:37.087652+00:00
+    1 | S-1-5-21-1943735275-2240056548-1667912332-500
+2026-12-31T20:04:17.472742Z  [System] Service Control Manager 7009 (lvl 2) raw=2027-01-01 04:04:17.472742+00:00
+    45000 | Audiosrv
+2026-12-31T20:04:18.603485Z  [System] Service Control Manager 7009 (lvl 2) raw=2027-01-01 04:04:18.603485+00:00
+    45000 | BFE
+2026-12-31T20:04:26.544420Z  [System] Service Control Manager 7000 (lvl 2) raw=2027-01-01 04:04:26.544420+00:00
+    Audiosrv | %%1053
+2026-12-31T20:04:26.547035Z  [System] Service Control Manager 7000 (lvl 2) raw=2027-01-01 04:04:26.547035+00:00
+    BFE | %%1053
+2026-12-31T20:04:27.127174Z  [System] Service Control Manager 7009 (lvl 2) raw=2027-01-01 04:04:27.127174+00:00
+    45000 | LanmanWorkstation
+2026-12-31T20:04:27.441133Z  [System] Service Control Manager 7000 (lvl 2) raw=2027-01-01 04:04:27.441133+00:00
+    LanmanWorkstation | %%1053
+2026-12-31T20:04:31.489614Z  [System] Service Control Manager 7000 (lvl 2) raw=2027-01-01 04:04:31.489614+00:00
+    edgeupdate | %%2
+2026-12-31T20:04:38.276997Z  [System] Microsoft-Windows-DistributedCOM 10010 (lvl 2) raw=2027-01-01 04:04:38.276997+00:00
+    {4991D34B-80A1-4291-83B6-3328366B9097}
+2026-12-31T20:06:07.530922Z  [System] Microsoft-Windows-DistributedCOM 10010 (lvl 2) raw=2027-01-01 04:06:07.530922+00:00
+    {72566E27-1ABB-4EB3-B4F0-EB431CB1CB32}
+2026-12-31T20:09:36.787483Z  [System] Microsoft-Windows-DistributedCOM 10010 (lvl 2) raw=2027-01-01 04:09:36.787483+00:00
+    Windows.Internal.StateRepository.User
+2026-12-31T20:09:49.708834Z  [System] Service Control Manager 7022 (lvl 2) raw=2027-01-01 04:09:49.708834+00:00
+    Inventory and Compatibility Appraisal service
+2026-12-31T20:12:18.652184Z  [System] Service Control Manager 7022 (lvl 2) raw=2027-01-01 04:12:18.652184+00:00
+    Storage Service
+2026-12-31T20:12:19.863203Z  [System] Service Control Manager 7022 (lvl 2) raw=2027-01-01 04:12:19.863203+00:00
+    cbdhsvc_1644d
+2026-12-31T20:14:45.324102Z  [System] Service Control Manager 7022 (lvl 2) raw=2027-01-01 04:14:45.324102+00:00
+    Windows Health and Optimized Experiences
+2026-12-31T20:15:27.717314Z  [Application] Application Error 1000 (lvl 2) raw=2027-01-01 04:15:27.717314+00:00
+    ShellHost.exe | 10.0.26100.5074 | 77bd643a | ControlCenter.dll | 0.0.0.0 | a33ff3fb | c0000409 | 0000000000123066 | 0x00000ad8 | 0x01dd99a6367de814 | C:\Windows\System32\ShellHost.exe | C:\Windows\System32\ControlCenter.dll
+2026-12-31T20:17:14.958071Z  [System] Service Control Manager 7022 (lvl 2) raw=2027-01-01 04:17:14.958071+00:00
+    Security Center
+2026-12-31T20:17:48.190931Z  [System] Service Control Manager 7009 (lvl 2) raw=2027-01-01 04:17:48.190931+00:00
+    30000 | Windows Search
+2026-12-31T20:17:48.299557Z  [System] Service Control Manager 7000 (lvl 2) raw=2027-01-01 04:17:48.299557+00:00
+    Windows Search | %%1053
+2026-12-31T20:19:30.668175Z  [Application] Application Error 1000 (lvl 2) raw=2027-01-01 04:19:30.668175+00:00
+    Explorer.EXE | 10.0.26100.5074 | affdcb8f | Explorer.EXE | 10.0.26100.5074 | affdcb8f | c0000409 | 00000000000d7384 | 0x00000a1c | 0x01dd99a57f0242e3 | C:\Windows\Explorer.EXE | C:\Windows\Explorer.EXE
+2026-12-31T20:32:03.270857Z  [Application] Windows Error Reporting 1001 (lvl 4) raw=2027-01-01 04:32:03.270857+00:00
+    0 | BEX64 | Not available | 0 | ShellHost.exe | 10.0.26100.5074 | 77bd643a | ControlCenter.dll | 0.0.0.0 | a33ff3fb | 0000000000123066 | c0000409
+2026-12-31T20:32:38.425806Z  [Application] Windows Error Reporting 1001 (lvl 4) raw=2027-01-01 04:32:38.425806+00:00
+    0 | BEX64 | Not available | 0 | Explorer.EXE | 10.0.26100.5074 | affdcb8f | Explorer.EXE | 10.0.26100.5074 | affdcb8f | 00000000000d7384 | c0000409
+2026-12-31T20:33:35.552757Z  [Application] Application Error 1000 (lvl 2) raw=2027-01-01 04:33:35.552757+00:00
+    ShellHost.exe | 10.0.26100.5074 | 77bd643a | ControlCenter.dll | 0.0.0.0 | a33ff3fb | c0000409 | 0000000000123066 | 0x000003d8 | 0x01dd99a90f8cf907 | C:\Windows\System32\ShellHost.exe | C:\Windows\System32\ControlCenter.dll
+2026-12-31T20:37:42.531458Z  [System] Microsoft-Windows-Kernel-Power 566 (lvl 4) raw=2027-01-01 04:37:42.531458+00:00
+    3 | 12 | 0 | 0 | 2688131188 | 0 | 0 | 0 | 0 | 1 | 1 | True
+2026-12-31T20:38:06.072319Z  [System] Microsoft-Windows-Kernel-Power 566 (lvl 4) raw=2027-01-01 04:38:06.072319+00:00
+    3 | 31 | 1 | 1 | 23481102 | 0 | 0 | 0 | 0 | 3 | 0 | True
+2026-12-31T20:46:05.876402Z  [Application] Windows Error Reporting 1001 (lvl 4) raw=2027-01-01 04:46:05.876402+00:00
+    0 | BEX64 | Not available | 0 | ShellHost.exe | 10.0.26100.5074 | 77bd643a | ControlCenter.dll | 0.0.0.0 | a33ff3fb | 0000000000123066 | c0000409
+2026-12-31T20:47:35.825834Z  [Application] Application Error 1000 (lvl 2) raw=2027-01-01 04:47:35.825834+00:00
+    ShellHost.exe | 10.0.26100.5074 | 77bd643a | ControlCenter.dll | 0.0.0.0 | a33ff3fb | c0000409 | 0000000000123066 | 0x000009d4 | 0x01dd99ab10830aad | C:\Windows\System32\ShellHost.exe | C:\Windows\System32\ControlCenter.dll
+2026-12-31T20:51:37.601374Z  [Application] Windows Error Reporting 1001 (lvl 4) raw=2027-01-01 04:51:37.601374+00:00
+    0 | BEX64 | Not available | 0 | ShellHost.exe | 10.0.26100.5074 | 77bd643a | ControlCenter.dll | 0.0.0.0 | a33ff3fb | 0000000000123066 | c0000409
+2026-12-31T20:52:23.452759Z  [Application] Windows Error Reporting 1001 (lvl 4) raw=2027-01-01 04:52:23.452759+00:00
+    0 | BlueScreen | Not available | 0 | 101 | 30 | 0 | ffffe1814cde1180 | 2 | 10_0_26200 | 0_0 | 256_1
+2026-12-31T20:53:10.001432Z  [Application] Application Error 1000 (lvl 2) raw=2027-01-01 04:53:10.001432+00:00
+    ShellHost.exe | 10.0.26100.5074 | 77bd643a | ControlCenter.dll | 0.0.0.0 | a33ff3fb | c0000409 | 0000000000123066 | 0x00000330 | 0x01dd99abc9a6f3e6 | C:\Windows\System32\ShellHost.exe | C:\Windows\System32\ControlCenter.dll
