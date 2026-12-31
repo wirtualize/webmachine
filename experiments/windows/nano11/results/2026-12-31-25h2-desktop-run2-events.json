@@ -1,0 +1,533 @@
+[
+ {
+  "log": "System",
+  "rawTime": "2027-01-01 04:02:34.223507+00:00",
+  "hostUtc": "2026-12-31T20:02:34.223507Z",
+  "level": "2",
+  "provider": "Microsoft-Windows-DistributedCOM",
+  "eventId": "10010",
+  "data": [
+   "{4991D34B-80A1-4291-83B6-3328366B9097}"
+  ]
+ },
+ {
+  "log": "System",
+  "rawTime": "2027-01-01 04:03:21.598471+00:00",
+  "hostUtc": "2026-12-31T20:03:21.598471Z",
+  "level": "2",
+  "provider": "Microsoft-Windows-DistributedCOM",
+  "eventId": "10010",
+  "data": [
+   "{72566E27-1ABB-4EB3-B4F0-EB431CB1CB32}"
+  ]
+ },
+ {
+  "log": "System",
+  "rawTime": "2027-01-01 04:03:37.087652+00:00",
+  "hostUtc": "2026-12-31T20:03:37.087652Z",
+  "level": "4",
+  "provider": "Microsoft-Windows-Winlogon",
+  "eventId": "7001",
+  "data": [
+   "1",
+   "S-1-5-21-1943735275-2240056548-1667912332-500"
+  ]
+ },
+ {
+  "log": "System",
+  "rawTime": "2027-01-01 04:04:17.472742+00:00",
+  "hostUtc": "2026-12-31T20:04:17.472742Z",
+  "level": "2",
+  "provider": "Service Control Manager",
+  "eventId": "7009",
+  "data": [
+   "45000",
+   "Audiosrv"
+  ]
+ },
+ {
+  "log": "System",
+  "rawTime": "2027-01-01 04:04:18.603485+00:00",
+  "hostUtc": "2026-12-31T20:04:18.603485Z",
+  "level": "2",
+  "provider": "Service Control Manager",
+  "eventId": "7009",
+  "data": [
+   "45000",
+   "BFE"
+  ]
+ },
+ {
+  "log": "System",
+  "rawTime": "2027-01-01 04:04:26.544420+00:00",
+  "hostUtc": "2026-12-31T20:04:26.544420Z",
+  "level": "2",
+  "provider": "Service Control Manager",
+  "eventId": "7000",
+  "data": [
+   "Audiosrv",
+   "%%1053"
+  ]
+ },
+ {
+  "log": "System",
+  "rawTime": "2027-01-01 04:04:26.547035+00:00",
+  "hostUtc": "2026-12-31T20:04:26.547035Z",
+  "level": "2",
+  "provider": "Service Control Manager",
+  "eventId": "7000",
+  "data": [
+   "BFE",
+   "%%1053"
+  ]
+ },
+ {
+  "log": "System",
+  "rawTime": "2027-01-01 04:04:27.127174+00:00",
+  "hostUtc": "2026-12-31T20:04:27.127174Z",
+  "level": "2",
+  "provider": "Service Control Manager",
+  "eventId": "7009",
+  "data": [
+   "45000",
+   "LanmanWorkstation"
+  ]
+ },
+ {
+  "log": "System",
+  "rawTime": "2027-01-01 04:04:27.441133+00:00",
+  "hostUtc": "2026-12-31T20:04:27.441133Z",
+  "level": "2",
+  "provider": "Service Control Manager",
+  "eventId": "7000",
+  "data": [
+   "LanmanWorkstation",
+   "%%1053"
+  ]
+ },
+ {
+  "log": "System",
+  "rawTime": "2027-01-01 04:04:31.489614+00:00",
+  "hostUtc": "2026-12-31T20:04:31.489614Z",
+  "level": "2",
+  "provider": "Service Control Manager",
+  "eventId": "7000",
+  "data": [
+   "edgeupdate",
+   "%%2"
+  ]
+ },
+ {
+  "log": "System",
+  "rawTime": "2027-01-01 04:04:38.276997+00:00",
+  "hostUtc": "2026-12-31T20:04:38.276997Z",
+  "level": "2",
+  "provider": "Microsoft-Windows-DistributedCOM",
+  "eventId": "10010",
+  "data": [
+   "{4991D34B-80A1-4291-83B6-3328366B9097}"
+  ]
+ },
+ {
+  "log": "System",
+  "rawTime": "2027-01-01 04:06:07.530922+00:00",
+  "hostUtc": "2026-12-31T20:06:07.530922Z",
+  "level": "2",
+  "provider": "Microsoft-Windows-DistributedCOM",
+  "eventId": "10010",
+  "data": [
+   "{72566E27-1ABB-4EB3-B4F0-EB431CB1CB32}"
+  ]
+ },
+ {
+  "log": "System",
+  "rawTime": "2027-01-01 04:09:36.787483+00:00",
+  "hostUtc": "2026-12-31T20:09:36.787483Z",
+  "level": "2",
+  "provider": "Microsoft-Windows-DistributedCOM",
+  "eventId": "10010",
+  "data": [
+   "Windows.Internal.StateRepository.User"
+  ]
+ },
+ {
+  "log": "System",
+  "rawTime": "2027-01-01 04:09:49.708834+00:00",
+  "hostUtc": "2026-12-31T20:09:49.708834Z",
+  "level": "2",
+  "provider": "Service Control Manager",
+  "eventId": "7022",
+  "data": [
+   "Inventory and Compatibility Appraisal service"
+  ]
+ },
+ {
+  "log": "System",
+  "rawTime": "2027-01-01 04:12:18.652184+00:00",
+  "hostUtc": "2026-12-31T20:12:18.652184Z",
+  "level": "2",
+  "provider": "Service Control Manager",
+  "eventId": "7022",
+  "data": [
+   "Storage Service"
+  ]
+ },
+ {
+  "log": "System",
+  "rawTime": "2027-01-01 04:12:19.863203+00:00",
+  "hostUtc": "2026-12-31T20:12:19.863203Z",
+  "level": "2",
+  "provider": "Service Control Manager",
+  "eventId": "7022",
+  "data": [
+   "cbdhsvc_1644d"
+  ]
+ },
+ {
+  "log": "System",
+  "rawTime": "2027-01-01 04:14:45.324102+00:00",
+  "hostUtc": "2026-12-31T20:14:45.324102Z",
+  "level": "2",
+  "provider": "Service Control Manager",
+  "eventId": "7022",
+  "data": [
+   "Windows Health and Optimized Experiences"
+  ]
+ },
+ {
+  "log": "Application",
+  "rawTime": "2027-01-01 04:15:27.717314+00:00",
+  "hostUtc": "2026-12-31T20:15:27.717314Z",
+  "level": "2",
+  "provider": "Application Error",
+  "eventId": "1000",
+  "data": [
+   "ShellHost.exe",
+   "10.0.26100.5074",
+   "77bd643a",
+   "ControlCenter.dll",
+   "0.0.0.0",
+   "a33ff3fb",
+   "c0000409",
+   "0000000000123066",
+   "0x00000ad8",
+   "0x01dd99a6367de814",
+   "C:\\Windows\\System32\\ShellHost.exe",
+   "C:\\Windows\\System32\\ControlCenter.dll",
+   "2cca6e0c-3b11-43f9-b55d-52bddc03faed"
+  ]
+ },
+ {
+  "log": "System",
+  "rawTime": "2027-01-01 04:17:14.958071+00:00",
+  "hostUtc": "2026-12-31T20:17:14.958071Z",
+  "level": "2",
+  "provider": "Service Control Manager",
+  "eventId": "7022",
+  "data": [
+   "Security Center"
+  ]
+ },
+ {
+  "log": "System",
+  "rawTime": "2027-01-01 04:17:48.190931+00:00",
+  "hostUtc": "2026-12-31T20:17:48.190931Z",
+  "level": "2",
+  "provider": "Service Control Manager",
+  "eventId": "7009",
+  "data": [
+   "30000",
+   "Windows Search"
+  ]
+ },
+ {
+  "log": "System",
+  "rawTime": "2027-01-01 04:17:48.299557+00:00",
+  "hostUtc": "2026-12-31T20:17:48.299557Z",
+  "level": "2",
+  "provider": "Service Control Manager",
+  "eventId": "7000",
+  "data": [
+   "Windows Search",
+   "%%1053"
+  ]
+ },
+ {
+  "log": "Application",
+  "rawTime": "2027-01-01 04:19:30.668175+00:00",
+  "hostUtc": "2026-12-31T20:19:30.668175Z",
+  "level": "2",
+  "provider": "Application Error",
+  "eventId": "1000",
+  "data": [
+   "Explorer.EXE",
+   "10.0.26100.5074",
+   "affdcb8f",
+   "Explorer.EXE",
+   "10.0.26100.5074",
+   "affdcb8f",
+   "c0000409",
+   "00000000000d7384",
+   "0x00000a1c",
+   "0x01dd99a57f0242e3",
+   "C:\\Windows\\Explorer.EXE",
+   "C:\\Windows\\Explorer.EXE",
+   "38f3b04e-45cd-408d-a1cc-dc5e1043736b"
+  ]
+ },
+ {
+  "log": "Application",
+  "rawTime": "2027-01-01 04:32:03.270857+00:00",
+  "hostUtc": "2026-12-31T20:32:03.270857Z",
+  "level": "4",
+  "provider": "Windows Error Reporting",
+  "eventId": "1001",
+  "data": [
+   "0",
+   "BEX64",
+   "Not available",
+   "0",
+   "ShellHost.exe",
+   "10.0.26100.5074",
+   "77bd643a",
+   "ControlCenter.dll",
+   "0.0.0.0",
+   "a33ff3fb",
+   "0000000000123066",
+   "c0000409",
+   "0000000000000007",
+   "\\\\?\\C:\\ProgramData\\Microsoft\\Windows\\WER\\ReportQueue\\AppCrash_ShellHost.exe_ecc5f7d12249785c858510cc84418993d5c03c3e_d8fd1657_dbc93561-b211-4350-85d6-266484116d7a",
+   "0",
+   "2cca6e0c-3b11-43f9-b55d-52bddc03faed",
+   "6",
+   "0"
+  ]
+ },
+ {
+  "log": "Application",
+  "rawTime": "2027-01-01 04:32:38.425806+00:00",
+  "hostUtc": "2026-12-31T20:32:38.425806Z",
+  "level": "4",
+  "provider": "Windows Error Reporting",
+  "eventId": "1001",
+  "data": [
+   "0",
+   "BEX64",
+   "Not available",
+   "0",
+   "Explorer.EXE",
+   "10.0.26100.5074",
+   "affdcb8f",
+   "Explorer.EXE",
+   "10.0.26100.5074",
+   "affdcb8f",
+   "00000000000d7384",
+   "c0000409",
+   "0000000000000007",
+   "\\\\?\\C:\\ProgramData\\Microsoft\\Windows\\WER\\ReportQueue\\AppCrash_Explorer.EXE_3a5936fbd6a44b8a945bdcff9c1fecbe9bde87_cfb36232_47d6aa6d-6e2a-4c5c-ae19-dd26281efcc2",
+   "0",
+   "38f3b04e-45cd-408d-a1cc-dc5e1043736b",
+   "6",
+   "0"
+  ]
+ },
+ {
+  "log": "Application",
+  "rawTime": "2027-01-01 04:33:35.552757+00:00",
+  "hostUtc": "2026-12-31T20:33:35.552757Z",
+  "level": "2",
+  "provider": "Application Error",
+  "eventId": "1000",
+  "data": [
+   "ShellHost.exe",
+   "10.0.26100.5074",
+   "77bd643a",
+   "ControlCenter.dll",
+   "0.0.0.0",
+   "a33ff3fb",
+   "c0000409",
+   "0000000000123066",
+   "0x000003d8",
+   "0x01dd99a90f8cf907",
+   "C:\\Windows\\System32\\ShellHost.exe",
+   "C:\\Windows\\System32\\ControlCenter.dll",
+   "390131f4-1db4-4fe6-8305-95fd0d20f78a"
+  ]
+ },
+ {
+  "log": "System",
+  "rawTime": "2027-01-01 04:37:42.531458+00:00",
+  "hostUtc": "2026-12-31T20:37:42.531458Z",
+  "level": "4",
+  "provider": "Microsoft-Windows-Kernel-Power",
+  "eventId": "566",
+  "data": [
+   "3",
+   "12",
+   "0",
+   "0",
+   "2688131188",
+   "0",
+   "0",
+   "0",
+   "0",
+   "1",
+   "1",
+   "True",
+   "12"
+  ]
+ },
+ {
+  "log": "System",
+  "rawTime": "2027-01-01 04:38:06.072319+00:00",
+  "hostUtc": "2026-12-31T20:38:06.072319Z",
+  "level": "4",
+  "provider": "Microsoft-Windows-Kernel-Power",
+  "eventId": "566",
+  "data": [
+   "3",
+   "31",
+   "1",
+   "1",
+   "23481102",
+   "0",
+   "0",
+   "0",
+   "0",
+   "3",
+   "0",
+   "True",
+   "31"
+  ]
+ },
+ {
+  "log": "Application",
+  "rawTime": "2027-01-01 04:46:05.876402+00:00",
+  "hostUtc": "2026-12-31T20:46:05.876402Z",
+  "level": "4",
+  "provider": "Windows Error Reporting",
+  "eventId": "1001",
+  "data": [
+   "0",
+   "BEX64",
+   "Not available",
+   "0",
+   "ShellHost.exe",
+   "10.0.26100.5074",
+   "77bd643a",
+   "ControlCenter.dll",
+   "0.0.0.0",
+   "a33ff3fb",
+   "0000000000123066",
+   "c0000409",
+   "0000000000000007",
+   "\\\\?\\C:\\ProgramData\\Microsoft\\Windows\\WER\\ReportQueue\\AppCrash_ShellHost.exe_ecc5f7d12249785c858510cc84418993d5c03c3e_d8fd1657_cc6272ba-a447-408f-be6e-9426d679f355",
+   "0",
+   "390131f4-1db4-4fe6-8305-95fd0d20f78a",
+   "6",
+   "0"
+  ]
+ },
+ {
+  "log": "Application",
+  "rawTime": "2027-01-01 04:47:35.825834+00:00",
+  "hostUtc": "2026-12-31T20:47:35.825834Z",
+  "level": "2",
+  "provider": "Application Error",
+  "eventId": "1000",
+  "data": [
+   "ShellHost.exe",
+   "10.0.26100.5074",
+   "77bd643a",
+   "ControlCenter.dll",
+   "0.0.0.0",
+   "a33ff3fb",
+   "c0000409",
+   "0000000000123066",
+   "0x000009d4",
+   "0x01dd99ab10830aad",
+   "C:\\Windows\\System32\\ShellHost.exe",
+   "C:\\Windows\\System32\\ControlCenter.dll",
+   "1e93193e-f239-497a-b7da-be4dc1786523"
+  ]
+ },
+ {
+  "log": "Application",
+  "rawTime": "2027-01-01 04:51:37.601374+00:00",
+  "hostUtc": "2026-12-31T20:51:37.601374Z",
+  "level": "4",
+  "provider": "Windows Error Reporting",
+  "eventId": "1001",
+  "data": [
+   "0",
+   "BEX64",
+   "Not available",
+   "0",
+   "ShellHost.exe",
+   "10.0.26100.5074",
+   "77bd643a",
+   "ControlCenter.dll",
+   "0.0.0.0",
+   "a33ff3fb",
+   "0000000000123066",
+   "c0000409",
+   "0000000000000007",
+   "\\\\?\\C:\\ProgramData\\Microsoft\\Windows\\WER\\ReportQueue\\AppCrash_ShellHost.exe_ecc5f7d12249785c858510cc84418993d5c03c3e_d8fd1657_4ab0d6dc-cb29-4ffe-919c-12b24156ed47",
+   "0",
+   "1e93193e-f239-497a-b7da-be4dc1786523",
+   "6",
+   "0"
+  ]
+ },
+ {
+  "log": "Application",
+  "rawTime": "2027-01-01 04:52:23.452759+00:00",
+  "hostUtc": "2026-12-31T20:52:23.452759Z",
+  "level": "4",
+  "provider": "Windows Error Reporting",
+  "eventId": "1001",
+  "data": [
+   "0",
+   "BlueScreen",
+   "Not available",
+   "0",
+   "101",
+   "30",
+   "0",
+   "ffffe1814cde1180",
+   "2",
+   "10_0_26200",
+   "0_0",
+   "256_1",
+   "\n\\\\?\\C:\\Windows\\Minidump\\122426-294046-01.dmp\n\\\\?\\C:\\Windows\\SystemTemp\\WER-713953-0.sysdata.xml\n\\\\?\\C:\\Windows\\MEMORY.DMP\n\\\\?\\C:\\ProgramData\\Microsoft\\Windows\\WER\\Temp\\WER.be90498c-6cd6-4ea9-bead-6064a304ddee.tmp.WERInternalMetadata.xml\n\\\\?\\C:\\ProgramData\\Microsoft\\Windows\\WER\\Temp\\WER.2e3584da-752a-4411-92a4-e2a530ea154a.tmp.xml",
+   "\\\\?\\C:\\ProgramData\\Microsoft\\Windows\\WER\\ReportQueue\\Kernel_101_a261ca62fcba4e7cd9340c9bb959ec0831c332_00000000_bc503e91-4071-4a41-ae0f-309f03d93734",
+   "0",
+   "966ab540-8436-4322-be59-8b2f561e5d26",
+   "2051",
+   "0"
+  ]
+ },
+ {
+  "log": "Application",
+  "rawTime": "2027-01-01 04:53:10.001432+00:00",
+  "hostUtc": "2026-12-31T20:53:10.001432Z",
+  "level": "2",
+  "provider": "Application Error",
+  "eventId": "1000",
+  "data": [
+   "ShellHost.exe",
+   "10.0.26100.5074",
+   "77bd643a",
+   "ControlCenter.dll",
+   "0.0.0.0",
+   "a33ff3fb",
+   "c0000409",
+   "0000000000123066",
+   "0x00000330",
+   "0x01dd99abc9a6f3e6",
+   "C:\\Windows\\System32\\ShellHost.exe",
+   "C:\\Windows\\System32\\ControlCenter.dll",
+   "fbff5f41-3582-4b12-934b-dfa4bb5a35da"
+  ]
+ }
+]

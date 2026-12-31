@@ -1,0 +1,653 @@
+{
+ "schema": 1,
+ "source": "run3 vga-monitor.mjs samples",
+ "startedAt": "2026-12-31T21:00:51.372Z",
+ "note": "ServicesPipeTimeout=300000 applied to SYSTEM hive offline before boot (verified 36-run idb-ntfs patch, readback 300000)",
+ "per_minute_samples": [
+  {
+   "wall": "2026-12-31T21:01:02.290000Z",
+   "svga": {
+    "en": true,
+    "w": 1024,
+    "h": 768,
+    "bpp": 24,
+    "off": 0,
+    "dispi": 65,
+    "ver": 45253
+   },
+   "lit": 0,
+   "colours": 0,
+   "vram": {
+    "len": 8388608,
+    "step": 41,
+    "sampled": 204601,
+    "nz": 0,
+    "first": -1,
+    "last": -1
+   }
+  },
+  {
+   "wall": "2026-12-31T21:02:00.621000Z",
+   "svga": {
+    "en": true,
+    "w": 1024,
+    "h": 768,
+    "bpp": 24,
+    "off": 0,
+    "dispi": 65,
+    "ver": 45253
+   },
+   "lit": 9257,
+   "colours": 141,
+   "vram": {
+    "len": 8388608,
+    "step": 41,
+    "sampled": 204601,
+    "nz": 669,
+    "first": 729472,
+    "last": 1073749
+   }
+  },
+  {
+   "wall": "2026-12-31T21:03:00.513000Z",
+   "svga": {
+    "en": true,
+    "w": 1024,
+    "h": 768,
+    "bpp": 24,
+    "off": 0,
+    "dispi": 65,
+    "ver": 45253
+   },
+   "lit": 9424,
+   "colours": 147,
+   "vram": {
+    "len": 8388608,
+    "step": 41,
+    "sampled": 204601,
+    "nz": 678,
+    "first": 729472,
+    "last": 1884688
+   }
+  },
+  {
+   "wall": "2026-12-31T21:04:01.994000Z",
+   "svga": {
+    "en": true,
+    "w": 1024,
+    "h": 768,
+    "bpp": 24,
+    "off": 0,
+    "dispi": 65,
+    "ver": 45253
+   },
+   "lit": 9418,
+   "colours": 147,
+   "vram": {
+    "len": 8388608,
+    "step": 41,
+    "sampled": 204601,
+    "nz": 675,
+    "first": 729472,
+    "last": 1884688
+   }
+  },
+  {
+   "wall": "2026-12-31T21:05:00.041000Z",
+   "svga": {
+    "en": true,
+    "w": 1024,
+    "h": 768,
+    "bpp": 32,
+    "off": 0,
+    "dispi": 65,
+    "ver": 45253
+   },
+   "lit": 84,
+   "colours": 15,
+   "vram": {
+    "len": 8388608,
+    "step": 41,
+    "sampled": 204601,
+    "nz": 12,
+    "first": 2475990,
+    "last": 2521090
+   }
+  },
+  {
+   "wall": "2026-12-31T21:06:02.077000Z",
+   "svga": {
+    "en": true,
+    "w": 1024,
+    "h": 768,
+    "bpp": 32,
+    "off": 0,
+    "dispi": 65,
+    "ver": 45253
+   },
+   "lit": 108,
+   "colours": 15,
+   "vram": {
+    "len": 8388608,
+    "step": 41,
+    "sampled": 204601,
+    "nz": 6,
+    "first": 2414572,
+    "last": 2484190
+   }
+  },
+  {
+   "wall": "2026-12-31T21:07:01.798000Z",
+   "svga": {
+    "en": true,
+    "w": 1024,
+    "h": 768,
+    "bpp": 32,
+    "off": 0,
+    "dispi": 65,
+    "ver": 45253
+   },
+   "lit": 71,
+   "colours": 15,
+   "vram": {
+    "len": 8388608,
+    "step": 41,
+    "sampled": 204601,
+    "nz": 7,
+    "first": 2500590,
+    "last": 2525190
+   }
+  },
+  {
+   "wall": "2026-12-31T21:08:00.466000Z",
+   "svga": {
+    "en": true,
+    "w": 1024,
+    "h": 768,
+    "bpp": 32,
+    "off": 0,
+    "dispi": 65,
+    "ver": 45253
+   },
+   "lit": 121,
+   "colours": 16,
+   "vram": {
+    "len": 8388608,
+    "step": 41,
+    "sampled": 204601,
+    "nz": 10,
+    "first": 2406413,
+    "last": 2431013
+   }
+  },
+  {
+   "wall": "2026-12-31T21:09:00.132000Z",
+   "svga": {
+    "en": true,
+    "w": 1024,
+    "h": 768,
+    "bpp": 32,
+    "off": 0,
+    "dispi": 65,
+    "ver": 45253
+   },
+   "lit": 0,
+   "colours": 0,
+   "vram": {
+    "len": 8388608,
+    "step": 41,
+    "sampled": 204601,
+    "nz": 19181,
+    "first": 123,
+    "last": 3145643
+   }
+  },
+  {
+   "wall": "2026-12-31T21:10:02.059000Z",
+   "svga": {
+    "en": true,
+    "w": 1024,
+    "h": 768,
+    "bpp": 32,
+    "off": 0,
+    "dispi": 65,
+    "ver": 45253
+   },
+   "lit": 0,
+   "colours": 0,
+   "vram": {
+    "len": 8388608,
+    "step": 41,
+    "sampled": 204601,
+    "nz": 19181,
+    "first": 123,
+    "last": 3145643
+   }
+  },
+  {
+   "wall": "2026-12-31T21:11:00.014000Z",
+   "svga": {
+    "en": true,
+    "w": 1024,
+    "h": 768,
+    "bpp": 32,
+    "off": 0,
+    "dispi": 65,
+    "ver": 45253
+   },
+   "lit": 31742,
+   "colours": 192,
+   "vram": {
+    "len": 8388608,
+    "step": 41,
+    "sampled": 204601,
+    "nz": 21524,
+    "first": 123,
+    "last": 3145643
+   }
+  },
+  {
+   "wall": "2026-12-31T21:12:00.107000Z",
+   "svga": {
+    "en": true,
+    "w": 1024,
+    "h": 768,
+    "bpp": 32,
+    "off": 0,
+    "dispi": 65,
+    "ver": 45253
+   },
+   "lit": 31739,
+   "colours": 193,
+   "vram": {
+    "len": 8388608,
+    "step": 41,
+    "sampled": 204601,
+    "nz": 21526,
+    "first": 123,
+    "last": 3145643
+   }
+  },
+  {
+   "wall": "2026-12-31T21:13:01.807000Z",
+   "svga": {
+    "en": true,
+    "w": 1024,
+    "h": 768,
+    "bpp": 32,
+    "off": 0,
+    "dispi": 65,
+    "ver": 45253
+   },
+   "lit": 31672,
+   "colours": 177,
+   "vram": {
+    "len": 8388608,
+    "step": 41,
+    "sampled": 204601,
+    "nz": 21520,
+    "first": 123,
+    "last": 3145643
+   }
+  },
+  {
+   "wall": "2026-12-31T21:14:01.857000Z",
+   "svga": {
+    "en": true,
+    "w": 1024,
+    "h": 768,
+    "bpp": 32,
+    "off": 0,
+    "dispi": 65,
+    "ver": 45253
+   },
+   "lit": 786432,
+   "colours": 1,
+   "vram": {
+    "len": 8388608,
+    "step": 41,
+    "sampled": 204601,
+    "nz": 76726,
+    "first": 0,
+    "last": 3145725
+   }
+  },
+  {
+   "wall": "2026-12-31T21:15:00.126000Z",
+   "svga": {
+    "en": true,
+    "w": 1024,
+    "h": 768,
+    "bpp": 32,
+    "off": 0,
+    "dispi": 65,
+    "ver": 45253
+   },
+   "lit": 786432,
+   "colours": 1,
+   "vram": {
+    "len": 8388608,
+    "step": 41,
+    "sampled": 204601,
+    "nz": 76726,
+    "first": 0,
+    "last": 3145725
+   }
+  },
+  {
+   "wall": "2026-12-31T21:16:00.385000Z",
+   "svga": {
+    "en": true,
+    "w": 1024,
+    "h": 768,
+    "bpp": 32,
+    "off": 0,
+    "dispi": 65,
+    "ver": 45253
+   },
+   "lit": 786432,
+   "colours": 1,
+   "vram": {
+    "len": 8388608,
+    "step": 41,
+    "sampled": 204601,
+    "nz": 76726,
+    "first": 0,
+    "last": 3145725
+   }
+  },
+  {
+   "wall": "2026-12-31T21:17:00.301000Z",
+   "svga": {
+    "en": true,
+    "w": 1024,
+    "h": 768,
+    "bpp": 32,
+    "off": 0,
+    "dispi": 65,
+    "ver": 45253
+   },
+   "lit": 786432,
+   "colours": 1,
+   "vram": {
+    "len": 8388608,
+    "step": 41,
+    "sampled": 204601,
+    "nz": 76726,
+    "first": 0,
+    "last": 3145725
+   }
+  },
+  {
+   "wall": "2026-12-31T21:18:00.429000Z",
+   "svga": {
+    "en": true,
+    "w": 1024,
+    "h": 768,
+    "bpp": 32,
+    "off": 0,
+    "dispi": 65,
+    "ver": 45253
+   },
+   "lit": 786432,
+   "colours": 1,
+   "vram": {
+    "len": 8388608,
+    "step": 41,
+    "sampled": 204601,
+    "nz": 76726,
+    "first": 0,
+    "last": 3145725
+   }
+  },
+  {
+   "wall": "2026-12-31T21:19:00.655000Z",
+   "svga": {
+    "en": true,
+    "w": 1024,
+    "h": 768,
+    "bpp": 32,
+    "off": 0,
+    "dispi": 65,
+    "ver": 45253
+   },
+   "lit": 786432,
+   "colours": 1,
+   "vram": {
+    "len": 8388608,
+    "step": 41,
+    "sampled": 204601,
+    "nz": 76726,
+    "first": 0,
+    "last": 3145725
+   }
+  },
+  {
+   "wall": "2026-12-31T21:20:00.817000Z",
+   "svga": {
+    "en": true,
+    "w": 1024,
+    "h": 768,
+    "bpp": 32,
+    "off": 0,
+    "dispi": 65,
+    "ver": 45253
+   },
+   "lit": 786432,
+   "colours": 1,
+   "vram": {
+    "len": 8388608,
+    "step": 41,
+    "sampled": 204601,
+    "nz": 76726,
+    "first": 0,
+    "last": 3145725
+   }
+  },
+  {
+   "wall": "2026-12-31T21:21:01.382000Z",
+   "svga": {
+    "en": true,
+    "w": 1024,
+    "h": 768,
+    "bpp": 32,
+    "off": 0,
+    "dispi": 65,
+    "ver": 45253
+   },
+   "lit": 786432,
+   "colours": 1,
+   "vram": {
+    "len": 8388608,
+    "step": 41,
+    "sampled": 204601,
+    "nz": 76726,
+    "first": 0,
+    "last": 3145725
+   }
+  },
+  {
+   "wall": "2026-12-31T21:22:00.563000Z",
+   "svga": {
+    "en": true,
+    "w": 1024,
+    "h": 768,
+    "bpp": 32,
+    "off": 0,
+    "dispi": 65,
+    "ver": 45253
+   },
+   "lit": 786379,
+   "colours": 2,
+   "vram": {
+    "len": 8388608,
+    "step": 41,
+    "sampled": 204601,
+    "nz": 76724,
+    "first": 0,
+    "last": 3145725
+   }
+  },
+  {
+   "wall": "2026-12-31T21:23:00.348000Z",
+   "svga": {
+    "en": true,
+    "w": 1024,
+    "h": 768,
+    "bpp": 32,
+    "off": 0,
+    "dispi": 65,
+    "ver": 45253
+   },
+   "lit": 786379,
+   "colours": 2,
+   "vram": {
+    "len": 8388608,
+    "step": 41,
+    "sampled": 204601,
+    "nz": 76724,
+    "first": 0,
+    "last": 3145725
+   }
+  },
+  {
+   "wall": "2026-12-31T21:24:02.050000Z",
+   "svga": {
+    "en": true,
+    "w": 1024,
+    "h": 768,
+    "bpp": 32,
+    "off": 0,
+    "dispi": 65,
+    "ver": 45253
+   },
+   "lit": 786379,
+   "colours": 2,
+   "vram": {
+    "len": 8388608,
+    "step": 41,
+    "sampled": 204601,
+    "nz": 76724,
+    "first": 0,
+    "last": 3145725
+   }
+  },
+  {
+   "wall": "2026-12-31T21:25:01.693000Z",
+   "svga": {
+    "en": true,
+    "w": 1024,
+    "h": 768,
+    "bpp": 32,
+    "off": 0,
+    "dispi": 65,
+    "ver": 45253
+   },
+   "lit": 786379,
+   "colours": 2,
+   "vram": {
+    "len": 8388608,
+    "step": 41,
+    "sampled": 204601,
+    "nz": 76724,
+    "first": 0,
+    "last": 3145725
+   }
+  },
+  {
+   "wall": "2026-12-31T21:26:00.887000Z",
+   "svga": {
+    "en": true,
+    "w": 1024,
+    "h": 768,
+    "bpp": 32,
+    "off": 0,
+    "dispi": 65,
+    "ver": 45253
+   },
+   "lit": 786379,
+   "colours": 2,
+   "vram": {
+    "len": 8388608,
+    "step": 41,
+    "sampled": 204601,
+    "nz": 76724,
+    "first": 0,
+    "last": 3145725
+   }
+  },
+  {
+   "wall": "2026-12-31T21:27:00.458000Z",
+   "svga": {
+    "en": true,
+    "w": 1024,
+    "h": 768,
+    "bpp": 32,
+    "off": 0,
+    "dispi": 65,
+    "ver": 45253
+   },
+   "lit": 786379,
+   "colours": 2,
+   "vram": {
+    "len": 8388608,
+    "step": 41,
+    "sampled": 204601,
+    "nz": 76724,
+    "first": 0,
+    "last": 3145725
+   }
+  }
+ ],
+ "vga_events": [
+  {
+   "t": 213728,
+   "wall": 1798751065800,
+   "type": "set_graphical_mode",
+   "args": [
+    "boolean"
+   ]
+  },
+  {
+   "t": 213728,
+   "wall": 1798751065800,
+   "type": "display.set_mode",
+   "args": [
+    "boolean"
+   ]
+  },
+  {
+   "t": 213728,
+   "wall": 1798751065800,
+   "type": "set_size_graphical",
+   "args": [
+    1024,
+    768,
+    1024,
+    768,
+    32
+   ]
+  },
+  {
+   "t": 213728,
+   "wall": 1798751065800,
+   "type": "display.set_size_graphical",
+   "args": [
+    1024,
+    768,
+    1024,
+    768,
+    32
+   ]
+  },
+  {
+   "t": 213729,
+   "wall": 1798751065801,
+   "type": "layers",
+   "count": 0,
+   "palette_source": 32,
+   "clocking": 0,
+   "attr": 77
+  }
+ ]
+}

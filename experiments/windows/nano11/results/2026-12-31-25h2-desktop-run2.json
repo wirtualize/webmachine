@@ -1,0 +1,198 @@
+{
+ "date": "2026-12-31",
+ "stage": "Run2 on v64-disk:win25-v2 (low host load): Windows 11 25H2 desktop paints much faster (background 20:05:55Z, Task Manager 20:19:22Z), stays visible with a 90 s Shift keep-alive, survives a real monitor power-off/wake test (Kernel-Power 566 off 20:37:42Z, Shift wake 20:38:05.8Z, desktop restored 20:38:09.9Z), but the nano11 ShellHost/Explorer c0000409 crash loop persists and there is no taskbar/Start.",
+ "disk": "v64-disk:win25-v2",
+ "run": {
+  "dir": "/tmp/opencode/nano11-desktop-run2",
+  "command": "run-fat.mjs --no-media --bios --machine q35 --cpus 2 --mem 2048 --disk 12289 --diskname win25-v2 --port 4310 --minutes 150 --interval 30 --parallel --bare-metal --no-hpet --cdp 9333",
+  "startedAt": "2026-12-31T19:52:16.144Z",
+  "finishedAt": "2026-12-31T20:54:56.467Z",
+  "elapsedSeconds": 3761,
+  "checkpoints": 126,
+  "hostLoad": "low (~3-4) compared with run1 (~23)"
+ },
+ "timeline": [
+  {
+   "hostUtc": "2026-12-31T19:52:16Z",
+   "elapsed": 0,
+   "event": "page open; v64 boot"
+  },
+  {
+   "hostUtc": "2026-12-31T19:56:04Z",
+   "elapsed": 228,
+   "event": "VGA handoff to 1024x768x32 (VBE dispi 0x41); from here to run end only 1024x768x32, svga enabled"
+  },
+  {
+   "hostUtc": "2026-12-31T19:58:44Z",
+   "elapsed": 388,
+   "event": "LogonUI.exe (PID 524) and dwm.exe (PID 372) start"
+  },
+  {
+   "hostUtc": "2026-12-31T20:01:49Z",
+   "elapsed": 573,
+   "event": "lock screen paints (8:01); watcher sends Space #1"
+  },
+  {
+   "hostUtc": "2026-12-31T20:02:58Z",
+   "elapsed": 642,
+   "event": "sign-in/lock screen candidate; watcher sends Space #2"
+  },
+  {
+   "hostUtc": "2026-12-31T20:03:19Z",
+   "elapsed": 663,
+   "event": "Administrator 'Welcome' paints (lit 30925)"
+  },
+  {
+   "hostUtc": "2026-12-31T20:05:55Z",
+   "elapsed": 819,
+   "event": "desktop background paints (solid dark, lit 786432, colours 1) - much earlier than run1's +4354 s"
+  },
+  {
+   "hostUtc": "2026-12-31T20:14:35Z",
+   "elapsed": 1339,
+   "event": "Ctrl+Shift+Esc launches LaunchTM/Taskmgr.exe (PID 1840)"
+  },
+  {
+   "hostUtc": "2026-12-31T20:15:27Z",
+   "elapsed": 1391,
+   "event": "ShellHost.exe Application Error 1000: c0000409 ControlCenter.dll 0.0.0.0+0x123066 (repeats 20:33:35, 20:47:35, 20:53:10Z)"
+  },
+  {
+   "hostUtc": "2026-12-31T20:19:22Z",
+   "elapsed": 1626,
+   "event": "Task Manager window + process list paint (lit 784153, colours 544); Explorer.EXE Application Error 1000 c0000409 at Explorer.EXE+0xd7384 at 20:19:30Z"
+  },
+  {
+   "hostUtc": "2026-12-31T20:21:52Z",
+   "elapsed": 1776,
+   "event": "last keep-alive Shift before disabling it (run2-keepalive.off) to allow monitor idle timeout"
+  },
+  {
+   "hostUtc": "2026-12-31T20:37:42Z",
+   "elapsed": 2726,
+   "event": "Kernel-Power 566 Reason 12: monitor power-off (previous on-session 2688.1 s); canvas lit=0, VRAM nz=0, no VGA mode change"
+  },
+  {
+   "hostUtc": "2026-12-31T20:38:05.795Z",
+   "elapsed": 2749,
+   "event": "Shift wake input sent; Kernel-Power 566 Reason 31 at 20:38:06.072Z (off-session 23.48 s); canvas lit 783074 at 20:38:09.888Z; Task Manager desktop restored (wake-restored.png); keep-alive resumed at 20:38:12Z"
+  },
+  {
+   "hostUtc": "2026-12-31T20:54:56Z",
+   "elapsed": 3761,
+   "event": "clean stop after 3761 s; desktop still visible (lit 784290) 16.7 min after wake (past the ~15.8 min idle timeout that caused the off) - keep-alive prevents monitor power-off; kernel running, no bugcheck, lastReset null"
+  }
+ ],
+ "vga": {
+  "adapter": "v64 bochs_vga 1234:1111 -> Microsoft Basic Display Adapter/BasicDisplay",
+  "states": [
+   {
+    "mode": "1024x768x24",
+    "to": "2026-12-31T19:56:04Z"
+   },
+   {
+    "mode": "1024x768x32",
+    "from": "2026-12-31T19:56:04Z",
+    "to": "2026-12-31T20:54:56Z"
+   }
+  ],
+  "modeChangeAtMonitorOffOrWake": false,
+  "vram": "zeroed at monitor off (nz=0), restored on wake (nz=76310)"
+ },
+ "wakeTest": {
+  "offEvent": {
+   "hostUtc": "2026-12-31T20:37:42.531Z",
+   "provider": "Microsoft-Windows-Kernel-Power",
+   "eventId": 566,
+   "data": {
+    "BootId": "3",
+    "Reason": "12",
+    "PreviousSessionId": "0",
+    "PreviousSessionType": "0",
+    "PreviousSessionDurationInUs": "2688131188",
+    "NextSessionId": "1",
+    "NextSessionType": "1",
+    "MonitorReason": "12"
+   }
+  },
+  "wakeInput": {
+   "hostUtc": "2026-12-31T20:38:05.795Z",
+   "input": "Shift make+break [42,170]"
+  },
+  "onEvent": {
+   "hostUtc": "2026-12-31T20:38:06.072Z",
+   "provider": "Microsoft-Windows-Kernel-Power",
+   "eventId": 566,
+   "data": {
+    "BootId": "3",
+    "Reason": "31",
+    "PreviousSessionId": "1",
+    "PreviousSessionType": "1",
+    "PreviousSessionDurationInUs": "23481102",
+    "NextSessionId": "3",
+    "NextSessionType": "0",
+    "MonitorReason": "31"
+   }
+  },
+  "desktopRestored": {
+   "hostUtc": "2026-12-31T20:38:09.888Z",
+   "lit": 783074,
+   "colours": 80
+  },
+  "result": "PASS: a single Shift keypress wakes the monitor in ~0.3 s (KP566 on event) and the canvas repaints the same Task Manager desktop in ~4 s; keep-alive Shift every 90 s then keeps it visible past the ~15.8 min idle timeout."
+ },
+ "sessionState": {
+  "autoLogin": "No. SOFTWARE\\Microsoft\\Windows NT\\CurrentVersion\\Winlogon has no AutoAdminLogon/DefaultUserName/DefaultPassword/DefaultDomainName; lock screen required Space (20:01:49Z) and again (20:02:58Z) before the Administrator tile/Welcome. ProfileList has only Administrator (SID ...-500); wm has no profile and was not logged in.",
+  "startSearch": "Not usable: no taskbar/Start visible; Win key [E0 5B] only moved selection to the Task Manager list (start-test.png), Win+R + cmd produced no visible Run dialog/cmd process, Task Manager File menu (F10) showed 'Run new task' but Enter did not open a dialog. Ctrl+Shift+Esc reliably launches Task Manager; mouse click works (cursor visible, focused Task Manager).",
+  "taskbar": "Not observed; Explorer.EXE crashes in tray.cpp and exits/auto-restart fails."
+ },
+ "shellCrashes": {
+  "shellHost": [
+   "2026-12-31T20:15:27.717Z",
+   "2026-12-31T20:33:35.552Z",
+   "2026-12-31T20:47:35.825Z",
+   "2026-12-31T20:53:10.001Z"
+  ],
+  "shellHostFault": "Application Error 1000: ShellHost.exe 10.0.26100.5074 | ControlCenter.dll 0.0.0.0 | c0000409 | offset 0x123066",
+  "explorer": [
+   "2026-12-31T20:19:30.668Z"
+  ],
+  "explorerFault": "Application Error 1000: Explorer.EXE 10.0.26100.5074 | Explorer.EXE 10.0.26100.5074 | c0000409 | offset 0xd7384",
+  "staticAnalysis": {
+   "explorerCrashSite": "0x1400d7373..0x1400d7384: call fail-fast helper at 0x1400a74e0 with r8 -> 'pcshell\\shell\\explorer\\tray.cpp' and edx=0x2e1 (737); helper sets 0x8000ffff (E_UNEXPECTED) and calls 0x1400a7504; crash reported at following int3 0xd7384",
+   "controlCenterCrashSite": "0x180123052..0x180123066: call fail-fast helper at 0x1800ea54c with r8 -> 'pcshell\\shell\\ControlCenter\\Dll\\XamlApplication.cpp' and edx=0x8f (143), r9d=HRESULT; crash reported at following int3 0x123066",
+   "fileVersion": "ControlCenter.dll on disk is 10.0.26100.5074 (WinBuild.160101.0800); WER reports module version 0.0.0.0"
+  },
+  "services": {
+   "run2Timeouts": "SCM 7009/7000 45000ms Audiosrv, BFE, LanmanWorkstation; 7022 Inventory and Compatibility Appraisal, Storage Service, cbdhsvc, Windows Health and Optimized Experiences, Security Center; 7009/7000 30000ms Windows Search; DCOM 10010 Windows.Internal.StateRepository.User at 20:09:36Z",
+   "note": "Run2 (low load) has no StateRepository 7022 ServiceHang, yet ShellHost/Explorer still crash-loop with the identical c0000409 faults. Run1 had StateRepository 7022/ServiceHang and identical crashes. So StateRepository startup timeout is not sufficient to explain the shell crashes; XAML/AppX activation or a nano11 shell dependency is the remaining suspect.",
+   "actionable": "ServicesPipeTimeout is absent (default 30 s) in SYSTEM\\ControlSet001\\Control. Prepared offline hivex workflow (add ServicesPipeTimeout=300000, 1512-byte / 36-run diff patchable with idb-ntfs --patch) but not yet tested."
+  },
+  "werAnomaly": "Application WER 1001 at 20:52:23.452Z labelled BlueScreen (data 101|30|0|ffffe1814cde1180) while monitor KiBugCheckData stayed 0 at 20:52:55Z and result final is running with lastReset null; no guest bugcheck/reset observed."
+ },
+ "conclusions": [
+  "Desktop rendering is reproducible and much faster on a quiet host: background at +819 s, Task Manager process list at +1626 s.",
+  "Monitor power-off is a Windows power-management transition (Kernel-Power 566); the framebuffer is zeroed by the guest and no VGA mode change occurs. Shift input wakes the monitor in ~0.3 s and restores the desktop in ~4 s; periodic Shift every 90 s prevents the off event.",
+  "The nano11 shell crash loop is independent of host load, StateRepository 7022, and the display path: ShellHost.exe fails-fast in ControlCenter.dll XamlApplication.cpp (line 143) and Explorer.EXE fails-fast in tray.cpp (line 737); taskbar/Start/Win+R remain unavailable.",
+  "Administrator login is manual (no AutoAdminLogon); wm has no profile and was not logged in."
+ ],
+ "evidence": [
+  "results/2026-12-31-25h2-desktop-run2-result.json",
+  "results/2026-12-31-25h2-desktop-run2-monitor.log",
+  "results/2026-12-31-25h2-desktop-run2-vga-timeline.json",
+  "results/2026-12-31-25h2-desktop-run2-vga-events.jsonl",
+  "results/2026-12-31-25h2-desktop-run2-watcher.log",
+  "results/2026-12-31-25h2-desktop-run2-wake.log",
+  "results/2026-12-31-25h2-desktop-run2-lit.log",
+  "results/2026-12-31-25h2-desktop-run2-events.txt",
+  "results/2026-12-31-25h2-desktop-run2-events.json",
+  "results/2026-12-31-25h2-run2-lock-screen.png",
+  "results/2026-12-31-25h2-run2-signin-welcome.png",
+  "results/2026-12-31-25h2-run2-desktop-first-paint.png",
+  "results/2026-12-31-25h2-run2-task-manager.png",
+  "results/2026-12-31-25h2-run2-task-manager-stable.png",
+  "results/2026-12-31-25h2-run2-wake-restored.png",
+  "results/2026-12-31-25h2-run2-monitor-off-black.png",
+  "results/2026-12-31-25h2-run2-win-key-no-start.png"
+ ]
+}

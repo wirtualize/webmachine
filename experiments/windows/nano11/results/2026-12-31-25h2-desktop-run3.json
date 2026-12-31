@@ -1,0 +1,79 @@
+{
+ "date": "2026-12-31",
+ "stage": "Run3 negative test: ServicesPipeTimeout=300000 applied offline to win25-v2 SYSTEM hive reduces SCM service timeouts but does NOT fix the ShellHost.exe/Explorer.EXE c0000409 shell crash loop; desktop background paints at +768 s, no taskbar/Start.",
+ "disk": "v64-disk:win25-v2",
+ "offlinePatch": {
+  "file": "/Windows/System32/config/SYSTEM",
+  "change": "HKLM\\SYSTEM\\ControlSet001\\Control\\ServicesPipeTimeout = 300000 (REG_DWORD); key absent before (30 s default)",
+  "method": "python-hivex (python3.14 + laneA hivex bindings) on extracted hive; 1512-byte / 36-run diff written back with idb-ntfs.mjs --patch; readback byte-identical sha256 76740d70... and value 300000 verified",
+  "backup": "/tmp/opencode/run2-SYSTEM.orig (pre-patch hive from end of run2)"
+ },
+ "run": {
+  "dir": "/tmp/opencode/nano11-desktop-run3",
+  "command": "run-fat.mjs --no-media --bios --machine q35 --cpus 2 --mem 2048 --disk 12289 --diskname win25-v2 --port 4310 --minutes 50 --interval 30 --parallel --bare-metal --no-hpet --cdp 9333",
+  "startedAt": "2026-12-31T21:00:51.372Z",
+  "finishedAt": "2026-12-31T21:27:56.653Z",
+  "elapsedSeconds": 1626
+ },
+ "timeline": [
+  {
+   "hostUtc": "2026-12-31T21:09:54Z",
+   "elapsed": 543,
+   "event": "lock screen paints (lit 7252); watcher sends Space #1"
+  },
+  {
+   "hostUtc": "2026-12-31T21:11:30Z",
+   "elapsed": 640,
+   "event": "Administrator Welcome paints (lit ~31673-31706)"
+  },
+  {
+   "hostUtc": "2026-12-31T21:13:39Z",
+   "elapsed": 768,
+   "event": "desktop background paints (solid dark, lit 786432, colours 1)"
+  },
+  {
+   "hostUtc": "2026-12-31T21:21:25Z",
+   "elapsed": 1234,
+   "event": "Sticky Keys dialog appears from 5x Shift keep-alive; dismissed with Escape and keep-alive changed to mouse deltas (canvas-001235.png)"
+  },
+  {
+   "hostUtc": "2026-12-31T21:23:13Z",
+   "elapsed": 1342,
+   "event": "ShellHost.exe Application Error 1000: c0000409 ControlCenter.dll 0.0.0.0+0x123066"
+  },
+  {
+   "hostUtc": "2026-12-31T21:23:58Z",
+   "elapsed": 1387,
+   "event": "Explorer.EXE Application Error 1000: c0000409 Explorer.EXE+0xd7384"
+  },
+  {
+   "hostUtc": "2026-12-31T21:27:56Z",
+   "elapsed": 1626,
+   "event": "stop; desktop still solid background + cursor only (lit 786379 colours 2), no taskbar/Start; kernel running"
+  }
+ ],
+ "serviceEffect": {
+  "run2Baseline": "SCM 7009/7000 45 s Audiosrv/BFE/LanmanWorkstation; 7022 Inventory/Storage/cbdhsvc/Health/Security; 7009/7000 30 s Windows Search; DCOM 10010 StateRepository.User",
+  "run3AfterPatch": "only SCM 7000 edgeupdate and 7022 Storage Service; no 7009 timeouts, no StateRepository 7022/ServiceHang; one DCOM 10010 StateRepository.FileTypeAssociation at 21:16:49Z",
+  "conclusion": "ServicesPipeTimeout=300000 measurably reduces service-start timeouts, but ShellHost/Explorer still fail-fast identically, so service-start timeout is not the cause of the shell crash loop."
+ },
+ "conclusions": [
+  "ServicesPipeTimeout=300000 is verified applied and effective for SCM service timeouts, but the ShellHost/Explorer c0000409 crashes persist at the same offsets (ControlCenter.dll+0x123066, Explorer.EXE+0xd7384).",
+  "The shell crash is therefore not caused by the 30 s SCM timeout / StateRepository startup; remaining suspects are XAML/AppX activation or a missing nano11 shell component.",
+  "Keep-alive input should use mouse deltas, not repeated Shift (5x Shift opens the Sticky Keys dialog)."
+ ],
+ "evidence": [
+  "results/2026-12-31-25h2-desktop-run3-result.json",
+  "results/2026-12-31-25h2-desktop-run3-monitor.log",
+  "results/2026-12-31-25h2-desktop-run3-watcher.log",
+  "results/2026-12-31-25h2-desktop-run3-lit.log",
+  "results/2026-12-31-25h2-desktop-run3-vga-timeline.json",
+  "results/2026-12-31-25h2-desktop-run3-vga-events.jsonl",
+  "results/2026-12-31-25h2-desktop-run3-events.txt",
+  "results/2026-12-31-25h2-desktop-run3-events.json",
+  "results/2026-12-31-25h2-run3-lock-screen.png",
+  "results/2026-12-31-25h2-run3-desktop-first-paint.png",
+  "results/2026-12-31-25h2-run3-sticky-keys-keepalive.png",
+  "results/2026-12-31-25h2-run3-desktop-cursor.png"
+ ]
+}

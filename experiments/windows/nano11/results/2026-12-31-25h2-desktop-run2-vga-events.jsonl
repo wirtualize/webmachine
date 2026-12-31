@@ -1,0 +1,17 @@
+{"t":227452,"wall":1798746964373,"type":"set_graphical_mode","args":["boolean"]}
+{"t":227452,"wall":1798746964373,"type":"display.set_mode","args":["boolean"]}
+{"t":227452,"wall":1798746964373,"type":"set_size_graphical","args":[1024,768,1024,768,32]}
+{"t":227453,"wall":1798746964373,"type":"display.set_size_graphical","args":[1024,768,1024,768,32]}
+{"t":227453,"wall":1798746964374,"type":"layers","count":0,"palette_source":32,"clocking":0,"attr":77}
+{"t":2749025,"wall":1798749485946,"type":"set_graphical_mode","args":["boolean"]}
+{"t":2749025,"wall":1798749485946,"type":"display.set_mode","args":["boolean"]}
+{"t":2749026,"wall":1798749485946,"type":"update_vga_size","args":[]}
+{"t":2749026,"wall":1798749485946,"type":"set_size_graphical","args":[320,406,1024,128,8]}
+{"t":2749026,"wall":1798749485947,"type":"display.set_size_graphical","args":[320,406,1024,128,8]}
+{"t":2749033,"wall":1798749485953,"type":"layers","count":2,"palette_source":32,"clocking":0,"attr":77}
+{"t":2749033,"wall":1798749485954,"type":"complete_redraw","args":[]}
+{"t":2749072,"wall":1798749485993,"type":"set_graphical_mode","args":["boolean"]}
+{"t":2749072,"wall":1798749485993,"type":"display.set_mode","args":["boolean"]}
+{"t":2749072,"wall":1798749485993,"type":"set_size_graphical","args":[1024,768,1024,768,32]}
+{"t":2749073,"wall":1798749485993,"type":"display.set_size_graphical","args":[1024,768,1024,768,32]}
+{"t":2749074,"wall":1798749485994,"type":"layers","count":0,"palette_source":32,"clocking":0,"attr":77}

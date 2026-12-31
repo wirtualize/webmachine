@@ -1,0 +1,5 @@
+{"t":213728,"wall":1798751065800,"type":"set_graphical_mode","args":["boolean"]}
+{"t":213728,"wall":1798751065800,"type":"display.set_mode","args":["boolean"]}
+{"t":213728,"wall":1798751065800,"type":"set_size_graphical","args":[1024,768,1024,768,32]}
+{"t":213728,"wall":1798751065800,"type":"display.set_size_graphical","args":[1024,768,1024,768,32]}
+{"t":213729,"wall":1798751065801,"type":"layers","count":0,"palette_source":32,"clocking":0,"attr":77}

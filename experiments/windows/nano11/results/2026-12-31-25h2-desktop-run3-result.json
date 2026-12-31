@@ -1,0 +1,5490 @@
+{
+  "schema": 1,
+  "kind": "nano11-installed-boot",
+  "startedAt": "2026-12-31T21:00:50.785Z",
+  "url": "http://127.0.0.1:4310/windows.html?iso=none&machine=q35&cpus=2&smpjit=1&jit=1&mem=2048&disk=12289&diskname=win25-v2&backend=idb&boot=hd",
+  "media": {
+    "url": null,
+    "path": null,
+    "bytes": null,
+    "deletedAfterLoad": false
+  },
+  "configuration": {
+    "machine": "q35",
+    "cpus": 2,
+    "smpJit": true,
+    "parallel": true,
+    "bareMetal": true,
+    "hpet": false,
+    "memoryMiB": 2048,
+    "diskMiB": 12289,
+    "diskName": "win25-v2"
+  },
+  "checkpoints": [
+    {
+      "seconds": 1,
+      "state": null,
+      "error": null,
+      "instructions": null,
+      "cpu": null,
+      "lastReset": null,
+      "diag": null,
+      "serialBytes": 0,
+      "canvasWidth": 0,
+      "canvasHeight": 0,
+      "mediaDisks": [],
+      "persistence": [],
+      "cpus": null,
+      "uptimeMs": null,
+      "canvasLit": null,
+      "canvasColours": null
+    },
+    {
+      "seconds": 31,
+      "state": "running",
+      "error": null,
+      "instructions": 4256927960,
+      "cpu": {
+        "eip": -1358068896,
+        "csBase": 0,
+        "prevEip": -1355655847
+      },
+      "lastReset": null,
+      "diag": {
+        "cpu": {
+          "mode": "protected16",
+          "paging": true,
+          "pae": true,
+          "cs": "0x10",
+          "eip": "0xaf0d8360",
+          "linear_ip": "0xaf0d8360",
+          "eflags": "0x297",
+          "cpl": 0,
+          "cr0": "0x80050031",
+          "cr3": "0x1aa000",
+          "cr4": "0x406b8",
+          "halted": false
+        },
+        "core": {
+          "state": "runnable",
+          "slices": 0,
+          "interpreter_steps": 0,
+          "retired_instructions": 4256880436,
+          "rep_elements": 101835686,
+          "faults": 303,
+          "halt_count": 0,
+          "runtime_ms": 23913.635060310364,
+          "ipi_sent": 2,
+          "ipi_received": 0,
+          "apic_id": 0,
+          "apic_irr": [],
+          "apic_isr": [],
+          "apic_tpr": 32,
+          "halted": false,
+          "interrupts_enabled": true,
+          "linear_ip": "0xaf0d8360",
+          "cs": "0x10",
+          "cr0": "0x80050031"
+        },
+        "apic": {
+          "id": 0,
+          "enabled": true,
+          "software_enabled": true,
+          "tpr": 32,
+          "irr": [],
+          "isr": [],
+          "lvt_timer": "0x200d1",
+          "lvt_lint0": "0x100d8",
+          "lvt_lint1": "0x184d8"
+        },
+        "pic": {
+          "master": {
+            "irr": "0x1",
+            "isr": "0x0",
+            "enabled": "0x0",
+            "elcr": "0x0"
+          },
+          "slave": {
+            "irr": "0x0",
+            "isr": "0x0",
+            "enabled": "0x0",
+            "elcr": "0xc"
+          }
+        },
+        "acpi": {
+          "pm_base": "0x600",
+          "sci_enabled": false,
+          "sci_level": false,
+          "pm1_sts": "0x1",
+          "pm1_en": "0x0",
+          "gpe_sts": "0x0",
+          "gpe_en": "0x0",
+          "soft_off": 0
+        }
+      },
+      "serialBytes": 0,
+      "canvasWidth": 1024,
+      "canvasHeight": 768,
+      "mediaDisks": [],
+      "persistence": [],
+      "cpus": 2,
+      "uptimeMs": 29582.625,
+      "screenshot": "canvas-000031.png",
+      "canvasLit": 9240,
+      "canvasColours": 131
+    },
+    {
+      "seconds": 61,
+      "state": "running",
+      "error": null,
+      "instructions": 772668744,
+      "cpu": {
+        "eip": -1355729672,
+        "csBase": 0,
+        "prevEip": -1350303768
+      },
+      "lastReset": null,
+      "diag": {
+        "cpu": {
+          "mode": "protected16",
+          "paging": true,
+          "pae": true,
+          "cs": "0x10",
+          "eip": "0xaf3134f8",
+          "linear_ip": "0xaf3134f8",
+          "eflags": "0x6",
+          "cpl": 0,
+          "cr0": "0x80050031",
+          "cr3": "0x1aa000",
+          "cr4": "0x406f8",
+          "halted": false
+        },
+        "core": {
+          "state": "runnable",
+          "slices": 0,
+          "interpreter_steps": 0,
+          "retired_instructions": 5067581963,
+          "rep_elements": 128805963,
+          "faults": 318,
+          "halt_count": 3736,
+          "runtime_ms": 63658.455099105835,
+          "ipi_sent": 654,
+          "ipi_received": 1392,
+          "apic_id": 0,
+          "apic_irr": [],
+          "apic_isr": [
+            209
+          ],
+          "apic_tpr": 0,
+          "halted": false,
+          "interrupts_enabled": false,
+          "linear_ip": "0xaf3134f8",
+          "cs": "0x10",
+          "cr0": "0x80050031"
+        },
+        "apic": {
+          "id": 0,
+          "enabled": true,
+          "software_enabled": true,
+          "tpr": 0,
+          "irr": [],
+          "isr": [
+            209
+          ],
+          "lvt_timer": "0xd1",
+          "lvt_lint0": "0x100d8",
+          "lvt_lint1": "0x400"
+        },
+        "pic": {
+          "master": {
+            "irr": "0x1",
+            "isr": "0x0",
+            "enabled": "0x0",
+            "elcr": "0x0"
+          },
+          "slave": {
+            "irr": "0x0",
+            "isr": "0x0",
+            "enabled": "0x0",
+            "elcr": "0xc"
+          }
+        },
+        "acpi": {
+          "pm_base": "0x600",
+          "sci_enabled": false,
+          "sci_level": false,
+          "pm1_sts": "0x1",
+          "pm1_en": "0x0",
+          "gpe_sts": "0x0",
+          "gpe_en": "0x0",
+          "soft_off": 0
+        }
+      },
+      "serialBytes": 0,
+      "canvasWidth": 1024,
+      "canvasHeight": 768,
+      "mediaDisks": [],
+      "persistence": [],
+      "cpus": 2,
+      "uptimeMs": 59660.17999982834,
+      "screenshot": "canvas-000061.png",
+      "canvasLit": 9323,
+      "canvasColours": 146
+    },
+    {
+      "seconds": 91,
+      "state": "running",
+      "error": null,
+      "instructions": 1029272568,
+      "cpu": {
+        "eip": -1355765713,
+        "csBase": 0,
+        "prevEip": -1355765714
+      },
+      "lastReset": null,
+      "diag": {
+        "cpu": {
+          "mode": "protected16",
+          "paging": true,
+          "pae": true,
+          "cs": "0x10",
+          "eip": "0xaf30a82f",
+          "linear_ip": "0xaf30a82f",
+          "eflags": "0x282",
+          "cpl": 0,
+          "cr0": "0x80050031",
+          "cr3": "0x1aa000",
+          "cr4": "0x406f8",
+          "halted": true
+        },
+        "core": {
+          "state": "halted",
+          "slices": 0,
+          "interpreter_steps": 0,
+          "retired_instructions": 5324184837,
+          "rep_elements": 133074313,
+          "faults": 401,
+          "halt_count": 10409,
+          "runtime_ms": 98345.69012355804,
+          "ipi_sent": 1321,
+          "ipi_received": 2349,
+          "apic_id": 0,
+          "apic_irr": [],
+          "apic_isr": [],
+          "apic_tpr": 0,
+          "halted": true,
+          "interrupts_enabled": true,
+          "linear_ip": "0xaf30a82f",
+          "cs": "0x10",
+          "cr0": "0x80050031"
+        },
+        "apic": {
+          "id": 0,
+          "enabled": true,
+          "software_enabled": true,
+          "tpr": 0,
+          "irr": [],
+          "isr": [],
+          "lvt_timer": "0xd1",
+          "lvt_lint0": "0x100d8",
+          "lvt_lint1": "0x400"
+        },
+        "pic": {
+          "master": {
+            "irr": "0x1",
+            "isr": "0x0",
+            "enabled": "0x0",
+            "elcr": "0x0"
+          },
+          "slave": {
+            "irr": "0x0",
+            "isr": "0x0",
+            "enabled": "0x0",
+            "elcr": "0xc"
+          }
+        },
+        "acpi": {
+          "pm_base": "0x600",
+          "sci_enabled": true,
+          "sci_level": false,
+          "pm1_sts": "0x1",
+          "pm1_en": "0x120",
+          "gpe_sts": "0x0",
+          "gpe_en": "0x0",
+          "soft_off": 0
+        }
+      },
+      "serialBytes": 0,
+      "canvasWidth": 1024,
+      "canvasHeight": 768,
+      "mediaDisks": [],
+      "persistence": [],
+      "cpus": 2,
+      "uptimeMs": 89913.93499994278,
+      "screenshot": "canvas-000091.png",
+      "canvasLit": 9382,
+      "canvasColours": 146
+    },
+    {
+      "seconds": 121,
+      "state": "running",
+      "error": null,
+      "instructions": 1526979707,
+      "cpu": {
+        "eip": 1086130880,
+        "csBase": 0,
+        "prevEip": 1086127437
+      },
+      "lastReset": null,
+      "diag": {
+        "cpu": {
+          "mode": "protected16",
+          "paging": true,
+          "pae": true,
+          "cs": "0x10",
+          "eip": "0x40bd0ac0",
+          "linear_ip": "0x40bd0ac0",
+          "eflags": "0x202",
+          "cpl": 0,
+          "cr0": "0x80050031",
+          "cr3": "0x1aa000",
+          "cr4": "0x406f8",
+          "halted": false
+        },
+        "core": {
+          "state": "runnable",
+          "slices": 0,
+          "interpreter_steps": 0,
+          "retired_instructions": 5821887729,
+          "rep_elements": 137873773,
+          "faults": 1798,
+          "halt_count": 17250,
+          "runtime_ms": 123312.14010858536,
+          "ipi_sent": 3616,
+          "ipi_received": 3645,
+          "apic_id": 0,
+          "apic_irr": [],
+          "apic_isr": [],
+          "apic_tpr": 0,
+          "halted": false,
+          "interrupts_enabled": true,
+          "linear_ip": "0x40bd0ac0",
+          "cs": "0x10",
+          "cr0": "0x80050031"
+        },
+        "apic": {
+          "id": 0,
+          "enabled": true,
+          "software_enabled": true,
+          "tpr": 0,
+          "irr": [],
+          "isr": [],
+          "lvt_timer": "0xd1",
+          "lvt_lint0": "0x100d8",
+          "lvt_lint1": "0x400"
+        },
+        "pic": {
+          "master": {
+            "irr": "0x3",
+            "isr": "0x0",
+            "enabled": "0x0",
+            "elcr": "0x0"
+          },
+          "slave": {
+            "irr": "0x0",
+            "isr": "0x0",
+            "enabled": "0x0",
+            "elcr": "0xc"
+          }
+        },
+        "acpi": {
+          "pm_base": "0x600",
+          "sci_enabled": true,
+          "sci_level": false,
+          "pm1_sts": "0x1",
+          "pm1_en": "0x120",
+          "gpe_sts": "0x0",
+          "gpe_en": "0x0",
+          "soft_off": 0
+        }
+      },
+      "serialBytes": 0,
+      "canvasWidth": 1024,
+      "canvasHeight": 768,
+      "mediaDisks": [],
+      "persistence": [],
+      "cpus": 2,
+      "uptimeMs": 120053.8799996376,
+      "screenshot": "canvas-000121.png",
+      "canvasLit": 9343,
+      "canvasColours": 146
+    },
+    {
+      "seconds": 151,
+      "state": "running",
+      "error": null,
+      "instructions": 2232156466,
+      "cpu": {
+        "eip": -1359848818,
+        "csBase": 0,
+        "prevEip": -1359848820
+      },
+      "lastReset": null,
+      "diag": {
+        "cpu": {
+          "mode": "protected16",
+          "paging": true,
+          "pae": true,
+          "cs": "0x10",
+          "eip": "0xaef25a8e",
+          "linear_ip": "0xaef25a8e",
+          "eflags": "0x286",
+          "cpl": 0,
+          "cr0": "0x80050031",
+          "cr3": "0x1c8a5000",
+          "cr4": "0x406f8",
+          "halted": false
+        },
+        "core": {
+          "state": "runnable",
+          "slices": 0,
+          "interpreter_steps": 0,
+          "retired_instructions": 6527049482,
+          "rep_elements": 158287053,
+          "faults": 10608,
+          "halt_count": 20636,
+          "runtime_ms": 161746.94013404846,
+          "ipi_sent": 8125,
+          "ipi_received": 7953,
+          "apic_id": 0,
+          "apic_irr": [
+            47
+          ],
+          "apic_isr": [],
+          "apic_tpr": 32,
+          "halted": false,
+          "interrupts_enabled": true,
+          "linear_ip": "0xaef25a8e",
+          "cs": "0x10",
+          "cr0": "0x80050031"
+        },
+        "apic": {
+          "id": 0,
+          "enabled": true,
+          "software_enabled": true,
+          "tpr": 32,
+          "irr": [
+            47
+          ],
+          "isr": [],
+          "lvt_timer": "0xd1",
+          "lvt_lint0": "0x100d8",
+          "lvt_lint1": "0x400"
+        },
+        "pic": {
+          "master": {
+            "irr": "0x53",
+            "isr": "0x0",
+            "enabled": "0x0",
+            "elcr": "0x0"
+          },
+          "slave": {
+            "irr": "0x10",
+            "isr": "0x0",
+            "enabled": "0x0",
+            "elcr": "0xc"
+          }
+        },
+        "acpi": {
+          "pm_base": "0x600",
+          "sci_enabled": true,
+          "sci_level": false,
+          "pm1_sts": "0x1",
+          "pm1_en": "0x120",
+          "gpe_sts": "0x0",
+          "gpe_en": "0x0",
+          "soft_off": 0
+        }
+      },
+      "serialBytes": 0,
+      "canvasWidth": 1024,
+      "canvasHeight": 768,
+      "mediaDisks": [],
+      "persistence": [],
+      "cpus": 2,
+      "uptimeMs": 150085.73999977112,
+      "screenshot": "canvas-000151.png",
+      "canvasLit": 9290,
+      "canvasColours": 144
+    },
+    {
+      "seconds": 181,
+      "state": "running",
+      "error": null,
+      "instructions": 3437047255,
+      "cpu": {
+        "eip": -1355729672,
+        "csBase": 0,
+        "prevEip": 1135148834
+      },
+      "lastReset": null,
+      "diag": {
+        "cpu": {
+          "mode": "protected16",
+          "paging": true,
+          "pae": true,
+          "cs": "0x10",
+          "eip": "0xaf3134f8",
+          "linear_ip": "0xaf3134f8",
+          "eflags": "0x46",
+          "cpl": 0,
+          "cr0": "0x80050031",
+          "cr3": "0x1aa000",
+          "cr4": "0x406f8",
+          "halted": false
+        },
+        "core": {
+          "state": "runnable",
+          "slices": 0,
+          "interpreter_steps": 0,
+          "retired_instructions": 7731929498,
+          "rep_elements": 171826115,
+          "faults": 18113,
+          "halt_count": 26100,
+          "runtime_ms": 190674.78008842468,
+          "ipi_sent": 10626,
+          "ipi_received": 9861,
+          "apic_id": 0,
+          "apic_irr": [],
+          "apic_isr": [
+            209
+          ],
+          "apic_tpr": 0,
+          "halted": false,
+          "interrupts_enabled": false,
+          "linear_ip": "0xaf3134f8",
+          "cs": "0x10",
+          "cr0": "0x80050031"
+        },
+        "apic": {
+          "id": 0,
+          "enabled": true,
+          "software_enabled": true,
+          "tpr": 0,
+          "irr": [],
+          "isr": [
+            209
+          ],
+          "lvt_timer": "0xd1",
+          "lvt_lint0": "0x100d8",
+          "lvt_lint1": "0x400"
+        },
+        "pic": {
+          "master": {
+            "irr": "0x53",
+            "isr": "0x0",
+            "enabled": "0x0",
+            "elcr": "0x0"
+          },
+          "slave": {
+            "irr": "0x10",
+            "isr": "0x0",
+            "enabled": "0x0",
+            "elcr": "0xc"
+          }
+        },
+        "acpi": {
+          "pm_base": "0x600",
+          "sci_enabled": true,
+          "sci_level": false,
+          "pm1_sts": "0x1",
+          "pm1_en": "0x120",
+          "gpe_sts": "0x0",
+          "gpe_en": "0x0",
+          "soft_off": 0
+        }
+      },
+      "serialBytes": 0,
+      "canvasWidth": 1024,
+      "canvasHeight": 768,
+      "mediaDisks": [],
+      "persistence": [],
+      "cpus": 2,
+      "uptimeMs": 180149.0949997902,
+      "screenshot": "canvas-000181.png",
+      "canvasLit": 9294,
+      "canvasColours": 147
+    },
+    {
+      "seconds": 211,
+      "state": "running",
+      "error": null,
+      "instructions": 3904969122,
+      "cpu": {
+        "eip": 1135148834,
+        "csBase": 0,
+        "prevEip": 1135148833
+      },
+      "lastReset": null,
+      "diag": {
+        "cpu": {
+          "mode": "protected16",
+          "paging": true,
+          "pae": true,
+          "cs": "0x10",
+          "eip": "0x43a8ff22",
+          "linear_ip": "0x43a8ff22",
+          "eflags": "0x246",
+          "cpl": 0,
+          "cr0": "0x80050031",
+          "cr3": "0x1aa000",
+          "cr4": "0x406f8",
+          "halted": true
+        },
+        "core": {
+          "state": "halted",
+          "slices": 0,
+          "interpreter_steps": 0,
+          "retired_instructions": 8199846228,
+          "rep_elements": 180772127,
+          "faults": 21085,
+          "halt_count": 33376,
+          "runtime_ms": 218330.98005723953,
+          "ipi_sent": 13825,
+          "ipi_received": 12447,
+          "apic_id": 0,
+          "apic_irr": [],
+          "apic_isr": [],
+          "apic_tpr": 0,
+          "halted": true,
+          "interrupts_enabled": true,
+          "linear_ip": "0x43a8ff22",
+          "cs": "0x10",
+          "cr0": "0x80050031"
+        },
+        "apic": {
+          "id": 0,
+          "enabled": true,
+          "software_enabled": true,
+          "tpr": 0,
+          "irr": [],
+          "isr": [],
+          "lvt_timer": "0xd1",
+          "lvt_lint0": "0x100d8",
+          "lvt_lint1": "0x400"
+        },
+        "pic": {
+          "master": {
+            "irr": "0x53",
+            "isr": "0x0",
+            "enabled": "0x0",
+            "elcr": "0x0"
+          },
+          "slave": {
+            "irr": "0x10",
+            "isr": "0x0",
+            "enabled": "0x0",
+            "elcr": "0xc"
+          }
+        },
+        "acpi": {
+          "pm_base": "0x600",
+          "sci_enabled": true,
+          "sci_level": false,
+          "pm1_sts": "0x1",
+          "pm1_en": "0x120",
+          "gpe_sts": "0x0",
+          "gpe_en": "0x0",
+          "soft_off": 0
+        }
+      },
+      "serialBytes": 0,
+      "canvasWidth": 1024,
+      "canvasHeight": 768,
+      "mediaDisks": [],
+      "persistence": [],
+      "cpus": 2,
+      "uptimeMs": 210203.875,
+      "screenshot": "canvas-000211.png",
+      "canvasLit": 9322,
+      "canvasColours": 144
+    },
+    {
+      "seconds": 242,
+      "state": "running",
+      "error": null,
+      "instructions": 4117460422,
+      "cpu": {
+        "eip": -1355729672,
+        "csBase": 0,
+        "prevEip": -1359681907
+      },
+      "lastReset": null,
+      "diag": {
+        "cpu": {
+          "mode": "protected16",
+          "paging": true,
+          "pae": true,
+          "cs": "0x10",
+          "eip": "0xaf3134f8",
+          "linear_ip": "0xaf3134f8",
+          "eflags": "0x2",
+          "cpl": 0,
+          "cr0": "0x80050031",
+          "cr3": "0x1c8a5000",
+          "cr4": "0x406f8",
+          "halted": false
+        },
+        "core": {
+          "state": "runnable",
+          "slices": 0,
+          "interpreter_steps": 0,
+          "retired_instructions": 8412236877,
+          "rep_elements": 187583050,
+          "faults": 24506,
+          "halt_count": 37815,
+          "runtime_ms": 254611.27506446838,
+          "ipi_sent": 15653,
+          "ipi_received": 13937,
+          "apic_id": 0,
+          "apic_irr": [],
+          "apic_isr": [
+            209
+          ],
+          "apic_tpr": 0,
+          "halted": false,
+          "interrupts_enabled": false,
+          "linear_ip": "0xaf3134f8",
+          "cs": "0x10",
+          "cr0": "0x80050031"
+        },
+        "apic": {
+          "id": 0,
+          "enabled": true,
+          "software_enabled": true,
+          "tpr": 0,
+          "irr": [],
+          "isr": [
+            209
+          ],
+          "lvt_timer": "0xd1",
+          "lvt_lint0": "0x100d8",
+          "lvt_lint1": "0x400"
+        },
+        "pic": {
+          "master": {
+            "irr": "0x53",
+            "isr": "0x0",
+            "enabled": "0x0",
+            "elcr": "0x0"
+          },
+          "slave": {
+            "irr": "0x10",
+            "isr": "0x0",
+            "enabled": "0x0",
+            "elcr": "0xc"
+          }
+        },
+        "acpi": {
+          "pm_base": "0x600",
+          "sci_enabled": true,
+          "sci_level": false,
+          "pm1_sts": "0x1",
+          "pm1_en": "0x120",
+          "gpe_sts": "0x0",
+          "gpe_en": "0x0",
+          "soft_off": 0
+        }
+      },
+      "serialBytes": 0,
+      "canvasWidth": 1024,
+      "canvasHeight": 768,
+      "mediaDisks": [],
+      "persistence": [],
+      "cpus": 2,
+      "uptimeMs": 240234.39999961853,
+      "screenshot": "canvas-000242.png",
+      "canvasLit": 90,
+      "canvasColours": 15
+    },
+    {
+      "seconds": 272,
+      "state": "running",
+      "error": null,
+      "instructions": 238364134,
+      "cpu": {
+        "eip": -1355730184,
+        "csBase": 0,
+        "prevEip": 1135148834
+      },
+      "lastReset": null,
+      "diag": {
+        "cpu": {
+          "mode": "protected16",
+          "paging": true,
+          "pae": true,
+          "cs": "0x10",
+          "eip": "0xaf3132f8",
+          "linear_ip": "0xaf3132f8",
+          "eflags": "0x46",
+          "cpl": 0,
+          "cr0": "0x80050031",
+          "cr3": "0x1aa000",
+          "cr4": "0x406f8",
+          "halted": false
+        },
+        "core": {
+          "state": "runnable",
+          "slices": 0,
+          "interpreter_steps": 0,
+          "retired_instructions": 8828103139,
+          "rep_elements": 196802139,
+          "faults": 27056,
+          "halt_count": 44919,
+          "runtime_ms": 283049.6450891495,
+          "ipi_sent": 18426,
+          "ipi_received": 16060,
+          "apic_id": 0,
+          "apic_irr": [
+            225
+          ],
+          "apic_isr": [
+            145
+          ],
+          "apic_tpr": 0,
+          "halted": false,
+          "interrupts_enabled": false,
+          "linear_ip": "0xaf3132f8",
+          "cs": "0x10",
+          "cr0": "0x80050031"
+        },
+        "apic": {
+          "id": 0,
+          "enabled": true,
+          "software_enabled": true,
+          "tpr": 0,
+          "irr": [
+            225
+          ],
+          "isr": [
+            145
+          ],
+          "lvt_timer": "0xd1",
+          "lvt_lint0": "0x100d8",
+          "lvt_lint1": "0x400"
+        },
+        "pic": {
+          "master": {
+            "irr": "0x53",
+            "isr": "0x0",
+            "enabled": "0x0",
+            "elcr": "0x0"
+          },
+          "slave": {
+            "irr": "0x10",
+            "isr": "0x0",
+            "enabled": "0x0",
+            "elcr": "0xc"
+          }
+        },
+        "acpi": {
+          "pm_base": "0x600",
+          "sci_enabled": true,
+          "sci_level": false,
+          "pm1_sts": "0x1",
+          "pm1_en": "0x120",
+          "gpe_sts": "0x0",
+          "gpe_en": "0x0",
+          "soft_off": 0
+        }
+      },
+      "serialBytes": 0,
+      "canvasWidth": 1024,
+      "canvasHeight": 768,
+      "mediaDisks": [],
+      "persistence": [],
+      "cpus": 2,
+      "uptimeMs": 270310.34999990463,
+      "screenshot": "canvas-000272.png",
+      "canvasLit": 71,
+      "canvasColours": 15
+    },
+    {
+      "seconds": 302,
+      "state": "running",
+      "error": null,
+      "instructions": 563668655,
+      "cpu": {
+        "eip": -1355729672,
+        "csBase": 0,
+        "prevEip": 1060176329
+      },
+      "lastReset": null,
+      "diag": {
+        "cpu": {
+          "mode": "protected16",
+          "paging": true,
+          "pae": true,
+          "cs": "0x10",
+          "eip": "0xaf3134f8",
+          "linear_ip": "0xaf3134f8",
+          "eflags": "0x6",
+          "cpl": 0,
+          "cr0": "0x80050031",
+          "cr3": "0x75711000",
+          "cr4": "0x406f8",
+          "halted": false
+        },
+        "core": {
+          "state": "runnable",
+          "slices": 0,
+          "interpreter_steps": 0,
+          "retired_instructions": 9153403349,
+          "rep_elements": 201517625,
+          "faults": 30265,
+          "halt_count": 49241,
+          "runtime_ms": 320613.88014125824,
+          "ipi_sent": 20721,
+          "ipi_received": 17892,
+          "apic_id": 0,
+          "apic_irr": [],
+          "apic_isr": [
+            209
+          ],
+          "apic_tpr": 0,
+          "halted": false,
+          "interrupts_enabled": false,
+          "linear_ip": "0xaf3134f8",
+          "cs": "0x10",
+          "cr0": "0x80050031"
+        },
+        "apic": {
+          "id": 0,
+          "enabled": true,
+          "software_enabled": true,
+          "tpr": 0,
+          "irr": [],
+          "isr": [
+            209
+          ],
+          "lvt_timer": "0xd1",
+          "lvt_lint0": "0x100d8",
+          "lvt_lint1": "0x400"
+        },
+        "pic": {
+          "master": {
+            "irr": "0x53",
+            "isr": "0x0",
+            "enabled": "0x0",
+            "elcr": "0x0"
+          },
+          "slave": {
+            "irr": "0x10",
+            "isr": "0x0",
+            "enabled": "0x0",
+            "elcr": "0xc"
+          }
+        },
+        "acpi": {
+          "pm_base": "0x600",
+          "sci_enabled": true,
+          "sci_level": false,
+          "pm1_sts": "0x1",
+          "pm1_en": "0x120",
+          "gpe_sts": "0x0",
+          "gpe_en": "0x0",
+          "soft_off": 0
+        }
+      },
+      "serialBytes": 0,
+      "canvasWidth": 1024,
+      "canvasHeight": 768,
+      "mediaDisks": [],
+      "persistence": [],
+      "cpus": 2,
+      "uptimeMs": 300351.2999997139,
+      "screenshot": "canvas-000302.png",
+      "canvasLit": 51,
+      "canvasColours": 13
+    },
+    {
+      "seconds": 332,
+      "state": "running",
+      "error": null,
+      "instructions": 886119329,
+      "cpu": {
+        "eip": -1355729672,
+        "csBase": 0,
+        "prevEip": -1353977781
+      },
+      "lastReset": null,
+      "diag": {
+        "cpu": {
+          "mode": "protected16",
+          "paging": true,
+          "pae": true,
+          "cs": "0x10",
+          "eip": "0xaf3134f8",
+          "linear_ip": "0xaf3134f8",
+          "eflags": "0x46",
+          "cpl": 0,
+          "cr0": "0x80050031",
+          "cr3": "0x1d2000",
+          "cr4": "0x406f8",
+          "halted": false
+        },
+        "core": {
+          "state": "runnable",
+          "slices": 0,
+          "interpreter_steps": 0,
+          "retired_instructions": 9475848312,
+          "rep_elements": 214718156,
+          "faults": 33817,
+          "halt_count": 53504,
+          "runtime_ms": 359144.7551493645,
+          "ipi_sent": 23786,
+          "ipi_received": 20335,
+          "apic_id": 0,
+          "apic_irr": [],
+          "apic_isr": [
+            209
+          ],
+          "apic_tpr": 0,
+          "halted": false,
+          "interrupts_enabled": false,
+          "linear_ip": "0xaf3134f8",
+          "cs": "0x10",
+          "cr0": "0x80050031"
+        },
+        "apic": {
+          "id": 0,
+          "enabled": true,
+          "software_enabled": true,
+          "tpr": 0,
+          "irr": [],
+          "isr": [
+            209
+          ],
+          "lvt_timer": "0xd1",
+          "lvt_lint0": "0x100d8",
+          "lvt_lint1": "0x400"
+        },
+        "pic": {
+          "master": {
+            "irr": "0x53",
+            "isr": "0x0",
+            "enabled": "0x0",
+            "elcr": "0x0"
+          },
+          "slave": {
+            "irr": "0x10",
+            "isr": "0x0",
+            "enabled": "0x0",
+            "elcr": "0xc"
+          }
+        },
+        "acpi": {
+          "pm_base": "0x600",
+          "sci_enabled": true,
+          "sci_level": false,
+          "pm1_sts": "0x1",
+          "pm1_en": "0x120",
+          "gpe_sts": "0x0",
+          "gpe_en": "0x0",
+          "soft_off": 0
+        }
+      },
+      "serialBytes": 0,
+      "canvasWidth": 1024,
+      "canvasHeight": 768,
+      "mediaDisks": [],
+      "persistence": [],
+      "cpus": 2,
+      "uptimeMs": 330550.279999733,
+      "screenshot": "canvas-000332.png",
+      "canvasLit": 121,
+      "canvasColours": 16
+    },
+    {
+      "seconds": 362,
+      "state": "running",
+      "error": null,
+      "instructions": 1317187738,
+      "cpu": {
+        "eip": -1355729672,
+        "csBase": 0,
+        "prevEip": -1360376624
+      },
+      "lastReset": null,
+      "diag": {
+        "cpu": {
+          "mode": "protected16",
+          "paging": true,
+          "pae": true,
+          "cs": "0x10",
+          "eip": "0xaf3134f8",
+          "linear_ip": "0xaf3134f8",
+          "eflags": "0x6",
+          "cpl": 0,
+          "cr0": "0x80050031",
+          "cr3": "0x76b2b000",
+          "cr4": "0x406f8",
+          "halted": false
+        },
+        "core": {
+          "state": "runnable",
+          "slices": 0,
+          "interpreter_steps": 0,
+          "retired_instructions": 9906907918,
+          "rep_elements": 227734543,
+          "faults": 39607,
+          "halt_count": 56632,
+          "runtime_ms": 400806.20016622543,
+          "ipi_sent": 27363,
+          "ipi_received": 23465,
+          "apic_id": 0,
+          "apic_irr": [],
+          "apic_isr": [
+            209
+          ],
+          "apic_tpr": 32,
+          "halted": false,
+          "interrupts_enabled": false,
+          "linear_ip": "0xaf3134f8",
+          "cs": "0x10",
+          "cr0": "0x80050031"
+        },
+        "apic": {
+          "id": 0,
+          "enabled": true,
+          "software_enabled": true,
+          "tpr": 32,
+          "irr": [],
+          "isr": [
+            209
+          ],
+          "lvt_timer": "0xd1",
+          "lvt_lint0": "0x100d8",
+          "lvt_lint1": "0x400"
+        },
+        "pic": {
+          "master": {
+            "irr": "0x53",
+            "isr": "0x0",
+            "enabled": "0x0",
+            "elcr": "0x0"
+          },
+          "slave": {
+            "irr": "0x10",
+            "isr": "0x0",
+            "enabled": "0x0",
+            "elcr": "0xc"
+          }
+        },
+        "acpi": {
+          "pm_base": "0x600",
+          "sci_enabled": true,
+          "sci_level": false,
+          "pm1_sts": "0x1",
+          "pm1_en": "0x120",
+          "gpe_sts": "0x0",
+          "gpe_en": "0x0",
+          "soft_off": 0
+        }
+      },
+      "serialBytes": 0,
+      "canvasWidth": 1024,
+      "canvasHeight": 768,
+      "mediaDisks": [],
+      "persistence": [],
+      "cpus": 2,
+      "uptimeMs": 360621.8449997902,
+      "screenshot": "canvas-000362.png",
+      "canvasLit": 146,
+      "canvasColours": 14
+    },
+    {
+      "seconds": 392,
+      "state": "running",
+      "error": null,
+      "instructions": 1752682952,
+      "cpu": {
+        "eip": -1355729672,
+        "csBase": 0,
+        "prevEip": -1353145010
+      },
+      "lastReset": null,
+      "diag": {
+        "cpu": {
+          "mode": "protected16",
+          "paging": true,
+          "pae": true,
+          "cs": "0x10",
+          "eip": "0xaf3134f8",
+          "linear_ip": "0xaf3134f8",
+          "eflags": "0x6",
+          "cpl": 0,
+          "cr0": "0x80050031",
+          "cr3": "0x3ec60000",
+          "cr4": "0x406f8",
+          "halted": false
+        },
+        "core": {
+          "state": "runnable",
+          "slices": 0,
+          "interpreter_steps": 0,
+          "retired_instructions": 10342393257,
+          "rep_elements": 241013157,
+          "faults": 46319,
+          "halt_count": 57498,
+          "runtime_ms": 448664.26021003723,
+          "ipi_sent": 31291,
+          "ipi_received": 26914,
+          "apic_id": 0,
+          "apic_irr": [
+            225
+          ],
+          "apic_isr": [
+            209
+          ],
+          "apic_tpr": 0,
+          "halted": false,
+          "interrupts_enabled": false,
+          "linear_ip": "0xaf3134f8",
+          "cs": "0x10",
+          "cr0": "0x80050031"
+        },
+        "apic": {
+          "id": 0,
+          "enabled": true,
+          "software_enabled": true,
+          "tpr": 0,
+          "irr": [
+            225
+          ],
+          "isr": [
+            209
+          ],
+          "lvt_timer": "0xd1",
+          "lvt_lint0": "0x100d8",
+          "lvt_lint1": "0x400"
+        },
+        "pic": {
+          "master": {
+            "irr": "0x53",
+            "isr": "0x0",
+            "enabled": "0x0",
+            "elcr": "0x0"
+          },
+          "slave": {
+            "irr": "0x10",
+            "isr": "0x0",
+            "enabled": "0x0",
+            "elcr": "0xc"
+          }
+        },
+        "acpi": {
+          "pm_base": "0x600",
+          "sci_enabled": true,
+          "sci_level": false,
+          "pm1_sts": "0x1",
+          "pm1_en": "0x120",
+          "gpe_sts": "0x0",
+          "gpe_en": "0x0",
+          "soft_off": 0
+        }
+      },
+      "serialBytes": 0,
+      "canvasWidth": 1024,
+      "canvasHeight": 768,
+      "mediaDisks": [],
+      "persistence": [],
+      "cpus": 2,
+      "uptimeMs": 390710.4599995613,
+      "screenshot": "canvas-000392.png",
+      "canvasLit": 127,
+      "canvasColours": 16
+    },
+    {
+      "seconds": 422,
+      "state": "running",
+      "error": null,
+      "instructions": 2122396829,
+      "cpu": {
+        "eip": -1355729672,
+        "csBase": 0,
+        "prevEip": 1084454555
+      },
+      "lastReset": null,
+      "diag": {
+        "cpu": {
+          "mode": "protected16",
+          "paging": true,
+          "pae": true,
+          "cs": "0x10",
+          "eip": "0xaf3134f8",
+          "linear_ip": "0xaf3134f8",
+          "eflags": "0x82",
+          "cpl": 0,
+          "cr0": "0x80050031",
+          "cr3": "0x4a265000",
+          "cr4": "0x406f8",
+          "halted": false
+        },
+        "core": {
+          "state": "runnable",
+          "slices": 0,
+          "interpreter_steps": 0,
+          "retired_instructions": 10712100192,
+          "rep_elements": 246557306,
+          "faults": 51540,
+          "halt_count": 59342,
+          "runtime_ms": 493294.80020713806,
+          "ipi_sent": 34738,
+          "ipi_received": 29924,
+          "apic_id": 0,
+          "apic_irr": [],
+          "apic_isr": [
+            209
+          ],
+          "apic_tpr": 0,
+          "halted": false,
+          "interrupts_enabled": false,
+          "linear_ip": "0xaf3134f8",
+          "cs": "0x10",
+          "cr0": "0x80050031"
+        },
+        "apic": {
+          "id": 0,
+          "enabled": true,
+          "software_enabled": true,
+          "tpr": 0,
+          "irr": [],
+          "isr": [
+            209
+          ],
+          "lvt_timer": "0xd1",
+          "lvt_lint0": "0x100d8",
+          "lvt_lint1": "0x400"
+        },
+        "pic": {
+          "master": {
+            "irr": "0x53",
+            "isr": "0x0",
+            "enabled": "0x0",
+            "elcr": "0x0"
+          },
+          "slave": {
+            "irr": "0x10",
+            "isr": "0x0",
+            "enabled": "0x0",
+            "elcr": "0xc"
+          }
+        },
+        "acpi": {
+          "pm_base": "0x600",
+          "sci_enabled": true,
+          "sci_level": false,
+          "pm1_sts": "0x1",
+          "pm1_en": "0x120",
+          "gpe_sts": "0x0",
+          "gpe_en": "0x0",
+          "soft_off": 0
+        }
+      },
+      "serialBytes": 0,
+      "canvasWidth": 1024,
+      "canvasHeight": 768,
+      "mediaDisks": [],
+      "persistence": [],
+      "cpus": 2,
+      "uptimeMs": 420839.53999996185,
+      "screenshot": "canvas-000422.png",
+      "canvasLit": 170,
+      "canvasColours": 15
+    },
+    {
+      "seconds": 452,
+      "state": "running",
+      "error": null,
+      "instructions": 2411935554,
+      "cpu": {
+        "eip": -1355729672,
+        "csBase": 0,
+        "prevEip": -972505484
+      },
+      "lastReset": null,
+      "diag": {
+        "cpu": {
+          "mode": "protected16",
+          "paging": true,
+          "pae": true,
+          "cs": "0x10",
+          "eip": "0xaf3134f8",
+          "linear_ip": "0xaf3134f8",
+          "eflags": "0x46",
+          "cpl": 0,
+          "cr0": "0x80050031",
+          "cr3": "0x68b55000",
+          "cr4": "0x406f8",
+          "halted": false
+        },
+        "core": {
+          "state": "runnable",
+          "slices": 0,
+          "interpreter_steps": 0,
+          "retired_instructions": 10999091743,
+          "rep_elements": 252638108,
+          "faults": 54606,
+          "halt_count": 59610,
+          "runtime_ms": 543540.5102143288,
+          "ipi_sent": 37284,
+          "ipi_received": 32039,
+          "apic_id": 0,
+          "apic_irr": [],
+          "apic_isr": [
+            209
+          ],
+          "apic_tpr": 0,
+          "halted": false,
+          "interrupts_enabled": false,
+          "linear_ip": "0xaf3134f8",
+          "cs": "0x10",
+          "cr0": "0x80050031"
+        },
+        "apic": {
+          "id": 0,
+          "enabled": true,
+          "software_enabled": true,
+          "tpr": 0,
+          "irr": [],
+          "isr": [
+            209
+          ],
+          "lvt_timer": "0xd1",
+          "lvt_lint0": "0x100d8",
+          "lvt_lint1": "0x400"
+        },
+        "pic": {
+          "master": {
+            "irr": "0x53",
+            "isr": "0x0",
+            "enabled": "0x0",
+            "elcr": "0x0"
+          },
+          "slave": {
+            "irr": "0x10",
+            "isr": "0x0",
+            "enabled": "0x0",
+            "elcr": "0xc"
+          }
+        },
+        "acpi": {
+          "pm_base": "0x600",
+          "sci_enabled": true,
+          "sci_level": false,
+          "pm1_sts": "0x1",
+          "pm1_en": "0x120",
+          "gpe_sts": "0x0",
+          "gpe_en": "0x0",
+          "soft_off": 0
+        }
+      },
+      "serialBytes": 0,
+      "canvasWidth": 1024,
+      "canvasHeight": 768,
+      "mediaDisks": [],
+      "persistence": [],
+      "cpus": 2,
+      "uptimeMs": 451016.2699999809,
+      "screenshot": "canvas-000452.png",
+      "canvasLit": 0,
+      "canvasColours": 0
+    },
+    {
+      "seconds": 482,
+      "state": "running",
+      "error": null,
+      "instructions": 2682956308,
+      "cpu": {
+        "eip": -1355729672,
+        "csBase": 0,
+        "prevEip": -1019419488
+      },
+      "lastReset": null,
+      "diag": {
+        "cpu": {
+          "mode": "protected16",
+          "paging": true,
+          "pae": true,
+          "cs": "0x10",
+          "eip": "0xaf3134f8",
+          "linear_ip": "0xaf3134f8",
+          "eflags": "0x6",
+          "cpl": 0,
+          "cr0": "0x80050031",
+          "cr3": "0x2e513000",
+          "cr4": "0x406f8",
+          "halted": false
+        },
+        "core": {
+          "state": "runnable",
+          "slices": 0,
+          "interpreter_steps": 0,
+          "retired_instructions": 11270106642,
+          "rep_elements": 256145119,
+          "faults": 59673,
+          "halt_count": 59610,
+          "runtime_ms": 594778.0351829529,
+          "ipi_sent": 39852,
+          "ipi_received": 34170,
+          "apic_id": 0,
+          "apic_irr": [],
+          "apic_isr": [
+            209
+          ],
+          "apic_tpr": 0,
+          "halted": false,
+          "interrupts_enabled": false,
+          "linear_ip": "0xaf3134f8",
+          "cs": "0x10",
+          "cr0": "0x80050031"
+        },
+        "apic": {
+          "id": 0,
+          "enabled": true,
+          "software_enabled": true,
+          "tpr": 0,
+          "irr": [],
+          "isr": [
+            209
+          ],
+          "lvt_timer": "0xd1",
+          "lvt_lint0": "0x100d8",
+          "lvt_lint1": "0x400"
+        },
+        "pic": {
+          "master": {
+            "irr": "0x53",
+            "isr": "0x0",
+            "enabled": "0x0",
+            "elcr": "0x0"
+          },
+          "slave": {
+            "irr": "0x10",
+            "isr": "0x0",
+            "enabled": "0x0",
+            "elcr": "0xc"
+          }
+        },
+        "acpi": {
+          "pm_base": "0x600",
+          "sci_enabled": true,
+          "sci_level": false,
+          "pm1_sts": "0x1",
+          "pm1_en": "0x120",
+          "gpe_sts": "0x0",
+          "gpe_en": "0x0",
+          "soft_off": 0
+        }
+      },
+      "serialBytes": 0,
+      "canvasWidth": 1024,
+      "canvasHeight": 768,
+      "mediaDisks": [],
+      "persistence": [],
+      "cpus": 2,
+      "uptimeMs": 481085.6299996376,
+      "screenshot": "canvas-000452.png",
+      "canvasLit": 0,
+      "canvasColours": 0
+    },
+    {
+      "seconds": 513,
+      "state": "running",
+      "error": null,
+      "instructions": 2959724960,
+      "cpu": {
+        "eip": -1355729672,
+        "csBase": 0,
+        "prevEip": -1141997777
+      },
+      "lastReset": null,
+      "diag": {
+        "cpu": {
+          "mode": "protected16",
+          "paging": true,
+          "pae": true,
+          "cs": "0x10",
+          "eip": "0xaf3134f8",
+          "linear_ip": "0xaf3134f8",
+          "eflags": "0x6",
+          "cpl": 0,
+          "cr0": "0x80050031",
+          "cr3": "0x2e513000",
+          "cr4": "0x406f8",
+          "halted": false
+        },
+        "core": {
+          "state": "runnable",
+          "slices": 0,
+          "interpreter_steps": 0,
+          "retired_instructions": 11546871279,
+          "rep_elements": 260340775,
+          "faults": 62644,
+          "halt_count": 60162,
+          "runtime_ms": 644115.7952070236,
+          "ipi_sent": 42754,
+          "ipi_received": 36723,
+          "apic_id": 0,
+          "apic_irr": [],
+          "apic_isr": [
+            209
+          ],
+          "apic_tpr": 0,
+          "halted": false,
+          "interrupts_enabled": false,
+          "linear_ip": "0xaf3134f8",
+          "cs": "0x10",
+          "cr0": "0x80050031"
+        },
+        "apic": {
+          "id": 0,
+          "enabled": true,
+          "software_enabled": true,
+          "tpr": 0,
+          "irr": [],
+          "isr": [
+            209
+          ],
+          "lvt_timer": "0xd1",
+          "lvt_lint0": "0x100d8",
+          "lvt_lint1": "0x400"
+        },
+        "pic": {
+          "master": {
+            "irr": "0x53",
+            "isr": "0x0",
+            "enabled": "0x0",
+            "elcr": "0x0"
+          },
+          "slave": {
+            "irr": "0x10",
+            "isr": "0x0",
+            "enabled": "0x0",
+            "elcr": "0xc"
+          }
+        },
+        "acpi": {
+          "pm_base": "0x600",
+          "sci_enabled": true,
+          "sci_level": false,
+          "pm1_sts": "0x1",
+          "pm1_en": "0x120",
+          "gpe_sts": "0x0",
+          "gpe_en": "0x0",
+          "soft_off": 0
+        }
+      },
+      "serialBytes": 0,
+      "canvasWidth": 1024,
+      "canvasHeight": 768,
+      "mediaDisks": [],
+      "persistence": [],
+      "cpus": 2,
+      "uptimeMs": 511601.22499990463,
+      "screenshot": "canvas-000452.png",
+      "canvasLit": 0,
+      "canvasColours": 0
+    },
+    {
+      "seconds": 543,
+      "state": "running",
+      "error": null,
+      "instructions": 3303887308,
+      "cpu": {
+        "eip": -1355729672,
+        "csBase": 0,
+        "prevEip": -972617702
+      },
+      "lastReset": null,
+      "diag": {
+        "cpu": {
+          "mode": "protected16",
+          "paging": true,
+          "pae": true,
+          "cs": "0x10",
+          "eip": "0xaf3134f8",
+          "linear_ip": "0xaf3134f8",
+          "eflags": "0x2",
+          "cpl": 0,
+          "cr0": "0x80050031",
+          "cr3": "0x1d2000",
+          "cr4": "0x406f8",
+          "halted": false
+        },
+        "core": {
+          "state": "runnable",
+          "slices": 0,
+          "interpreter_steps": 0,
+          "retired_instructions": 11891028419,
+          "rep_elements": 264358657,
+          "faults": 66947,
+          "halt_count": 61555,
+          "runtime_ms": 690313.8551797867,
+          "ipi_sent": 45539,
+          "ipi_received": 39124,
+          "apic_id": 0,
+          "apic_irr": [],
+          "apic_isr": [
+            209
+          ],
+          "apic_tpr": 0,
+          "halted": false,
+          "interrupts_enabled": false,
+          "linear_ip": "0xaf3134f8",
+          "cs": "0x10",
+          "cr0": "0x80050031"
+        },
+        "apic": {
+          "id": 0,
+          "enabled": true,
+          "software_enabled": true,
+          "tpr": 0,
+          "irr": [],
+          "isr": [
+            209
+          ],
+          "lvt_timer": "0xd1",
+          "lvt_lint0": "0x100d8",
+          "lvt_lint1": "0x400"
+        },
+        "pic": {
+          "master": {
+            "irr": "0x53",
+            "isr": "0x0",
+            "enabled": "0x0",
+            "elcr": "0x0"
+          },
+          "slave": {
+            "irr": "0x10",
+            "isr": "0x0",
+            "enabled": "0x0",
+            "elcr": "0xc"
+          }
+        },
+        "acpi": {
+          "pm_base": "0x600",
+          "sci_enabled": true,
+          "sci_level": false,
+          "pm1_sts": "0x1",
+          "pm1_en": "0x120",
+          "gpe_sts": "0x0",
+          "gpe_en": "0x0",
+          "soft_off": 0
+        }
+      },
+      "serialBytes": 0,
+      "canvasWidth": 1024,
+      "canvasHeight": 768,
+      "mediaDisks": [],
+      "persistence": [],
+      "cpus": 2,
+      "uptimeMs": 541753.9849996567,
+      "screenshot": "canvas-000543.png",
+      "canvasLit": 7252,
+      "canvasColours": 16
+    },
+    {
+      "seconds": 573,
+      "state": "running",
+      "error": null,
+      "instructions": 3618346620,
+      "cpu": {
+        "eip": -1355729672,
+        "csBase": 0,
+        "prevEip": -972753127
+      },
+      "lastReset": null,
+      "diag": {
+        "cpu": {
+          "mode": "protected16",
+          "paging": true,
+          "pae": true,
+          "cs": "0x10",
+          "eip": "0xaf3134f8",
+          "linear_ip": "0xaf3134f8",
+          "eflags": "0x6",
+          "cpl": 0,
+          "cr0": "0x80050031",
+          "cr3": "0x4b093000",
+          "cr4": "0x406f8",
+          "halted": false
+        },
+        "core": {
+          "state": "runnable",
+          "slices": 0,
+          "interpreter_steps": 0,
+          "retired_instructions": 12205484327,
+          "rep_elements": 267915980,
+          "faults": 69610,
+          "halt_count": 61555,
+          "runtime_ms": 742492.310174942,
+          "ipi_sent": 48530,
+          "ipi_received": 41479,
+          "apic_id": 0,
+          "apic_irr": [],
+          "apic_isr": [
+            209
+          ],
+          "apic_tpr": 0,
+          "halted": false,
+          "interrupts_enabled": false,
+          "linear_ip": "0xaf3134f8",
+          "cs": "0x10",
+          "cr0": "0x80050031"
+        },
+        "apic": {
+          "id": 0,
+          "enabled": true,
+          "software_enabled": true,
+          "tpr": 0,
+          "irr": [],
+          "isr": [
+            209
+          ],
+          "lvt_timer": "0xd1",
+          "lvt_lint0": "0x100d8",
+          "lvt_lint1": "0x400"
+        },
+        "pic": {
+          "master": {
+            "irr": "0x53",
+            "isr": "0x0",
+            "enabled": "0x0",
+            "elcr": "0x0"
+          },
+          "slave": {
+            "irr": "0x10",
+            "isr": "0x0",
+            "enabled": "0x0",
+            "elcr": "0xc"
+          }
+        },
+        "acpi": {
+          "pm_base": "0x600",
+          "sci_enabled": true,
+          "sci_level": false,
+          "pm1_sts": "0x1",
+          "pm1_en": "0x120",
+          "gpe_sts": "0x0",
+          "gpe_en": "0x0",
+          "soft_off": 0
+        }
+      },
+      "serialBytes": 0,
+      "canvasWidth": 1024,
+      "canvasHeight": 768,
+      "mediaDisks": [],
+      "persistence": [],
+      "cpus": 2,
+      "uptimeMs": 571855.875,
+      "screenshot": "canvas-000573.png",
+      "canvasLit": 0,
+      "canvasColours": 0
+    },
+    {
+      "seconds": 603,
+      "state": "running",
+      "error": null,
+      "instructions": 3899423572,
+      "cpu": {
+        "eip": -1355729672,
+        "csBase": 0,
+        "prevEip": -1077808979
+      },
+      "lastReset": null,
+      "diag": {
+        "cpu": {
+          "mode": "protected16",
+          "paging": true,
+          "pae": true,
+          "cs": "0x10",
+          "eip": "0xaf3134f8",
+          "linear_ip": "0xaf3134f8",
+          "eflags": "0x6",
+          "cpl": 0,
+          "cr0": "0x80050031",
+          "cr3": "0x4a265000",
+          "cr4": "0x406f8",
+          "halted": false
+        },
+        "core": {
+          "state": "runnable",
+          "slices": 0,
+          "interpreter_steps": 0,
+          "retired_instructions": 12486557446,
+          "rep_elements": 270798448,
+          "faults": 72770,
+          "halt_count": 61614,
+          "runtime_ms": 793845.8001270294,
+          "ipi_sent": 50868,
+          "ipi_received": 43180,
+          "apic_id": 0,
+          "apic_irr": [],
+          "apic_isr": [
+            209
+          ],
+          "apic_tpr": 0,
+          "halted": false,
+          "interrupts_enabled": false,
+          "linear_ip": "0xaf3134f8",
+          "cs": "0x10",
+          "cr0": "0x80050031"
+        },
+        "apic": {
+          "id": 0,
+          "enabled": true,
+          "software_enabled": true,
+          "tpr": 0,
+          "irr": [],
+          "isr": [
+            209
+          ],
+          "lvt_timer": "0xd1",
+          "lvt_lint0": "0x100d8",
+          "lvt_lint1": "0x400"
+        },
+        "pic": {
+          "master": {
+            "irr": "0x53",
+            "isr": "0x0",
+            "enabled": "0x0",
+            "elcr": "0x0"
+          },
+          "slave": {
+            "irr": "0x10",
+            "isr": "0x0",
+            "enabled": "0x0",
+            "elcr": "0xc"
+          }
+        },
+        "acpi": {
+          "pm_base": "0x600",
+          "sci_enabled": true,
+          "sci_level": false,
+          "pm1_sts": "0x1",
+          "pm1_en": "0x120",
+          "gpe_sts": "0x0",
+          "gpe_en": "0x0",
+          "soft_off": 0
+        }
+      },
+      "serialBytes": 0,
+      "canvasWidth": 1024,
+      "canvasHeight": 768,
+      "mediaDisks": [],
+      "persistence": [],
+      "cpus": 2,
+      "uptimeMs": 601929.1799998283,
+      "screenshot": "canvas-000603.png",
+      "canvasLit": 30743,
+      "canvasColours": 142
+    },
+    {
+      "seconds": 633,
+      "state": "running",
+      "error": null,
+      "instructions": 35064643,
+      "cpu": {
+        "eip": -1355729672,
+        "csBase": 0,
+        "prevEip": -1077417769
+      },
+      "lastReset": null,
+      "diag": {
+        "cpu": {
+          "mode": "protected16",
+          "paging": true,
+          "pae": true,
+          "cs": "0x10",
+          "eip": "0xaf3134f8",
+          "linear_ip": "0xaf3134f8",
+          "eflags": "0x46",
+          "cpl": 0,
+          "cr0": "0x80050031",
+          "cr3": "0x4a265000",
+          "cr4": "0x406f8",
+          "halted": false
+        },
+        "core": {
+          "state": "runnable",
+          "slices": 0,
+          "interpreter_steps": 0,
+          "retired_instructions": 12917162112,
+          "rep_elements": 273331917,
+          "faults": 75782,
+          "halt_count": 61614,
+          "runtime_ms": 846021.7351646423,
+          "ipi_sent": 55074,
+          "ipi_received": 46288,
+          "apic_id": 0,
+          "apic_irr": [],
+          "apic_isr": [
+            209
+          ],
+          "apic_tpr": 0,
+          "halted": false,
+          "interrupts_enabled": false,
+          "linear_ip": "0xaf3134f8",
+          "cs": "0x10",
+          "cr0": "0x80050031"
+        },
+        "apic": {
+          "id": 0,
+          "enabled": true,
+          "software_enabled": true,
+          "tpr": 0,
+          "irr": [],
+          "isr": [
+            209
+          ],
+          "lvt_timer": "0xd1",
+          "lvt_lint0": "0x100d8",
+          "lvt_lint1": "0x400"
+        },
+        "pic": {
+          "master": {
+            "irr": "0x53",
+            "isr": "0x0",
+            "enabled": "0x0",
+            "elcr": "0x0"
+          },
+          "slave": {
+            "irr": "0x10",
+            "isr": "0x0",
+            "enabled": "0x0",
+            "elcr": "0xc"
+          }
+        },
+        "acpi": {
+          "pm_base": "0x600",
+          "sci_enabled": true,
+          "sci_level": false,
+          "pm1_sts": "0x1",
+          "pm1_en": "0x120",
+          "gpe_sts": "0x0",
+          "gpe_en": "0x0",
+          "soft_off": 0
+        }
+      },
+      "serialBytes": 0,
+      "canvasWidth": 1024,
+      "canvasHeight": 768,
+      "mediaDisks": [],
+      "persistence": [],
+      "cpus": 2,
+      "uptimeMs": 632160.7249999046,
+      "screenshot": "canvas-000633.png",
+      "canvasLit": 31736,
+      "canvasColours": 196
+    },
+    {
+      "seconds": 664,
+      "state": "running",
+      "error": null,
+      "instructions": 677841163,
+      "cpu": {
+        "eip": -1355729672,
+        "csBase": 0,
+        "prevEip": -1359420821
+      },
+      "lastReset": null,
+      "diag": {
+        "cpu": {
+          "mode": "protected16",
+          "paging": true,
+          "pae": true,
+          "cs": "0x10",
+          "eip": "0xaf3134f8",
+          "linear_ip": "0xaf3134f8",
+          "eflags": "0x82",
+          "cpl": 0,
+          "cr0": "0x80050031",
+          "cr3": "0x4a265000",
+          "cr4": "0x406f8",
+          "halted": false
+        },
+        "core": {
+          "state": "runnable",
+          "slices": 0,
+          "interpreter_steps": 0,
+          "retired_instructions": 13559932791,
+          "rep_elements": 276903539,
+          "faults": 80887,
+          "halt_count": 61750,
+          "runtime_ms": 898909.3251399994,
+          "ipi_sent": 61606,
+          "ipi_received": 51805,
+          "apic_id": 0,
+          "apic_irr": [],
+          "apic_isr": [
+            209
+          ],
+          "apic_tpr": 32,
+          "halted": false,
+          "interrupts_enabled": false,
+          "linear_ip": "0xaf3134f8",
+          "cs": "0x10",
+          "cr0": "0x80050031"
+        },
+        "apic": {
+          "id": 0,
+          "enabled": true,
+          "software_enabled": true,
+          "tpr": 32,
+          "irr": [],
+          "isr": [
+            209
+          ],
+          "lvt_timer": "0xd1",
+          "lvt_lint0": "0x100d8",
+          "lvt_lint1": "0x400"
+        },
+        "pic": {
+          "master": {
+            "irr": "0x53",
+            "isr": "0x0",
+            "enabled": "0x0",
+            "elcr": "0x0"
+          },
+          "slave": {
+            "irr": "0x10",
+            "isr": "0x0",
+            "enabled": "0x0",
+            "elcr": "0xc"
+          }
+        },
+        "acpi": {
+          "pm_base": "0x600",
+          "sci_enabled": true,
+          "sci_level": false,
+          "pm1_sts": "0x1",
+          "pm1_en": "0x120",
+          "gpe_sts": "0x0",
+          "gpe_en": "0x0",
+          "soft_off": 0
+        }
+      },
+      "serialBytes": 0,
+      "canvasWidth": 1024,
+      "canvasHeight": 768,
+      "mediaDisks": [],
+      "persistence": [],
+      "cpus": 2,
+      "uptimeMs": 662235.6499996185,
+      "screenshot": "canvas-000664.png",
+      "canvasLit": 31744,
+      "canvasColours": 190
+    },
+    {
+      "seconds": 694,
+      "state": "running",
+      "error": null,
+      "instructions": 1314975151,
+      "cpu": {
+        "eip": -1355665256,
+        "csBase": 0,
+        "prevEip": -1355665321
+      },
+      "lastReset": null,
+      "diag": {
+        "cpu": {
+          "mode": "protected16",
+          "paging": true,
+          "pae": true,
+          "cs": "0x10",
+          "eip": "0xaf323098",
+          "linear_ip": "0xaf323098",
+          "eflags": "0x46",
+          "cpl": 0,
+          "cr0": "0x80050031",
+          "cr3": "0x2e513000",
+          "cr4": "0x406f8",
+          "halted": false
+        },
+        "core": {
+          "state": "runnable",
+          "slices": 0,
+          "interpreter_steps": 0,
+          "retired_instructions": 14197062043,
+          "rep_elements": 280796768,
+          "faults": 84554,
+          "halt_count": 61750,
+          "runtime_ms": 952691.1951541901,
+          "ipi_sent": 68183,
+          "ipi_received": 57297,
+          "apic_id": 0,
+          "apic_irr": [
+            47,
+            209
+          ],
+          "apic_isr": [],
+          "apic_tpr": 0,
+          "halted": false,
+          "interrupts_enabled": false,
+          "linear_ip": "0xaf323098",
+          "cs": "0x10",
+          "cr0": "0x80050031"
+        },
+        "apic": {
+          "id": 0,
+          "enabled": true,
+          "software_enabled": true,
+          "tpr": 0,
+          "irr": [
+            47,
+            209
+          ],
+          "isr": [],
+          "lvt_timer": "0xd1",
+          "lvt_lint0": "0x100d8",
+          "lvt_lint1": "0x400"
+        },
+        "pic": {
+          "master": {
+            "irr": "0x53",
+            "isr": "0x0",
+            "enabled": "0x0",
+            "elcr": "0x0"
+          },
+          "slave": {
+            "irr": "0x10",
+            "isr": "0x0",
+            "enabled": "0x0",
+            "elcr": "0xc"
+          }
+        },
+        "acpi": {
+          "pm_base": "0x600",
+          "sci_enabled": true,
+          "sci_level": false,
+          "pm1_sts": "0x1",
+          "pm1_en": "0x120",
+          "gpe_sts": "0x0",
+          "gpe_en": "0x0",
+          "soft_off": 0
+        }
+      },
+      "serialBytes": 0,
+      "canvasWidth": 1024,
+      "canvasHeight": 768,
+      "mediaDisks": [],
+      "persistence": [],
+      "cpus": 2,
+      "uptimeMs": 692293.5449995995,
+      "screenshot": "canvas-000694.png",
+      "canvasLit": 31673,
+      "canvasColours": 177
+    },
+    {
+      "seconds": 724,
+      "state": "running",
+      "error": null,
+      "instructions": 2019401993,
+      "cpu": {
+        "eip": -1355659101,
+        "csBase": 0,
+        "prevEip": -1355711488
+      },
+      "lastReset": null,
+      "diag": {
+        "cpu": {
+          "mode": "protected16",
+          "paging": true,
+          "pae": true,
+          "cs": "0x10",
+          "eip": "0xaf3248a3",
+          "linear_ip": "0xaf3248a3",
+          "eflags": "0x286",
+          "cpl": 0,
+          "cr0": "0x80050031",
+          "cr3": "0x1d2000",
+          "cr4": "0x406f8",
+          "halted": false
+        },
+        "core": {
+          "state": "runnable",
+          "slices": 0,
+          "interpreter_steps": 0,
+          "retired_instructions": 14901483851,
+          "rep_elements": 284788908,
+          "faults": 88429,
+          "halt_count": 61750,
+          "runtime_ms": 1006795.5151610374,
+          "ipi_sent": 75851,
+          "ipi_received": 63605,
+          "apic_id": 0,
+          "apic_irr": [
+            47
+          ],
+          "apic_isr": [],
+          "apic_tpr": 32,
+          "halted": false,
+          "interrupts_enabled": true,
+          "linear_ip": "0xaf3248a3",
+          "cs": "0x10",
+          "cr0": "0x80050031"
+        },
+        "apic": {
+          "id": 0,
+          "enabled": true,
+          "software_enabled": true,
+          "tpr": 32,
+          "irr": [
+            47
+          ],
+          "isr": [],
+          "lvt_timer": "0xd1",
+          "lvt_lint0": "0x100d8",
+          "lvt_lint1": "0x400"
+        },
+        "pic": {
+          "master": {
+            "irr": "0x53",
+            "isr": "0x0",
+            "enabled": "0x0",
+            "elcr": "0x0"
+          },
+          "slave": {
+            "irr": "0x10",
+            "isr": "0x0",
+            "enabled": "0x0",
+            "elcr": "0xc"
+          }
+        },
+        "acpi": {
+          "pm_base": "0x600",
+          "sci_enabled": true,
+          "sci_level": false,
+          "pm1_sts": "0x1",
+          "pm1_en": "0x120",
+          "gpe_sts": "0x0",
+          "gpe_en": "0x0",
+          "soft_off": 0
+        }
+      },
+      "serialBytes": 0,
+      "canvasWidth": 1024,
+      "canvasHeight": 768,
+      "mediaDisks": [],
+      "persistence": [],
+      "cpus": 2,
+      "uptimeMs": 722379.6399998665,
+      "screenshot": "canvas-000724.png",
+      "canvasLit": 31706,
+      "canvasColours": 188
+    },
+    {
+      "seconds": 754,
+      "state": "running",
+      "error": null,
+      "instructions": 2696936796,
+      "cpu": {
+        "eip": -1360121697,
+        "csBase": 0,
+        "prevEip": -1355655847
+      },
+      "lastReset": null,
+      "diag": {
+        "cpu": {
+          "mode": "protected16",
+          "paging": true,
+          "pae": true,
+          "cs": "0x10",
+          "eip": "0xaeee309f",
+          "linear_ip": "0xaeee309f",
+          "eflags": "0x2",
+          "cpl": 0,
+          "cr0": "0x80050031",
+          "cr3": "0x1c8a5000",
+          "cr4": "0x406f8",
+          "halted": false
+        },
+        "core": {
+          "state": "runnable",
+          "slices": 0,
+          "interpreter_steps": 0,
+          "retired_instructions": 15579012908,
+          "rep_elements": 288664587,
+          "faults": 93189,
+          "halt_count": 61750,
+          "runtime_ms": 1060707.0601701736,
+          "ipi_sent": 83303,
+          "ipi_received": 69653,
+          "apic_id": 0,
+          "apic_irr": [
+            47,
+            145
+          ],
+          "apic_isr": [
+            209
+          ],
+          "apic_tpr": 208,
+          "halted": false,
+          "interrupts_enabled": false,
+          "linear_ip": "0xaeee309f",
+          "cs": "0x10",
+          "cr0": "0x80050031"
+        },
+        "apic": {
+          "id": 0,
+          "enabled": true,
+          "software_enabled": true,
+          "tpr": 208,
+          "irr": [
+            47,
+            145
+          ],
+          "isr": [
+            209
+          ],
+          "lvt_timer": "0xd1",
+          "lvt_lint0": "0x100d8",
+          "lvt_lint1": "0x400"
+        },
+        "pic": {
+          "master": {
+            "irr": "0x53",
+            "isr": "0x0",
+            "enabled": "0x0",
+            "elcr": "0x0"
+          },
+          "slave": {
+            "irr": "0x10",
+            "isr": "0x0",
+            "enabled": "0x0",
+            "elcr": "0xc"
+          }
+        },
+        "acpi": {
+          "pm_base": "0x600",
+          "sci_enabled": true,
+          "sci_level": false,
+          "pm1_sts": "0x1",
+          "pm1_en": "0x120",
+          "gpe_sts": "0x0",
+          "gpe_en": "0x0",
+          "soft_off": 0
+        }
+      },
+      "serialBytes": 0,
+      "canvasWidth": 1024,
+      "canvasHeight": 768,
+      "mediaDisks": [],
+      "persistence": [],
+      "cpus": 2,
+      "uptimeMs": 752432.0149998665,
+      "screenshot": "canvas-000754.png",
+      "canvasLit": 31672,
+      "canvasColours": 179
+    },
+    {
+      "seconds": 784,
+      "state": "running",
+      "error": null,
+      "instructions": 3498427556,
+      "cpu": {
+        "eip": -1355729672,
+        "csBase": 0,
+        "prevEip": -972419081
+      },
+      "lastReset": null,
+      "diag": {
+        "cpu": {
+          "mode": "protected16",
+          "paging": true,
+          "pae": true,
+          "cs": "0x10",
+          "eip": "0xaf3134f8",
+          "linear_ip": "0xaf3134f8",
+          "eflags": "0x2",
+          "cpl": 0,
+          "cr0": "0x80050031",
+          "cr3": "0x61d26000",
+          "cr4": "0x406f8",
+          "halted": false
+        },
+        "core": {
+          "state": "runnable",
+          "slices": 0,
+          "interpreter_steps": 0,
+          "retired_instructions": 16380498694,
+          "rep_elements": 295111246,
+          "faults": 96653,
+          "halt_count": 61750,
+          "runtime_ms": 1113910.2201852798,
+          "ipi_sent": 89363,
+          "ipi_received": 74276,
+          "apic_id": 0,
+          "apic_irr": [
+            47,
+            145
+          ],
+          "apic_isr": [
+            209
+          ],
+          "apic_tpr": 0,
+          "halted": false,
+          "interrupts_enabled": false,
+          "linear_ip": "0xaf3134f8",
+          "cs": "0x10",
+          "cr0": "0x80050031"
+        },
+        "apic": {
+          "id": 0,
+          "enabled": true,
+          "software_enabled": true,
+          "tpr": 0,
+          "irr": [
+            47,
+            145
+          ],
+          "isr": [
+            209
+          ],
+          "lvt_timer": "0xd1",
+          "lvt_lint0": "0x100d8",
+          "lvt_lint1": "0x400"
+        },
+        "pic": {
+          "master": {
+            "irr": "0x53",
+            "isr": "0x0",
+            "enabled": "0x0",
+            "elcr": "0x0"
+          },
+          "slave": {
+            "irr": "0x10",
+            "isr": "0x0",
+            "enabled": "0x0",
+            "elcr": "0xc"
+          }
+        },
+        "acpi": {
+          "pm_base": "0x600",
+          "sci_enabled": true,
+          "sci_level": false,
+          "pm1_sts": "0x1",
+          "pm1_en": "0x120",
+          "gpe_sts": "0x0",
+          "gpe_en": "0x0",
+          "soft_off": 0
+        }
+      },
+      "serialBytes": 0,
+      "canvasWidth": 1024,
+      "canvasHeight": 768,
+      "mediaDisks": [],
+      "persistence": [],
+      "cpus": 2,
+      "uptimeMs": 782477.6299996376,
+      "screenshot": "canvas-000784.png",
+      "canvasLit": 786432,
+      "canvasColours": 1
+    },
+    {
+      "seconds": 814,
+      "state": "running",
+      "error": null,
+      "instructions": 4048815540,
+      "cpu": {
+        "eip": -1355729672,
+        "csBase": 0,
+        "prevEip": -1359557360
+      },
+      "lastReset": null,
+      "diag": {
+        "cpu": {
+          "mode": "protected16",
+          "paging": true,
+          "pae": true,
+          "cs": "0x10",
+          "eip": "0xaf3134f8",
+          "linear_ip": "0xaf3134f8",
+          "eflags": "0x46",
+          "cpl": 0,
+          "cr0": "0x80050031",
+          "cr3": "0x68a7d000",
+          "cr4": "0x406f8",
+          "halted": false
+        },
+        "core": {
+          "state": "runnable",
+          "slices": 0,
+          "interpreter_steps": 0,
+          "retired_instructions": 16930877346,
+          "rep_elements": 301356874,
+          "faults": 104699,
+          "halt_count": 61750,
+          "runtime_ms": 1166459.1102142334,
+          "ipi_sent": 93613,
+          "ipi_received": 78138,
+          "apic_id": 0,
+          "apic_irr": [
+            145
+          ],
+          "apic_isr": [
+            209
+          ],
+          "apic_tpr": 32,
+          "halted": false,
+          "interrupts_enabled": false,
+          "linear_ip": "0xaf3134f8",
+          "cs": "0x10",
+          "cr0": "0x80050031"
+        },
+        "apic": {
+          "id": 0,
+          "enabled": true,
+          "software_enabled": true,
+          "tpr": 32,
+          "irr": [
+            145
+          ],
+          "isr": [
+            209
+          ],
+          "lvt_timer": "0xd1",
+          "lvt_lint0": "0x100d8",
+          "lvt_lint1": "0x400"
+        },
+        "pic": {
+          "master": {
+            "irr": "0x53",
+            "isr": "0x0",
+            "enabled": "0x0",
+            "elcr": "0x0"
+          },
+          "slave": {
+            "irr": "0x10",
+            "isr": "0x0",
+            "enabled": "0x0",
+            "elcr": "0xc"
+          }
+        },
+        "acpi": {
+          "pm_base": "0x600",
+          "sci_enabled": true,
+          "sci_level": false,
+          "pm1_sts": "0x1",
+          "pm1_en": "0x120",
+          "gpe_sts": "0x0",
+          "gpe_en": "0x0",
+          "soft_off": 0
+        }
+      },
+      "serialBytes": 0,
+      "canvasWidth": 1024,
+      "canvasHeight": 768,
+      "mediaDisks": [],
+      "persistence": [],
+      "cpus": 2,
+      "uptimeMs": 812540.2049999237,
+      "screenshot": "canvas-000784.png",
+      "canvasLit": 786432,
+      "canvasColours": 1
+    },
+    {
+      "seconds": 844,
+      "state": "running",
+      "error": null,
+      "instructions": 287790589,
+      "cpu": {
+        "eip": -1355729672,
+        "csBase": 0,
+        "prevEip": -1359448706
+      },
+      "lastReset": null,
+      "diag": {
+        "cpu": {
+          "mode": "protected16",
+          "paging": true,
+          "pae": true,
+          "cs": "0x10",
+          "eip": "0xaf3134f8",
+          "linear_ip": "0xaf3134f8",
+          "eflags": "0x6",
+          "cpl": 0,
+          "cr0": "0x80050031",
+          "cr3": "0x7a28c000",
+          "cr4": "0x406f8",
+          "halted": false
+        },
+        "core": {
+          "state": "runnable",
+          "slices": 0,
+          "interpreter_steps": 0,
+          "retired_instructions": 17464810437,
+          "rep_elements": 309924490,
+          "faults": 112064,
+          "halt_count": 61750,
+          "runtime_ms": 1219049.3301615715,
+          "ipi_sent": 98786,
+          "ipi_received": 82974,
+          "apic_id": 0,
+          "apic_irr": [
+            145
+          ],
+          "apic_isr": [
+            209
+          ],
+          "apic_tpr": 32,
+          "halted": false,
+          "interrupts_enabled": false,
+          "linear_ip": "0xaf3134f8",
+          "cs": "0x10",
+          "cr0": "0x80050031"
+        },
+        "apic": {
+          "id": 0,
+          "enabled": true,
+          "software_enabled": true,
+          "tpr": 32,
+          "irr": [
+            145
+          ],
+          "isr": [
+            209
+          ],
+          "lvt_timer": "0xd1",
+          "lvt_lint0": "0x100d8",
+          "lvt_lint1": "0x400"
+        },
+        "pic": {
+          "master": {
+            "irr": "0x53",
+            "isr": "0x0",
+            "enabled": "0x0",
+            "elcr": "0x0"
+          },
+          "slave": {
+            "irr": "0x10",
+            "isr": "0x0",
+            "enabled": "0x0",
+            "elcr": "0xc"
+          }
+        },
+        "acpi": {
+          "pm_base": "0x600",
+          "sci_enabled": true,
+          "sci_level": false,
+          "pm1_sts": "0x1",
+          "pm1_en": "0x120",
+          "gpe_sts": "0x0",
+          "gpe_en": "0x0",
+          "soft_off": 0
+        }
+      },
+      "serialBytes": 0,
+      "canvasWidth": 1024,
+      "canvasHeight": 768,
+      "mediaDisks": [],
+      "persistence": [],
+      "cpus": 2,
+      "uptimeMs": 842593.259999752,
+      "screenshot": "canvas-000784.png",
+      "canvasLit": 786432,
+      "canvasColours": 1
+    },
+    {
+      "seconds": 874,
+      "state": "running",
+      "error": null,
+      "instructions": 1209783615,
+      "cpu": {
+        "eip": -1355729672,
+        "csBase": 0,
+        "prevEip": -1350462656
+      },
+      "lastReset": null,
+      "diag": {
+        "cpu": {
+          "mode": "protected16",
+          "paging": true,
+          "pae": true,
+          "cs": "0x10",
+          "eip": "0xaf3134f8",
+          "linear_ip": "0xaf3134f8",
+          "eflags": "0x93",
+          "cpl": 0,
+          "cr0": "0x80050031",
+          "cr3": "0x3fd99000",
+          "cr4": "0x406f8",
+          "halted": false
+        },
+        "core": {
+          "state": "runnable",
+          "slices": 0,
+          "interpreter_steps": 0,
+          "retired_instructions": 18386790587,
+          "rep_elements": 324897473,
+          "faults": 121656,
+          "halt_count": 61750,
+          "runtime_ms": 1271970.3101830482,
+          "ipi_sent": 104690,
+          "ipi_received": 88686,
+          "apic_id": 0,
+          "apic_irr": [
+            145
+          ],
+          "apic_isr": [
+            209
+          ],
+          "apic_tpr": 0,
+          "halted": false,
+          "interrupts_enabled": false,
+          "linear_ip": "0xaf3134f8",
+          "cs": "0x10",
+          "cr0": "0x80050031"
+        },
+        "apic": {
+          "id": 0,
+          "enabled": true,
+          "software_enabled": true,
+          "tpr": 0,
+          "irr": [
+            145
+          ],
+          "isr": [
+            209
+          ],
+          "lvt_timer": "0xd1",
+          "lvt_lint0": "0x100d8",
+          "lvt_lint1": "0x400"
+        },
+        "pic": {
+          "master": {
+            "irr": "0x53",
+            "isr": "0x0",
+            "enabled": "0x0",
+            "elcr": "0x0"
+          },
+          "slave": {
+            "irr": "0x10",
+            "isr": "0x0",
+            "enabled": "0x0",
+            "elcr": "0xc"
+          }
+        },
+        "acpi": {
+          "pm_base": "0x600",
+          "sci_enabled": true,
+          "sci_level": false,
+          "pm1_sts": "0x1",
+          "pm1_en": "0x120",
+          "gpe_sts": "0x0",
+          "gpe_en": "0x0",
+          "soft_off": 0
+        }
+      },
+      "serialBytes": 0,
+      "canvasWidth": 1024,
+      "canvasHeight": 768,
+      "mediaDisks": [],
+      "persistence": [],
+      "cpus": 2,
+      "uptimeMs": 872640.2349996567,
+      "screenshot": "canvas-000784.png",
+      "canvasLit": 786432,
+      "canvasColours": 1
+    },
+    {
+      "seconds": 904,
+      "state": "running",
+      "error": null,
+      "instructions": 1940228411,
+      "cpu": {
+        "eip": -1355729672,
+        "csBase": 0,
+        "prevEip": -1353807808
+      },
+      "lastReset": null,
+      "diag": {
+        "cpu": {
+          "mode": "protected16",
+          "paging": true,
+          "pae": true,
+          "cs": "0x10",
+          "eip": "0xaf3134f8",
+          "linear_ip": "0xaf3134f8",
+          "eflags": "0x6",
+          "cpl": 0,
+          "cr0": "0x80050031",
+          "cr3": "0x1c8a5000",
+          "cr4": "0x406f8",
+          "halted": false
+        },
+        "core": {
+          "state": "runnable",
+          "slices": 0,
+          "interpreter_steps": 0,
+          "retired_instructions": 19117225661,
+          "rep_elements": 331285594,
+          "faults": 129663,
+          "halt_count": 61750,
+          "runtime_ms": 1323855.2901802063,
+          "ipi_sent": 109048,
+          "ipi_received": 92613,
+          "apic_id": 0,
+          "apic_irr": [],
+          "apic_isr": [
+            209
+          ],
+          "apic_tpr": 0,
+          "halted": false,
+          "interrupts_enabled": false,
+          "linear_ip": "0xaf3134f8",
+          "cs": "0x10",
+          "cr0": "0x80050031"
+        },
+        "apic": {
+          "id": 0,
+          "enabled": true,
+          "software_enabled": true,
+          "tpr": 0,
+          "irr": [],
+          "isr": [
+            209
+          ],
+          "lvt_timer": "0xd1",
+          "lvt_lint0": "0x100d8",
+          "lvt_lint1": "0x400"
+        },
+        "pic": {
+          "master": {
+            "irr": "0x53",
+            "isr": "0x0",
+            "enabled": "0x0",
+            "elcr": "0x0"
+          },
+          "slave": {
+            "irr": "0x10",
+            "isr": "0x0",
+            "enabled": "0x0",
+            "elcr": "0xc"
+          }
+        },
+        "acpi": {
+          "pm_base": "0x600",
+          "sci_enabled": true,
+          "sci_level": false,
+          "pm1_sts": "0x1",
+          "pm1_en": "0x120",
+          "gpe_sts": "0x0",
+          "gpe_en": "0x0",
+          "soft_off": 0
+        }
+      },
+      "serialBytes": 0,
+      "canvasWidth": 1024,
+      "canvasHeight": 768,
+      "mediaDisks": [],
+      "persistence": [],
+      "cpus": 2,
+      "uptimeMs": 902682.6199998856,
+      "screenshot": "canvas-000784.png",
+      "canvasLit": 786432,
+      "canvasColours": 1
+    },
+    {
+      "seconds": 934,
+      "state": "running",
+      "error": null,
+      "instructions": 3039538743,
+      "cpu": {
+        "eip": 1086591374,
+        "csBase": 0,
+        "prevEip": -1355708967
+      },
+      "lastReset": null,
+      "diag": {
+        "cpu": {
+          "mode": "protected16",
+          "paging": true,
+          "pae": true,
+          "cs": "0x10",
+          "eip": "0x40c4118e",
+          "linear_ip": "0x40c4118e",
+          "eflags": "0x206",
+          "cpl": 0,
+          "cr0": "0x80050031",
+          "cr3": "0x1aa000",
+          "cr4": "0x406f8",
+          "halted": false
+        },
+        "core": {
+          "state": "runnable",
+          "slices": 0,
+          "interpreter_steps": 0,
+          "retired_instructions": 20216527676,
+          "rep_elements": 343553484,
+          "faults": 134561,
+          "halt_count": 61750,
+          "runtime_ms": 1376911.5551567078,
+          "ipi_sent": 113409,
+          "ipi_received": 96457,
+          "apic_id": 0,
+          "apic_irr": [],
+          "apic_isr": [],
+          "apic_tpr": 0,
+          "halted": false,
+          "interrupts_enabled": true,
+          "linear_ip": "0x40c4118e",
+          "cs": "0x10",
+          "cr0": "0x80050031"
+        },
+        "apic": {
+          "id": 0,
+          "enabled": true,
+          "software_enabled": true,
+          "tpr": 0,
+          "irr": [],
+          "isr": [],
+          "lvt_timer": "0xd1",
+          "lvt_lint0": "0x100d8",
+          "lvt_lint1": "0x400"
+        },
+        "pic": {
+          "master": {
+            "irr": "0x53",
+            "isr": "0x0",
+            "enabled": "0x0",
+            "elcr": "0x0"
+          },
+          "slave": {
+            "irr": "0x10",
+            "isr": "0x0",
+            "enabled": "0x0",
+            "elcr": "0xc"
+          }
+        },
+        "acpi": {
+          "pm_base": "0x600",
+          "sci_enabled": true,
+          "sci_level": false,
+          "pm1_sts": "0x1",
+          "pm1_en": "0x120",
+          "gpe_sts": "0x0",
+          "gpe_en": "0x0",
+          "soft_off": 0
+        }
+      },
+      "serialBytes": 0,
+      "canvasWidth": 1024,
+      "canvasHeight": 768,
+      "mediaDisks": [],
+      "persistence": [],
+      "cpus": 2,
+      "uptimeMs": 932756.7649998665,
+      "screenshot": "canvas-000784.png",
+      "canvasLit": 786432,
+      "canvasColours": 1
+    },
+    {
+      "seconds": 964,
+      "state": "running",
+      "error": null,
+      "instructions": 4152938636,
+      "cpu": {
+        "eip": -1355729672,
+        "csBase": 0,
+        "prevEip": -972758557
+      },
+      "lastReset": null,
+      "diag": {
+        "cpu": {
+          "mode": "protected16",
+          "paging": true,
+          "pae": true,
+          "cs": "0x10",
+          "eip": "0xaf3134f8",
+          "linear_ip": "0xaf3134f8",
+          "eflags": "0x46",
+          "cpl": 0,
+          "cr0": "0x80050031",
+          "cr3": "0x7a28c000",
+          "cr4": "0x406f8",
+          "halted": false
+        },
+        "core": {
+          "state": "runnable",
+          "slices": 0,
+          "interpreter_steps": 0,
+          "retired_instructions": 21329919508,
+          "rep_elements": 357003859,
+          "faults": 139928,
+          "halt_count": 61750,
+          "runtime_ms": 1429909.5001325607,
+          "ipi_sent": 117853,
+          "ipi_received": 100502,
+          "apic_id": 0,
+          "apic_irr": [],
+          "apic_isr": [
+            209
+          ],
+          "apic_tpr": 0,
+          "halted": false,
+          "interrupts_enabled": false,
+          "linear_ip": "0xaf3134f8",
+          "cs": "0x10",
+          "cr0": "0x80050031"
+        },
+        "apic": {
+          "id": 0,
+          "enabled": true,
+          "software_enabled": true,
+          "tpr": 0,
+          "irr": [],
+          "isr": [
+            209
+          ],
+          "lvt_timer": "0xd1",
+          "lvt_lint0": "0x100d8",
+          "lvt_lint1": "0x400"
+        },
+        "pic": {
+          "master": {
+            "irr": "0x53",
+            "isr": "0x0",
+            "enabled": "0x0",
+            "elcr": "0x0"
+          },
+          "slave": {
+            "irr": "0x10",
+            "isr": "0x0",
+            "enabled": "0x0",
+            "elcr": "0xc"
+          }
+        },
+        "acpi": {
+          "pm_base": "0x600",
+          "sci_enabled": true,
+          "sci_level": false,
+          "pm1_sts": "0x1",
+          "pm1_en": "0x120",
+          "gpe_sts": "0x0",
+          "gpe_en": "0x0",
+          "soft_off": 0
+        }
+      },
+      "serialBytes": 0,
+      "canvasWidth": 1024,
+      "canvasHeight": 768,
+      "mediaDisks": [],
+      "persistence": [],
+      "cpus": 2,
+      "uptimeMs": 962806.7949995995,
+      "screenshot": "canvas-000784.png",
+      "canvasLit": 786432,
+      "canvasColours": 1
+    },
+    {
+      "seconds": 994,
+      "state": "running",
+      "error": null,
+      "instructions": 883929936,
+      "cpu": {
+        "eip": -1358287527,
+        "csBase": 0,
+        "prevEip": -1358287533
+      },
+      "lastReset": null,
+      "diag": {
+        "cpu": {
+          "mode": "protected16",
+          "paging": true,
+          "pae": true,
+          "cs": "0x10",
+          "eip": "0xaf0a2d59",
+          "linear_ip": "0xaf0a2d59",
+          "eflags": "0x6",
+          "cpl": 0,
+          "cr0": "0x80050031",
+          "cr3": "0x6d02d000",
+          "cr4": "0x406f8",
+          "halted": false
+        },
+        "core": {
+          "state": "runnable",
+          "slices": 0,
+          "interpreter_steps": 0,
+          "retired_instructions": 22355873192,
+          "rep_elements": 361413378,
+          "faults": 143966,
+          "halt_count": 61750,
+          "runtime_ms": 1482820.4401612282,
+          "ipi_sent": 121630,
+          "ipi_received": 103669,
+          "apic_id": 0,
+          "apic_irr": [
+            47
+          ],
+          "apic_isr": [],
+          "apic_tpr": 208,
+          "halted": false,
+          "interrupts_enabled": false,
+          "linear_ip": "0xaf0a2d59",
+          "cs": "0x10",
+          "cr0": "0x80050031"
+        },
+        "apic": {
+          "id": 0,
+          "enabled": true,
+          "software_enabled": true,
+          "tpr": 208,
+          "irr": [
+            47
+          ],
+          "isr": [],
+          "lvt_timer": "0xd1",
+          "lvt_lint0": "0x100d8",
+          "lvt_lint1": "0x400"
+        },
+        "pic": {
+          "master": {
+            "irr": "0x53",
+            "isr": "0x0",
+            "enabled": "0x0",
+            "elcr": "0x0"
+          },
+          "slave": {
+            "irr": "0x10",
+            "isr": "0x0",
+            "enabled": "0x0",
+            "elcr": "0xc"
+          }
+        },
+        "acpi": {
+          "pm_base": "0x600",
+          "sci_enabled": true,
+          "sci_level": false,
+          "pm1_sts": "0x1",
+          "pm1_en": "0x120",
+          "gpe_sts": "0x0",
+          "gpe_en": "0x0",
+          "soft_off": 0
+        }
+      },
+      "serialBytes": 0,
+      "canvasWidth": 1024,
+      "canvasHeight": 768,
+      "mediaDisks": [],
+      "persistence": [],
+      "cpus": 2,
+      "uptimeMs": 992859.3649997711,
+      "screenshot": "canvas-000784.png",
+      "canvasLit": 786432,
+      "canvasColours": 1
+    },
+    {
+      "seconds": 1024,
+      "state": "running",
+      "error": null,
+      "instructions": 2507357652,
+      "cpu": {
+        "eip": -1359399209,
+        "csBase": 0,
+        "prevEip": -1359399211
+      },
+      "lastReset": null,
+      "diag": {
+        "cpu": {
+          "mode": "protected16",
+          "paging": true,
+          "pae": true,
+          "cs": "0x10",
+          "eip": "0xaef936d7",
+          "linear_ip": "0xaef936d7",
+          "eflags": "0x286",
+          "cpl": 0,
+          "cr0": "0x80050031",
+          "cr3": "0x67456000",
+          "cr4": "0x406f8",
+          "halted": false
+        },
+        "core": {
+          "state": "runnable",
+          "slices": 0,
+          "interpreter_steps": 0,
+          "retired_instructions": 23979290628,
+          "rep_elements": 387975361,
+          "faults": 149022,
+          "halt_count": 61750,
+          "runtime_ms": 1535530.3751530647,
+          "ipi_sent": 126378,
+          "ipi_received": 107757,
+          "apic_id": 0,
+          "apic_irr": [
+            47
+          ],
+          "apic_isr": [],
+          "apic_tpr": 32,
+          "halted": false,
+          "interrupts_enabled": true,
+          "linear_ip": "0xaef936d7",
+          "cs": "0x10",
+          "cr0": "0x80050031"
+        },
+        "apic": {
+          "id": 0,
+          "enabled": true,
+          "software_enabled": true,
+          "tpr": 32,
+          "irr": [
+            47
+          ],
+          "isr": [],
+          "lvt_timer": "0xd1",
+          "lvt_lint0": "0x100d8",
+          "lvt_lint1": "0x400"
+        },
+        "pic": {
+          "master": {
+            "irr": "0x53",
+            "isr": "0x0",
+            "enabled": "0x0",
+            "elcr": "0x0"
+          },
+          "slave": {
+            "irr": "0x10",
+            "isr": "0x0",
+            "enabled": "0x0",
+            "elcr": "0xc"
+          }
+        },
+        "acpi": {
+          "pm_base": "0x600",
+          "sci_enabled": true,
+          "sci_level": false,
+          "pm1_sts": "0x1",
+          "pm1_en": "0x120",
+          "gpe_sts": "0x0",
+          "gpe_en": "0x0",
+          "soft_off": 0
+        }
+      },
+      "serialBytes": 0,
+      "canvasWidth": 1024,
+      "canvasHeight": 768,
+      "mediaDisks": [],
+      "persistence": [],
+      "cpus": 2,
+      "uptimeMs": 1022922.4549999237,
+      "screenshot": "canvas-000784.png",
+      "canvasLit": 786432,
+      "canvasColours": 1
+    },
+    {
+      "seconds": 1054,
+      "state": "running",
+      "error": null,
+      "instructions": 4049955323,
+      "cpu": {
+        "eip": -1355729672,
+        "csBase": 0,
+        "prevEip": -1058586535
+      },
+      "lastReset": null,
+      "diag": {
+        "cpu": {
+          "mode": "protected16",
+          "paging": true,
+          "pae": true,
+          "cs": "0x10",
+          "eip": "0xaf3134f8",
+          "linear_ip": "0xaf3134f8",
+          "eflags": "0x46",
+          "cpl": 0,
+          "cr0": "0x80050031",
+          "cr3": "0x4ef0b000",
+          "cr4": "0x406f8",
+          "halted": false
+        },
+        "core": {
+          "state": "runnable",
+          "slices": 0,
+          "interpreter_steps": 0,
+          "retired_instructions": 25521881492,
+          "rep_elements": 396050876,
+          "faults": 153244,
+          "halt_count": 61750,
+          "runtime_ms": 1588525.3502016068,
+          "ipi_sent": 132161,
+          "ipi_received": 112985,
+          "apic_id": 0,
+          "apic_irr": [],
+          "apic_isr": [
+            209
+          ],
+          "apic_tpr": 0,
+          "halted": false,
+          "interrupts_enabled": false,
+          "linear_ip": "0xaf3134f8",
+          "cs": "0x10",
+          "cr0": "0x80050031"
+        },
+        "apic": {
+          "id": 0,
+          "enabled": true,
+          "software_enabled": true,
+          "tpr": 0,
+          "irr": [],
+          "isr": [
+            209
+          ],
+          "lvt_timer": "0xd1",
+          "lvt_lint0": "0x100d8",
+          "lvt_lint1": "0x400"
+        },
+        "pic": {
+          "master": {
+            "irr": "0x53",
+            "isr": "0x0",
+            "enabled": "0x0",
+            "elcr": "0x0"
+          },
+          "slave": {
+            "irr": "0x10",
+            "isr": "0x0",
+            "enabled": "0x0",
+            "elcr": "0xc"
+          }
+        },
+        "acpi": {
+          "pm_base": "0x600",
+          "sci_enabled": true,
+          "sci_level": false,
+          "pm1_sts": "0x1",
+          "pm1_en": "0x120",
+          "gpe_sts": "0x0",
+          "gpe_en": "0x0",
+          "soft_off": 0
+        }
+      },
+      "serialBytes": 0,
+      "canvasWidth": 1024,
+      "canvasHeight": 768,
+      "mediaDisks": [],
+      "persistence": [],
+      "cpus": 2,
+      "uptimeMs": 1052968.1199998856,
+      "screenshot": "canvas-000784.png",
+      "canvasLit": 786432,
+      "canvasColours": 1
+    },
+    {
+      "seconds": 1084,
+      "state": "running",
+      "error": null,
+      "instructions": 290979426,
+      "cpu": {
+        "eip": -1355729672,
+        "csBase": 0,
+        "prevEip": 1124914971
+      },
+      "lastReset": null,
+      "diag": {
+        "cpu": {
+          "mode": "protected16",
+          "paging": true,
+          "pae": true,
+          "cs": "0x10",
+          "eip": "0xaf3134f8",
+          "linear_ip": "0xaf3134f8",
+          "eflags": "0x12",
+          "cpl": 0,
+          "cr0": "0x80050031",
+          "cr3": "0x2427f000",
+          "cr4": "0x406f8",
+          "halted": false
+        },
+        "core": {
+          "state": "runnable",
+          "slices": 0,
+          "interpreter_steps": 0,
+          "retired_instructions": 26057866143,
+          "rep_elements": 400493857,
+          "faults": 158917,
+          "halt_count": 61750,
+          "runtime_ms": 1640879.4551506042,
+          "ipi_sent": 135720,
+          "ipi_received": 116097,
+          "apic_id": 0,
+          "apic_irr": [
+            47
+          ],
+          "apic_isr": [
+            209
+          ],
+          "apic_tpr": 0,
+          "halted": false,
+          "interrupts_enabled": false,
+          "linear_ip": "0xaf3134f8",
+          "cs": "0x10",
+          "cr0": "0x80050031"
+        },
+        "apic": {
+          "id": 0,
+          "enabled": true,
+          "software_enabled": true,
+          "tpr": 0,
+          "irr": [
+            47
+          ],
+          "isr": [
+            209
+          ],
+          "lvt_timer": "0xd1",
+          "lvt_lint0": "0x100d8",
+          "lvt_lint1": "0x400"
+        },
+        "pic": {
+          "master": {
+            "irr": "0x53",
+            "isr": "0x0",
+            "enabled": "0x0",
+            "elcr": "0x0"
+          },
+          "slave": {
+            "irr": "0x10",
+            "isr": "0x0",
+            "enabled": "0x0",
+            "elcr": "0xc"
+          }
+        },
+        "acpi": {
+          "pm_base": "0x600",
+          "sci_enabled": true,
+          "sci_level": false,
+          "pm1_sts": "0x1",
+          "pm1_en": "0x120",
+          "gpe_sts": "0x0",
+          "gpe_en": "0x0",
+          "soft_off": 0
+        }
+      },
+      "serialBytes": 0,
+      "canvasWidth": 1024,
+      "canvasHeight": 768,
+      "mediaDisks": [],
+      "persistence": [],
+      "cpus": 2,
+      "uptimeMs": 1083024.1799998283,
+      "screenshot": "canvas-000784.png",
+      "canvasLit": 786432,
+      "canvasColours": 1
+    },
+    {
+      "seconds": 1114,
+      "state": "running",
+      "error": null,
+      "instructions": 975840631,
+      "cpu": {
+        "eip": -1355729672,
+        "csBase": 0,
+        "prevEip": -1360029133
+      },
+      "lastReset": null,
+      "diag": {
+        "cpu": {
+          "mode": "protected16",
+          "paging": true,
+          "pae": true,
+          "cs": "0x10",
+          "eip": "0xaf3134f8",
+          "linear_ip": "0xaf3134f8",
+          "eflags": "0x46",
+          "cpl": 0,
+          "cr0": "0x80050031",
+          "cr3": "0x476c5000",
+          "cr4": "0x406f8",
+          "halted": false
+        },
+        "core": {
+          "state": "runnable",
+          "slices": 0,
+          "interpreter_steps": 0,
+          "retired_instructions": 26742717369,
+          "rep_elements": 405625452,
+          "faults": 167630,
+          "halt_count": 61750,
+          "runtime_ms": 1694058.7101502419,
+          "ipi_sent": 140444,
+          "ipi_received": 120315,
+          "apic_id": 0,
+          "apic_irr": [],
+          "apic_isr": [
+            209
+          ],
+          "apic_tpr": 0,
+          "halted": false,
+          "interrupts_enabled": false,
+          "linear_ip": "0xaf3134f8",
+          "cs": "0x10",
+          "cr0": "0x80050031"
+        },
+        "apic": {
+          "id": 0,
+          "enabled": true,
+          "software_enabled": true,
+          "tpr": 0,
+          "irr": [],
+          "isr": [
+            209
+          ],
+          "lvt_timer": "0xd1",
+          "lvt_lint0": "0x100d8",
+          "lvt_lint1": "0x400"
+        },
+        "pic": {
+          "master": {
+            "irr": "0x53",
+            "isr": "0x0",
+            "enabled": "0x0",
+            "elcr": "0x0"
+          },
+          "slave": {
+            "irr": "0x10",
+            "isr": "0x0",
+            "enabled": "0x0",
+            "elcr": "0xc"
+          }
+        },
+        "acpi": {
+          "pm_base": "0x600",
+          "sci_enabled": true,
+          "sci_level": false,
+          "pm1_sts": "0x1",
+          "pm1_en": "0x120",
+          "gpe_sts": "0x0",
+          "gpe_en": "0x0",
+          "soft_off": 0
+        }
+      },
+      "serialBytes": 0,
+      "canvasWidth": 1024,
+      "canvasHeight": 768,
+      "mediaDisks": [],
+      "persistence": [],
+      "cpus": 2,
+      "uptimeMs": 1113087.029999733,
+      "screenshot": "canvas-000784.png",
+      "canvasLit": 786432,
+      "canvasColours": 1
+    },
+    {
+      "seconds": 1144,
+      "state": "running",
+      "error": null,
+      "instructions": 1602701117,
+      "cpu": {
+        "eip": -1355716668,
+        "csBase": 0,
+        "prevEip": -1355716672
+      },
+      "lastReset": null,
+      "diag": {
+        "cpu": {
+          "mode": "protected16",
+          "paging": true,
+          "pae": true,
+          "cs": "0x10",
+          "eip": "0xaf3167c4",
+          "linear_ip": "0xaf3167c4",
+          "eflags": "0x82",
+          "cpl": 0,
+          "cr0": "0x80050031",
+          "cr3": "0x61d26000",
+          "cr4": "0x406f8",
+          "halted": false
+        },
+        "core": {
+          "state": "runnable",
+          "slices": 0,
+          "interpreter_steps": 0,
+          "retired_instructions": 27369572807,
+          "rep_elements": 410845175,
+          "faults": 171333,
+          "halt_count": 61750,
+          "runtime_ms": 1746591.5051603317,
+          "ipi_sent": 144213,
+          "ipi_received": 123646,
+          "apic_id": 0,
+          "apic_irr": [
+            209
+          ],
+          "apic_isr": [
+            47
+          ],
+          "apic_tpr": 0,
+          "halted": false,
+          "interrupts_enabled": false,
+          "linear_ip": "0xaf3167c4",
+          "cs": "0x10",
+          "cr0": "0x80050031"
+        },
+        "apic": {
+          "id": 0,
+          "enabled": true,
+          "software_enabled": true,
+          "tpr": 0,
+          "irr": [
+            209
+          ],
+          "isr": [
+            47
+          ],
+          "lvt_timer": "0xd1",
+          "lvt_lint0": "0x100d8",
+          "lvt_lint1": "0x400"
+        },
+        "pic": {
+          "master": {
+            "irr": "0x53",
+            "isr": "0x0",
+            "enabled": "0x0",
+            "elcr": "0x0"
+          },
+          "slave": {
+            "irr": "0x10",
+            "isr": "0x0",
+            "enabled": "0x0",
+            "elcr": "0xc"
+          }
+        },
+        "acpi": {
+          "pm_base": "0x600",
+          "sci_enabled": true,
+          "sci_level": false,
+          "pm1_sts": "0x1",
+          "pm1_en": "0x120",
+          "gpe_sts": "0x0",
+          "gpe_en": "0x0",
+          "soft_off": 0
+        }
+      },
+      "serialBytes": 0,
+      "canvasWidth": 1024,
+      "canvasHeight": 768,
+      "mediaDisks": [],
+      "persistence": [],
+      "cpus": 2,
+      "uptimeMs": 1143204.3649997711,
+      "screenshot": "canvas-000784.png",
+      "canvasLit": 786432,
+      "canvasColours": 1
+    },
+    {
+      "seconds": 1175,
+      "state": "running",
+      "error": null,
+      "instructions": 2311029135,
+      "cpu": {
+        "eip": -1355729672,
+        "csBase": 0,
+        "prevEip": -982284554
+      },
+      "lastReset": null,
+      "diag": {
+        "cpu": {
+          "mode": "protected16",
+          "paging": true,
+          "pae": true,
+          "cs": "0x10",
+          "eip": "0xaf3134f8",
+          "linear_ip": "0xaf3134f8",
+          "eflags": "0x2",
+          "cpl": 0,
+          "cr0": "0x80050031",
+          "cr3": "0x7a28c000",
+          "cr4": "0x406f8",
+          "halted": false
+        },
+        "core": {
+          "state": "runnable",
+          "slices": 0,
+          "interpreter_steps": 0,
+          "retired_instructions": 28077891692,
+          "rep_elements": 415032543,
+          "faults": 179377,
+          "halt_count": 61750,
+          "runtime_ms": 1799496.8601760864,
+          "ipi_sent": 147990,
+          "ipi_received": 127072,
+          "apic_id": 0,
+          "apic_irr": [
+            47,
+            145
+          ],
+          "apic_isr": [
+            209
+          ],
+          "apic_tpr": 0,
+          "halted": false,
+          "interrupts_enabled": false,
+          "linear_ip": "0xaf3134f8",
+          "cs": "0x10",
+          "cr0": "0x80050031"
+        },
+        "apic": {
+          "id": 0,
+          "enabled": true,
+          "software_enabled": true,
+          "tpr": 0,
+          "irr": [
+            47,
+            145
+          ],
+          "isr": [
+            209
+          ],
+          "lvt_timer": "0xd1",
+          "lvt_lint0": "0x100d8",
+          "lvt_lint1": "0x400"
+        },
+        "pic": {
+          "master": {
+            "irr": "0x53",
+            "isr": "0x0",
+            "enabled": "0x0",
+            "elcr": "0x0"
+          },
+          "slave": {
+            "irr": "0x10",
+            "isr": "0x0",
+            "enabled": "0x0",
+            "elcr": "0xc"
+          }
+        },
+        "acpi": {
+          "pm_base": "0x600",
+          "sci_enabled": true,
+          "sci_level": false,
+          "pm1_sts": "0x1",
+          "pm1_en": "0x120",
+          "gpe_sts": "0x0",
+          "gpe_en": "0x0",
+          "soft_off": 0
+        }
+      },
+      "serialBytes": 0,
+      "canvasWidth": 1024,
+      "canvasHeight": 768,
+      "mediaDisks": [],
+      "persistence": [],
+      "cpus": 2,
+      "uptimeMs": 1173263.1849999428,
+      "screenshot": "canvas-000784.png",
+      "canvasLit": 786432,
+      "canvasColours": 1
+    },
+    {
+      "seconds": 1205,
+      "state": "running",
+      "error": null,
+      "instructions": 2725755090,
+      "cpu": {
+        "eip": -1355729672,
+        "csBase": 0,
+        "prevEip": -1353977069
+      },
+      "lastReset": null,
+      "diag": {
+        "cpu": {
+          "mode": "protected16",
+          "paging": true,
+          "pae": true,
+          "cs": "0x10",
+          "eip": "0xaf3134f8",
+          "linear_ip": "0xaf3134f8",
+          "eflags": "0x6",
+          "cpl": 0,
+          "cr0": "0x80050031",
+          "cr3": "0x4a265000",
+          "cr4": "0x406f8",
+          "halted": false
+        },
+        "core": {
+          "state": "runnable",
+          "slices": 0,
+          "interpreter_steps": 0,
+          "retired_instructions": 28492610627,
+          "rep_elements": 424496733,
+          "faults": 184236,
+          "halt_count": 61750,
+          "runtime_ms": 1851410.5401854515,
+          "ipi_sent": 152061,
+          "ipi_received": 130020,
+          "apic_id": 0,
+          "apic_irr": [],
+          "apic_isr": [
+            209
+          ],
+          "apic_tpr": 0,
+          "halted": false,
+          "interrupts_enabled": false,
+          "linear_ip": "0xaf3134f8",
+          "cs": "0x10",
+          "cr0": "0x80050031"
+        },
+        "apic": {
+          "id": 0,
+          "enabled": true,
+          "software_enabled": true,
+          "tpr": 0,
+          "irr": [],
+          "isr": [
+            209
+          ],
+          "lvt_timer": "0xd1",
+          "lvt_lint0": "0x100d8",
+          "lvt_lint1": "0x400"
+        },
+        "pic": {
+          "master": {
+            "irr": "0x53",
+            "isr": "0x0",
+            "enabled": "0x0",
+            "elcr": "0x0"
+          },
+          "slave": {
+            "irr": "0x10",
+            "isr": "0x0",
+            "enabled": "0x0",
+            "elcr": "0xc"
+          }
+        },
+        "acpi": {
+          "pm_base": "0x600",
+          "sci_enabled": true,
+          "sci_level": false,
+          "pm1_sts": "0x1",
+          "pm1_en": "0x120",
+          "gpe_sts": "0x0",
+          "gpe_en": "0x0",
+          "soft_off": 0
+        }
+      },
+      "serialBytes": 0,
+      "canvasWidth": 1024,
+      "canvasHeight": 768,
+      "mediaDisks": [],
+      "persistence": [],
+      "cpus": 2,
+      "uptimeMs": 1203339.3799996376,
+      "screenshot": "canvas-000784.png",
+      "canvasLit": 786432,
+      "canvasColours": 1
+    },
+    {
+      "seconds": 1235,
+      "state": "running",
+      "error": null,
+      "instructions": 3331498352,
+      "cpu": {
+        "eip": -1355729672,
+        "csBase": 0,
+        "prevEip": -972757745
+      },
+      "lastReset": null,
+      "diag": {
+        "cpu": {
+          "mode": "protected16",
+          "paging": true,
+          "pae": true,
+          "cs": "0x10",
+          "eip": "0xaf3134f8",
+          "linear_ip": "0xaf3134f8",
+          "eflags": "0x2",
+          "cpl": 0,
+          "cr0": "0x80050031",
+          "cr3": "0x61d26000",
+          "cr4": "0x406f8",
+          "halted": false
+        },
+        "core": {
+          "state": "runnable",
+          "slices": 0,
+          "interpreter_steps": 0,
+          "retired_instructions": 29098348436,
+          "rep_elements": 433939055,
+          "faults": 187655,
+          "halt_count": 61750,
+          "runtime_ms": 1903523.010192871,
+          "ipi_sent": 155679,
+          "ipi_received": 132538,
+          "apic_id": 0,
+          "apic_irr": [],
+          "apic_isr": [
+            209
+          ],
+          "apic_tpr": 0,
+          "halted": false,
+          "interrupts_enabled": false,
+          "linear_ip": "0xaf3134f8",
+          "cs": "0x10",
+          "cr0": "0x80050031"
+        },
+        "apic": {
+          "id": 0,
+          "enabled": true,
+          "software_enabled": true,
+          "tpr": 0,
+          "irr": [],
+          "isr": [
+            209
+          ],
+          "lvt_timer": "0xd1",
+          "lvt_lint0": "0x100d8",
+          "lvt_lint1": "0x400"
+        },
+        "pic": {
+          "master": {
+            "irr": "0x53",
+            "isr": "0x0",
+            "enabled": "0x0",
+            "elcr": "0x0"
+          },
+          "slave": {
+            "irr": "0x10",
+            "isr": "0x0",
+            "enabled": "0x0",
+            "elcr": "0xc"
+          }
+        },
+        "acpi": {
+          "pm_base": "0x600",
+          "sci_enabled": true,
+          "sci_level": false,
+          "pm1_sts": "0x1",
+          "pm1_en": "0x120",
+          "gpe_sts": "0x0",
+          "gpe_en": "0x0",
+          "soft_off": 0
+        }
+      },
+      "serialBytes": 0,
+      "canvasWidth": 1024,
+      "canvasHeight": 768,
+      "mediaDisks": [],
+      "persistence": [],
+      "cpus": 2,
+      "uptimeMs": 1233709.4849996567,
+      "screenshot": "canvas-001235.png",
+      "canvasLit": 785851,
+      "canvasColours": 291
+    },
+    {
+      "seconds": 1265,
+      "state": "running",
+      "error": null,
+      "instructions": 4204001245,
+      "cpu": {
+        "eip": -1355729672,
+        "csBase": 0,
+        "prevEip": -1627197840
+      },
+      "lastReset": null,
+      "diag": {
+        "cpu": {
+          "mode": "protected16",
+          "paging": true,
+          "pae": true,
+          "cs": "0x10",
+          "eip": "0xaf3134f8",
+          "linear_ip": "0xaf3134f8",
+          "eflags": "0x2",
+          "cpl": 0,
+          "cr0": "0x80050031",
+          "cr3": "0x2e860000",
+          "cr4": "0x406f8",
+          "halted": false
+        },
+        "core": {
+          "state": "runnable",
+          "slices": 0,
+          "interpreter_steps": 0,
+          "retired_instructions": 29970845071,
+          "rep_elements": 442100984,
+          "faults": 192245,
+          "halt_count": 61750,
+          "runtime_ms": 1955425.2751784325,
+          "ipi_sent": 159609,
+          "ipi_received": 135093,
+          "apic_id": 0,
+          "apic_irr": [],
+          "apic_isr": [
+            209
+          ],
+          "apic_tpr": 0,
+          "halted": false,
+          "interrupts_enabled": false,
+          "linear_ip": "0xaf3134f8",
+          "cs": "0x10",
+          "cr0": "0x80050031"
+        },
+        "apic": {
+          "id": 0,
+          "enabled": true,
+          "software_enabled": true,
+          "tpr": 0,
+          "irr": [],
+          "isr": [
+            209
+          ],
+          "lvt_timer": "0xd1",
+          "lvt_lint0": "0x100d8",
+          "lvt_lint1": "0x400"
+        },
+        "pic": {
+          "master": {
+            "irr": "0x53",
+            "isr": "0x0",
+            "enabled": "0x0",
+            "elcr": "0x0"
+          },
+          "slave": {
+            "irr": "0x10",
+            "isr": "0x0",
+            "enabled": "0x0",
+            "elcr": "0xc"
+          }
+        },
+        "acpi": {
+          "pm_base": "0x600",
+          "sci_enabled": true,
+          "sci_level": false,
+          "pm1_sts": "0x1",
+          "pm1_en": "0x120",
+          "gpe_sts": "0x0",
+          "gpe_en": "0x0",
+          "soft_off": 0
+        }
+      },
+      "serialBytes": 0,
+      "canvasWidth": 1024,
+      "canvasHeight": 768,
+      "mediaDisks": [],
+      "persistence": [],
+      "cpus": 2,
+      "uptimeMs": 1263764.3449997902,
+      "screenshot": "canvas-001265.png",
+      "canvasLit": 786432,
+      "canvasColours": 1
+    },
+    {
+      "seconds": 1295,
+      "state": "running",
+      "error": null,
+      "instructions": 973928478,
+      "cpu": {
+        "eip": -1355729672,
+        "csBase": 0,
+        "prevEip": -1359957577
+      },
+      "lastReset": null,
+      "diag": {
+        "cpu": {
+          "mode": "protected16",
+          "paging": true,
+          "pae": true,
+          "cs": "0x10",
+          "eip": "0xaf3134f8",
+          "linear_ip": "0xaf3134f8",
+          "eflags": "0x86",
+          "cpl": 0,
+          "cr0": "0x80050031",
+          "cr3": "0x123cd000",
+          "cr4": "0x406f8",
+          "halted": false
+        },
+        "core": {
+          "state": "runnable",
+          "slices": 0,
+          "interpreter_steps": 0,
+          "retired_instructions": 31035734160,
+          "rep_elements": 446798364,
+          "faults": 196685,
+          "halt_count": 61750,
+          "runtime_ms": 2008796.3201708794,
+          "ipi_sent": 164165,
+          "ipi_received": 138308,
+          "apic_id": 0,
+          "apic_irr": [],
+          "apic_isr": [
+            209
+          ],
+          "apic_tpr": 0,
+          "halted": false,
+          "interrupts_enabled": false,
+          "linear_ip": "0xaf3134f8",
+          "cs": "0x10",
+          "cr0": "0x80050031"
+        },
+        "apic": {
+          "id": 0,
+          "enabled": true,
+          "software_enabled": true,
+          "tpr": 0,
+          "irr": [],
+          "isr": [
+            209
+          ],
+          "lvt_timer": "0xd1",
+          "lvt_lint0": "0x100d8",
+          "lvt_lint1": "0x400"
+        },
+        "pic": {
+          "master": {
+            "irr": "0x53",
+            "isr": "0x0",
+            "enabled": "0x0",
+            "elcr": "0x0"
+          },
+          "slave": {
+            "irr": "0x10",
+            "isr": "0x0",
+            "enabled": "0x0",
+            "elcr": "0xc"
+          }
+        },
+        "acpi": {
+          "pm_base": "0x600",
+          "sci_enabled": true,
+          "sci_level": false,
+          "pm1_sts": "0x1",
+          "pm1_en": "0x120",
+          "gpe_sts": "0x0",
+          "gpe_en": "0x0",
+          "soft_off": 0
+        }
+      },
+      "serialBytes": 0,
+      "canvasWidth": 1024,
+      "canvasHeight": 768,
+      "mediaDisks": [],
+      "persistence": [],
+      "cpus": 2,
+      "uptimeMs": 1293817.4649996758,
+      "screenshot": "canvas-001295.png",
+      "canvasLit": 786379,
+      "canvasColours": 2
+    },
+    {
+      "seconds": 1325,
+      "state": "running",
+      "error": null,
+      "instructions": 2148705503,
+      "cpu": {
+        "eip": -1355729672,
+        "csBase": 0,
+        "prevEip": -1209662556
+      },
+      "lastReset": null,
+      "diag": {
+        "cpu": {
+          "mode": "protected16",
+          "paging": true,
+          "pae": true,
+          "cs": "0x10",
+          "eip": "0xaf3134f8",
+          "linear_ip": "0xaf3134f8",
+          "eflags": "0x6",
+          "cpl": 0,
+          "cr0": "0x80050031",
+          "cr3": "0x6c2d8000",
+          "cr4": "0x406f8",
+          "halted": false
+        },
+        "core": {
+          "state": "runnable",
+          "slices": 0,
+          "interpreter_steps": 0,
+          "retired_instructions": 32210503261,
+          "rep_elements": 453960401,
+          "faults": 203087,
+          "halt_count": 61750,
+          "runtime_ms": 2062420.705218792,
+          "ipi_sent": 168909,
+          "ipi_received": 141693,
+          "apic_id": 0,
+          "apic_irr": [],
+          "apic_isr": [
+            209
+          ],
+          "apic_tpr": 0,
+          "halted": false,
+          "interrupts_enabled": false,
+          "linear_ip": "0xaf3134f8",
+          "cs": "0x10",
+          "cr0": "0x80050031"
+        },
+        "apic": {
+          "id": 0,
+          "enabled": true,
+          "software_enabled": true,
+          "tpr": 0,
+          "irr": [],
+          "isr": [
+            209
+          ],
+          "lvt_timer": "0xd1",
+          "lvt_lint0": "0x100d8",
+          "lvt_lint1": "0x400"
+        },
+        "pic": {
+          "master": {
+            "irr": "0x53",
+            "isr": "0x0",
+            "enabled": "0x0",
+            "elcr": "0x0"
+          },
+          "slave": {
+            "irr": "0x10",
+            "isr": "0x0",
+            "enabled": "0x0",
+            "elcr": "0xc"
+          }
+        },
+        "acpi": {
+          "pm_base": "0x600",
+          "sci_enabled": true,
+          "sci_level": false,
+          "pm1_sts": "0x1",
+          "pm1_en": "0x120",
+          "gpe_sts": "0x0",
+          "gpe_en": "0x0",
+          "soft_off": 0
+        }
+      },
+      "serialBytes": 0,
+      "canvasWidth": 1024,
+      "canvasHeight": 768,
+      "mediaDisks": [],
+      "persistence": [],
+      "cpus": 2,
+      "uptimeMs": 1323856.1999998093,
+      "screenshot": "canvas-001295.png",
+      "canvasLit": 786379,
+      "canvasColours": 2
+    },
+    {
+      "seconds": 1355,
+      "state": "running",
+      "error": null,
+      "instructions": 3476449748,
+      "cpu": {
+        "eip": -1355729672,
+        "csBase": 0,
+        "prevEip": -972754071
+      },
+      "lastReset": null,
+      "diag": {
+        "cpu": {
+          "mode": "protected16",
+          "paging": true,
+          "pae": true,
+          "cs": "0x10",
+          "eip": "0xaf3134f8",
+          "linear_ip": "0xaf3134f8",
+          "eflags": "0x2",
+          "cpl": 0,
+          "cr0": "0x80050031",
+          "cr3": "0x6c2d8000",
+          "cr4": "0x406f8",
+          "halted": false
+        },
+        "core": {
+          "state": "runnable",
+          "slices": 0,
+          "interpreter_steps": 0,
+          "retired_instructions": 33538239423,
+          "rep_elements": 461782015,
+          "faults": 209476,
+          "halt_count": 61750,
+          "runtime_ms": 2116226.4352021217,
+          "ipi_sent": 173215,
+          "ipi_received": 144754,
+          "apic_id": 0,
+          "apic_irr": [
+            145
+          ],
+          "apic_isr": [
+            209
+          ],
+          "apic_tpr": 0,
+          "halted": false,
+          "interrupts_enabled": false,
+          "linear_ip": "0xaf3134f8",
+          "cs": "0x10",
+          "cr0": "0x80050031"
+        },
+        "apic": {
+          "id": 0,
+          "enabled": true,
+          "software_enabled": true,
+          "tpr": 0,
+          "irr": [
+            145
+          ],
+          "isr": [
+            209
+          ],
+          "lvt_timer": "0xd1",
+          "lvt_lint0": "0x100d8",
+          "lvt_lint1": "0x400"
+        },
+        "pic": {
+          "master": {
+            "irr": "0x53",
+            "isr": "0x0",
+            "enabled": "0x0",
+            "elcr": "0x0"
+          },
+          "slave": {
+            "irr": "0x10",
+            "isr": "0x0",
+            "enabled": "0x0",
+            "elcr": "0xc"
+          }
+        },
+        "acpi": {
+          "pm_base": "0x600",
+          "sci_enabled": true,
+          "sci_level": false,
+          "pm1_sts": "0x1",
+          "pm1_en": "0x120",
+          "gpe_sts": "0x0",
+          "gpe_en": "0x0",
+          "soft_off": 0
+        }
+      },
+      "serialBytes": 0,
+      "canvasWidth": 1024,
+      "canvasHeight": 768,
+      "mediaDisks": [],
+      "persistence": [],
+      "cpus": 2,
+      "uptimeMs": 1353903.3299999237,
+      "screenshot": "canvas-001295.png",
+      "canvasLit": 786379,
+      "canvasColours": 2
+    },
+    {
+      "seconds": 1385,
+      "state": "running",
+      "error": null,
+      "instructions": 773015787,
+      "cpu": {
+        "eip": -1355729672,
+        "csBase": 0,
+        "prevEip": 1102530448
+      },
+      "lastReset": null,
+      "diag": {
+        "cpu": {
+          "mode": "protected16",
+          "paging": true,
+          "pae": true,
+          "cs": "0x10",
+          "eip": "0xaf3134f8",
+          "linear_ip": "0xaf3134f8",
+          "eflags": "0x46",
+          "cpl": 0,
+          "cr0": "0x80050031",
+          "cr3": "0x3eb30000",
+          "cr4": "0x406f8",
+          "halted": false
+        },
+        "core": {
+          "state": "runnable",
+          "slices": 0,
+          "interpreter_steps": 0,
+          "retired_instructions": 35129759453,
+          "rep_elements": 487465902,
+          "faults": 217538,
+          "halt_count": 61750,
+          "runtime_ms": 2170435.03020525,
+          "ipi_sent": 177007,
+          "ipi_received": 147163,
+          "apic_id": 0,
+          "apic_irr": [],
+          "apic_isr": [
+            209
+          ],
+          "apic_tpr": 0,
+          "halted": false,
+          "interrupts_enabled": false,
+          "linear_ip": "0xaf3134f8",
+          "cs": "0x10",
+          "cr0": "0x80050031"
+        },
+        "apic": {
+          "id": 0,
+          "enabled": true,
+          "software_enabled": true,
+          "tpr": 0,
+          "irr": [],
+          "isr": [
+            209
+          ],
+          "lvt_timer": "0xd1",
+          "lvt_lint0": "0x100d8",
+          "lvt_lint1": "0x400"
+        },
+        "pic": {
+          "master": {
+            "irr": "0x53",
+            "isr": "0x0",
+            "enabled": "0x0",
+            "elcr": "0x0"
+          },
+          "slave": {
+            "irr": "0x10",
+            "isr": "0x0",
+            "enabled": "0x0",
+            "elcr": "0xc"
+          }
+        },
+        "acpi": {
+          "pm_base": "0x600",
+          "sci_enabled": true,
+          "sci_level": false,
+          "pm1_sts": "0x1",
+          "pm1_en": "0x120",
+          "gpe_sts": "0x0",
+          "gpe_en": "0x0",
+          "soft_off": 0
+        }
+      },
+      "serialBytes": 0,
+      "canvasWidth": 1024,
+      "canvasHeight": 768,
+      "mediaDisks": [],
+      "persistence": [],
+      "cpus": 2,
+      "uptimeMs": 1383963.8599996567,
+      "screenshot": "canvas-001295.png",
+      "canvasLit": 786379,
+      "canvasColours": 2
+    },
+    {
+      "seconds": 1415,
+      "state": "running",
+      "error": null,
+      "instructions": 2263433144,
+      "cpu": {
+        "eip": -1355729672,
+        "csBase": 0,
+        "prevEip": -1354008799
+      },
+      "lastReset": null,
+      "diag": {
+        "cpu": {
+          "mode": "protected16",
+          "paging": true,
+          "pae": true,
+          "cs": "0x10",
+          "eip": "0xaf3134f8",
+          "linear_ip": "0xaf3134f8",
+          "eflags": "0x3",
+          "cpl": 0,
+          "cr0": "0x80050031",
+          "cr3": "0x3eb30000",
+          "cr4": "0x406f8",
+          "halted": false
+        },
+        "core": {
+          "state": "runnable",
+          "slices": 0,
+          "interpreter_steps": 0,
+          "retired_instructions": 36620164147,
+          "rep_elements": 512771590,
+          "faults": 225259,
+          "halt_count": 61750,
+          "runtime_ms": 2224148.9402136803,
+          "ipi_sent": 180734,
+          "ipi_received": 149665,
+          "apic_id": 0,
+          "apic_irr": [],
+          "apic_isr": [
+            209
+          ],
+          "apic_tpr": 0,
+          "halted": false,
+          "interrupts_enabled": false,
+          "linear_ip": "0xaf3134f8",
+          "cs": "0x10",
+          "cr0": "0x80050031"
+        },
+        "apic": {
+          "id": 0,
+          "enabled": true,
+          "software_enabled": true,
+          "tpr": 0,
+          "irr": [],
+          "isr": [
+            209
+          ],
+          "lvt_timer": "0xd1",
+          "lvt_lint0": "0x100d8",
+          "lvt_lint1": "0x400"
+        },
+        "pic": {
+          "master": {
+            "irr": "0x53",
+            "isr": "0x0",
+            "enabled": "0x0",
+            "elcr": "0x0"
+          },
+          "slave": {
+            "irr": "0x10",
+            "isr": "0x0",
+            "enabled": "0x0",
+            "elcr": "0xc"
+          }
+        },
+        "acpi": {
+          "pm_base": "0x600",
+          "sci_enabled": true,
+          "sci_level": false,
+          "pm1_sts": "0x1",
+          "pm1_en": "0x120",
+          "gpe_sts": "0x0",
+          "gpe_en": "0x0",
+          "soft_off": 0
+        }
+      },
+      "serialBytes": 0,
+      "canvasWidth": 1024,
+      "canvasHeight": 768,
+      "mediaDisks": [],
+      "persistence": [],
+      "cpus": 2,
+      "uptimeMs": 1414015.154999733,
+      "screenshot": "canvas-001295.png",
+      "canvasLit": 786379,
+      "canvasColours": 2
+    },
+    {
+      "seconds": 1445,
+      "state": "running",
+      "error": null,
+      "instructions": 3719289483,
+      "cpu": {
+        "eip": -1355729672,
+        "csBase": 0,
+        "prevEip": -970419994
+      },
+      "lastReset": null,
+      "diag": {
+        "cpu": {
+          "mode": "protected16",
+          "paging": true,
+          "pae": true,
+          "cs": "0x10",
+          "eip": "0xaf3134f8",
+          "linear_ip": "0xaf3134f8",
+          "eflags": "0x47",
+          "cpl": 0,
+          "cr0": "0x80050031",
+          "cr3": "0x6c2d8000",
+          "cr4": "0x406f8",
+          "halted": false
+        },
+        "core": {
+          "state": "runnable",
+          "slices": 0,
+          "interpreter_steps": 0,
+          "retired_instructions": 38076012741,
+          "rep_elements": 516761982,
+          "faults": 232258,
+          "halt_count": 61750,
+          "runtime_ms": 2277583.800200939,
+          "ipi_sent": 184754,
+          "ipi_received": 151976,
+          "apic_id": 0,
+          "apic_irr": [],
+          "apic_isr": [
+            209
+          ],
+          "apic_tpr": 0,
+          "halted": false,
+          "interrupts_enabled": false,
+          "linear_ip": "0xaf3134f8",
+          "cs": "0x10",
+          "cr0": "0x80050031"
+        },
+        "apic": {
+          "id": 0,
+          "enabled": true,
+          "software_enabled": true,
+          "tpr": 0,
+          "irr": [],
+          "isr": [
+            209
+          ],
+          "lvt_timer": "0xd1",
+          "lvt_lint0": "0x100d8",
+          "lvt_lint1": "0x400"
+        },
+        "pic": {
+          "master": {
+            "irr": "0x53",
+            "isr": "0x0",
+            "enabled": "0x0",
+            "elcr": "0x0"
+          },
+          "slave": {
+            "irr": "0x10",
+            "isr": "0x0",
+            "enabled": "0x0",
+            "elcr": "0xc"
+          }
+        },
+        "acpi": {
+          "pm_base": "0x600",
+          "sci_enabled": true,
+          "sci_level": false,
+          "pm1_sts": "0x1",
+          "pm1_en": "0x120",
+          "gpe_sts": "0x0",
+          "gpe_en": "0x0",
+          "soft_off": 0
+        }
+      },
+      "serialBytes": 0,
+      "canvasWidth": 1024,
+      "canvasHeight": 768,
+      "mediaDisks": [],
+      "persistence": [],
+      "cpus": 2,
+      "uptimeMs": 1444085.7399997711,
+      "screenshot": "canvas-001295.png",
+      "canvasLit": 786379,
+      "canvasColours": 2
+    },
+    {
+      "seconds": 1475,
+      "state": "running",
+      "error": null,
+      "instructions": 917575679,
+      "cpu": {
+        "eip": -1355729672,
+        "csBase": 0,
+        "prevEip": -972754880
+      },
+      "lastReset": null,
+      "diag": {
+        "cpu": {
+          "mode": "protected16",
+          "paging": true,
+          "pae": true,
+          "cs": "0x10",
+          "eip": "0xaf3134f8",
+          "linear_ip": "0xaf3134f8",
+          "eflags": "0x46",
+          "cpl": 0,
+          "cr0": "0x80050031",
+          "cr3": "0x6c2d8000",
+          "cr4": "0x406f8",
+          "halted": false
+        },
+        "core": {
+          "state": "runnable",
+          "slices": 0,
+          "interpreter_steps": 0,
+          "retired_instructions": 39569259151,
+          "rep_elements": 520708980,
+          "faults": 238006,
+          "halt_count": 61750,
+          "runtime_ms": 2331763.21018219,
+          "ipi_sent": 189266,
+          "ipi_received": 155157,
+          "apic_id": 0,
+          "apic_irr": [],
+          "apic_isr": [
+            209
+          ],
+          "apic_tpr": 0,
+          "halted": false,
+          "interrupts_enabled": false,
+          "linear_ip": "0xaf3134f8",
+          "cs": "0x10",
+          "cr0": "0x80050031"
+        },
+        "apic": {
+          "id": 0,
+          "enabled": true,
+          "software_enabled": true,
+          "tpr": 0,
+          "irr": [],
+          "isr": [
+            209
+          ],
+          "lvt_timer": "0xd1",
+          "lvt_lint0": "0x100d8",
+          "lvt_lint1": "0x400"
+        },
+        "pic": {
+          "master": {
+            "irr": "0x53",
+            "isr": "0x0",
+            "enabled": "0x0",
+            "elcr": "0x0"
+          },
+          "slave": {
+            "irr": "0x10",
+            "isr": "0x0",
+            "enabled": "0x0",
+            "elcr": "0xc"
+          }
+        },
+        "acpi": {
+          "pm_base": "0x600",
+          "sci_enabled": true,
+          "sci_level": false,
+          "pm1_sts": "0x1",
+          "pm1_en": "0x120",
+          "gpe_sts": "0x0",
+          "gpe_en": "0x0",
+          "soft_off": 0
+        }
+      },
+      "serialBytes": 0,
+      "canvasWidth": 1024,
+      "canvasHeight": 768,
+      "mediaDisks": [],
+      "persistence": [],
+      "cpus": 2,
+      "uptimeMs": 1474134.3049998283,
+      "screenshot": "canvas-001295.png",
+      "canvasLit": 786379,
+      "canvasColours": 2
+    },
+    {
+      "seconds": 1505,
+      "state": "running",
+      "error": null,
+      "instructions": 2709485562,
+      "cpu": {
+        "eip": -1358287527,
+        "csBase": 0,
+        "prevEip": -1358287533
+      },
+      "lastReset": null,
+      "diag": {
+        "cpu": {
+          "mode": "protected16",
+          "paging": true,
+          "pae": true,
+          "cs": "0x10",
+          "eip": "0xaf0a2d59",
+          "linear_ip": "0xaf0a2d59",
+          "eflags": "0x6",
+          "cpl": 0,
+          "cr0": "0x80050031",
+          "cr3": "0x1aa000",
+          "cr4": "0x406f8",
+          "halted": false
+        },
+        "core": {
+          "state": "runnable",
+          "slices": 0,
+          "interpreter_steps": 0,
+          "retired_instructions": 41361161008,
+          "rep_elements": 524621264,
+          "faults": 244942,
+          "halt_count": 61750,
+          "runtime_ms": 2386317.2902183533,
+          "ipi_sent": 193447,
+          "ipi_received": 157928,
+          "apic_id": 0,
+          "apic_irr": [
+            47
+          ],
+          "apic_isr": [],
+          "apic_tpr": 32,
+          "halted": false,
+          "interrupts_enabled": false,
+          "linear_ip": "0xaf0a2d59",
+          "cs": "0x10",
+          "cr0": "0x80050031"
+        },
+        "apic": {
+          "id": 0,
+          "enabled": true,
+          "software_enabled": true,
+          "tpr": 32,
+          "irr": [
+            47
+          ],
+          "isr": [],
+          "lvt_timer": "0xd1",
+          "lvt_lint0": "0x100d8",
+          "lvt_lint1": "0x400"
+        },
+        "pic": {
+          "master": {
+            "irr": "0x53",
+            "isr": "0x0",
+            "enabled": "0x0",
+            "elcr": "0x0"
+          },
+          "slave": {
+            "irr": "0x10",
+            "isr": "0x0",
+            "enabled": "0x0",
+            "elcr": "0xc"
+          }
+        },
+        "acpi": {
+          "pm_base": "0x600",
+          "sci_enabled": true,
+          "sci_level": false,
+          "pm1_sts": "0x1",
+          "pm1_en": "0x120",
+          "gpe_sts": "0x0",
+          "gpe_en": "0x0",
+          "soft_off": 0
+        }
+      },
+      "serialBytes": 0,
+      "canvasWidth": 1024,
+      "canvasHeight": 768,
+      "mediaDisks": [],
+      "persistence": [],
+      "cpus": 2,
+      "uptimeMs": 1504173.1099996567,
+      "screenshot": "canvas-001295.png",
+      "canvasLit": 786379,
+      "canvasColours": 2
+    },
+    {
+      "seconds": 1536,
+      "state": "running",
+      "error": null,
+      "instructions": 4247758049,
+      "cpu": {
+        "eip": -1355729672,
+        "csBase": 0,
+        "prevEip": -972758557
+      },
+      "lastReset": null,
+      "diag": {
+        "cpu": {
+          "mode": "protected16",
+          "paging": true,
+          "pae": true,
+          "cs": "0x10",
+          "eip": "0xaf3134f8",
+          "linear_ip": "0xaf3134f8",
+          "eflags": "0x46",
+          "cpl": 0,
+          "cr0": "0x80050031",
+          "cr3": "0x6c2d8000",
+          "cr4": "0x406f8",
+          "halted": false
+        },
+        "core": {
+          "state": "runnable",
+          "slices": 0,
+          "interpreter_steps": 0,
+          "retired_instructions": 42899417209,
+          "rep_elements": 528996290,
+          "faults": 250988,
+          "halt_count": 61750,
+          "runtime_ms": 2440322.3452386856,
+          "ipi_sent": 197628,
+          "ipi_received": 160725,
+          "apic_id": 0,
+          "apic_irr": [],
+          "apic_isr": [
+            209
+          ],
+          "apic_tpr": 0,
+          "halted": false,
+          "interrupts_enabled": false,
+          "linear_ip": "0xaf3134f8",
+          "cs": "0x10",
+          "cr0": "0x80050031"
+        },
+        "apic": {
+          "id": 0,
+          "enabled": true,
+          "software_enabled": true,
+          "tpr": 0,
+          "irr": [],
+          "isr": [
+            209
+          ],
+          "lvt_timer": "0xd1",
+          "lvt_lint0": "0x100d8",
+          "lvt_lint1": "0x400"
+        },
+        "pic": {
+          "master": {
+            "irr": "0x53",
+            "isr": "0x0",
+            "enabled": "0x0",
+            "elcr": "0x0"
+          },
+          "slave": {
+            "irr": "0x10",
+            "isr": "0x0",
+            "enabled": "0x0",
+            "elcr": "0xc"
+          }
+        },
+        "acpi": {
+          "pm_base": "0x600",
+          "sci_enabled": true,
+          "sci_level": false,
+          "pm1_sts": "0x1",
+          "pm1_en": "0x120",
+          "gpe_sts": "0x0",
+          "gpe_en": "0x0",
+          "soft_off": 0
+        }
+      },
+      "serialBytes": 0,
+      "canvasWidth": 1024,
+      "canvasHeight": 768,
+      "mediaDisks": [],
+      "persistence": [],
+      "cpus": 2,
+      "uptimeMs": 1534319.384999752,
+      "screenshot": "canvas-001295.png",
+      "canvasLit": 786379,
+      "canvasColours": 2
+    },
+    {
+      "seconds": 1566,
+      "state": "running",
+      "error": null,
+      "instructions": 1193036062,
+      "cpu": {
+        "eip": -1355729672,
+        "csBase": 0,
+        "prevEip": -1359968185
+      },
+      "lastReset": null,
+      "diag": {
+        "cpu": {
+          "mode": "protected16",
+          "paging": true,
+          "pae": true,
+          "cs": "0x10",
+          "eip": "0xaf3134f8",
+          "linear_ip": "0xaf3134f8",
+          "eflags": "0x86",
+          "cpl": 0,
+          "cr0": "0x80050031",
+          "cr3": "0x1c8a5000",
+          "cr4": "0x406f8",
+          "halted": false
+        },
+        "core": {
+          "state": "runnable",
+          "slices": 0,
+          "interpreter_steps": 0,
+          "retired_instructions": 44139656955,
+          "rep_elements": 532196716,
+          "faults": 255942,
+          "halt_count": 61750,
+          "runtime_ms": 2494857.3502368927,
+          "ipi_sent": 200804,
+          "ipi_received": 162359,
+          "apic_id": 0,
+          "apic_irr": [],
+          "apic_isr": [
+            209
+          ],
+          "apic_tpr": 0,
+          "halted": false,
+          "interrupts_enabled": false,
+          "linear_ip": "0xaf3134f8",
+          "cs": "0x10",
+          "cr0": "0x80050031"
+        },
+        "apic": {
+          "id": 0,
+          "enabled": true,
+          "software_enabled": true,
+          "tpr": 0,
+          "irr": [],
+          "isr": [
+            209
+          ],
+          "lvt_timer": "0xd1",
+          "lvt_lint0": "0x100d8",
+          "lvt_lint1": "0x400"
+        },
+        "pic": {
+          "master": {
+            "irr": "0x53",
+            "isr": "0x0",
+            "enabled": "0x0",
+            "elcr": "0x0"
+          },
+          "slave": {
+            "irr": "0x10",
+            "isr": "0x0",
+            "enabled": "0x0",
+            "elcr": "0xc"
+          }
+        },
+        "acpi": {
+          "pm_base": "0x600",
+          "sci_enabled": true,
+          "sci_level": false,
+          "pm1_sts": "0x1",
+          "pm1_en": "0x120",
+          "gpe_sts": "0x0",
+          "gpe_en": "0x0",
+          "soft_off": 0
+        }
+      },
+      "serialBytes": 0,
+      "canvasWidth": 1024,
+      "canvasHeight": 768,
+      "mediaDisks": [],
+      "persistence": [],
+      "cpus": 2,
+      "uptimeMs": 1564373.7899999619,
+      "screenshot": "canvas-001295.png",
+      "canvasLit": 786379,
+      "canvasColours": 2
+    },
+    {
+      "seconds": 1596,
+      "state": "running",
+      "error": null,
+      "instructions": 2085597364,
+      "cpu": {
+        "eip": -1355729672,
+        "csBase": 0,
+        "prevEip": -1359207040
+      },
+      "lastReset": null,
+      "diag": {
+        "cpu": {
+          "mode": "protected16",
+          "paging": true,
+          "pae": true,
+          "cs": "0x10",
+          "eip": "0xaf3134f8",
+          "linear_ip": "0xaf3134f8",
+          "eflags": "0x46",
+          "cpl": 0,
+          "cr0": "0x80050031",
+          "cr3": "0x6c2d8000",
+          "cr4": "0x406f8",
+          "halted": false
+        },
+        "core": {
+          "state": "runnable",
+          "slices": 0,
+          "interpreter_steps": 0,
+          "retired_instructions": 45032137330,
+          "rep_elements": 536962496,
+          "faults": 261686,
+          "halt_count": 61750,
+          "runtime_ms": 2548860.8652710915,
+          "ipi_sent": 204564,
+          "ipi_received": 164993,
+          "apic_id": 0,
+          "apic_irr": [
+            145
+          ],
+          "apic_isr": [
+            209
+          ],
+          "apic_tpr": 32,
+          "halted": false,
+          "interrupts_enabled": false,
+          "linear_ip": "0xaf3134f8",
+          "cs": "0x10",
+          "cr0": "0x80050031"
+        },
+        "apic": {
+          "id": 0,
+          "enabled": true,
+          "software_enabled": true,
+          "tpr": 32,
+          "irr": [
+            145
+          ],
+          "isr": [
+            209
+          ],
+          "lvt_timer": "0xd1",
+          "lvt_lint0": "0x100d8",
+          "lvt_lint1": "0x400"
+        },
+        "pic": {
+          "master": {
+            "irr": "0x53",
+            "isr": "0x0",
+            "enabled": "0x0",
+            "elcr": "0x0"
+          },
+          "slave": {
+            "irr": "0x10",
+            "isr": "0x0",
+            "enabled": "0x0",
+            "elcr": "0xc"
+          }
+        },
+        "acpi": {
+          "pm_base": "0x600",
+          "sci_enabled": true,
+          "sci_level": false,
+          "pm1_sts": "0x1",
+          "pm1_en": "0x120",
+          "gpe_sts": "0x0",
+          "gpe_en": "0x0",
+          "soft_off": 0
+        }
+      },
+      "serialBytes": 0,
+      "canvasWidth": 1024,
+      "canvasHeight": 768,
+      "mediaDisks": [],
+      "persistence": [],
+      "cpus": 2,
+      "uptimeMs": 1594432.7749996185,
+      "screenshot": "canvas-001295.png",
+      "canvasLit": 786379,
+      "canvasColours": 2
+    },
+    {
+      "seconds": 1626,
+      "state": "running",
+      "error": null,
+      "instructions": 2979707722,
+      "cpu": {
+        "eip": -1358287527,
+        "csBase": 0,
+        "prevEip": -1358287533
+      },
+      "lastReset": null,
+      "diag": {
+        "cpu": {
+          "mode": "protected16",
+          "paging": true,
+          "pae": true,
+          "cs": "0x10",
+          "eip": "0xaf0a2d59",
+          "linear_ip": "0xaf0a2d59",
+          "eflags": "0x6",
+          "cpl": 0,
+          "cr0": "0x80050031",
+          "cr3": "0x2b94000",
+          "cr4": "0x406f8",
+          "halted": false
+        },
+        "core": {
+          "state": "runnable",
+          "slices": 0,
+          "interpreter_steps": 0,
+          "retired_instructions": 45926241984,
+          "rep_elements": 540107615,
+          "faults": 266642,
+          "halt_count": 61750,
+          "runtime_ms": 2603120.0203032494,
+          "ipi_sent": 209949,
+          "ipi_received": 169346,
+          "apic_id": 0,
+          "apic_irr": [
+            47
+          ],
+          "apic_isr": [],
+          "apic_tpr": 32,
+          "halted": false,
+          "interrupts_enabled": false,
+          "linear_ip": "0xaf0a2d59",
+          "cs": "0x10",
+          "cr0": "0x80050031"
+        },
+        "apic": {
+          "id": 0,
+          "enabled": true,
+          "software_enabled": true,
+          "tpr": 32,
+          "irr": [
+            47
+          ],
+          "isr": [],
+          "lvt_timer": "0xd1",
+          "lvt_lint0": "0x100d8",
+          "lvt_lint1": "0x400"
+        },
+        "pic": {
+          "master": {
+            "irr": "0x53",
+            "isr": "0x0",
+            "enabled": "0x0",
+            "elcr": "0x0"
+          },
+          "slave": {
+            "irr": "0x10",
+            "isr": "0x0",
+            "enabled": "0x0",
+            "elcr": "0xc"
+          }
+        },
+        "acpi": {
+          "pm_base": "0x600",
+          "sci_enabled": true,
+          "sci_level": false,
+          "pm1_sts": "0x1",
+          "pm1_en": "0x120",
+          "gpe_sts": "0x0",
+          "gpe_en": "0x0",
+          "soft_off": 0
+        }
+      },
+      "serialBytes": 0,
+      "canvasWidth": 1024,
+      "canvasHeight": 768,
+      "mediaDisks": [],
+      "persistence": [],
+      "cpus": 2,
+      "uptimeMs": 1624497.3499999046,
+      "screenshot": "canvas-001295.png",
+      "canvasLit": 786379,
+      "canvasColours": 2
+    }
+  ],
+  "hpetStates": [
+    {
+      "seconds": 31,
+      "genConf": "0xffffffff",
+      "gintrSta": "0xffffffff",
+      "mainCounter": "ffffffffffffffff",
+      "t0Conf": "ffffffffffffffff",
+      "t0Comparator": "ffffffffffffffff",
+      "t0Fsb": "ffffffffffffffff",
+      "t1Conf": "ffffffffffffffff",
+      "t1Comparator": "ffffffffffffffff",
+      "t2Conf": "ffffffffffffffff",
+      "t2Comparator": "ffffffffffffffff"
+    }
+  ],
+  "finishedAt": "2026-12-31T21:27:56.603Z",
+  "elapsedSeconds": 1626,
+  "final": {
+    "seconds": 1626,
+    "state": "running",
+    "error": null,
+    "instructions": 2980105501,
+    "cpu": {
+      "eip": -1355729672,
+      "csBase": 0,
+      "prevEip": -1359137405
+    },
+    "lastReset": null,
+    "diag": {
+      "cpu": {
+        "mode": "protected16",
+        "paging": true,
+        "pae": true,
+        "cs": "0x10",
+        "eip": "0xaf3134f8",
+        "linear_ip": "0xaf3134f8",
+        "eflags": "0x46",
+        "cpl": 0,
+        "cr0": "0x80050031",
+        "cr3": "0x1aa000",
+        "cr4": "0x406f8",
+        "halted": false
+      },
+      "core": {
+        "state": "runnable",
+        "slices": 0,
+        "interpreter_steps": 0,
+        "retired_instructions": 45926639762,
+        "rep_elements": 540111716,
+        "faults": 266642,
+        "halt_count": 61750,
+        "runtime_ms": 2603161.30530262,
+        "ipi_sent": 209958,
+        "ipi_received": 169355,
+        "apic_id": 0,
+        "apic_irr": [
+          145
+        ],
+        "apic_isr": [
+          209
+        ],
+        "apic_tpr": 0,
+        "halted": false,
+        "interrupts_enabled": false,
+        "linear_ip": "0xaf3134f8",
+        "cs": "0x10",
+        "cr0": "0x80050031"
+      },
+      "apic": {
+        "id": 0,
+        "enabled": true,
+        "software_enabled": true,
+        "tpr": 0,
+        "irr": [
+          145
+        ],
+        "isr": [
+          209
+        ],
+        "lvt_timer": "0xd1",
+        "lvt_lint0": "0x100d8",
+        "lvt_lint1": "0x400"
+      },
+      "pic": {
+        "master": {
+          "irr": "0x53",
+          "isr": "0x0",
+          "enabled": "0x0",
+          "elcr": "0x0"
+        },
+        "slave": {
+          "irr": "0x10",
+          "isr": "0x0",
+          "enabled": "0x0",
+          "elcr": "0xc"
+        }
+      },
+      "acpi": {
+        "pm_base": "0x600",
+        "sci_enabled": true,
+        "sci_level": false,
+        "pm1_sts": "0x1",
+        "pm1_en": "0x120",
+        "gpe_sts": "0x0",
+        "gpe_en": "0x0",
+        "soft_off": 0
+      }
+    },
+    "serialBytes": 0,
+    "canvasWidth": 1024,
+    "canvasHeight": 768,
+    "mediaDisks": [],
+    "persistence": [],
+    "cpus": 2,
+    "uptimeMs": 1624534.904999733,
+    "screenshot": "canvas-001295.png",
+    "canvasLit": 786379,
+    "canvasColours": 2
+  }
+}
