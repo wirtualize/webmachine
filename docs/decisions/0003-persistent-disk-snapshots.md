@@ -75,8 +75,9 @@ Decision 2 above is superseded for these two cases:
   `openDataDisk()` opens the same `kwdisk:kwdata-v1` store as inline mode.
   `Kernel.snapshot()` seals it in the worker and records its state in the
   snapshot; on restore the worker rebuilds the disk from the spec and
-  `snapshotDiskMismatch()` refuses a store whose identity, generation or
-  stamp moved on. The SDK reads `WorkerKernel.disks` (`DiskState.persistent`)
+  `snapshotDiskMismatch()` refuses a store whose identity or write generation
+  moved on (the data-disk `CowDisk` has no `stamp`; that field is for a
+  `DistroDisk`). The SDK reads `WorkerKernel.disks` (`DiskState.persistent`)
   after boot to report `persistence.snapshot` honestly. A worker restore
   cannot accept a `MachineSpec.dataDisk` object (Unkernel refuses BlockDevice
   objects across the worker boundary); `persistence: true` reopens the store

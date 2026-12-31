@@ -520,12 +520,15 @@ export class WebMachine {
 	 * device configuration are required. With a persistent disk, pass the
 	 * CowDisk the snapshot sealed (`machine.dataDisk`) or let the SDK reopen
 	 * the same IndexedDB store (`persistence: true`); Unkernel checks the
-	 * disk's identity, write generation and stamp, and rejects a disk that
-	 * moved on instead of resuming it.
+	 * disk's identity and write generation, and rejects a disk that moved on
+	 * instead of resuming it.
 	 *
-	 * Worker mode cannot take an object handle for the disk, so restoring
-	 * with persistence there is refused rather than pretending the disk can
-	 * be checked.
+	 * Worker/SMP mode cannot take an already-open `dataDisk` object across the
+	 * worker boundary; pass `persistence: true` so the worker rebuilds the disk
+	 * from its spec, opens the same IndexedDB store, and lets Unkernel check
+	 * the snapshot's disk state. Inline custom kernels (`kernelUrl`) also work:
+	 * the SDK loads the module to open the disk and checks it like the bundled
+	 * kernel.
 	 */
 	static async restore(
 		snapshot: KernelSnapshot,
@@ -571,9 +574,10 @@ export class WebMachine {
 
 	/**
 	 * The data disk the SDK opened and handed to Unkernel, when it did (inline
-	 * mode with the bundled kernel). Keep this object to resume a snapshot in
-	 * session without reopening the IndexedDB store. Undefined in worker mode,
-	 * with a custom kernel, or when persistence is off.
+	 * mode with the bundled kernel or an inline custom kernel). Keep this
+	 * object to resume a snapshot in session without reopening the IndexedDB
+	 * store. Undefined in worker/SMP mode (the worker owns the disk), when the
+	 * SDK fell back to a spec-built disk, or when persistence is off.
 	 */
 	get dataDisk(): CowDisk | undefined {
 		return this.dataDiskValue;
@@ -754,6 +758,7 @@ export class WebMachine {
 		if (this.resumed) {
 			throw new Error("this machine was resumed from a snapshot it no longer holds; restore the snapshot again");
 		}
+		checkRestoreSpec(this.spec);
 		this.setState("booting");
 		this.startedAt = performance.now();
 		try {
@@ -1060,6 +1065,15 @@ export class WebMachine {
 				for (const listener of this.listeners.progress) listener(mapped);
 				options.onProgress?.(mapped);
 			},
+			onDiskError: (_index, error) => {
+				const message = error instanceof Error ? error.message : String(error);
+				this.persistenceStatus = {
+					...this.persistenceStatus,
+					enabled: false,
+					snapshot: false,
+					notice: `the data disk could not be saved: ${message}`,
+				};
+			},
 		};
 		if (this.spec.distroDisk) kernel.distro = this.spec.distroDisk;
 		else if (this.spec.distroUrl) kernel.distro = this.spec.distroUrl;
@@ -1118,7 +1132,9 @@ export class WebMachine {
 		// SDK does not need the CowDisk object; the worker's DiskState fills in
 		// persistence.snapshot after boot.
 		if (this.spec.worker) {
-			this.persistenceStatus = { enabled: true, kind: "indexeddb", snapshot: true };
+			// Filled in from the worker's DiskState after boot; do not claim
+			// snapshot support before the worker reports a persistent disk.
+			this.persistenceStatus = { enabled: true, kind: "indexeddb", snapshot: false };
 			return [{ kind: "data", template: "bundled", ...this.dataDiskSize() } satisfies DiskSpec];
 		}
 
@@ -1194,6 +1210,10 @@ export class WebMachine {
 		} catch {
 			return undefined;
 		}
+		// Hand the compiled module to createKernel even when no disk can be
+		// opened (no datadisk section or a fallback below), so the kernel is
+		// never fetched or compiled a second time.
+		this.kernelModule = module;
 		const template = web.bundledBoot(module).datadisk;
 		if (!template) return undefined;
 		if (options.signal?.aborted) throw options.signal.reason ?? new Error("boot aborted");
@@ -1212,7 +1232,6 @@ export class WebMachine {
 					};
 				},
 			});
-			this.kernelModule = module;
 			return disk;
 		} catch (error) {
 			const reason = error instanceof Error ? `${error.name}: ${error.message}` : String(error);
@@ -1221,7 +1240,6 @@ export class WebMachine {
 			// rather than failing the page or claiming persistence.
 			const disk = await web.openDataDisk({ template, mode: "snapshot", snapshotLimit: 0 });
 			disk.notice = `${reason}; this tab's /data is a fresh disk in memory (changes are not saved)`;
-			this.kernelModule = module;
 			return disk;
 		}
 	}
@@ -1236,7 +1254,15 @@ export class WebMachine {
 		const disks = (handle as KernelHandle & { disks?: readonly DiskState[] }).disks;
 		if (!disks) return;
 		const data = disks.find((disk) => disk.kind === "data");
-		if (!data) return;
+		if (!data) {
+			this.persistenceStatus = {
+				enabled: false,
+				kind: "indexeddb",
+				snapshot: false,
+				notice: "the data disk was not attached",
+			};
+			return;
+		}
 		if (data.persistent) {
 			this.persistenceStatus = {
 				enabled: true,

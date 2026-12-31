@@ -422,7 +422,17 @@ test("suspends, reloads and resumes a worker-mode machine with its persistent di
 	await button(page, "resume").click();
 	await running(page);
 	expect(await guest(page, "cat /tmp/marker /data/marker")).toBe("worker-stream\nworker-disk");
+	// A persistent-disk snapshot cannot survive an in-session resume: the
+	// running guest may write to the disk and advance its generation, so the
+	// demo drops the stored snapshot explicitly. Suspend again for the reload.
+	const cleared = await readStore(page);
+	expect(cleared.latest).toBeUndefined();
+	expect([...cleared.first, ...cleared.second]).toEqual([]);
 
+	const second = await suspend(page);
+	expect(second.persistence).toBe(true);
+	expect(second.chunked).toBe(true);
+	expect(second.sha256).not.toBe(saved.sha256);
 	await page.reload();
 	await expect(button(page, "resume saved")).toBeVisible({ timeout: 60_000 });
 	await resumeSaved(page);

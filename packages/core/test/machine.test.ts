@@ -99,9 +99,14 @@ test("accepts a worker persistent-disk restore spec", async () => {
 
 test("refuses an already-open dataDisk in worker mode", async () => {
 	// A CowDisk object cannot cross to the worker; reopening the store by
-	// persistence: true is the supported path.
+	// persistence: true is the supported path. Refuse on boot too, even when
+	// persistence was left false, instead of silently dropping the disk.
 	await assert.rejects(
 		() => WebMachine.restore({} as never, { worker: true, dataDisk: {} as never }),
+		/already-open dataDisk/,
+	);
+	await assert.rejects(
+		() => WebMachine.boot({ worker: true, dataDisk: {} as never }),
 		/already-open dataDisk/,
 	);
 });

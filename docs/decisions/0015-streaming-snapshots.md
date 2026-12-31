@@ -193,8 +193,8 @@ and one is worker-specific:
 
 1. **Save and restore image.** `Kernel.snapshotPoint()` still calls
    `copySnapshotMemory()` (`node_modules/unkernel/dist/_chunks/core.mjs:17422`)
-   before the commit callback, and `Kernel.loadSnapshot()` still requires the
-   complete `s.memory` (`core.mjs:17342-17347`). Removing it needs (a)
+   before the commit callback, and `Kernel.loadSnapshot()` (`core.mjs:17342`)
+   still requires the complete `s.memory` at `core.mjs:17347`. Removing it needs (a)
    `snapshot({ commit })` to lend a stable view of the parked kernel's live
    memory and free-page map instead of a copy, and (b) `restore` to accept a
    loader called with the new `WebAssembly.Memory` before `kw_resume`, whose
