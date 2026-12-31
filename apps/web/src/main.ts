@@ -1487,6 +1487,14 @@ function displayInfo(): Record<string, unknown> {
 		active: presenter?.active ?? false,
 		format: presenter?.format,
 		adapter: presenter?.adapter,
+		// The engine that actually scanned the most recent frame (undefined
+		// before any scan, or while the scanout presenter owns the display).
+		damageScan:
+			displayBackend === "scanout"
+				? undefined
+				: displayBackend === "webgpu"
+					? presenter?.damageScan
+					: canvas2dPresenter?.damageScan,
 		stats: presenter ? { ...presenter.stats } : undefined,
 		swapchainCopy: presenter?.swapchainCopy,
 		scanout: scanoutInfo(),

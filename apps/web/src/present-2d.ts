@@ -22,6 +22,7 @@
  */
 
 import type { FrameView } from "@wirtualize/webmachine";
+import type { DamageScanEngine } from "./damage-scan.ts";
 import { FrameDamageTracker, type DamageRect, type FrameDamage } from "./present-webgpu";
 
 export interface Canvas2dPresenterStats {
@@ -99,6 +100,11 @@ export class Canvas2dPresenter {
 		this.canvas = canvas;
 		this.context = context;
 		this.reuseScratch = options.reuseScratch ?? true;
+	}
+
+	/** Engine that performed the most recent damage scan, if any. */
+	get damageScan(): DamageScanEngine | undefined {
+		return this.damage.engine;
 	}
 
 	/** Match the canvas backing store to the guest mode. */

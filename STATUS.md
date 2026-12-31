@@ -1326,9 +1326,18 @@ notes). F6 is closed by the browser trust store and F14 by the
       path writes 0.4–1.6% of pixels and is 1.7–2.4× faster than full-frame; the
       WebGPU path is scan-bound under SwiftShader. The Intel hardware path could
       not be re-measured here because this environment has no system Vulkan ICD
-      (only Chromium's bundled SwiftShader). Remaining: reduce or move the
-      full-frame scan (dirty-region hints, worker-side diff), and re-run on a
-      host with a hardware Vulkan ICD.
+      (only Chromium's bundled SwiftShader). **2026-12-31:** the full-frame
+      damage compare now runs in a 496-byte WebAssembly SIMD module over a
+      two-slot shadow copy (staging copy + SIMD scan, slot swap on commit; JS
+      fallback when SIMD is unavailable; `apps/web/src/damage-scan.ts`,
+      `scripts/build-damage-scan-wasm.mjs`, `apps/web/test/damage-scan.test.ts`).
+      Node 26 microbenchmark at 1080p: unchanged 4.3 ms vs 12.8 ms, moving block
+      5.3 ms min vs 11.6 ms min (browser `bench:display` re-measure pending;
+      report records the actual last-scan engine `damageScan: wasm|js`).
+      Remaining: re-run `pnpm
+      bench:display` (SwiftShader + a host with a hardware Vulkan ICD), and
+      consider guest/backend dirty-region hints or a worker-side diff if the
+      staging copy is still the bottleneck.
   5. ~~Streaming snapshots.~~ **2026-12-24:** done for the SDK and storage share
      (ADR-0015). Remaining: the backend's own guest image (needs Unkernel to lend
      the held memory on commit and to fill new memory through a loader on

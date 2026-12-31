@@ -24,6 +24,13 @@
  */
 
 import type { FrameView } from "@wirtualize/webmachine";
+import {
+	damageScanLayout,
+	loadDamageScanModule,
+	instantiateDamageScan,
+	type DamageScanEngine,
+	type WasmDamageScan,
+} from "./damage-scan.ts";
 
 const SHADER = /* wgsl */ `
 struct VertexOut {
@@ -158,11 +165,98 @@ interface AdapterInfoLike {
  * covering `FULL_UPLOAD_RATIO` or more of the frame is reported as a full
  * upload instead.
  */
+export interface FrameDamageTrackerOptions {
+	/**
+	 * Use the WebAssembly SIMD scan when the engine supports it. Default true;
+	 * false forces the JavaScript scan (tests compare both paths).
+	 */
+	wasm?: boolean;
+}
+
 export class FrameDamageTracker {
 	private width = 0;
 	private height = 0;
 	private stride = 0;
+	/** Length in bytes of the committed baseline; 0 when there is none. */
+	private baselineLength = 0;
+	/**
+	 * JavaScript baseline copy. Only used when the wasm scan is unavailable
+	 * (or explicitly disabled); otherwise the baseline lives in `wasm.memory`.
+	 */
 	private pixels: Uint8Array | undefined;
+	private readonly wasmRequested: boolean;
+	private wasmUnavailable = false;
+	private wasm: WasmDamageScan | undefined;
+	private slotBytes = 0;
+	private resultOffset = 0;
+	private baseSlot = 0;
+	/** View copied into the staging slot by the last `inspect()`, if any. */
+	private stagedView: FrameView | undefined;
+	private stagedData: Uint8Array | undefined;
+	private lastEngine: DamageScanEngine | undefined;
+
+	constructor(options: FrameDamageTrackerOptions = {}) {
+		this.wasmRequested = options.wasm ?? true;
+	}
+
+	/** Engine that performed the most recent damage scan, if any frame has been scanned. */
+	get engine(): DamageScanEngine | undefined {
+		return this.lastEngine;
+	}
+
+	/**
+	 * Make the wasm memory large enough for two frame slots plus the result
+	 * block, allocating it on first use. Returns undefined when wasm is
+	 * disabled or cannot be allocated; any committed baseline is migrated to
+	 * the JavaScript copy so the fallback keeps working.
+	 */
+	private prepareWasm(expected: number): WasmDamageScan | undefined {
+		if (!this.wasmRequested || this.wasmUnavailable) return undefined;
+		const module = loadDamageScanModule();
+		if (!module) {
+			this.disableWasm();
+			return undefined;
+		}
+		const layout = damageScanLayout(expected);
+		if (!layout) {
+			this.disableWasm();
+			return undefined;
+		}
+		const { slotBytes, resultOffset, pages } = layout;
+		try {
+			if (!this.wasm) {
+				this.wasm = instantiateDamageScan(module, pages);
+				this.baseSlot = 0;
+			} else {
+				const have = this.wasm.memory.buffer.byteLength / 65536;
+				if (have < pages) this.wasm.memory.grow(pages - have);
+			}
+		} catch {
+			this.disableWasm();
+			return undefined;
+		}
+		this.slotBytes = slotBytes;
+		this.resultOffset = resultOffset;
+		return this.wasm;
+	}
+
+	private disableWasm(): void {
+		if (this.wasm && this.baselineLength > 0) {
+			const layout = damageScanLayout(this.baselineLength);
+			if (layout) {
+				const previous = new Uint8Array(
+					this.wasm.memory.buffer,
+					this.baseSlot * layout.slotBytes,
+					this.baselineLength,
+				);
+				this.pixels = previous.slice();
+			}
+		}
+		this.wasm = undefined;
+		this.wasmUnavailable = true;
+		this.stagedView = undefined;
+		this.stagedData = undefined;
+	}
 
 	/**
 	 * Classify `view` against the snapshot taken by the last `commit()`.
@@ -170,15 +264,17 @@ export class FrameDamageTracker {
 	 * the upload succeeded before committing.
 	 */
 	inspect(view: FrameView): FrameDamage {
-		const previous = this.pixels;
+		// A staging copy is only valid for the view that staged it.
+		this.stagedView = undefined;
+		this.stagedData = undefined;
 		if (view.width !== this.width || view.height !== this.height || view.stride !== this.stride) {
-			return { kind: "full", reason: previous ? "resize" : "first-frame" };
+			return { kind: "full", reason: this.baselineLength ? "resize" : "first-frame" };
 		}
-		if (!previous) return { kind: "full", reason: "first-frame" };
+		if (!this.baselineLength) return { kind: "full", reason: "first-frame" };
 		// Rows are `stride` bytes except possibly the last, which may stop at
 		// the last pixel. A baseline of another length cannot be compared.
 		const expected = viewByteLength(view.width, view.height, view.stride);
-		if (previous.byteLength !== expected) return { kind: "full", reason: "layout" };
+		if (this.baselineLength !== expected) return { kind: "full", reason: "layout" };
 		if (view.data.byteLength < expected) return { kind: "full", reason: "short-view" };
 
 		const width = view.width;
@@ -189,20 +285,82 @@ export class FrameDamageTracker {
 		/** Pixels a bounding box may cover before a full frame upload wins. */
 		const largeArea = totalPixels * FULL_UPLOAD_RATIO;
 
-		let minX = width;
-		let maxX = -1;
-		let minY = height;
-		let maxY = -1;
+		const currentAligned = (stride & 3) === 0 && (view.data.byteOffset & 3) === 0;
+		if (currentAligned) {
+			const wasm = this.prepareWasm(expected);
+			if (wasm) {
+				const baseOffset = this.baseSlot * this.slotBytes;
+				const currentOffset = (1 - this.baseSlot) * this.slotBytes;
+				let copied = false;
+				try {
+					const memory = new Uint8Array(wasm.memory.buffer);
+					memory.set(view.data.subarray(0, expected), currentOffset);
+					copied = true;
+				} catch {
+					// Allocation or copy failed: migrate the baseline and let
+					// the JavaScript scan below handle this frame.
+					this.disableWasm();
+				}
+				if (copied) {
+					this.stagedView = view;
+					this.stagedData = view.data;
+					this.lastEngine = "wasm";
+					try {
+						// `largeArea` can be fractional (odd pixel count); the wasm
+						// module takes an integer and checks `>=`, so round it up.
+						const code = wasm.scan(
+							baseOffset,
+							currentOffset,
+							stride,
+							width,
+							height,
+							Math.ceil(largeArea),
+							this.resultOffset,
+						);
+						if (code !== 0) return { kind: "full", reason: "large" };
+						const bounds = new Int32Array(wasm.memory.buffer, this.resultOffset, 4);
+						const minX = bounds[0]!;
+						const maxX = bounds[1]!;
+						const minY = bounds[2]!;
+						const maxY = bounds[3]!;
+						if (maxY < 0) {
+							// The staged copy is not needed for a skip; clear it so a
+							// later commit() cannot swap in stale bytes after the view
+							// is mutated in place.
+							this.stagedView = undefined;
+							this.stagedData = undefined;
+							return { kind: "none" };
+						}
+						return { kind: "partial", rect: { x: minX, y: minY, width: maxX - minX, height: maxY - minY + 1 } };
+					} catch {
+						// A trap or bounds failure must not break presentation:
+						// migrate the baseline and fall through to the JS scan.
+						this.stagedView = undefined;
+						this.stagedData = undefined;
+						this.disableWasm();
+					}
+				}
+			}
+		}
+
+		const baseline = this.wasm
+			? new Uint8Array(this.wasm.memory.buffer, this.baseSlot * this.slotBytes, expected)
+			: this.pixels;
+		if (!baseline) return { kind: "full", reason: "first-frame" };
+		this.lastEngine = "js";
 
 		// 32-bit compares are the fast path; both byte offsets must be aligned
 		// and the stride must be whole pixels for rows to line up.
-		const wordAligned =
-			(stride & 3) === 0 && (view.data.byteOffset & 3) === 0 && (previous.byteOffset & 3) === 0;
+		const wordAligned = currentAligned && (baseline.byteOffset & 3) === 0;
 		if (wordAligned) {
 			const wordsPerRow = stride >>> 2;
 			const pixelsPerRow = rowBytes >>> 2;
 			const current = new Uint32Array(view.data.buffer, view.data.byteOffset, expected >>> 2);
-			const baseline = new Uint32Array(previous.buffer, previous.byteOffset, expected >>> 2);
+			const previous = new Uint32Array(baseline.buffer, baseline.byteOffset, expected >>> 2);
+			let minX = width;
+			let maxX = -1;
+			let minY = height;
+			let maxY = -1;
 			for (let y = 0; y < height; y++) {
 				const row = y * wordsPerRow;
 				const end = row + pixelsPerRow;
@@ -212,22 +370,22 @@ export class FrameDamageTracker {
 				let index = row;
 				for (; index + 8 <= end; index += 8) {
 					folded |=
-						(current[index]! ^ baseline[index]!) |
-						(current[index + 1]! ^ baseline[index + 1]!) |
-						(current[index + 2]! ^ baseline[index + 2]!) |
-						(current[index + 3]! ^ baseline[index + 3]!) |
-						(current[index + 4]! ^ baseline[index + 4]!) |
-						(current[index + 5]! ^ baseline[index + 5]!) |
-						(current[index + 6]! ^ baseline[index + 6]!) |
-						(current[index + 7]! ^ baseline[index + 7]!);
+						(current[index]! ^ previous[index]!) |
+						(current[index + 1]! ^ previous[index + 1]!) |
+						(current[index + 2]! ^ previous[index + 2]!) |
+						(current[index + 3]! ^ previous[index + 3]!) |
+						(current[index + 4]! ^ previous[index + 4]!) |
+						(current[index + 5]! ^ previous[index + 5]!) |
+						(current[index + 6]! ^ previous[index + 6]!) |
+						(current[index + 7]! ^ previous[index + 7]!);
 				}
-				for (; index < end; index++) folded |= current[index]! ^ baseline[index]!;
+				for (; index < end; index++) folded |= current[index]! ^ previous[index]!;
 				if (folded === 0) continue;
 
 				let first = row;
-				while (first < end && current[first] === baseline[first]) first++;
+				while (first < end && current[first] === previous[first]) first++;
 				let last = end - 1;
-				while (last > first && current[last] === baseline[last]) last--;
+				while (last > first && current[last] === previous[last]) last--;
 				const left = first - row;
 				const right = last - row + 1;
 				if (left < minX) minX = left;
@@ -238,30 +396,38 @@ export class FrameDamageTracker {
 					return { kind: "full", reason: "large" };
 				}
 			}
-		} else {
-			const current = view.data;
-			const baseline = previous;
-			for (let y = 0; y < height; y++) {
-				const row = y * stride;
-				const end = row + rowBytes;
-				let folded = 0;
-				for (let index = row; index < end; index++) folded |= current[index]! ^ baseline[index]!;
-				if (folded === 0) continue;
+			if (maxY < 0) return { kind: "none" };
+			if ((stride & 3) !== 0 || (view.data.byteOffset & 3) !== 0) {
+				return { kind: "full", reason: "layout" };
+			}
+			return { kind: "partial", rect: { x: minX, y: minY, width: maxX - minX, height: maxY - minY + 1 } };
+		}
 
-				let first = row;
-				while (first < end && current[first] === baseline[first]) first++;
-				let last = end - 1;
-				while (last > first && current[last] === baseline[last]) last--;
-				// Byte offsets within the row; whole pixels for the rectangle.
-				const left = (first - row) >>> 2;
-				const right = ((last - row) >>> 2) + 1;
-				if (left < minX) minX = left;
-				if (right > maxX) maxX = right;
-				if (y < minY) minY = y;
-				maxY = y;
-				if ((maxY - minY + 1) * (maxX - minX) >= largeArea) {
-					return { kind: "full", reason: "large" };
-				}
+		const current = view.data;
+		let minX = width;
+		let maxX = -1;
+		let minY = height;
+		let maxY = -1;
+		for (let y = 0; y < height; y++) {
+			const row = y * stride;
+			const end = row + rowBytes;
+			let folded = 0;
+			for (let index = row; index < end; index++) folded |= current[index]! ^ baseline[index]!;
+			if (folded === 0) continue;
+
+			let first = row;
+			while (first < end && current[first] === baseline[first]) first++;
+			let last = end - 1;
+			while (last > first && current[last] === baseline[last]) last--;
+			// Byte offsets within the row; whole pixels for the rectangle.
+			const left = (first - row) >>> 2;
+			const right = ((last - row) >>> 2) + 1;
+			if (left < minX) minX = left;
+			if (right > maxX) maxX = right;
+			if (y < minY) minY = y;
+			maxY = y;
+			if ((maxY - minY + 1) * (maxX - minX) >= largeArea) {
+				return { kind: "full", reason: "large" };
 			}
 		}
 
@@ -277,12 +443,57 @@ export class FrameDamageTracker {
 
 	/** True when `view` has not been uploaded yet or any visible byte changed. */
 	differs(view: FrameView): boolean {
-		return this.inspect(view).kind !== "none";
+		const damage = this.inspect(view);
+		// `differs()` never uploads or commits, so do not leave a staged copy.
+		this.stagedView = undefined;
+		this.stagedData = undefined;
+		return damage.kind !== "none";
 	}
 
 	/** Snapshot `view` as the new baseline after a successful upload. */
 	commit(view: FrameView): void {
 		const length = viewByteLength(view.width, view.height, view.stride);
+		const wasm = this.prepareWasm(length);
+		if (wasm) {
+			const staged =
+				this.stagedView === view &&
+				this.stagedData === view.data &&
+				this.baselineLength === length &&
+				this.width === view.width &&
+				this.height === view.height &&
+				this.stride === view.stride;
+			let committed = false;
+			if (staged) {
+				// `inspect()` already copied this exact view into the other slot.
+				this.baseSlot = 1 - this.baseSlot;
+				committed = true;
+			} else {
+				try {
+					const memory = new Uint8Array(wasm.memory.buffer);
+					memory.set(
+						view.data.subarray(0, Math.min(view.data.byteLength, length)),
+						this.baseSlot * this.slotBytes,
+					);
+					committed = true;
+				} catch {
+					// Allocation or copy failed: keep the baseline in the JS
+					// copy and fall through to the JavaScript commit below.
+					this.disableWasm();
+				}
+			}
+			if (committed) {
+				this.stagedView = undefined;
+				this.stagedData = undefined;
+				this.pixels = undefined;
+				this.width = view.width;
+				this.height = view.height;
+				this.stride = view.stride;
+				this.baselineLength = length;
+				return;
+			}
+		}
+		this.stagedView = undefined;
+		this.stagedData = undefined;
 		let copy = this.pixels;
 		if (!copy || copy.byteLength !== length) copy = new Uint8Array(length);
 		// Copy exactly the presentable bytes; a longer view may carry a stale
@@ -292,14 +503,18 @@ export class FrameDamageTracker {
 		this.width = view.width;
 		this.height = view.height;
 		this.stride = view.stride;
+		this.baselineLength = length;
 	}
 
 	/** Drop the baseline; the next frame always uploads. */
 	reset(): void {
-		this.pixels = undefined;
+		this.baselineLength = 0;
 		this.width = 0;
 		this.height = 0;
 		this.stride = 0;
+		this.pixels = undefined;
+		this.stagedView = undefined;
+		this.stagedData = undefined;
 	}
 }
 
@@ -420,6 +635,11 @@ export class WebGpuPresenter {
 	/** Drop the damage baseline; the next frame always uploads the whole frame. */
 	resetDamage(): void {
 		this.damage.reset();
+	}
+
+	/** Engine that performed the most recent damage scan, if any. */
+	get damageScan(): DamageScanEngine | undefined {
+		return this.damage.engine;
 	}
 
 	private async initialize(): Promise<void> {
