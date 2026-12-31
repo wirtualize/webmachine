@@ -1760,3 +1760,40 @@ Evidence: `results/2026-12-31-25h2-desktop-run2.json`,
 `...-run2-vga-events.jsonl`, `...-run2-watcher.log`, `...-run2-wake.log`,
 `...-run2-lit.log`, `...-run2-events.txt`, `...-run2-events.json`, and the
 run2 screenshots.
+
+### Run3 (2026-12-31 21:00–21:28Z): ServicesPipeTimeout=300000 negative test for the shell crash
+
+`SYSTEM\ControlSet001\Control\ServicesPipeTimeout` was absent (30 s
+default). An offline hivex edit added `ServicesPipeTimeout = 300000`
+(REG_DWORD) to the `win25-v2` SYSTEM hive (1512-byte / 36-run diff written
+back with `idb-ntfs.mjs --patch`; read-back byte-identical sha256
+`76740d70…`, value 300000 verified; pre-patch hive kept as
+`/tmp/opencode/run2-SYSTEM.orig`). Boot on the same flags:
+
+- lock screen at **21:09:54Z (+543 s)**, Administrator Welcome ~21:11:30Z,
+  **desktop background at 21:13:39Z (+768 s)**;
+- service-start timeouts drop measurably: run3 has only SCM 7000
+  `edgeupdate` and one 7022 `Storage Service`, **no 7009 45 s/30 s
+  timeouts and no StateRepository 7022/ServiceHang** (run2 had many);
+  one DCOM 10010 `StateRepository.FileTypeAssociation` remains at
+  21:16:49Z;
+- **the shell crash loop is unchanged**: `ShellHost.exe` Application Error
+  1000 `c0000409` in `ControlCenter.dll 0.0.0.0+0x123066` at 21:23:13Z and
+  `Explorer.EXE` `c0000409` at `Explorer.EXE+0xd7384` at 21:23:58Z; no
+  taskbar/Start, screen stays solid desktop background + cursor (lit
+  786 379, colours 2) to the stop at 21:27:56Z. Kernel running, no
+  bugcheck.
+- Keep-alive note: five Shift presses opened the Sticky Keys dialog
+  (`results/2026-12-31-25h2-run3-sticky-keys-keepalive.png`); dismissed
+  with Escape and keep-alive switched to `sendMouseDelta(±1, 0)` mouse
+  deltas. Use mouse deltas, not repeated Shift, for keep-alive.
+
+Conclusion: raising `ServicesPipeTimeout` fixes the SCM service-start
+timeouts but **does not** fix the ShellHost/Explorer fail-fast crash; the
+remaining suspect is XAML/AppX activation or a missing nano11 shell
+component, not service-start timing.
+
+Evidence: `results/2026-12-31-25h2-desktop-run3.json`,
+`...-run3-monitor.log`, `...-run3-watcher.log`, `...-run3-lit.log`,
+`...-run3-vga-timeline.json`, `...-run3-events.txt`, `...-run3-events.json`,
+and the run3 screenshots.

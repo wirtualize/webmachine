@@ -1,0 +1,126 @@
+[
+ {
+  "log": "System",
+  "rawTime": "2027-01-01 05:10:29.752680+00:00",
+  "hostUtc": "2026-12-31T21:10:29.752680Z",
+  "level": "2",
+  "provider": "Microsoft-Windows-DistributedCOM",
+  "eventId": "10010",
+  "data": [
+   "{4991D34B-80A1-4291-83B6-3328366B9097}"
+  ]
+ },
+ {
+  "log": "System",
+  "rawTime": "2027-01-01 05:10:47.942114+00:00",
+  "hostUtc": "2026-12-31T21:10:47.942114Z",
+  "level": "2",
+  "provider": "Microsoft-Windows-DistributedCOM",
+  "eventId": "10010",
+  "data": [
+   "{72566E27-1ABB-4EB3-B4F0-EB431CB1CB32}"
+  ]
+ },
+ {
+  "log": "System",
+  "rawTime": "2027-01-01 05:11:38.392670+00:00",
+  "hostUtc": "2026-12-31T21:11:38.392670Z",
+  "level": "2",
+  "provider": "Service Control Manager",
+  "eventId": "7000",
+  "data": [
+   "edgeupdate",
+   "%%2"
+  ]
+ },
+ {
+  "log": "System",
+  "rawTime": "2027-01-01 05:12:37.146339+00:00",
+  "hostUtc": "2026-12-31T21:12:37.146339Z",
+  "level": "2",
+  "provider": "Microsoft-Windows-DistributedCOM",
+  "eventId": "10010",
+  "data": [
+   "{4991D34B-80A1-4291-83B6-3328366B9097}"
+  ]
+ },
+ {
+  "log": "System",
+  "rawTime": "2027-01-01 05:12:56.873510+00:00",
+  "hostUtc": "2026-12-31T21:12:56.873510Z",
+  "level": "2",
+  "provider": "Microsoft-Windows-DistributedCOM",
+  "eventId": "10010",
+  "data": [
+   "{72566E27-1ABB-4EB3-B4F0-EB431CB1CB32}"
+  ]
+ },
+ {
+  "log": "System",
+  "rawTime": "2027-01-01 05:16:49.770683+00:00",
+  "hostUtc": "2026-12-31T21:16:49.770683Z",
+  "level": "2",
+  "provider": "Microsoft-Windows-DistributedCOM",
+  "eventId": "10010",
+  "data": [
+   "Windows.Internal.StateRepository.FileTypeAssociation"
+  ]
+ },
+ {
+  "log": "Application",
+  "rawTime": "2027-01-01 05:23:13.858858+00:00",
+  "hostUtc": "2026-12-31T21:23:13.858858Z",
+  "level": "2",
+  "provider": "Application Error",
+  "eventId": "1000",
+  "data": [
+   "ShellHost.exe",
+   "10.0.26100.5074",
+   "77bd643a",
+   "ControlCenter.dll",
+   "0.0.0.0",
+   "a33ff3fb",
+   "c0000409",
+   "0000000000123066",
+   "0x000008e0",
+   "0x01dd99afc959a594",
+   "C:\\Windows\\System32\\ShellHost.exe",
+   "C:\\Windows\\System32\\ControlCenter.dll",
+   "02504aea-ccf5-4334-bf86-fc8eaa37aa22"
+  ]
+ },
+ {
+  "log": "Application",
+  "rawTime": "2027-01-01 05:23:58.396374+00:00",
+  "hostUtc": "2026-12-31T21:23:58.396374Z",
+  "level": "2",
+  "provider": "Application Error",
+  "eventId": "1000",
+  "data": [
+   "Explorer.EXE",
+   "10.0.26100.5074",
+   "affdcb8f",
+   "Explorer.EXE",
+   "10.0.26100.5074",
+   "affdcb8f",
+   "c0000409",
+   "00000000000d7384",
+   "0x00000abc",
+   "0x01dd99aee8886492",
+   "C:\\Windows\\Explorer.EXE",
+   "C:\\Windows\\Explorer.EXE",
+   "4381e739-04b8-4463-9d09-40b1e6dfeb74"
+  ]
+ },
+ {
+  "log": "System",
+  "rawTime": "2027-01-01 05:26:26.479874+00:00",
+  "hostUtc": "2026-12-31T21:26:26.479874Z",
+  "level": "2",
+  "provider": "Service Control Manager",
+  "eventId": "7022",
+  "data": [
+   "Storage Service"
+  ]
+ }
+]
