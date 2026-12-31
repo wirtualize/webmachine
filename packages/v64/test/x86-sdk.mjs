@@ -166,7 +166,7 @@ async function main()
         assert.equal(identity.capabilities.secureBoot, false);
         assert.equal(identity.capabilities.tpm, false);
         assert.deepEqual(identity.capabilities.network, []);
-        assert.equal(identity.capabilities.snapshots, false);
+        assert.equal(identity.capabilities.snapshots, true);
         assert.equal(identity.capabilities.exec, true);
         assert.equal(identity.capabilities.runtimeResize, false);
         assert.equal(identity.stats.backend, "v64");

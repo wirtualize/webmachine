@@ -17,12 +17,20 @@
  *
  * Message protocol (both directions carry `id`):
  *   -> { op: "open", name, size } | { op: "get", start, length }
- *      | { op: "set", start, data } | { op: "flush" } | { op: "close" }
+ *      | { op: "set", start, data } | { op: "flush", generation }
+ *      | { op: "close", generation }
  *   <- { id, result } | { id, error }
+ *
+ * `meta.json` in the disk directory holds the image's identity UUID and
+ * generation (v64's write-back snapshot reference); `open` creates it for a
+ * new image and returns it, and `flush`/`close` write the generation before
+ * flushing segments so a crash can only refuse an old snapshot.
  */
 
 const SEGMENT_SIZE = 16 * 1024 * 1024;
 const MAX_OPEN_HANDLES = 64;
+const META_FILE = "meta.json";
+const META_VERSION = 1;
 
 /**
  * `FileSystemSyncAccessHandle` and `createSyncAccessHandle()` are not in the
@@ -62,11 +70,24 @@ interface SetRequest {
 	start: number;
 	data: ArrayBuffer;
 }
-interface PlainRequest {
+interface FlushRequest {
 	id: number;
-	op: "flush" | "close";
+	op: "flush";
+	generation: number;
 }
-type DiskRequest = OpenRequest | GetRequest | SetRequest | PlainRequest;
+interface CloseRequest {
+	id: number;
+	op: "close";
+	generation: number;
+}
+type DiskRequest = OpenRequest | GetRequest | SetRequest | FlushRequest | CloseRequest;
+
+interface DiskMeta {
+	version: number;
+	uuid: string;
+	generation: number;
+	size: number;
+}
 
 interface Reply {
 	id: number;
@@ -81,8 +102,58 @@ const scope = self as unknown as {
 
 let directory: FileSystemDirectoryHandle | null = null;
 let diskSize = 0;
+let meta: DiskMeta | null = null;
 const handles = new Map<number, FileSystemSyncAccessHandle>();
 const dirty = new Set<number>();
+
+function newUuid(): string {
+	const crypto = globalThis.crypto;
+	if (crypto && typeof crypto.randomUUID === "function") return crypto.randomUUID();
+	return "opfs-" + Math.random().toString(36).slice(2) + Date.now().toString(36);
+}
+
+async function readMeta(): Promise<DiskMeta | null> {
+	if (!directory) return null;
+	try {
+		const file = await directory.getFileHandle(META_FILE);
+		const handle = await file.createSyncAccessHandle();
+		try {
+			const size = handle.getSize();
+			const buffer = new Uint8Array(size);
+			handle.read(buffer, { at: 0 });
+			const parsed = JSON.parse(new TextDecoder().decode(buffer)) as Partial<DiskMeta>;
+			if (
+				parsed.version === META_VERSION &&
+				typeof parsed.uuid === "string" &&
+				parsed.uuid.length > 0 &&
+				Number.isSafeInteger(parsed.generation) &&
+				(parsed.generation as number) >= 0 &&
+				parsed.size === diskSize
+			) {
+				return { version: META_VERSION, uuid: parsed.uuid, generation: parsed.generation as number, size: diskSize };
+			}
+		} finally {
+			handle.close();
+		}
+	} catch {
+		// Missing or malformed metadata is treated like a new image below.
+	}
+	return null;
+}
+
+async function writeMeta(): Promise<void> {
+	if (!directory || !meta) return;
+	const file = await directory.getFileHandle(META_FILE, { create: true });
+	const handle = await file.createSyncAccessHandle();
+	try {
+		const bytes = new TextEncoder().encode(JSON.stringify(meta));
+		handle.truncate(0);
+		handle.write(bytes, { at: 0 });
+		handle.flush();
+	} finally {
+		handle.close();
+	}
+}
 
 function segmentName(index: number): string {
 	return `seg-${String(index).padStart(6, "0")}.bin`;
@@ -133,6 +204,11 @@ async function open(request: OpenRequest): Promise<void> {
 	const root = await navigator.storage.getDirectory();
 	directory = await root.getDirectoryHandle(`v64-opfs:${request.name}`, { create: true });
 	diskSize = request.size;
+	meta = await readMeta();
+	if (!meta) {
+		meta = { version: META_VERSION, uuid: newUuid(), generation: 0, size: diskSize };
+		await writeMeta();
+	}
 }
 
 async function get(request: GetRequest): Promise<Uint8Array> {
@@ -167,18 +243,28 @@ async function set(request: SetRequest): Promise<void> {
 	}
 }
 
-async function flush(): Promise<void> {
+async function recordGeneration(generation: number): Promise<void> {
+	if (!meta || meta.generation === generation) return;
+	meta.generation = generation;
+	// Before the segment flushes: a crash can only leave an old snapshot
+	// refused, never accepted against changed data.
+	await writeMeta();
+}
+
+async function flush(generation: number): Promise<void> {
+	await recordGeneration(generation);
 	for (const index of dirty) {
 		handles.get(index)?.flush();
 	}
 	dirty.clear();
 }
 
-async function close(): Promise<void> {
-	await flush();
+async function close(generation: number): Promise<void> {
+	await flush(generation);
 	for (const handle of handles.values()) handle.close();
 	handles.clear();
 	directory = null;
+	meta = null;
 }
 
 /**
@@ -193,7 +279,10 @@ async function handleRequest(request: DiskRequest): Promise<void> {
 			switch (request.op) {
 				case "open":
 					await open(request);
-					scope.postMessage({ id: request.id, result: { size: diskSize, segments: segmentCount() } });
+					scope.postMessage({
+						id: request.id,
+						result: { size: diskSize, segments: segmentCount(), meta: { uuid: meta?.uuid, generation: meta?.generation } },
+					});
 					return;
 				case "get": {
 					const buffer = await get(request);
@@ -205,11 +294,11 @@ async function handleRequest(request: DiskRequest): Promise<void> {
 					scope.postMessage({ id: request.id, result: undefined });
 					return;
 				case "flush":
-					await flush();
+					await flush(request.generation);
 					scope.postMessage({ id: request.id, result: undefined });
 					return;
 				case "close":
-					await close();
+					await close(request.generation);
 					scope.postMessage({ id: request.id, result: undefined });
 					return;
 				default:

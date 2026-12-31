@@ -10,6 +10,7 @@
 
 import { IdbDisk } from "./idb-disk.js";
 import { OpfsDisk } from "./opfs-disk.js";
+import type { V64WritebackState } from "./disk-state.js";
 import { V64Error, V64IntegrityError, V64StateError, V64TimeoutError, V64UnsupportedError } from "./errors.js";
 import { buildExecCommand, createMarkerToken, parseExecOutput, type ParsedExecOutput } from "./exec.js";
 import {
@@ -20,6 +21,23 @@ import {
 	verifyArtifactBytes,
 } from "./integrity.js";
 import { ReplayBuffer } from "./serial.js";
+import {
+	V64_SNAPSHOT_FORMAT,
+	V64_SNAPSHOT_VERSION,
+	checkV64SnapshotDisk,
+	compareV64SnapshotArtifacts,
+	compareV64SnapshotConfig,
+	compareV64SnapshotIso,
+	crc32,
+	decodeV64Snapshot,
+	encodeV64Snapshot,
+	specFromV64Snapshot,
+	validateV64Snapshot,
+	type V64Snapshot,
+	type V64SnapshotDiskState,
+	type V64SnapshotIsoConfig,
+	type V64SnapshotMachineConfig,
+} from "./snapshot.js";
 import { checkV64Support } from "./support.js";
 import type {
 	V64ArtifactIntegrity,
@@ -187,6 +205,9 @@ interface V86Instance {
 	bus?: { send(name: string, argument?: unknown): void };
 	/** v64's hot-plug SATA attach (ports 3-5), used before `run()` here. */
 	attach_sata_drive?(port: number, file: unknown, options?: { cdrom?: boolean }): Promise<void>;
+	/** v64's single-buffer snapshot (V8 state, RAM + devices + disk references). */
+	save_state?(): Promise<ArrayBuffer>;
+	restore_state?(state: ArrayBuffer): Promise<void>;
 }
 
 type V86Constructor = new (options: Record<string, unknown>) => V86Instance;
@@ -503,6 +524,20 @@ function normalizeSpec(spec: V64BootSpec): NormalizedSpec {
 	};
 }
 
+function assertSnapshotRestorable(snapshot: V64Snapshot): void {
+	if (snapshot.machine.mediaDisks.length > 0) {
+		throw new V64UnsupportedError("v64 snapshots do not capture read-only media disks; boot without mediaDisks");
+	}
+	if (snapshot.machine.network !== "none") {
+		throw new V64UnsupportedError("v64 snapshots do not capture the e1000/Wisp host connection");
+	}
+	if (snapshot.machine.memoryMiB > 2048) {
+		throw new V64UnsupportedError(
+			"v64 snapshots support at most 2048 MiB of RAM; extended RAM needs v64's save_state_stream",
+		);
+	}
+}
+
 export class V64Machine {
 	get capabilities(): V64Capabilities {
 		return Object.freeze({
@@ -525,7 +560,7 @@ export class V64Machine {
 			tpm: Boolean(this.spec?.tpm),
 			network: Object.freeze(this.spec.network === "wisp" ? (["wisp"] as const) : ([] as const)),
 			audio: false,
-			snapshots: false,
+			snapshots: true,
 			pty: false,
 			exec: true,
 			runtimeResize: false,
@@ -537,6 +572,30 @@ export class V64Machine {
 		const machine = new V64Machine(spec);
 		await machine.start();
 		return machine;
+	}
+
+	/**
+	 * Restore a snapshot into a fresh machine. The spec must describe the same
+	 * machine (or be omitted to rebuild it from the snapshot); host-only
+	 * options such as `artifacts`, `screenContainer` and `onProgress` may be
+	 * supplied. Artifact digests and the persistent disk identity/generation
+	 * are checked before v64's state is restored.
+	 */
+	static async restore(snapshot: unknown, spec?: V64BootSpec): Promise<V64Machine> {
+		const validated = validateV64Snapshot(snapshot);
+		assertSnapshotRestorable(validated);
+		const bootSpec = spec ?? specFromV64Snapshot(validated);
+		const machine = new V64Machine(bootSpec);
+		const mismatch = compareV64SnapshotConfig(validated.machine, machine.snapshotConfig());
+		if (mismatch) throw new V64StateError(`snapshot does not match this machine: ${mismatch}`);
+		machine.restoreSnapshot = validated;
+		await machine.start();
+		return machine;
+	}
+
+	/** Restore a snapshot encoded by `snapshotBytes()`. */
+	static async restoreBytes(bytes: Uint8Array | ArrayBuffer, spec?: V64BootSpec): Promise<V64Machine> {
+		return this.restore(decodeV64Snapshot(bytes), spec);
 	}
 
 	static checkSupport(): ReturnType<typeof checkV64Support> {
@@ -573,6 +632,11 @@ export class V64Machine {
 	private lastExecDurationMs: number | null = null;
 
 	private execChain: Promise<unknown> = Promise.resolve();
+	private execInFlight = 0;
+	private snapshotInFlight = false;
+	private pausingForSnapshot = false;
+	private diskHandle: IdbDisk | OpfsDisk | null = null;
+	private restoreSnapshot: V64Snapshot | null = null;
 
 	constructor(spec: V64BootSpec = {}) {
 		this.spec = normalizeSpec(spec);
@@ -656,6 +720,10 @@ export class V64Machine {
 			const prepared = await this.verifySmallArtifacts();
 			const isoBytes = this.spec.isoVerify ? await this.verifyIsoBytes() : null;
 			if (!isoBytes) this.recordIsoProvenance();
+			if (this.restoreSnapshot) {
+				compareV64SnapshotIso(this.restoreSnapshot.iso, this.isoInfo);
+				compareV64SnapshotArtifacts(this.restoreSnapshot.artifacts, this.integrityValue.assets);
+			}
 
 			const V86 = this.emulatorConstructor();
 			this.screenContainer = this.ensureScreenContainer();
@@ -695,6 +763,9 @@ export class V64Machine {
 					: diskSpec.backend === "opfs"
 						? new OpfsDisk(diskSpec.sizeMiB * 1024 * 1024, diskSpec.name)
 						: { buffer: new ArrayBuffer(diskSpec.sizeMiB * 1024 * 1024) };
+			this.diskHandle = diskSpec && diskSpec.backend !== "memory"
+				? (targetDisk as IdbDisk | OpfsDisk)
+				: null;
 			const targetOnSata3 = media.length === 2 && targetDisk !== null;
 			const drives: Record<string, unknown> = {};
 			if (media[0]) drives.hda = { buffer: media[0].image };
@@ -807,30 +878,42 @@ export class V64Machine {
 				}
 				await emulator.attach_sata_drive(3, targetDisk);
 			}
-			this.progress(
-				"start",
-				`starting ${this.spec.firmware === "uefi" ? "OVMF" : "SeaBIOS"} and the guest kernel`,
-			);
-			await emulator.run();
-			this.startedAt ??= nowMs();
+			const restore = this.restoreSnapshot;
+			if (restore) {
+				this.progress("start", "restoring the v64 snapshot state");
+				await this.restoreEmulatorState(emulator, restore);
+				await emulator.run();
+				this.startedAt ??= nowMs();
+				this.runningAt = nowMs();
+				this.stateValue = "running";
+				this.restoreSnapshot = null;
+				this.progress("running", "restored snapshot");
+			} else {
+				this.progress(
+					"start",
+					`starting ${this.spec.firmware === "uefi" ? "OVMF" : "SeaBIOS"} and the guest kernel`,
+				);
+				await emulator.run();
+				this.startedAt ??= nowMs();
 
-			if (this.spec.waitForLogin) {
-				this.progress("login", "waiting for the serial login prompt");
-				await this.waitForSerial(this.spec.loginPrompt, this.spec.bootTimeoutMs, "login prompt");
-				this.loginAt = nowMs();
+				if (this.spec.waitForLogin) {
+					this.progress("login", "waiting for the serial login prompt");
+					await this.waitForSerial(this.spec.loginPrompt, this.spec.bootTimeoutMs, "login prompt");
+					this.loginAt = nowMs();
 
-				if (this.spec.autoLogin) {
-					this.progress("shell", `logging in as ${this.spec.loginUser}`);
-					this.write(`${this.spec.loginUser}\n`);
-					await this.waitForSerial(this.spec.shellPrompt, this.spec.shellTimeoutMs, "shell prompt");
-					this.shellAt = nowMs();
-					this.shellReady = true;
+					if (this.spec.autoLogin) {
+						this.progress("shell", `logging in as ${this.spec.loginUser}`);
+						this.write(`${this.spec.loginUser}\n`);
+						await this.waitForSerial(this.spec.shellPrompt, this.spec.shellTimeoutMs, "shell prompt");
+						this.shellAt = nowMs();
+						this.shellReady = true;
+					}
 				}
-			}
 
-			this.runningAt = nowMs();
-			this.stateValue = "running";
-			this.progress("running", this.shellReady ? "serial shell ready" : "login prompt reached (autoLogin off)");
+				this.runningAt = nowMs();
+				this.stateValue = "running";
+				this.progress("running", this.shellReady ? "serial shell ready" : "login prompt reached (autoLogin off)");
+			}
 		} catch (error) {
 			// A failed boot must not leave a half-started emulator running:
 			// the static boot() helper throws away the instance, so nobody
@@ -843,6 +926,8 @@ export class V64Machine {
 				await emulator.destroy().catch(() => undefined);
 			}
 			this.releaseObjectUrls();
+			this.diskHandle = null;
+			this.restoreSnapshot = null;
 			this.fail(error);
 			throw error;
 		}
@@ -865,6 +950,8 @@ export class V64Machine {
 			}
 		} finally {
 			this.emulator = null;
+			this.diskHandle = null;
+			this.restoreSnapshot = null;
 			this.releaseObjectUrls();
 			this.stoppedAt = nowMs();
 			this.stateValue = "stopped";
@@ -875,6 +962,7 @@ export class V64Machine {
 	/** Append text to the guest's first serial port. */
 	write(data: string): void {
 		if (!data) return;
+		if (this.snapshotInFlight) throw new V64StateError("cannot write while a snapshot is in progress");
 		if (!this.emulator) throw new V64StateError("the machine is not running");
 		if (this.stateValue !== "booting" && this.stateValue !== "running") {
 			throw new V64StateError(`cannot write while the machine is ${this.stateValue}`);
@@ -917,6 +1005,232 @@ export class V64Machine {
 			() => undefined,
 		);
 		return next;
+	}
+
+	/**
+	 * Capture a snapshot of the running machine.
+	 *
+	 * The emulator is briefly stopped so the guest is at a consistent point
+	 * and persistent disks flush; v64's `save_state()` then records CPU, RAM,
+	 * devices, VGA, firmware variables and TPM state plus a write-back
+	 * reference for IdbDisk/OpfsDisk. The machine resumes before this resolves.
+	 *
+	 * Refused: machines with a Wisp NIC (the host relay connection is not in
+	 * v64's state), read-only media disks (v64 copies every SyncBuffer in full)
+	 * and machines over 2048 MiB (extended RAM needs v64's streaming API).
+	 */
+	async snapshot(): Promise<V64Snapshot> {
+		if (this.stateValue !== "running" || !this.emulator) {
+			throw new V64StateError("snapshot needs a running machine");
+		}
+		if (this.snapshotInFlight) throw new V64StateError("a snapshot is already in progress");
+		if (this.execInFlight > 0) throw new V64StateError("cannot snapshot while an exec is in flight");
+		if (this.spec.network === "wisp") {
+			throw new V64UnsupportedError(
+				"v64 snapshots do not capture the e1000/Wisp host connection; boot without network to snapshot",
+			);
+		}
+		if (this.spec.mediaDisks.length > 0) {
+			throw new V64UnsupportedError(
+				"v64 snapshots do not support read-only media disks: save_state copies every SyncBuffer in full",
+			);
+		}
+		if (this.spec.memoryMiB > 2048) {
+			throw new V64UnsupportedError(
+				"v64 single-buffer save_state cannot snapshot more than 2048 MiB of RAM; extended RAM needs save_state_stream",
+			);
+		}
+		const emulator = this.emulator;
+		if (typeof emulator.save_state !== "function") {
+			throw new V64UnsupportedError("this v64 build does not expose save_state()");
+		}
+
+		this.snapshotInFlight = true;
+		this.pausingForSnapshot = true;
+		let paused = false;
+		try {
+			await emulator.stop();
+			paused = true;
+			let state: ArrayBuffer;
+			try {
+				state = await emulator.save_state();
+			} catch (error) {
+				const message = error instanceof Error ? error.message : String(error);
+				if (error instanceof RangeError || /single-buffer|save_state_stream|2 GiB/i.test(message)) {
+					throw new V64UnsupportedError(`v64 save_state cannot snapshot this machine: ${message}`);
+				}
+				throw error;
+			}
+			if (!(state instanceof ArrayBuffer)) {
+				throw new V64Error("v64 save_state did not return an ArrayBuffer");
+			}
+			const snapshot: V64Snapshot = {
+				format: V64_SNAPSHOT_FORMAT,
+				version: V64_SNAPSHOT_VERSION,
+				createdAt: new Date().toISOString(),
+				machine: this.snapshotConfig(),
+				disk: this.captureDiskState(),
+				artifacts: this.artifactDigests(),
+				iso: this.isoInfo
+					? {
+							url: this.isoInfo.url,
+							size: this.isoInfo.size,
+							sha256: this.isoInfo.sha256,
+							name: this.isoInfo.name,
+						}
+					: null,
+				serial: {
+					text: this.serialBuffer.toString(),
+					shellReady: this.shellReady,
+					bytes: this.serialBytes,
+				},
+				stateBytes: state.byteLength,
+				stateCrc32: crc32(new Uint8Array(state)),
+				state,
+			};
+			return snapshot;
+		} finally {
+			if (paused) {
+				try {
+					await emulator.run();
+				} catch (error) {
+					this.pausingForSnapshot = false;
+					this.snapshotInFlight = false;
+					this.fail(error);
+					throw error;
+				}
+			}
+			this.pausingForSnapshot = false;
+			this.snapshotInFlight = false;
+		}
+	}
+
+	/** Serialize a snapshot to one byte array (`WMV64SNP` container). */
+	async snapshotBytes(): Promise<Uint8Array> {
+		return encodeV64Snapshot(await this.snapshot());
+	}
+
+	private snapshotIsoConfig(): V64SnapshotIsoConfig {
+		const iso = this.spec.iso;
+		if (iso === "none") {
+			return { mode: "none", url: null, size: null, sha256: null, verify: false, verifyMaxMiB: null, name: null };
+		}
+		if (iso === "cached") {
+			return { mode: "cached", url: null, size: null, sha256: null, verify: false, verifyMaxMiB: null, name: null };
+		}
+		if (typeof iso === "string") {
+			return { mode: "url", url: iso, size: null, sha256: null, verify: false, verifyMaxMiB: null, name: null };
+		}
+		return {
+			mode: "url",
+			url: iso.url,
+			size: iso.size ?? null,
+			sha256: iso.sha256 ?? null,
+			verify: this.spec.isoVerify,
+			verifyMaxMiB: this.spec.isoVerify ? this.spec.isoVerifyMaxMiB : null,
+			name: iso.name ?? null,
+		};
+	}
+
+	private snapshotConfig(): V64SnapshotMachineConfig {
+		return {
+			memoryMiB: this.spec.memoryMiB,
+			cpus: this.spec.cpus,
+			smpJit: this.spec.smpJit,
+			disableJit: this.spec.disableJit,
+			acpi: this.spec.acpi,
+			machineType: this.spec.machineType,
+			qemuCompatible: this.spec.qemuCompatible,
+			cpuFeatures: this.spec.cpuFeatures ?? null,
+			firmware: this.spec.firmware,
+			secureBoot: this.spec.secureBoot,
+			tpm: this.spec.tpm,
+			network: this.spec.network,
+			wispUrl: this.spec.wispUrl,
+			bootOrder: this.spec.bootOrder,
+			iso: this.snapshotIsoConfig(),
+			display: { ...this.spec.display },
+			cmdline: this.spec.cmdline,
+			autoLogin: this.spec.autoLogin,
+			waitForLogin: this.spec.waitForLogin,
+			loginUser: this.spec.loginUser,
+			loginPrompt: this.spec.loginPrompt,
+			shellPrompt: this.spec.shellPrompt,
+			requireIntegrity: this.spec.requireIntegrity,
+			disk: this.spec.disk
+				? { backend: this.spec.disk.backend, sizeMiB: this.spec.disk.sizeMiB, name: this.spec.disk.name }
+				: null,
+			mediaDisks: this.spec.mediaDisks.map((media) => ({ name: media.name, bytes: media.image.byteLength })),
+		};
+	}
+
+	private artifactDigests(): Record<string, string> {
+		const artifacts: Record<string, string> = {};
+		for (const asset of this.integrityValue.assets) artifacts[asset.name] = asset.sha256;
+		return artifacts;
+	}
+
+	private captureDiskState(): V64SnapshotDiskState | null {
+		const disk = this.spec.disk;
+		if (!disk) return null;
+		const byteLength = disk.sizeMiB * 1024 * 1024;
+		if (disk.backend === "memory") {
+			return {
+				backend: disk.backend,
+				sizeMiB: disk.sizeMiB,
+				name: disk.name,
+				byteLength,
+				identity: null,
+				generation: null,
+				reference: null,
+			};
+		}
+		const handle = this.diskHandle;
+		if (!handle) throw new V64Error(`internal: the ${disk.backend} disk handle is missing`);
+		let reference: V64WritebackState;
+		try {
+			reference = handle.get_state();
+		} catch (error) {
+			throw new V64StateError(
+				`snapshot: disk ${disk.name} cannot be referenced: ${error instanceof Error ? error.message : String(error)}`,
+			);
+		}
+		return {
+			backend: disk.backend,
+			sizeMiB: disk.sizeMiB,
+			name: disk.name,
+			byteLength,
+			identity: String(reference[2]),
+			generation: String(reference[3]),
+			reference,
+		};
+	}
+
+	private async restoreEmulatorState(emulator: V86Instance, snapshot: V64Snapshot): Promise<void> {
+		if (typeof emulator.restore_state !== "function") {
+			throw new V64UnsupportedError("this v64 build does not expose restore_state()");
+		}
+		if (snapshot.disk && snapshot.disk.backend !== "memory") {
+			const disk = this.diskHandle;
+			if (!disk) throw new V64StateError(`snapshot: disk ${snapshot.disk.name} is missing from this machine`);
+			let reference: V64WritebackState;
+			try {
+				reference = disk.get_state();
+			} catch (error) {
+				throw new V64StateError(
+					`snapshot: disk ${snapshot.disk.name} cannot be referenced: ${error instanceof Error ? error.message : String(error)}`,
+				);
+			}
+			checkV64SnapshotDisk(snapshot.disk, reference);
+		} else {
+			checkV64SnapshotDisk(snapshot.disk, null);
+		}
+		this.serialBuffer.clear();
+		this.serialBuffer.append(snapshot.serial.text);
+		this.serialBytes = snapshot.serial.bytes;
+		this.shellReady = snapshot.serial.shellReady;
+		this.bootPromptHandled = true;
+		await emulator.restore_state(snapshot.state);
 	}
 
 	/** Uptime, boot timings, console and exec counters, ISO provenance. */
@@ -1005,6 +1319,7 @@ export class V64Machine {
 	 * the serial console used by `exec`. It is not exercised by the x86 gate.
 	 */
 	typeText(text: string): void {
+		if (this.snapshotInFlight) throw new V64StateError("cannot send input while a snapshot is in progress");
 		if (!this.emulator?.keyboard_send_text) {
 			throw new V64StateError("the v64 keyboard controller is not available");
 		}
@@ -1016,6 +1331,7 @@ export class V64Machine {
 	 * guest's keyboard controller and is not part of the serial `exec` path.
 	 */
 	sendScancodes(codes: number[]): void {
+		if (this.snapshotInFlight) throw new V64StateError("cannot send input while a snapshot is in progress");
 		if (!this.emulator?.keyboard_send_scancodes) {
 			throw new V64StateError("the v64 keyboard controller is not available");
 		}
@@ -1049,6 +1365,9 @@ export class V64Machine {
 		if (!Array.isArray(args) || args.some((argument) => typeof argument !== "string")) {
 			throw new V64StateError("exec args must be an array of strings");
 		}
+		if (this.snapshotInFlight) {
+			throw new V64StateError("exec is unavailable while a snapshot is in progress");
+		}
 		if (this.stateValue !== "running" || !this.shellReady) {
 			throw new V64StateError("exec needs a running machine with a ready serial shell");
 		}
@@ -1058,6 +1377,7 @@ export class V64Machine {
 		const command = buildExecCommand(file, args, token);
 		const started = nowMs();
 		this.execCalls++;
+		this.execInFlight++;
 
 		try {
 			const parsed = await this.runSerialCommand(command, token, timeoutMs);
@@ -1074,6 +1394,8 @@ export class V64Machine {
 		} catch (error) {
 			this.execFailures++;
 			throw error;
+		} finally {
+			this.execInFlight--;
 		}
 	}
 
@@ -1567,10 +1889,12 @@ export class V64Machine {
 			this.emitEvent("emulator-loaded");
 		});
 		emulator.add_listener("emulator-started", () => {
+			if (this.pausingForSnapshot) return;
 			this.startedAt = nowMs();
 			this.emitEvent("emulator-started");
 		});
 		emulator.add_listener("emulator-stopped", () => {
+			if (this.pausingForSnapshot) return;
 			this.stoppedAt = nowMs();
 			this.emitEvent("emulator-stopped");
 		});

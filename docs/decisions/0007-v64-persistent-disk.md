@@ -182,8 +182,12 @@ and driver/tool CDs; see `docs/windows-install.md` and `experiments/windows/`.
   USB, no GPU, and input only as PS/2 scancodes. `exec` and serial login do not
   apply to the installer. *Update 2026-11-29:* opt-in `network: "wisp"` attaches
   an e1000 over a Wisp relay (ADR-0011); the default is still no NIC.
-- No snapshots of the IDB disk: `capabilities.snapshots` is false and
-  `get_buffer` is limited to 256 MiB.
+- *Update 2026-12-31 (ADR-0018):* snapshots of the IDB disk now exist as a
+  v64 write-back reference (identity UUID + generation persisted in a metadata
+  record at index -1 of the chunks store), not a byte copy;
+  `capabilities.snapshots` is true. A disk written after the snapshot is
+  refused, including after a reload; host tools that write chunks directly
+  bypass the metadata generation. `get_buffer` is still limited to 256 MiB.
 - 1 MiB chunk granularity means a real installation writes many chunks;
   IndexedDB quota, eviction and "clear site data" can destroy the disk.
 - Writes live in a dirty cache for at most ~1 s (or 32 MiB) before a

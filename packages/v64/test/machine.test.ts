@@ -25,7 +25,7 @@ test("reports honest MVP capabilities before boot", () => {
 		tpm: false,
 		network: [],
 		audio: false,
-		snapshots: false,
+		snapshots: true,
 		pty: false,
 		exec: true,
 		runtimeResize: false,

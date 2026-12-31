@@ -161,7 +161,12 @@ Research complete; decision in ADR-0002.
     non-legacy HPET that Windows 11 24H2/25H2 needs (ADR-0014).
   - [ ] Upstream or replace v64 patch 0001 (QEMU-style legacy route with a MADT
     override); re-run Windows 11 25H2 on the default patched build.
-  - [ ] Snapshot/restore for the v64 SDK.
+  - [x] Snapshot/restore for the v64 SDK: `V64Machine.snapshot()`/
+    `snapshotBytes()` and `V64Machine.restore()`/`restoreBytes()` use v64's
+    `save_state()`/`restore_state()` with artifact/ISO/config checks and a
+    persisted IdbDisk/OpfsDisk identity/generation reference (ADR-0018).
+    Refused: Wisp networking, read-only media disks, >2048 MiB RAM (needs
+    v64's streaming API); no compression/chunking or browser gate yet.
 - [ ] Stage 2: legacy 32-bit Windows/DOS images with documented recipes.
 - [ ] box64 inside Unkernel for x86-64 Linux user binaries, measured against
   the v64 path before investing further.

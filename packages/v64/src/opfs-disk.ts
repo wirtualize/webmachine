@@ -16,6 +16,12 @@
  * a FLUSH_INTERVAL_MS timer push them to the backing file, so the volatile
  * window stays bounded.
  *
+ * Snapshots: like IdbDisk, v64's state holds a write-back reference, not the
+ * disk's bytes (disk-state.ts). `meta.json` in the disk directory persists the
+ * identity UUID and monotonic generation; the worker writes it on open and
+ * before flushing segments, so a snapshot of the same image matches after a
+ * reload and a disk written afterwards is refused.
+ *
  * Limits: OPFS needs a secure context and `createSyncAccessHandle` in a worker
  * (feature-detect with `OpfsDisk.isSupported()`); a disk has one writer, which
  * OPFS enforces loudly (`NoModificationAllowedError`) rather than two tabs
@@ -23,6 +29,13 @@
  * above SNAPSHOT_MAX like IdbDisk; there is no OPFS equivalent of the
  * dump/patch-idb-chunks host tools yet.
  */
+
+import {
+	checkWritebackState,
+	makeWritebackState,
+	type V64DiskIdentity,
+	type V64WritebackState,
+} from "./disk-state.js";
 
 const SNAPSHOT_MAX = 256 * 1024 * 1024;
 const FLUSH_INTERVAL_MS = 1000;
@@ -57,6 +70,8 @@ export class OpfsDisk {
 	/** Prefetched 64 KiB blocks, LRU by insertion order. */
 	private readCache = new Map<number, Uint8Array>();
 	private generationValue = 0;
+	private flushedGeneration = 0;
+	private diskId = "";
 	private marked = 0;
 	private flushTimer: ReturnType<typeof setInterval> | null = null;
 	private writesInFlight = 0;
@@ -111,7 +126,15 @@ export class OpfsDisk {
 			this.pending.clear();
 		};
 		this.worker = worker;
-		this.ready = this.request({ op: "open", name: this.name, size: this.byteLength }).then(() => undefined);
+		this.ready = this.request<{
+			size: number;
+			segments: number;
+			meta: { uuid: string; generation: number };
+		}>({ op: "open", name: this.name, size: this.byteLength }).then((reply) => {
+			this.diskId = reply.meta.uuid;
+			this.generationValue = reply.meta.generation;
+			this.flushedGeneration = this.generationValue;
+		});
 		await this.ready;
 		this.startFlushTimer();
 		this.onload?.({ buffer: this });
@@ -121,7 +144,7 @@ export class OpfsDisk {
 		if (this.flushTimer) return;
 		this.flushTimer = setInterval(() => {
 			if (this.writesInFlight > 0) return;
-			void this.request({ op: "flush" }).catch(() => undefined);
+			void this.request({ op: "flush", generation: this.generationValue }).catch(() => undefined);
 		}, FLUSH_INTERVAL_MS);
 		(this.flushTimer as { unref?: () => void }).unref?.();
 	}
@@ -207,10 +230,12 @@ export class OpfsDisk {
 			return;
 		}
 		this.writesInFlight++;
+		// Advance before posting so a concurrent flush records this write's
+		// generation; a failed write only makes the generation stricter.
+		this.generationValue++;
 		try {
 			await this.request({ op: "set", start, data: source.buffer });
 			this.invalidate(start, source.byteLength);
-			this.generationValue++;
 		} catch (error) {
 			fn?.(error);
 			throw error;
@@ -240,8 +265,12 @@ export class OpfsDisk {
 	}
 
 	flush(fn?: WriteCallback): void {
-		void this.request({ op: "flush" }).then(
-			() => fn?.(),
+		const generation = this.generationValue;
+		void this.request({ op: "flush", generation }).then(
+			() => {
+				this.flushedGeneration = Math.max(this.flushedGeneration, generation);
+				fn?.();
+			},
 			(error) => fn?.(error),
 		);
 	}
@@ -254,8 +283,8 @@ export class OpfsDisk {
 			return;
 		}
 		// Send the close request while the worker is still addressable: the worker
-		// flushes every dirty segment before it exits, and only then terminate it.
-		void this.request({ op: "close" })
+		// records the generation and flushes every dirty segment before it exits.
+		void this.request({ op: "close", generation: this.generationValue })
 			.catch(() => undefined)
 			.finally(() => {
 				this.worker = null;
@@ -268,6 +297,14 @@ export class OpfsDisk {
 		if (this.writesInFlight > 0) {
 			throw new Error(`OpfsDisk ${this.name} has writes in flight; flush before ${operation}`);
 		}
+		if (this.generationValue !== this.flushedGeneration) {
+			throw new Error(`OpfsDisk ${this.name} has writes not flushed yet; flush before ${operation}`);
+		}
+	}
+
+	private identity(): V64DiskIdentity {
+		if (!this.diskId) throw new Error(`OpfsDisk ${this.name} is not loaded`);
+		return { kind: "v64-opfs-disk", name: this.name, size: this.byteLength, uuid: this.diskId };
 	}
 
 	mark(): number {
@@ -276,21 +313,26 @@ export class OpfsDisk {
 		return this.marked;
 	}
 
-	get_state(): { kind: "v64-opfs-disk"; name: string; size: number; generation: number } {
-		this.assertClean("reading disk state");
-		return { kind: "v64-opfs-disk", name: this.name, size: this.byteLength, generation: this.generationValue };
+	get_state(): V64WritebackState {
+		const generation = this.mark();
+		return makeWritebackState(this.identity(), generation, this.byteLength);
 	}
 
-	set_state(state: { kind?: string; name?: string; generation?: number }): void {
-		if (state.kind !== "v64-opfs-disk" || state.name !== this.name) {
-			throw new Error("OpfsDisk state does not belong to this disk");
-		}
+	check_state(state: unknown): void {
+		checkWritebackState(state, {
+			kind: "v64-opfs-disk",
+			name: this.name,
+			size: this.byteLength,
+			uuid: this.diskId,
+			generation: String(this.generationValue),
+			byteLength: this.byteLength,
+		});
+	}
+
+	set_state(state: unknown): void {
 		this.assertClean("restoring disk state");
-		this.generationValue = Number(state.generation ?? 0);
-	}
-
-	check_state(state: { generation?: number }): boolean {
-		return Number(state.generation ?? 0) === this.generationValue;
+		this.check_state(state);
+		this.marked = this.generationValue;
 	}
 
 	async get_buffer(fn?: ReadCallback): Promise<Uint8Array> {
