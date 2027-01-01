@@ -2068,3 +2068,29 @@ ChildCompletion/Skip keys, SAM 8192 empty root). Existing disks (`win25-v2`, `wi
 
 Evidence: `results/2027-01-01-25h2-p7-long-run.txt`,
 `results/2027-01-01-25h2-p7-speedup-notes.txt`.
+
+### Phase 7b (2027-01-01 13:25Z): offline prep for speedup disk `win25-fast` (no boot while long run active)
+
+- Long run PID 3571650 on `win25-long` (port 4310/profile-nano11) was still active; port/profile
+  were **not** touched. IdbDisk `win25-fast` preload is deferred until the long run ends
+  (`/tmp/opencode/p7b-build-win25-fast.sh` ready: preload `ltsc-25h2.img` at chunk 1 as
+  `win25-fast`, patch chunk0, restore original SYSTEM).
+- **Primary offline edit (applied to host `ltsc-25h2.img` temporarily; original SYSTEM saved):**
+  pristine SYSTEM sha256 `1803f170…b944`; `HKLM\SYSTEM\ControlSet001\Services\camsvc\Start`
+  REG_DWORD 2 → **4 (disabled)**; resulting hive 9175040 B (940 diff bytes), sha256
+  `29667c6c…7881a0`, read-back verified Start=4. Expected effect: `CapabilityProvisioning`
+  (Server=camsvc) COM activation fails fast instead of 2–3 min DCOM 10010 timeout per package;
+  AppX pre-register already tolerates that failure (packages succeed 25–40 s after timeout).
+  Host image currently carries this SYSTEM; `/tmp/opencode/p7b-host-SYSTEM.orig` and
+  `/tmp/opencode/p7b-restore-host-system.sh` restore it after preload. `win25-long` is unaffected.
+- **Secondary variant (hive file prepared, not applied):**
+  `/tmp/opencode/p7b-SYSTEM-camsvc-decoupled` (9175040 B, sha256 `a4b58fc1…3a25c`):
+  camsvc `DependOnService` = `['rpcss','CoreMessagingRegistrar']` (removed `staterepository`),
+  Start=2. Expected: camsvc can start despite StateRepository hang; risk: camsvc itself imports
+  winsqlite3 and references StateRepository interfaces, so CapabilityProvisioning may still block.
+- StateRepository hang: `svchost -k appmodel -p`, ServiceDll `windows.staterepository.dll`,
+  Start=2, DependOnService `rpcss`; SCM 7044 (param2=3, >3 min) → 7022 hung-on-starting;
+  ServicesPipeTimeout=300000 did not prevent it; root cause (SQLite/AppRepository init vs svchost
+  group member) not yet proven.
+
+Evidence: `results/2027-01-01-25h2-p7b-win25-fast-prep.txt`.
