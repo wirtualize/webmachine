@@ -1,0 +1,50 @@
+# win25-fresh run1 (fresh ltsc-25h2.img, untouched WIM setup state; 2027-01-01T04:42:33Z–06:57:40Z)
+
+Offline pre-boot state verified:
+  Setup\SystemSetupInProgress=1, OOBEInProgress=1, SetupType=1, SetupPhase=4, CmdLine=oobe\windeploy.exe
+  no ChildCompletion key, no SkipMachineOOBE/SkipUserOOBE; SAM 8192 bytes empty root.
+  (No offline edits were needed.)
+
+Boot timeline (host UTC; guest clock = host UTC + 8 h):
+  ~+1080s boot logo/spinner -> black+spinner
+  ~+1269s lsass.exe running (SAM initialized; no 0xC00002E3)
+  ~+1703s windeploy.exe running; Setup.exe PID 1200 starts; logo+spinner
+  ~+3123s "Starting services" (TrustedInstaller started)
+  ~+3665s drvinst.exe PIDs 1736/1780/1980; "Getting devices ready"
+  ~+4231s "Getting devices ready 66%"
+  ~+4772s "Getting ready" (Setup.exe kt1802 ut235; System/Registry busy)
+  ~+5326s still "Getting ready"; Setup.exe kt1805 ut238 (mostly waiting)
+  ~+6421s appidcertstore/wevtutil/conhost start; Setup.exe still kt1809 ut239
+  ~+8114s stopped manually (run window was 150 min); setup still "Getting ready"
+
+setupact.log (full copy: 2027-01-01-25h2-fresh-run1-setupact.log; 389061 bytes, setuperr.log 0 bytes):
+  - Callback_Specialize ran; SAM initialized to 65536 bytes with built-in accounts
+    (SAM\Domains\Account\Users: 000001F4 Administrator, 000001F5 Guest, 000001F7 DefaultAccount,
+     000001F8 WDAGUtilityAccount, Names); no user profile dirs yet.
+  - AppxSysprepSpecializeOnline ran; 06:14:00Z "Got 64 packages to pre-register".
+  - 06:21:24–06:21:31Z: 12 packages FAILED pre-register with 0x80070002:
+      Microsoft.Windows.CloudExperienceHost, Microsoft.BioEnrollment, Microsoft.AAD.BrokerPlugin,
+      Microsoft.Windows.OOBENetworkConnectionFlow, Microsoft.Windows.OOBENetworkCaptivePortal,
+      MicrosoftWindows.UndockedDevKit, Microsoft.UI.Xaml.CBS, MicrosoftWindows.Client.Core,
+      MicrosoftWindows.Client.CBS, Microsoft.Windows.StartMenuExperienceHost,
+      Microsoft.Windows.ShellExperienceHost, windows.immersivecontrolpanel.
+    These include the exact XAML/taskbar/Start packages from Phase 3.
+  - Successful pre-registrations (slow, minutes each):
+      06:35:17Z Microsoft.WindowsAppRuntime.1.5
+      06:42:11Z Microsoft.VCLibs.140.00
+      06:44:40Z Microsoft.VCLibs.140.00.UWPDesktop
+      06:47:04Z Microsoft.UI.Xaml.2.8
+      06:47:04Z→06:57 Microsoft.DesktopAppInstaller (in progress at stop)
+  - AppXDeploymentServer events: each successful package takes ~2.4–7 min (633/607/854/8100/8105/8101/617/400/635);
+    failed packages get 633 then 635 HResult 0x80070002 within ~1 s.
+  - StateRepository-Machine.srd created: 6 packages (all user 1 SYSTEM); 5 package families;
+    no user 2; no per-user Administrator profile/AppX yet.
+  - SYSTEM after stop: SetupType=2, SystemSetupInProgress=1, OOBEInProgress=1,
+    ChildCompletion\setup.exe=1, GeneralizationState=4.
+
+Conclusion: letting setup.exe specialize run does initialize SAM and advances to
+"Getting ready", but on stripped nano11 the 12 shell/OOBE packages fail pre-registration
+with 0x80070002 (manifests/resources present on disk yet AppX deployment returns
+file-not-found), while successful package pre-registration is very slow (~minutes each;
+64 packages would take hours). No OOBE/user session/desktop was reached; taskbar/Start
+untested. Non-stripped 24H2 disk is the next test.
