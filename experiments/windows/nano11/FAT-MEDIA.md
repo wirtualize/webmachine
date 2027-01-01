@@ -2033,3 +2033,38 @@ Evidence: `results/2027-01-01-25h2-oobe-phase6-findings.md`,
 `results/2027-01-01-25h2-p6-preregister-analysis.txt`,
 `results/2027-01-01-25h2-p6-services-timeout-*`,
 `results/2027-01-01-25h2-p6-hybrid-*`.
+
+## 2027-01-01: Phase 7 — long fresh-25H2 run launched; speedup investigation notes
+
+**Long run (detached, running at handback):** because `win25-fresh` had been modified in Phase 6
+(ServicesPipeTimeout=300000 and an interrupted-setup boot showing the “restarted unexpectedly”
+dialog) and `win25-fresh2` has the partial-specialize/hybrid edits, a pristine fresh disk
+**`win25-long`** was preloaded from `/home/agent/.t3/tmp/win24/ltsc-25h2.img` at chunk 1
+(10373 chunks, verified) + `chunk0.bin` (no SYSTEM/SOFTWARE edits; fresh WIM state:
+SystemSetupInProgress=1, OOBEInProgress=1, SetupType=1, CmdLine=oobe\windeploy.exe, no
+ChildCompletion/Skip keys, SAM 8192 empty root). Existing disks (`win25-v2`, `win25-oobe`,
+`win25-fresh`, `win25-fresh2`, `win24-fresh`) were left intact.
+
+- **Launched 2027-01-01T13:21:01Z**, `--minutes 540`, q35/2 vCPU/2048 MiB/no-HPET,
+  `--parallel --bare-metal`, `--port 4310`, `--cdp 9333`, `--diskname win25-long`,
+  `--out /tmp/opencode/nano11-long-run` (log `/tmp/opencode/nano11-long-run/log.txt`).
+  Recorded PIDs: run-fat **3571650**, long-watcher **3571839**, vga-monitor **3571840**,
+  monitor.sh **3571841**. Mouse-delta keep-alive every 90 s; no Space injection.
+- **First monitor samples confirmed running/progressing:** 13:21:25Z [+31s] running
+  lit=9240 colours=131 instr=1204560763; 13:21:55Z [+61s] lit=9404 colours=147;
+  13:22:25Z [+91s] lit=9335 colours=144; lit.log up=89/102 colours=80 (boot logo+spinner);
+  watcher keepalive up=5, up=98. Left running for parent to wait on.
+- **Speedup investigation (offline, `results/2027-01-01-25h2-p7-speedup-notes.txt`):**
+  confirmed chain: WinRT activatable class `Windows.Internal.CapabilityAccess.Management.CapabilityProvisioning`
+  has Server=camsvc (`CapabilityAccessManager.dll`, `svchost -k osprivacy -p`); 25H2 camsvc
+  Start=2 and depends on `rpcss`, `staterepository`, `CoreMessagingRegistrar`; StateRepository
+  (`svchost -k appmodel -p`, ServiceDll `windows.staterepository.dll`, Start=2, depends `rpcss`)
+  logs SCM 7044 (taking >3 min, param2=3) then 7022 hung-on-starting, causing camsvc/AppXSVC
+  7001 and a per-package DCOM 10010 CapabilityProvisioning timeout (~2–3 min). Generic
+  ServicesPipeTimeout=300000 did not prevent 7044/7022. Candidate next tests on a fresh disk:
+  remove `staterepository` from camsvc DependOnService (or disable camsvc so COM fails fast),
+  or fix StateRepository startup (SQLite/AppRepository init or svchost group member); extra
+  vCPUs are unlikely to remove wall-clock DCOM/SCM timeouts.
+
+Evidence: `results/2027-01-01-25h2-p7-long-run.txt`,
+`results/2027-01-01-25h2-p7-speedup-notes.txt`.
