@@ -1797,3 +1797,72 @@ Evidence: `results/2026-12-31-25h2-desktop-run3.json`,
 `...-run3-monitor.log`, `...-run3-watcher.log`, `...-run3-lit.log`,
 `...-run3-vga-timeline.json`, `...-run3-events.txt`, `...-run3-events.json`,
 and the run3 screenshots.
+
+### Phase 3 (2026-12-31 21:37Z – 2027-01-01 00:40Z): per-user AppX registrations are missing for Administrator; fix not boot-tested
+
+Offline evidence (WER reports, event logs, StateRepository SQLite, source-media
+comparison, and disassembly of the crash sites) narrows the 25H2 shell crash
+loop to **missing per-user AppX registrations for Administrator**:
+
+- **Crash signatures**: WER reports (`results/2026-12-31-25h2-shell-wer.txt`)
+  are BEX64 `c0000409` with exception data `0x7` (FAST_FAIL_FATAL_APP_EXIT):
+  `ShellHost.exe` in `ControlCenter.dll+0x123066` and `Explorer.EXE` at
+  `Explorer.EXE+0xd7384`. Disassembly: `ControlCenter.dll 0x180122f90` retries
+  `AddDependencyToProcessPackageGraph(L"Microsoft.UI.Xaml.CBS_8wekyb3d8bbwe")`
+  7×5 s then fails fast at `0x180123061` (`XamlApplication.cpp:143`);
+  `Explorer.EXE 0x1400d71c1` queries COM vtable+0x30 for
+  `WindowsUdk.UI.Shell.TaskbarControllerExtension` / `Taskbar` /
+  `com.microsoft.windows.extensions.xaml.taskbar`, then fails fast at
+  `0x1400d737f` (`tray.cpp:737`, helper sets `0x8000ffff`). That taskbar
+  extension is declared in `MicrosoftWindows.Client.CBS` / `Client.Core`,
+  whose manifests exist on disk but are not registered for Administrator.
+- **StateRepository** (`results/2026-12-31-25h2-shell-srd-queries.txt`): user 1
+  is SYSTEM (`S-1-5-18`), user 2 is Administrator (`…-500`). After run3
+  `PackageUser` is `[(1, 75)]` — **Administrator has zero packages**. After
+  run6 it has only `Microsoft.UI.Xaml.CBS`; after run7–run9 it has
+  `Microsoft.UI.Xaml.CBS` + `Microsoft.Windows.AugLoop.CBS`, still none of
+  Client.Core/Client.CBS/ShellExperienceHost/StartMenuExperienceHost.
+- **AppX deployment** (`results/2026-12-31-25h2-shell-events.txt`): run5 and
+  run7 events 856/857 report `FoundState=False` for 36 package families for
+  Administrator (queries only). Launching Task Manager in run5 triggered a real
+  per-user registration: event 400 at 22:37:59.195Z with
+  `CallingProcess=Taskmgr.exe`, event 613 at 22:38:02.571Z with **overall time
+  244,140 ms and `Check approval cost: 187,235 ms`**. Run6 showed State
+  Repository Service hang (SCM 7022 22:56:54Z, AppXSVC 7001 22:57:12Z, WER
+  `ServiceHang StateRepository` at 22:57:12Z), so first-logon provisioning is
+  not completing.
+- **Source media**: `Microsoft.UI.Xaml.CBS` is complete in nano11 and
+  machine-registered (the defect is per-user registration);
+  `MicrosoftWindows.Client.AIX` is stripped in nano11 (only Assets/VCLibs, no
+  manifest/resources) while 24H2's package lacks `AIXApp` — a separate debloat
+  gap, not the first-order crash cause.
+- **Registration attempts (run5–run9)**: `AutoAdminLogon=wm` (run5) did not
+  create/login `wm`; long `Userinit` PowerShell (run6), short `Userinit`
+  cmd/powershell (run7), and a `Winlogon\Shell` cmd/powershell override (run8)
+  produced no `C:\wm.ps1`, no `C:\wm-reg.log`, and no cmd/PowerShell process;
+  default `Shell=explorer.exe`/`Userinit=userinit.exe,` restored for run9.
+  Run7 still crashed `Explorer.EXE` (`c0000409`, offset `0xd7384`, 23:26:07Z).
+  Run9 first login reached a black desktop with a dialog at ~00:17:01Z, then
+  the guest reset via port `0xcf9` at **00:17:04.898Z** with bugcheck **0xEF
+  CRITICAL_PROCESS_DIED** (WER 1001 at 00:21:15.961Z, minidump
+  `C:\Windows\Minidump\010127-225843-01.dmp`); `svchost.exe_DPS` crashed
+  (`c0000005` in ntdll) at 00:11:11Z, and after reboot `svchost.exe_UserManager`
+  crashed (`c0000005` in usermgr.dll) at 00:29:57Z, leaving logon stuck at
+  "Welcome" (`results/2026-12-31-25h2-shell-run9-welcome-stuck.png`).
+
+**Honest status**: no working taskbar/Start/Win+R was boot-tested. Task
+Manager-triggered `Microsoft.UI.Xaml.CBS` registration alone is insufficient
+(or at least unproven: Explorer still crashed in run7, and run9 hit the
+separate `0xEF` bugcheck). Next: get a reliable Administrator-session command
+vector (e.g. Task Manager → Run new task, or fix the logon-shell injection) and
+register Client.Core, Client.CBS, ShellExperienceHost and
+StartMenuExperienceHost; restore stripped AIX or use non-stripped 25H2 media as
+the fallback.
+
+Evidence: `results/2026-12-31-25h2-shell-phase3-findings.md`,
+`results/2026-12-31-25h2-shell-phase3.json`,
+`results/2026-12-31-25h2-shell-wer.txt`,
+`results/2026-12-31-25h2-shell-srd-queries.txt`,
+`results/2026-12-31-25h2-shell-events.txt`,
+`results/2026-12-31-25h2-shell-minidump.txt`, and the run4/run7/run9
+screenshots.

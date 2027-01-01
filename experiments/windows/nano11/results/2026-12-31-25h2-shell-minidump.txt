@@ -1,0 +1,5 @@
+path: C:\Windows\Minidump\010127-225843-01.dmp
+size: 333662 bytes
+sha256: 07562c5066df82cab2e49e0a867371abedc7767a7cfcb54650dfd3ce6f44fdff
+WER-SystemErrorReporting 1001: bugcheck 0x000000ef (0xffff850df2cf6080, 0, 0xffff850df2cf6080, 0)
+Guest reset via port 0xcf9 value=0x6 at host 2027-01-01T00:17:04.898Z (harness log).
