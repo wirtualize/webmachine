@@ -1,0 +1,61 @@
+# fresh win25-oobe2 run2 (SAM/SECURITY copied without LOG1) log excerpt
+33:2027-01-01T02:03:15.720Z [+782s] state=running canvas=1024x768 lit=9404 colours=147 serial=0B instr=118009511 eip=2116091682 cs=0
+34:2027-01-01T02:03:45.756Z [+812s] state=running canvas=1024x768 lit=9409 colours=147 serial=0B instr=671807617 eip=-385731336 cs=0
+35:2027-01-01T02:04:15.805Z [+842s] state=running canvas=1024x768 lit=9367 colours=147 serial=0B instr=1226166496 eip=-385731336 cs=0
+36:2027-01-01T02:04:45.840Z [+872s] state=running canvas=1024x768 lit=9333 colours=146 serial=0B instr=1778011619 eip=-385718336 cs=0
+37:2027-01-01T02:05:15.873Z [+902s] state=running canvas=1024x768 lit=9308 colours=145 serial=0B instr=2752327745 eip=-385657508 cs=0
+38:2027-01-01T02:05:45.901Z [+932s] state=running canvas=1024x768 lit=9273 colours=143 serial=0B instr=204169926 eip=2056160304 cs=0
+39:2027-01-01T02:06:15.929Z [+962s] state=running canvas=1024x768 lit=9271 colours=140 serial=0B instr=555402118 eip=2116091682 cs=0
+40:2027-01-01T02:06:45.956Z [+992s] state=running canvas=1024x768 lit=9307 colours=145 serial=0B instr=1503378337 eip=2056160304 cs=0
+41:2027-01-01T02:07:15.982Z [+1022s] state=running canvas=1024x768 lit=9342 colours=146 serial=0B instr=2714838504 eip=-385731336 cs=0
+42:2027-01-01T02:07:46.159Z [+1052s] state=running canvas=1024x768 lit=108 colours=15 serial=0B instr=4161510291 eip=-385731336 cs=0
+43:2027-01-01T02:08:16.191Z [+1083s] state=running canvas=1024x768 lit=5351 colours=16 serial=0B instr=1153897120 eip=-390093885 cs=0
+44:2027-01-01T02:08:35.926Z [console:error] [wm] reset via port 0xcf9, value=0x6
+45:2027-01-01T02:08:35.932Z [console:error] [wm] reset-probe {"cpu":{"mode":"protected16","paging":true,"pae":true,"cs":"0x10","eip":"0xe8d9ed8e","linear_ip":"0xe8d9ed8e","eflags":"0x46","cpl":0,"cr0":"0x80050031","cr3":"0x7e018000","cr4":"0x406f8","halted":false},"regs":["6","cf9","cf9","e990e960","4fffe080","4fffe250","1","0"],"text":["","","","","","","","","","","","","","","","","","","","","","","","",""]}
+46:2027-01-01T02:08:46.239Z [reset +1113s] reason=cf9 rip=0xfffff806e8d9ed8e cs=0x10 cpl=0 cr3=0x7e018000 mode=protected16 count=1
+47:2027-01-01T02:08:46.239Z [reset +1113s]   fault vec=14 error=0x2 rip=0xfffff806e9035687 cs=0x10 rsp=0xffff830e4fffe250 address=0xffffe58e74765000
+48:2027-01-01T02:08:46.239Z [reset +1113s]   fault vec=14 error=0x3 rip=0xfffff8067d194900 cs=0x10 rsp=0xffff830e4fffd438 address=0xffff8803d8f01df0
+49:2027-01-01T02:08:46.239Z [reset +1113s]   fault vec=14 error=0x3 rip=0xfffff8067d1947d7 cs=0x10 rsp=0xffff830e4fffd8f8 address=0xffff8803d8f6e5c0
+50:2027-01-01T02:08:46.239Z [reset +1113s]   fault vec=14 error=0x0 rip=0xfffff806e8d483a2 cs=0x10 rsp=0xffff830e4fffdc38 address=0xffffe58e72876000
+51:2027-01-01T02:08:46.239Z [reset +1113s]   fault vec=14 error=0x4 rip=0x7ffa9774d535 cs=0x33 rsp=0x2e9a47ed90 address=0x7ffa96c56488
+52:2027-01-01T02:08:46.239Z [reset +1113s]   fault vec=14 error=0x4 rip=0x7ffa9774cd40 cs=0x33 rsp=0x2e9a47ee30 address=0x7ffa96c4faa0
+53:2027-01-01T02:08:46.240Z [+1113s] state=running canvas=1024x768 lit=0 colours=0 serial=0B instr=722276990 eip=11825605 cs=0
+54:2027-01-01T02:09:16.501Z [+1143s] state=running canvas=1024x768 lit=9265 colours=140 serial=0B instr=609664664 eip=-539085576 cs=0
+55:2027-01-01T02:09:46.662Z [+1173s] state=running canvas=1024x768 lit=9424 colours=147 serial=0B instr=1068355636 eip=-539072576 cs=0
+56:2027-01-01T02:10:16.840Z [+1203s] state=running canvas=1024x768 lit=9330 colours=146 serial=0B instr=1206376730 eip=-539085576 cs=0
+57:2027-01-01T02:10:46.919Z [+1233s] state=running canvas=1024x768 lit=9260 colours=139 serial=0B instr=2032061464 eip=-539085576 cs=0
+58:2027-01-01T02:11:16.964Z [+1263s] state=running canvas=1024x768 lit=9334 colours=145 serial=0B instr=2382572991 eip=1944780578 cs=0
+59:2027-01-01T02:11:46.996Z [+1293s] state=running canvas=1024x768 lit=5333 colours=16 serial=0B instr=4032127141 eip=-542787210 cs=0
+60:2027-01-01T02:12:07.230Z [console:error] [wm] reset via port 0xcf9, value=0x6
+61:2027-01-01T02:12:07.240Z [console:error] [wm] reset-probe {"cpu":{"mode":"protected16","paging":true,"pae":true,"cs":"0x10","eip":"0xdfb5ed8e","linear_ip":"0xdfb5ed8e","eflags":"0x46","cpl":0,"cr0":"0x80050031","cr3":"0x7df61000","cr4":"0x406f8","halted":false},"regs":["6","cf9","cf9","e06ce960","6cf72080","6cf72250","1","0"],"text":["","","","","","","","","","","","","","","","","","","","","","","","",""]}
+62:2027-01-01T02:12:17.040Z [reset +1323s] reason=cf9 rip=0xfffff804dfb5ed8e cs=0x10 cpl=0 cr3=0x7df61000 mode=protected16 count=2
+63:2027-01-01T02:12:17.040Z [reset +1323s]   fault vec=14 error=0x3 rip=0xfffff80472694900 cs=0x10 rsp=0xfffffd886cf71448 address=0xffffb60fc5501df0
+64:2027-01-01T02:12:17.040Z [reset +1323s]   fault vec=14 error=0x3 rip=0xfffff804727a1849 cs=0x10 rsp=0xfffffd886cf717c0 address=0xffffb60fc466e408
+65:2027-01-01T02:12:17.040Z [reset +1323s]   fault vec=14 error=0x0 rip=0xfffff804dfb083a2 cs=0x10 rsp=0xfffffd886c855758 address=0xffffe480085a0000
+66:2027-01-01T02:12:17.040Z [reset +1323s]   fault vec=14 error=0x0 rip=0xfffff804dffb8215 cs=0x10 rsp=0xfffffd886cdc6680 address=0x18ecdabe0b0
+67:2027-01-01T02:12:17.040Z [reset +1323s]   fault vec=14 error=0x0 rip=0xfffff804dffb8215 cs=0x10 rsp=0xfffffd886cdc6680 address=0x18ecdab60e0
+68:2027-01-01T02:12:17.040Z [reset +1323s]   fault vec=14 error=0x0 rip=0xfffff804dffb8215 cs=0x10 rsp=0xfffffd886cdc6680 address=0x18ecda93ea8
+69:2027-01-01T02:12:17.041Z [+1323s] state=running canvas=1024x768 lit=0 colours=0 serial=0B instr=712019414 eip=688128 cs=655360
+70:2027-01-01T02:12:47.317Z [+1353s] state=running canvas=1024x768 lit=9418 colours=147 serial=0B instr=504352740 eip=-802474760 cs=0
+71:2027-01-01T02:13:17.374Z [+1384s] state=running canvas=1024x768 lit=9322 colours=144 serial=0B instr=949108214 eip=-802474760 cs=0
+73:2027-01-01T02:13:17.422Z done after 1384s; evidence in /tmp/opencode/nano11-oobe-run2
+
+# watcher
+2027-01-01T01:50:20.242Z keepalive mouse up=5
+2027-01-01T01:51:52.869Z keepalive mouse up=98
+2027-01-01T01:53:25.275Z keepalive mouse up=190
+2027-01-01T01:54:57.572Z keepalive mouse up=283
+2027-01-01T01:56:29.925Z keepalive mouse up=375
+2027-01-01T01:58:02.176Z keepalive mouse up=467
+2027-01-01T01:59:34.445Z keepalive mouse up=559
+2027-01-01T02:01:06.730Z keepalive mouse up=652
+2027-01-01T02:02:38.974Z keepalive mouse up=744
+2027-01-01T02:04:11.245Z keepalive mouse up=836
+2027-01-01T02:05:43.534Z keepalive mouse up=929
+2027-01-01T02:07:15.769Z keepalive mouse up=1021
+2027-01-01T02:08:08.252Z LOCKSCREEN/SIGNIN candidate up=1073 lit=5269 colours=16 sending Space #1
+2027-01-01T02:08:48.482Z keepalive mouse up=1113
+2027-01-01T02:10:21.005Z keepalive mouse up=1206
+2027-01-01T02:11:37.428Z LOCKSCREEN/SIGNIN candidate up=1282 lit=3233 colours=16 sending Space #2
+2027-01-01T02:11:53.553Z keepalive mouse up=1299
+2027-01-01T02:13:17.882Z err page.evaluate: Target page, context or browser has been closed

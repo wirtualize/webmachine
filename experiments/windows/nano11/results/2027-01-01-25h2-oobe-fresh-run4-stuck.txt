@@ -1,0 +1,9 @@
+# run4 live processes at ~+23 min (black spinner; no BSOD; LSASS absent)
+System pid=4 threads=93 kt=11391 ut=0
+Registry pid=112 threads=4 kt=7181 ut=0
+smss.exe pid=416 threads=3 kt=6 ut=7
+csrss.exe pid=568 threads=10 kt=391 ut=40
+csrss.exe pid=648 threads=12 kt=503 ut=69
+wininit.exe pid=672 threads=6 kt=26 ut=14
+winlogon.exe pid=744 threads=3 kt=17 ut=5
+services.exe pid=764 threads=2 kt=50 ut=7

@@ -1,0 +1,71 @@
+{
+  "date": "2027-01-01",
+  "phase": "nano11-25h2-oobe-phase4",
+  "fresh_disk": {
+    "name": "win25-oobe",
+    "source": "/home/agent/.t3/tmp/win24/ltsc-25h2.img",
+    "preload_size_mib": 12289,
+    "system_edit": {
+      "SystemSetupInProgress": 0,
+      "ChildCompletion": {
+        "setup.exe": 3,
+        "oobe.exe": 3
+      },
+      "OOBEInProgress": 1,
+      "CmdLine": "oobe\\windeploy.exe"
+    },
+    "system_sha256": "43a02396483aed3ad129f06da27affdca07f3b300b2fbb01e0a1130bf6029051"
+  },
+  "runs": [
+    {
+      "run": "oobe-run1",
+      "disk": "win25-oobe",
+      "result": "BSOD 0xC00002E3 STATUS_SAM_INIT_FAILURE at ~+1281s; SAM hive 8192 bytes empty root; no profile/StateRepository",
+      "evidence": [
+        "2027-01-01-25h2-oobe-fresh-run1-bsod-sam-init-failure.png",
+        "2027-01-01-25h2-oobe-fresh-run1-log.txt"
+      ]
+    },
+    {
+      "run": "oobe-run2",
+      "disk": "win25-oobe2",
+      "result": "win25-v2 SAM+SECURITY copied without LOG1 -> BSOD BAD_SYSTEM_CONFIG_INFO 0x74 at ~+1282s",
+      "evidence": [
+        "2027-01-01-25h2-oobe-fresh-run2-bsod-bad-config.png",
+        "2027-01-01-25h2-oobe-fresh-run2-log.txt"
+      ]
+    },
+    {
+      "run": "oobe-run3",
+      "disk": "win25-oobe3",
+      "result": "SAM+SECURITY+LOG1 copied; base SYSTEM empty LSA keys -> hang at 8 processes, no LSASS",
+      "evidence": [
+        "2027-01-01-25h2-oobe-fresh-run3-log.txt",
+        "2027-01-01-25h2-oobe-fresh-run3-stuck.txt"
+      ]
+    },
+    {
+      "run": "oobe-run4",
+      "disk": "win25-oobe4",
+      "result": "win25-v2 LSA boot key copied into base SYSTEM -> same hang at 8 processes, no LSASS",
+      "evidence": [
+        "2027-01-01-25h2-oobe-fresh-run4-log.txt",
+        "2027-01-01-25h2-oobe-fresh-run4-stuck.txt"
+      ]
+    },
+    {
+      "run": "win25-v2-run14",
+      "disk": "win25-v2",
+      "result": "login Welcome hung ~15 min; black desktop+cursor; Taskmgr launched but never painted; no PowerShell/cmd; no package registration",
+      "evidence": [
+        "2027-01-01-25h2-v2-run14-log.txt",
+        "2027-01-01-25h2-v2-run14-state.txt",
+        "2027-01-01-25h2-v2-welcome-stuck-black-desktop.png"
+      ]
+    }
+  ],
+  "static": {
+    "install24_sam": "8192 bytes empty root (same as nano11 install.esd and ltsc-25h2.img); 24H2 not booted in phase 4"
+  },
+  "conclusion": "A2 SystemSetupInProgress=0 fix boot-tested on fresh disk; OOBE still blocked by empty SAM hive because ChildCompletion bypass skips setup.exe specialize which initializes SAM. No taskbar/Start fix boot-tested; 24H2 static SAM check only."
+}
