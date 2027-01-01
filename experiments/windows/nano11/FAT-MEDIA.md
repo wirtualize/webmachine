@@ -1971,3 +1971,65 @@ Evidence: `results/2027-01-01-25h2-oobe-phase5-findings.md`,
 `results/2027-01-01-25h2-oobe-phase5.json`,
 `results/2027-01-01-25h2-fresh-run1-{findings.txt,setupact.log,log.txt,getting-devices-66.png,getting-ready.png}`,
 `results/2027-01-01-24h2-fresh-run1-{findings.txt,setupact.log,setuperr.log,log.txt,getting-devices-100.png,getting-ready.png}`.
+
+## 2027-01-01: Phase 6 — 12 SystemApps pre-register 0x80070002 diagnosed; pre-register stall is StateRepository/camsvc timeout; fix tests
+
+- **The 12 `0x80070002` pre-register failures are benign SystemApps mismatches, not missing
+  payload/framework.** All 12 (CloudExperienceHost, BioEnrollment, AAD.BrokerPlugin,
+  OOBENetworkConnectionFlow, OOBENetworkCaptivePortal, UndockedDevKit, Microsoft.UI.Xaml.CBS,
+  Client.Core, Client.CBS, StartMenuExperienceHost, ShellExperienceHost, immersivecontrolpanel)
+  are `Windows\SystemApps` packages: none exists under `Program Files\WindowsApps` on
+  `win24-fresh`; complete payloads/manifests exist under `Windows\SystemApps` in both
+  `install24.wim` and the nano11 disk (e.g. UI.Xaml.CBS has AppxManifest 22501 B, AppxBlockMap
+  29321 B, AppxSignature 12205 B, resources.pri 2124600 B, Microsoft.UI.Xaml.dll 6089760 B;
+  ShellExperienceHost's directory is `ShellExperienceHost_cw5n1h2txyewy`). Frameworks
+  (VCLibs.140.00/UWPDesktop, UI.Xaml.2.8, .NET Native) are WindowsApps packages and pre-register
+  successfully later (25H2 06:35–06:47Z; 24H2 09:34–09:46Z). The 12 fail fast once (event 633
+  Options=0x10000000 → event 635 HResult=0x80070002 in ~0.1–1 s; no 607/854/400/613, no retry)
+  and identically on non-stripped 24H2. The missing path is the staged package location under
+  `Program Files\WindowsApps` (no appxalluserstore staged key for SystemApps); they register
+  per-user at OOBE/first logon from `Windows\SystemApps`.
+- **The pre-register stall is not a deadlock.** Successful packages take ~2–7 min each. On 24H2
+  each success follows a DCOM 10010 `Windows.Internal.CapabilityAccess.Management.CapabilityProvisioning`
+  timeout by ~25–40 s (events at 09:33:29/09:36:47/09:39:55/09:42:53/09:46:08/09:51:06/09:54:51
+  for successes 09:34:02/09:37:21/09:40:20/09:43:29/09:46:33/09:51:48/09:56:13); the class is in
+  `CapabilityAccessManager.dll` (camsvc `svchost -k osprivacy -p`). State Repository Service
+  timed out/hung (24H2 SCM 7009 30 s 08:51:09Z, 7000 08:51:11Z, 7022 09:07:58Z, AppXSVC 7001
+  09:08:13Z, AppXDeployment event 302 appxsvc 0x800705b4 09:14:46Z; 25H2 7009 45 s 05:38:54Z,
+  camsvc 7001 05:39:01Z, 7022 05:58:39Z, AppXSVC 7001 05:58:54Z, 7044 06:05:13Z). Estimate:
+  25H2 64 packages (~52 slow) ≈ 3–6 h; 24H2 102 packages (~90 slow) ≈ 6–9 h.
+- **Fix test 1 — ServicesPipeTimeout=300000 (`win25-fresh2`):** fresh disk preloaded from
+  `ltsc-25h2.img` + chunk0; SYSTEM patched offline (`ControlSet001\Control\ServicesPipeTimeout =
+  300000`, same 9175040 B, sha256 `4fd22e3a…82a3f5`, verified). Reached Starting services
+  +2882 s, Getting devices ready +3496 s, Getting ready +4700 s; stopped +5679 s still in staging
+  before “Got 64 packages”. System.evtx still shows State Repository Service 7044 11:39:12Z →
+  7022 11:40:12Z, camsvc 7001 11:40:12Z, AppXSVC 7001 11:40:24/11:43:39/12:03:53Z and DCOM
+  StateRepository.User timeouts — the fix did not remove the service failures (pre-register
+  speed untested because stopped before that phase).
+- **Fix test 2 — hybrid OOBE (`win25-fresh2`):** after partial specialize initialized SAM
+  (65536 B, built-in accounts), patched SYSTEM offline to `SystemSetupInProgress=0`,
+  `ChildCompletion\setup.exe=3`, `oobe.exe=3` (keeping `OOBEInProgress=1`, `SetupType=2`,
+  `CmdLine=oobe\windeploy.exe`; same 9699328 B, sha256 `3ee9ac87…28bab5`). Boot
+  12:15:27–12:57:56Z: ~+1200 s `msoobe.exe` PID 1172, `oobeldr.exe`, `windeploy.exe`,
+  `FirstLogonAnim` run and the screen shows **“Just a moment...”**
+  (`results/2027-01-01-25h2-p6-hybrid-oobe-just-a-moment.png`). UnattendGC/setupact.log:
+  “Running OOBE wizard...” 12:31:00, pages created, “SETACTIVE: wizard page for page End”
+  12:35:13, “Running utilman.exe” 12:35:41; setuperr.log has msoobe WaitForService failures for
+  netprofm (12:27:58) and Schedule (12:30:17/12:31:00), 0x8007041D. The screen stayed on
+  “Just a moment...” for 40+ min; **no OOBE page appeared**, SAM still has only built-in accounts
+  (no defaultuser0/new user), no profile dirs, no explorer/ShellHost/userinit. System.evtx:
+  12:38:40 7044 State Repository Service, 12:38:46 7022 State Repository Service, 12:38:46 7001
+  camsvc | State Repository Service, 12:39:07 7001 AppXSVC | State Repository Service; WER 1001
+  ServiceHang StateRepository 12:39:07.
+
+Conclusion: the 12 `0x80070002` failures are benign SystemApps pre-register mismatches; the real
+blockers are the StateRepository service hang (SCM 7009/7022) and resulting camsvc/AppX service
+timeouts (multi-minute per-package pre-registration), plus OOBE UI not rendering/creating a user
+when msoobe is started. ServicesPipeTimeout=300000 did not fix StateRepository 7022/camsvc 7001.
+**No OOBE session/desktop/taskbar/Start was reached; no taskbar/Start success is claimed.**
+
+Evidence: `results/2027-01-01-25h2-oobe-phase6-findings.md`,
+`results/2027-01-01-25h2-oobe-phase6.json`,
+`results/2027-01-01-25h2-p6-preregister-analysis.txt`,
+`results/2027-01-01-25h2-p6-services-timeout-*`,
+`results/2027-01-01-25h2-p6-hybrid-*`.

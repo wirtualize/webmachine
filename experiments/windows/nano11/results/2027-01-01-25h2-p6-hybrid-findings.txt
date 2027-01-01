@@ -1,0 +1,31 @@
+# Phase 6 hybrid OOBE test on win25-fresh2 (partial specialize → skip pre-registration → OOBE)
+
+State after win25-fresh2 run (ServicesPipeTimeout test): SAM initialized by setup.exe to
+65536 B with built-in accounts (Administrator/Guest/DefaultAccount/WDAGUtilityAccount);
+SYSTEM SetupType=2, SystemSetupInProgress=1, ChildCompletion\setup.exe=1, GeneralizationState=4.
+
+Offline edit (hivex, same size 9699328 B; sha256 3ee9ac871581994d32ae8d082a69d945cd3e3a2bd0ede250347c42fb2f28bab5):
+  Setup\SystemSetupInProgress = 0
+  Setup\Status\ChildCompletion\setup.exe = 3, oobe.exe = 3
+  kept OOBEInProgress=1, SetupType=2, SetupPhase=4, CmdLine=oobe\windeploy.exe
+  ServicesPipeTimeout=300000 kept.
+
+Boot (2027-01-01T12:15:27Z–12:57:56Z, --minutes 120):
+  ~+1200s: msoobe.exe PID 1172, oobeldr.exe, windeploy.exe, FirstLogonAnim running; screen
+  "Just a moment..." (screenshot 2027-01-01-25h2-p6-hybrid-oobe-just-a-moment.png).
+  UnattendGC/setupact.log: "Running OOBE wizard..." 12:31:00; pages created (LocalUser,
+  Localization, Registration, Eula, etc.); "SETACTIVE: wizard page for page End" 12:35:13;
+  "Running utilman.exe" 12:35:41. UnattendGC/setuperr.log: msoobe WaitForService failures for
+  netprofm (0x8007041D, 12:27:58) and Schedule (0x8007041D, 12:30:17, 12:31:00).
+  Screen stayed on "Just a moment..." spinner for 40+ min; no OOBE page appeared.
+  SAM after stop still has only built-in accounts (Names: Administrator, DefaultAccount, Guest,
+  WDAGUtilityAccount) — no defaultuser0 and no new user; /Users has no new profile.
+  System.evtx: 12:38:40 7044 State Repository Service; 12:38:46 7022 State Repository Service;
+  12:38:46 7001 Capability Access Manager Service | State Repository Service; 12:39:07 7001
+  AppXSVC | State Repository Service; WER 1001 ServiceHang StateRepository at 12:39:07.
+  No explorer/ShellHost/userinit, no desktop/taskbar/Start.
+
+Conclusion: initializing SAM via partial specialize and skipping the slow pre-registration lets
+msoobe.exe/OOBE wizard start ("Just a moment..."), but OOBE does not reach its UI or create
+defaultuser0/a user in 40+ min while StateRepository/camsvc/AppXSVC still time out and the
+SystemApps OOBE/shell packages are not registered. No OOBE/desktop/taskbar/Start success claimed.

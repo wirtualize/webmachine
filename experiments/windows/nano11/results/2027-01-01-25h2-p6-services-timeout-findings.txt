@@ -1,0 +1,26 @@
+# Phase 6 fix test: ServicesPipeTimeout=300000 on fresh 25H2 (win25-fresh2)
+
+Disk: win25-fresh2 preloaded from ltsc-25h2.img at chunk 1 + chunk0.bin; SYSTEM hive
+patched offline with ControlSet001\Control\ServicesPipeTimeout = 300000 (REG_DWORD;
+9175040 B unchanged; sha256 4fd22e3ad381cb8a457908d4b3da1f9640dfec4461d0947afa7fdc3a4182a3f5;
+read-back verified). Fresh setup state: SystemSetupInProgress=1, OOBEInProgress=1,
+SetupType=1, CmdLine=oobe\windeploy.exe, no ChildCompletion/Skip keys, SAM 8192 empty root.
+
+Boot: --minutes 180, q35/2 vCPU/2048 MiB/no-HPET, mouse-delta keep-alive.
+Timeline: logo+spinner ~+600s; black+spinner ~+1200s; "Starting services" ~+2882s;
+"Getting devices ready" ~+3496s; "Getting ready" ~+4700s; stopped at +5679s (12:14:05Z).
+
+Result: SCM timeouts were NOT eliminated. System.evtx:
+  11:39:12 7044 State Repository Service (recovery action 3)
+  11:40:12 7022 State Repository Service
+  11:40:12 7001 Capability Access Manager Service | State Repository Service (%%1070)
+  11:40:24 7001 AppX Deployment Service (AppXSVC) | State Repository Service (%%1070)
+  11:43:39 7001 AppXSVC | State Repository Service
+  12:03:53 7001 AppXSVC | State Repository Service
+  DCOM 10010 Windows.Internal.StateRepository.FileTypeAssociation 11:42:59; StateRepository.User
+  timeouts 11:45:36, 11:47:57, 11:50:09, 11:52:21, 11:54:33, 11:56:41.
+At stop, setupact.log was still in the staging phase (last entries 12:06:59 writing staged keys
+for WindowsApps packages); "Got 64 packages to pre-register" had not yet been logged (run1
+logged it 8 min after staging). So the pre-registration speed with ServicesPipeTimeout=300000
+is untested, but the fix did NOT prevent the StateRepository service 7022 / camsvc 7001 /
+AppXSVC 7001 failures.
