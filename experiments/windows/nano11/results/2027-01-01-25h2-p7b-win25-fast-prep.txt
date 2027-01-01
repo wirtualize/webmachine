@@ -1,0 +1,63 @@
+# Phase 7b offline prep for speedup disk win25-fast (no boot; long run untouched)
+
+## Long run still active
+PID 3571650 (win25-long, port 4310, profile-nano11) was still running when this prep was written;
+port 4310/profile were NOT used for preloading win25-fast (would conflict with the long run).
+The preload + chunk0 + restore script is ready at /tmp/opencode/p7b-build-win25-fast.sh and will
+create IdbDisk win25-fast as soon as the long run finishes (preload ~18 min).
+
+## Primary variant: disable camsvc (Start=4)
+
+Base: pristine SYSTEM extracted from /home/agent/.t3/tmp/win24/ltsc-25h2.img
+  sha256 1803f1705399fd7167244e4a8c74830f3fb49dcb031fa0d225ff35c58ba8b944 (9175040 B);
+  Setup: SystemSetupInProgress=1, OOBEInProgress=1, SetupType=1, CmdLine=oobe\windeploy.exe,
+  no ChildCompletion/Skip keys; SAM 8192 empty root; camsvc Start=2,
+  DependOnService=['rpcss','staterepository','CoreMessagingRegistrar'].
+
+Edit (hivex, exact single value):
+  HKLM\SYSTEM\ControlSet001\Services\camsvc\Start: REG_DWORD 2 -> 4 (SERVICE_DISABLED)
+  All other hives/values untouched.
+Resulting hive: /tmp/opencode/p7b-SYSTEM-camsvc-disabled, 9175040 B (size unchanged,
+  940 diff bytes), sha256 29667c6c2b02d16a63be29db1862fdf139f45316cadf0b57b204c1f0107881a0.
+  Read-back verified: Start type 4 value 4; DependOnService unchanged.
+
+Expected effect: DCOM activation of
+  Windows.Internal.CapabilityAccess.Management.CapabilityProvisioning (Server=camsvc)
+  fails fast because the service is disabled, instead of waiting ~2-3 min for DCOM 10010
+  timeout per package. AppX pre-register already tolerates the timeout (packages succeed
+  25-40 s after DCOM 10010), so disabling camsvc should skip capability provisioning quickly
+  and cut per-package pre-registration from minutes to seconds. Risk: packages/OOBE that require
+  capability provisioning may behave differently; if so, use the decoupled variant below.
+
+Host image state: /home/agent/.t3/tmp/win24/ltsc-25h2.img currently has this primary SYSTEM
+  written in place (verified sha256 29667c6c...881a0 via ntfscat). Original SYSTEM saved at
+  /tmp/opencode/p7b-host-SYSTEM.orig; restore script /tmp/opencode/p7b-restore-host-system.sh.
+  The long run's win25-long IdbDisk was already preloaded and is unaffected.
+Build script: /tmp/opencode/p7b-build-win25-fast.sh
+  (preload ltsc-25h2.img at chunk 1 as win25-fast -> patch chunk0 -> restore original SYSTEM).
+
+## Secondary variant (cheap; hive file prepared, not applied)
+
+Edit (hivex):
+  HKLM\SYSTEM\ControlSet001\Services\camsvc\DependOnService: REG_MULTI_SZ
+    ['rpcss','staterepository','CoreMessagingRegistrar'] -> ['rpcss','CoreMessagingRegistrar']
+  Start kept REG_DWORD 2.
+Resulting hive: /tmp/opencode/p7b-SYSTEM-camsvc-decoupled, 9175040 B (1680 diff bytes),
+  sha256 a4b58fc14e34e826959b4520ad1560c6565bbf2132c42332ef6d68aac5f3a25c.
+  Read-back verified: Start=2; DependOnService=['rpcss','CoreMessagingRegistrar'].
+Expected effect: camsvc can start at boot even while StateRepository hangs (removes SCM 7001
+  dependency failure); risk: CapabilityAccessManager.dll itself imports winsqlite3 and references
+  StateRepository interfaces, so CapabilityProvisioning may still block if it calls StateRepository.
+  To apply: mount ltsc-25h2.img rw, copy this file over Windows/System32/config/SYSTEM, then
+  preload as win25-fast2 (or replace SYSTEM on a new disk), restore original SYSTEM after.
+
+## Why StateRepository hangs (current evidence)
+
+StateRepository service: svchost -k appmodel -p, ServiceDll windows.staterepository.dll, Start=2,
+DependOnService=['rpcss'], FailureActions restart. 25H2 svchost appmodel group = StateRepository +
+WalletService; 24H2 group = EntAppSvc + StateRepository + WalletService. SCM 7044 (param2=3 =
+taking >3 min to start) then 7022 hung-on-starting; ServicesPipeTimeout=300000 did not prevent it.
+CapabilityAccessManager.dll (camsvc) imports winsqlite3.dll and uses CapabilityAccessManager
+Repository registry keys; its SCM dependency on StateRepository in 25H2 means StateRepository's
+hang blocks camsvc start, producing the per-package DCOM 10010 timeout. Root cause of the
+StateRepository hang itself (SQLite/AppRepository init vs svchost group member) is not proven.
