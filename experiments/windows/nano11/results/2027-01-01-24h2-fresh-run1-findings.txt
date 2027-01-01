@@ -1,0 +1,39 @@
+# win24-fresh run1 (Windows 11 Home 24H2 non-stripped applied over LTSC volume; 2027-01-01T07:29:21Z–09:59:29Z)
+
+Host build:
+  cp ltsc-25h2.img -> ltsc-24h2.img (12 GiB bare NTFS; keeps LTSC VBR/bootmgr/BCD/MFT),
+  ntfs-3g mount, wimlib-imagex apply install24.wim 1 (Windows 11 Home 24H2) -> /tmp/opencode/mnt-24,
+  unmount; offline state verified: SystemSetupInProgress=1, OOBEInProgress=1, SetupType=1,
+  CmdLine=oobe\windeploy.exe, no ChildCompletion/Skip keys, SAM 8192 empty root.
+  Preloaded as win24-fresh (11790 chunks), chunk0.bin patched.
+Boot flags: run-fat --no-media --bios --machine q35 --cpus 2 --mem 2048 --disk 12289 --diskname win24-fresh
+  --port 4310 --minutes 150 --interval 30 --parallel --bare-metal --no-hpet --cdp 9333
+
+Timeline (host UTC; guest clock = host UTC + 8 h):
+  ~+1412s black+spinner; ~+2136s logo+spinner (windeploy/setup); ~+3773s "Starting services";
+  ~+4880s "Getting devices ready 100%"; ~+5422s "Getting ready"; still "Getting ready" at run end (+9015s).
+  No BSOD/reset, no OOBE UI, no user profile (/Users only Default/Public), no desktop/taskbar/Start.
+
+setupact.log / setuperr.log (copies in results):
+  - 08:03:57 Callback_Specialize Enter; 08:11:04 Current State [4], attempting to specialize;
+    SAM initialized to 65536 bytes with built-in accounts (Administrator/Guest/DefaultAccount/WDAGUtilityAccount).
+  - setuperr.log: one non-fatal "SPPNP: Failed to ensure system services have been started. Err = 0x4005[gle=0xb7]" at 08:45:44.
+  - AppxSysprepSpecializeOnline ran; 09:19:05 "Got 102 packages to pre-register".
+  - 09:23:39–09:23:51: 12 SystemApps packages FAILED pre-register with 0x80070002 — the SAME
+    list as nano11 25H2: CloudExperienceHost, BioEnrollment, AAD.BrokerPlugin,
+    OOBENetworkConnectionFlow, OOBENetworkCaptivePortal, UndockedDevKit, Microsoft.UI.Xaml.CBS,
+    MicrosoftWindows.Client.Core, MicrosoftWindows.Client.CBS,
+    Microsoft.Windows.StartMenuExperienceHost, Microsoft.Windows.ShellExperienceHost,
+    windows.immersivecontrolpanel. So 0x80070002 is not nano11 stripping.
+  - Successful pre-registrations by 09:56:13: 7 packages (VCLibs.UWPDesktop, UI.Xaml.2.8,
+    .NET Native Runtime/Framework, VCLibs.140.00, Clipchamp, ApplicationCompatibilityEnhancements);
+    each ~2-5 min (StateRepository/AppX deployment). 102 packages at this rate need hours.
+  - StateRepository-Machine.srd: 13 packages, all user 1 SYSTEM; 8 package families; no user 2.
+  - SYSTEM after run: SetupType=2, SystemSetupInProgress=1, OOBEInProgress=1,
+    ChildCompletion\setup.exe=1.
+
+Conclusion: non-stripped 24H2 gets to the same setup stage as nano11 25H2 ("Getting ready" /
+AppxSysprepSpecializeOnline) within the 150-min window, with the same 12 SystemApps
+pre-register 0x80070002 failures. The practical blocker in this environment is the very slow
+per-package pre-registration (~minutes each; 102 packages on 24H2 vs 64 on nano11) before OOBE;
+no OOBE/desktop was reached, so taskbar/Start remains untested on both.

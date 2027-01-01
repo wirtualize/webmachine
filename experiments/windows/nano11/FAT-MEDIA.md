@@ -1923,3 +1923,51 @@ Evidence: `results/2027-01-01-25h2-oobe-phase4-findings.md`,
 `results/2027-01-01-25h2-oobe-fresh-sam-evidence.txt`,
 `results/2027-01-01-25h2-oobe-fresh-run{1,2,3,4}-*`,
 `results/2027-01-01-25h2-v2-run14-*`.
+
+## 2027-01-01: Phase 5 — fresh-disk setup/specialize without the ChildCompletion bypass; non-stripped 24H2 reaches the same AppX pre-registration stall
+
+Following Phase 4, fresh disks were booted with the WIM's own setup state (no ChildCompletion
+bypass, no skip keys; `SystemSetupInProgress=1`, empty SAM) so `setup.exe` specialize could run.
+
+- **Fresh 25H2 (`win25-fresh`, preloaded from `ltsc-25h2.img` at chunk 1 + `chunk0.bin`;
+  `win25-v2`/`win25-oobe` untouched).** Offline state verified: `SystemSetupInProgress=1`,
+  `OOBEInProgress=1`, `SetupType=1`, `CmdLine=oobe\windeploy.exe`, no ChildCompletion/Skip keys,
+  SAM 8192 empty root. Boot: logo+spinner ~+1080 s, `lsass.exe` at ~+1269 s (SAM initialized, no
+  `0xC00002E3`), `windeploy.exe`/`Setup.exe` ~+1703 s, "Starting services" ~+3123 s,
+  "Getting devices ready" ~+3665 s (66% at +4231 s), **"Getting ready" ~+4772 s**; stopped at
+  +8114 s still in pre-registration. After stop: SAM 65536 B with built-in accounts
+  (Administrator/Guest/DefaultAccount/WDAGUtilityAccount), `SetupType=2`,
+  `SystemSetupInProgress=1`, `ChildCompletion\setup.exe=1`, no user profiles.
+  `setupact.log`: `Callback_Specialize` ran; `AppxSysprepSpecializeOnline` got **64 packages to
+  pre-register**; at 06:21:24–31Z **12 packages failed with `0x80070002`** — including
+  `Microsoft.UI.Xaml.CBS`, `MicrosoftWindows.Client.Core`, `MicrosoftWindows.Client.CBS`,
+  `Microsoft.Windows.StartMenuExperienceHost`, `Microsoft.Windows.ShellExperienceHost`, plus
+  CloudExperienceHost/BioEnrollment/AAD.BrokerPlugin/OOBE flows/UndockedDevKit/immersivecontrolpanel.
+  Successful pre-registration is very slow (~2.4–7 min each; 4 succeeded + DesktopAppInstaller in
+  progress by stop); AppXDeploymentServer events show 633/607/854/8100/8105/8101/617/400/635.
+  `StateRepository-Machine.srd` has 6 packages, all user 1 SYSTEM; no user 2/profile.
+- **Fresh non-stripped 24H2 (`win24-fresh`).** Built `/home/agent/.t3/tmp/win24/ltsc-24h2.img` by
+  copying `ltsc-25h2.img` (keeping LTSC VBR/`bootmgr`/BCD/MFT) and applying `install24.wim` image 1
+  (Windows 11 Home 24H2) via ntfs-3g + `wimlib-imagex apply`; offline state same fresh values
+  (`SystemSetupInProgress=1`, `OOBEInProgress=1`, `SetupType=1`, no ChildCompletion/Skip keys,
+  empty SAM). Preloaded as `win24-fresh` (11790 chunks), chunk0 patched. Boot with the same
+  q35/2 vCPU/2048 MiB/no-HPET flags: black+spinner ~+1412 s, logo+spinner ~+2136 s, "Starting
+  services" ~+3773 s, **"Getting devices ready 100%" ~+4880 s**, **"Getting ready" ~+5422 s**;
+  still "Getting ready" at run end +9015 s. `setupact.log`: specialize ran, SAM 65536 B with
+  built-in accounts; `setuperr.log` has one non-fatal SPPNP `Failed to ensure system services have
+  been started. Err = 0x4005[gle=0xb7]`; `AppxSysprepSpecializeOnline` got **102 packages to
+  pre-register**; at 09:23:39–51Z **the same 12 SystemApps packages failed with `0x80070002`**
+  (so that failure is not nano11 stripping); only 7 packages pre-registered by 09:56:13 (~2–5 min
+  each). `StateRepository-Machine.srd`: 13 packages, all user 1 SYSTEM; no user 2/profile;
+  `SetupType=2`, `SystemSetupInProgress=1`, `ChildCompletion\setup.exe=1`.
+
+Conclusion: letting specialize run fixes SAM initialization and advances both images to
+"Getting ready", but this environment stalls in slow per-package AppX pre-registration (~minutes
+each; 102 packages on 24H2, 64 on nano11) and both images show the same 12 SystemApps
+`0x80070002` pre-register failures (including all XAML/taskbar/Start packages). No OOBE UI, user
+profile, desktop, taskbar or Start was reached; **no taskbar/Start success is claimed**.
+
+Evidence: `results/2027-01-01-25h2-oobe-phase5-findings.md`,
+`results/2027-01-01-25h2-oobe-phase5.json`,
+`results/2027-01-01-25h2-fresh-run1-{findings.txt,setupact.log,log.txt,getting-devices-66.png,getting-ready.png}`,
+`results/2027-01-01-24h2-fresh-run1-{findings.txt,setupact.log,setuperr.log,log.txt,getting-devices-100.png,getting-ready.png}`.

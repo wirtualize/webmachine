@@ -1,0 +1,62 @@
+{
+  "date": "2027-01-01",
+  "phase": "nano11-oobe-phase5",
+  "win25_fresh": {
+    "source": "/home/agent/.t3/tmp/win24/ltsc-25h2.img",
+    "offline_state": {
+      "SystemSetupInProgress": 1,
+      "OOBEInProgress": 1,
+      "SetupType": 1,
+      "CmdLine": "oobe\\windeploy.exe",
+      "ChildCompletion": null,
+      "SkipMachineOOBE": null,
+      "SkipUserOOBE": null,
+      "SAM": "8192 empty root"
+    },
+    "run": {
+      "start": "2027-01-01T04:42:33Z",
+      "stop": "2027-01-01T06:57:40Z",
+      "duration_s": 8114,
+      "result": "specialize ran; SAM initialized 65536 with built-in accounts; reached Getting ready; 64 packages to pre-register; 12 failed 0x80070002 (shell/OOBE packages); 4+ succeeded slowly; stopped in pre-registration; no OOBE/user/desktop"
+    },
+    "evidence": [
+      "2027-01-01-25h2-fresh-run1-findings.txt",
+      "2027-01-01-25h2-fresh-run1-setupact.log",
+      "2027-01-01-25h2-fresh-run1-log.txt",
+      "2027-01-01-25h2-fresh-run1-getting-devices-66.png",
+      "2027-01-01-25h2-fresh-run1-getting-ready.png"
+    ]
+  },
+  "win24_fresh": {
+    "source": "/home/agent/.t3/tmp/win24/ltsc-24h2.img (install24.wim image 1 Windows 11 Home applied over LTSC volume)",
+    "run": {
+      "start": "2027-01-01T07:29:21Z",
+      "stop": "2027-01-01T09:59:29Z",
+      "duration_s": 9015,
+      "result": "specialize ran; SAM initialized 65536; reached Getting ready; 102 packages to pre-register; same 12 SystemApps failed 0x80070002; 7 succeeded slowly; no OOBE/user/desktop"
+    },
+    "evidence": [
+      "2027-01-01-24h2-fresh-run1-findings.txt",
+      "2027-01-01-24h2-fresh-run1-setupact.log",
+      "2027-01-01-24h2-fresh-run1-setuperr.log",
+      "2027-01-01-24h2-fresh-run1-log.txt",
+      "2027-01-01-24h2-fresh-run1-getting-devices-100.png",
+      "2027-01-01-24h2-fresh-run1-getting-ready.png"
+    ]
+  },
+  "failed_preregister_12": [
+    "Microsoft.Windows.CloudExperienceHost",
+    "Microsoft.BioEnrollment",
+    "Microsoft.AAD.BrokerPlugin",
+    "Microsoft.Windows.OOBENetworkConnectionFlow",
+    "Microsoft.Windows.OOBENetworkCaptivePortal",
+    "MicrosoftWindows.UndockedDevKit",
+    "Microsoft.UI.Xaml.CBS",
+    "MicrosoftWindows.Client.Core",
+    "MicrosoftWindows.Client.CBS",
+    "Microsoft.Windows.StartMenuExperienceHost",
+    "Microsoft.Windows.ShellExperienceHost",
+    "windows.immersivecontrolpanel"
+  ],
+  "conclusion": "Fresh setup/specialize works and initializes SAM; blocked in slow per-package AppX pre-registration and 12 SystemApps 0x80070002 failures on both nano11 25H2 and non-stripped 24H2; no OOBE/desktop/taskbar/Start reached."
+}
