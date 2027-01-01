@@ -1,0 +1,63 @@
+# fresh win25-oobe run1 (A2 fix only) log excerpt
+43:2027-01-01T01:20:57.101Z [+1082s] state=running canvas=1024x768 lit=102 colours=15 serial=0B instr=2973256083 eip=-1889585928 cs=0
+44:2027-01-01T01:21:27.201Z [+1112s] state=running canvas=1024x768 lit=83 colours=16 serial=0B instr=3438473803 eip=-1889572928 cs=0
+45:2027-01-01T01:21:57.227Z [+1142s] state=running canvas=1024x768 lit=68 colours=14 serial=0B instr=2559915803 eip=552305712 cs=0
+46:2027-01-01T01:22:27.260Z [+1173s] state=running canvas=1024x768 lit=40 colours=13 serial=0B instr=2931404105 eip=637468450 cs=0
+47:2027-01-01T01:22:57.290Z [+1203s] state=running canvas=1024x768 lit=31 colours=12 serial=0B instr=981982729 eip=637468450 cs=0
+48:2027-01-01T01:23:27.315Z [+1233s] state=running canvas=1024x768 lit=25 colours=11 serial=0B instr=1178023761 eip=637468450 cs=0
+49:2027-01-01T01:23:57.349Z [+1263s] state=running canvas=1024x768 lit=53 colours=14 serial=0B instr=1481437227 eip=-1889585928 cs=0
+50:2027-01-01T01:24:27.378Z [+1293s] state=running canvas=1024x768 lit=5224 colours=16 serial=0B instr=2177127811 eip=-1890525888 cs=0
+51:2027-01-01T01:24:35.353Z [console:error] [wm] reset via port 0xcf9, value=0x6
+52:2027-01-01T01:24:35.358Z [console:error] [wm] reset-probe {"cpu":{"mode":"protected16","paging":true,"pae":true,"cs":"0x10","eip":"0x8f503932","linear_ip":"0x8f503932","eflags":"0x46","cpl":0,"cr0":"0x80050031","cr3":"0x1aa000","cr4":"0x406f8","halted":false},"regs":["25fe5d60","49e62d0","0","0","2130e978","2130eae0","49bf010","1fd0c180"],"text":["","","","","","","","","","","","","","","","","","","","","","","","",""]}
+53:2027-01-01T01:24:57.412Z [reset +1323s] reason=cf9 rip=0xfffff8048f503932 cs=0x10 cpl=0 cr3=0x1aa000 mode=protected16 count=2
+54:2027-01-01T01:24:57.412Z [reset +1323s]   fault vec=14 error=0x3 rip=0xfffff80423764867 cs=0x10 rsp=0xfffff588af290ca8 address=0xffff898ea63cb338
+55:2027-01-01T01:24:57.412Z [reset +1323s]   fault vec=14 error=0x3 rip=0xfffff80423826af9 cs=0x10 rsp=0xfffff588af2909f0 address=0xffff898eb1c0a008
+56:2027-01-01T01:24:57.412Z [reset +1323s]   fault vec=14 error=0x0 rip=0xfffff8048fab2dce cs=0x10 rsp=0xfffff588aecac440 address=0xffffc084549fa843
+57:2027-01-01T01:24:57.412Z [reset +1323s]   fault vec=14 error=0x0 rip=0xfffff8048fab2dce cs=0x10 rsp=0xfffff588aecac440 address=0xffffc084506da553
+58:2027-01-01T01:24:57.412Z [reset +1323s]   fault vec=14 error=0x0 rip=0xfffff8048f959ba9 cs=0x10 rsp=0xfffff588aecac670 address=0xffffc08454cf105c
+59:2027-01-01T01:24:57.412Z [reset +1323s]   fault vec=14 error=0x0 rip=0xfffff8048fab2dce cs=0x10 rsp=0xfffff588aecac440 address=0xffffc084532cd143
+60:2027-01-01T01:24:57.412Z [+1323s] state=running canvas=1024x768 lit=9240 colours=131 serial=0B instr=3331163130 eip=11055100 cs=0
+61:2027-01-01T01:25:27.466Z [+1353s] state=running canvas=1024x768 lit=9265 colours=143 serial=0B instr=703357144 eip=-1938708433 cs=0
+62:2027-01-01T01:25:57.512Z [+1383s] state=running canvas=1024x768 lit=9390 colours=146 serial=0B instr=971495110 eip=-1938708433 cs=0
+63:2027-01-01T01:26:27.551Z [+1413s] state=running canvas=1024x768 lit=9282 colours=143 serial=0B instr=1351740574 eip=-1938672392 cs=0
+64:2027-01-01T01:26:57.676Z [+1443s] state=running canvas=1024x768 lit=9308 colours=145 serial=0B instr=2186800738 eip=-1941230247 cs=0
+65:2027-01-01T01:27:27.705Z [+1473s] state=running canvas=1024x768 lit=9309 colours=145 serial=0B instr=3177320550 eip=544669474 cs=0
+66:2027-01-01T01:27:57.739Z [+1503s] state=running canvas=1024x768 lit=104 colours=14 serial=0B instr=3488209510 eip=544669474 cs=0
+67:2027-01-01T01:28:27.773Z [+1533s] state=running canvas=1024x768 lit=31 colours=12 serial=0B instr=4187748204 eip=503137664 cs=0
+68:2027-01-01T01:28:57.798Z [+1563s] state=running canvas=1024x768 lit=36 colours=11 serial=0B instr=449553048 eip=544669474 cs=0
+69:2027-01-01T01:29:27.831Z [+1593s] state=running canvas=1024x768 lit=5219 colours=16 serial=0B instr=1305951744 eip=-1939612658 cs=0
+70:2027-01-01T01:29:55.828Z [console:error] [wm] reset via port 0xcf9, value=0x6
+71:2027-01-01T01:29:55.834Z [console:error] [wm] reset-probe {"cpu":{"mode":"protected16","paging":true,"pae":true,"cs":"0x10","eip":"0x8c633932","linear_ip":"0x8c633932","eflags":"0x82","cpl":0,"cr0":"0x80050031","cr3":"0x1aa000","cr4":"0x406f8","halted":false},"regs":["0","b13f5670","0","b13f5640","26e3e5e0","0","b13f5670","af768e30"],"text":["","","","","","","","","","","","","","","","","","","","","","","","",""]}
+72:2027-01-01T01:29:57.861Z [reset +1623s] reason=cf9 rip=0xfffff8028c633932 cs=0x10 cpl=0 cr3=0x1aa000 mode=protected16 count=4
+73:2027-01-01T01:29:57.861Z [reset +1623s]   fault vec=14 error=0x3 rip=0xfffff8021f0e1849 cs=0x10 rsp=0xffffbd8626ee58f0 address=0xffff808fb7c76008
+74:2027-01-01T01:29:57.861Z [reset +1623s]   fault vec=14 error=0x3 rip=0xfffff8021f0e1849 cs=0x10 rsp=0xffffbd8626ee58f0 address=0xffff808fb7ee8c08
+75:2027-01-01T01:29:57.861Z [reset +1623s]   fault vec=14 error=0x3 rip=0xfffff8021f0e1849 cs=0x10 rsp=0xffffbd8626ee58f0 address=0xffff808fb7edd008
+76:2027-01-01T01:29:57.861Z [reset +1623s]   fault vec=14 error=0x3 rip=0xfffff8021f0e1849 cs=0x10 rsp=0xffffbd8626ee58f0 address=0xffff808fb7edc408
+77:2027-01-01T01:29:57.861Z [reset +1623s]   fault vec=14 error=0x3 rip=0xfffff8021f0e1849 cs=0x10 rsp=0xffffbd8626ee58f0 address=0xffff808fb71c1808
+78:2027-01-01T01:29:57.861Z [reset +1623s]   fault vec=14 error=0x3 rip=0xfffff8021f0e1849 cs=0x10 rsp=0xffffbd8626ee58f0 address=0xffff808fb9ffc808
+79:2027-01-01T01:29:57.862Z [+1623s] state=running canvas=720x400 lit=1605 colours=1 serial=0B instr=52622150 eip=144968 cs=131072
+80:2027-01-01T01:30:27.897Z [+1653s] state=running canvas=1024x768 lit=9240 colours=131 serial=0B instr=4097976726 eip=-580615322 cs=0
+81:2027-01-01T01:30:57.950Z [+1683s] state=running canvas=1024x768 lit=9405 colours=147 serial=0B instr=789292502 eip=-578312145 cs=0
+83:2027-01-01T01:30:58.003Z done after 1683s; evidence in /tmp/opencode/nano11-oobe-run1
+
+# watcher
+2027-01-01T01:04:34.316Z keepalive mouse up=98
+2027-01-01T01:06:06.779Z keepalive mouse up=191
+2027-01-01T01:07:38.983Z keepalive mouse up=283
+2027-01-01T01:09:11.314Z keepalive mouse up=375
+2027-01-01T01:10:43.567Z keepalive mouse up=468
+2027-01-01T01:12:15.796Z keepalive mouse up=560
+2027-01-01T01:13:48.051Z keepalive mouse up=652
+2027-01-01T01:15:20.264Z keepalive mouse up=744
+2027-01-01T01:16:52.488Z keepalive mouse up=837
+2027-01-01T01:18:24.714Z keepalive mouse up=929
+2027-01-01T01:19:56.937Z keepalive mouse up=1021
+2027-01-01T01:21:29.289Z keepalive mouse up=1113
+2027-01-01T01:23:01.682Z keepalive mouse up=1206
+2027-01-01T01:24:13.914Z LOCKSCREEN/SIGNIN candidate up=1278 lit=5169 colours=16 sending Space #1
+2027-01-01T01:24:34.075Z keepalive mouse up=1298
+2027-01-01T01:26:06.649Z keepalive mouse up=1391
+2027-01-01T01:27:39.220Z keepalive mouse up=1483
+2027-01-01T01:29:11.712Z keepalive mouse up=1576
+2027-01-01T01:29:23.735Z LOCKSCREEN/SIGNIN candidate up=1588 lit=5169 colours=16 sending Space #2
+2027-01-01T01:30:44.139Z keepalive mouse up=1668

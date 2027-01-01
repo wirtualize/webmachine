@@ -1,0 +1,59 @@
+# win25-v2 run14 (phase 4 registration attempt)
+45:2027-01-01T04:05:51.396Z [+1144s] state=running canvas=1024x768 lit=31741 colours=196 serial=0B instr=2085308790 eip=-1951189768 cs=0
+46:2027-01-01T04:06:21.538Z [+1174s] state=running canvas=1024x768 lit=31739 colours=196 serial=0B instr=2962656297 eip=-1951176768 cs=0
+47:2027-01-01T04:06:51.582Z [+1204s] state=running canvas=1024x768 lit=31742 colours=190 serial=0B instr=3686347626 eip=-1951189768 cs=0
+48:2027-01-01T04:07:21.616Z [+1234s] state=running canvas=1024x768 lit=31745 colours=193 serial=0B instr=277214467 eip=-264012023 cs=0
+49:2027-01-01T04:07:51.653Z [+1264s] state=running canvas=1024x768 lit=31741 colours=185 serial=0B instr=1111162365 eip=-1951189768 cs=0
+50:2027-01-01T04:08:21.699Z [+1294s] state=running canvas=1024x768 lit=31742 colours=193 serial=0B instr=1915895896 eip=-1951189768 cs=0
+51:2027-01-01T04:08:51.738Z [+1324s] state=running canvas=1024x768 lit=31736 colours=195 serial=0B instr=2785494908 eip=-1951189768 cs=0
+52:2027-01-01T04:09:21.781Z [+1354s] state=running canvas=1024x768 lit=31704 colours=187 serial=0B instr=3674822640 eip=-1951189768 cs=0
+53:2027-01-01T04:09:51.818Z [+1384s] state=running canvas=1024x768 lit=31704 colours=195 serial=0B instr=352870687 eip=-1951189768 cs=0
+54:2027-01-01T04:10:21.864Z [+1414s] state=running canvas=1024x768 lit=31703 colours=188 serial=0B instr=1152090441 eip=-1951189768 cs=0
+55:2027-01-01T04:10:51.955Z [+1444s] state=running canvas=1024x768 lit=31672 colours=181 serial=0B instr=1916066289 eip=-1953747623 cs=0
+56:2027-01-01T04:11:22.109Z [+1474s] state=running canvas=1024x768 lit=31634 colours=161 serial=0B instr=2729461408 eip=-1953747623 cs=0
+57:2027-01-01T04:11:52.156Z [+1505s] state=running canvas=1024x768 lit=31671 colours=183 serial=0B instr=3633763457 eip=-1951189768 cs=0
+58:2027-01-01T04:12:22.242Z [+1535s] state=running canvas=1024x768 lit=786432 colours=1 serial=0B instr=490282863 eip=-1955957548 cs=0
+59:2027-01-01T04:12:52.312Z [+1565s] state=running canvas=1024x768 lit=786432 colours=1 serial=0B instr=1271485388 eip=-1951176768 cs=0
+60:2027-01-01T04:13:22.405Z [+1595s] state=running canvas=1024x768 lit=786292 colours=2 serial=0B instr=1930446312 eip=-1951189768 cs=0
+61:2027-01-01T04:13:52.588Z [+1625s] state=running canvas=1024x768 lit=786379 colours=2 serial=0B instr=2803868787 eip=-1951189768 cs=0
+62:2027-01-01T04:14:22.648Z [+1655s] state=running canvas=1024x768 lit=786379 colours=2 serial=0B instr=3749808350 eip=-1955415520 cs=0
+63:2027-01-01T04:14:52.716Z [+1685s] state=running canvas=1024x768 lit=786379 colours=2 serial=0B instr=469882781 eip=184913508 cs=0
+64:2027-01-01T04:15:22.804Z [+1715s] state=running canvas=1024x768 lit=786379 colours=2 serial=0B instr=1348235837 eip=-1951189768 cs=0
+65:2027-01-01T04:15:52.991Z [+1745s] state=running canvas=1024x768 lit=786379 colours=2 serial=0B instr=1948730568 eip=-1951189768 cs=0
+66:2027-01-01T04:16:23.057Z [+1775s] state=running canvas=1024x768 lit=786379 colours=2 serial=0B instr=2685291205 eip=-1951189768 cs=0
+67:2027-01-01T04:16:53.154Z [+1805s] state=running canvas=1024x768 lit=786379 colours=2 serial=0B instr=3378632711 eip=-1951189768 cs=0
+68:2027-01-01T04:17:23.247Z [+1836s] state=running canvas=1024x768 lit=786379 colours=2 serial=0B instr=4161120571 eip=-1951142906 cs=0
+69:2027-01-01T04:17:53.334Z [+1866s] state=running canvas=1024x768 lit=786379 colours=2 serial=0B instr=1035855375 eip=-1951176768 cs=0
+70:2027-01-01T04:18:23.408Z [+1896s] state=running canvas=1024x768 lit=786379 colours=2 serial=0B instr=1932926969 eip=-1951176768 cs=0
+71:2027-01-01T04:18:53.483Z [+1926s] state=running canvas=1024x768 lit=786379 colours=2 serial=0B instr=2501881047 eip=-1951189768 cs=0
+72:2027-01-01T04:19:23.579Z [+1956s] state=running canvas=1024x768 lit=786379 colours=2 serial=0B instr=3146486853 eip=-1951189768 cs=0
+73:2027-01-01T04:19:53.644Z [+1986s] state=running canvas=1024x768 lit=786379 colours=2 serial=0B instr=3500168348 eip=-1951189768 cs=0
+75:2027-01-01T04:19:53.737Z done after 1986s; evidence in /tmp/opencode/nano11-desktop-run14
+
+# watcher
+2027-01-01T03:46:54.250Z keepalive mouse up=5
+2027-01-01T03:48:26.833Z keepalive mouse up=98
+2027-01-01T03:49:59.414Z keepalive mouse up=190
+2027-01-01T03:51:31.945Z keepalive mouse up=283
+2027-01-01T03:53:04.467Z keepalive mouse up=375
+2027-01-01T03:54:37.198Z keepalive mouse up=468
+2027-01-01T03:56:10.032Z keepalive mouse up=561
+2027-01-01T03:57:02.410Z LOCKSCREEN/SIGNIN candidate up=613 lit=6442 colours=16 sending Space #1
+2027-01-01T03:57:42.816Z keepalive mouse up=654
+2027-01-01T03:59:15.333Z keepalive mouse up=746
+2027-01-01T04:00:47.871Z keepalive mouse up=839
+2027-01-01T04:02:20.295Z keepalive mouse up=931
+2027-01-01T04:03:52.614Z keepalive mouse up=1024
+2027-01-01T04:05:24.961Z keepalive mouse up=1116
+2027-01-01T04:06:57.221Z keepalive mouse up=1208
+2027-01-01T04:08:29.495Z keepalive mouse up=1300
+2027-01-01T04:10:01.727Z keepalive mouse up=1393
+2027-01-01T04:11:34.201Z keepalive mouse up=1485
+2027-01-01T04:12:22.337Z DESKTOP up=1533 lit=786432 colours=1
+2027-01-01T04:13:06.669Z keepalive mouse up=1578
+2027-01-01T04:14:39.286Z keepalive mouse up=1670
+2027-01-01T04:16:12.211Z keepalive mouse up=1763
+2027-01-01T04:17:24.909Z desktop snapshot up=1836 lit=786379 colours=2
+2027-01-01T04:17:45.042Z keepalive mouse up=1856
+2027-01-01T04:19:17.748Z keepalive mouse up=1949
+2027-01-01T04:19:54.255Z err page.evaluate: Target page, context or browser has been closed

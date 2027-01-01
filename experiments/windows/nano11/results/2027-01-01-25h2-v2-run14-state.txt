@@ -1,0 +1,4 @@
+# win25-v2 run14 live processes at +1912s (black desktop + cursor, Taskmgr running, no ShellHost)
+winlogon.exe pid=644 threads=4 kt=191 ut=80
+explorer.exe pid=684 threads=8 kt=729 ut=465
+Taskmgr.exe pid=1804 threads=20 kt=218 ut=164

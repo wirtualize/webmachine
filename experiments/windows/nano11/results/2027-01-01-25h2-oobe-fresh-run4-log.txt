@@ -1,0 +1,48 @@
+# fresh win25-oobe4 run4 (win25-v2 SAM/SECURITY/LOG1 + LSA boot key copied into base SYSTEM) log excerpt
+27:2027-01-01T03:32:45.018Z [+602s] state=running canvas=1024x768 lit=9314 colours=143 serial=0B instr=1136919112 eip=1772683042 cs=0
+28:2027-01-01T03:33:15.058Z [+632s] state=running canvas=1024x768 lit=9304 colours=145 serial=0B instr=1631190107 eip=-737725192 cs=0
+29:2027-01-01T03:33:45.094Z [+662s] state=running canvas=1024x768 lit=9294 colours=147 serial=0B instr=2103361887 eip=-737712192 cs=0
+30:2027-01-01T03:34:15.129Z [+692s] state=running canvas=1024x768 lit=9291 colours=144 serial=0B instr=2575958252 eip=-737725192 cs=0
+31:2027-01-01T03:34:45.160Z [+722s] state=running canvas=1024x768 lit=9280 colours=144 serial=0B instr=3018373733 eip=-737725192 cs=0
+32:2027-01-01T03:35:15.191Z [+752s] state=running canvas=1024x768 lit=9265 colours=140 serial=0B instr=3494345231 eip=-737725192 cs=0
+33:2027-01-01T03:35:45.227Z [+782s] state=running canvas=1024x768 lit=9265 colours=142 serial=0B instr=3991541912 eip=-737725192 cs=0
+34:2027-01-01T03:36:15.262Z [+812s] state=running canvas=1024x768 lit=9275 colours=141 serial=0B instr=183590629 eip=-737725192 cs=0
+35:2027-01-01T03:36:45.298Z [+842s] state=running canvas=1024x768 lit=9288 colours=142 serial=0B instr=675680121 eip=-737725192 cs=0
+36:2027-01-01T03:37:15.340Z [+873s] state=running canvas=1024x768 lit=9308 colours=144 serial=0B instr=1185267549 eip=-737725192 cs=0
+37:2027-01-01T03:37:45.371Z [+903s] state=running canvas=1024x768 lit=9324 colours=146 serial=0B instr=1728675789 eip=1772683042 cs=0
+38:2027-01-01T03:38:15.408Z [+933s] state=running canvas=1024x768 lit=9335 colours=144 serial=0B instr=2217698214 eip=1772683042 cs=0
+39:2027-01-01T03:38:45.453Z [+963s] state=running canvas=1024x768 lit=9358 colours=147 serial=0B instr=2747210975 eip=-737725192 cs=0
+40:2027-01-01T03:39:15.487Z [+993s] state=running canvas=1024x768 lit=9382 colours=146 serial=0B instr=3268513141 eip=1772683042 cs=0
+41:2027-01-01T03:39:45.519Z [+1023s] state=running canvas=1024x768 lit=9405 colours=147 serial=0B instr=3774389702 eip=1772683042 cs=0
+42:2027-01-01T03:40:15.552Z [+1053s] state=running canvas=1024x768 lit=9420 colours=147 serial=0B instr=4280181163 eip=1772683042 cs=0
+43:2027-01-01T03:40:45.586Z [+1083s] state=running canvas=1024x768 lit=9404 colours=147 serial=0B instr=1824859293 eip=1704166448 cs=0
+44:2027-01-01T03:41:15.615Z [+1113s] state=running canvas=1024x768 lit=9374 colours=147 serial=0B instr=3495942593 eip=-737725192 cs=0
+45:2027-01-01T03:41:45.645Z [+1143s] state=running canvas=1024x768 lit=9364 colours=147 serial=0B instr=619232558 eip=1772683042 cs=0
+46:2027-01-01T03:42:15.672Z [+1173s] state=running canvas=1024x768 lit=9343 colours=146 serial=0B instr=3084376582 eip=-740283047 cs=0
+47:2027-01-01T03:42:45.705Z [+1203s] state=running canvas=1024x768 lit=9308 colours=145 serial=0B instr=2598452396 eip=-740610150 cs=0
+48:2027-01-01T03:43:15.775Z [+1233s] state=running canvas=1024x768 lit=0 colours=0 serial=0B instr=4232140758 eip=-737725192 cs=0
+49:2027-01-01T03:43:45.824Z [+1263s] state=running canvas=1024x768 lit=127 colours=16 serial=0B instr=253650658 eip=-742323253 cs=0
+50:2027-01-01T03:44:15.855Z [+1293s] state=running canvas=1024x768 lit=138 colours=16 serial=0B instr=506758834 eip=1772683042 cs=0
+51:2027-01-01T03:44:45.892Z [+1323s] state=running canvas=1024x768 lit=176 colours=16 serial=0B instr=618057620 eip=1772683042 cs=0
+52:2027-01-01T03:45:15.917Z [+1353s] state=running canvas=1024x768 lit=169 colours=16 serial=0B instr=723399146 eip=1772683042 cs=0
+53:2027-01-01T03:45:45.955Z [+1383s] state=running canvas=1024x768 lit=134 colours=16 serial=0B instr=837980952 eip=1772683042 cs=0
+54:2027-01-01T03:46:16.005Z [+1413s] state=running canvas=1024x768 lit=93 colours=15 serial=0B instr=950723399 eip=-737725192 cs=0
+55:2027-01-01T03:46:46.041Z [+1443s] state=running canvas=1024x768 lit=74 colours=12 serial=0B instr=1051910426 eip=1772683042 cs=0
+57:2027-01-01T03:46:46.063Z done after 1443s; evidence in /tmp/opencode/nano11-oobe-run4
+
+# watcher
+2027-01-01T03:24:22.313Z keepalive mouse up=98
+2027-01-01T03:25:54.755Z keepalive mouse up=191
+2027-01-01T03:27:27.064Z keepalive mouse up=283
+2027-01-01T03:28:59.348Z keepalive mouse up=375
+2027-01-01T03:30:31.697Z keepalive mouse up=468
+2027-01-01T03:32:04.090Z keepalive mouse up=560
+2027-01-01T03:33:36.307Z keepalive mouse up=652
+2027-01-01T03:35:08.583Z keepalive mouse up=744
+2027-01-01T03:36:40.872Z keepalive mouse up=837
+2027-01-01T03:38:13.141Z keepalive mouse up=929
+2027-01-01T03:39:45.514Z keepalive mouse up=1021
+2027-01-01T03:41:17.709Z keepalive mouse up=1114
+2027-01-01T03:42:49.893Z keepalive mouse up=1206
+2027-01-01T03:44:22.327Z keepalive mouse up=1298
+2027-01-01T03:45:54.685Z keepalive mouse up=1390

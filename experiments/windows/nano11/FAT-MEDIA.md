@@ -1866,3 +1866,60 @@ Evidence: `results/2026-12-31-25h2-shell-phase3-findings.md`,
 `results/2026-12-31-25h2-shell-events.txt`,
 `results/2026-12-31-25h2-shell-minidump.txt`, and the run4/run7/run9
 screenshots.
+
+## 2027-01-01: Phase 4 — fresh-disk OOBE test of A2; empty SAM hive blocks OOBE
+
+A2's offline `SystemSetupInProgress=0` fix was boot-tested on a **fresh** disk
+(`win25-oobe`, preloaded from `/home/agent/.t3/tmp/win24/ltsc-25h2.img` at
+chunk 1 + `chunk0.bin`; `win25-v2` left untouched/read-only). The SYSTEM hive
+was edited offline with hivex (read-back verified): `Setup\SystemSetupInProgress
+= 0`, `Setup\Status\ChildCompletion\setup.exe = 3`, `oobe.exe = 3`, keeping
+`OOBEInProgress=1`, `SetupType=1`, `SetupPhase=4`, `CmdLine=oobe\windeploy.exe`.
+
+- **Run1 (win25-oobe, 01:03–01:31Z): A2 fix alone fails at SAM init.** Boot
+  logo+spinner to ~+1080 s, black+spinner, then at **~+1281 s** BSOD
+  **`Stop code: 0xC00002E3` (`STATUS_SAM_INIT_FAILURE`)** and reset via port
+  `0xcf9` at 01:24:35.353Z (second boot repeats). The disk's
+  `\Windows\System32\config\SAM` is **8192 bytes with an empty root** (mtime
+  2024-04-01, unchanged); the nano11 `install.esd` SAM and the
+  `install24.wim` (Windows 11 Home 24H2) SAM are also the same 8192-byte empty
+  hive. The image expects `setup.exe` specialize to initialize SAM, but the
+  `ChildCompletion\setup.exe=3` bypass skips that specialize; `Profsvc`'s
+  `SystemSetupInProgress` gate is fixed, but OOBE's first SAM operation now
+  fails.
+- **Runs 2–4: borrowing win25-v2's populated SAM is not sufficient.** Copying
+  win25-v2 SAM (65536 B) + SECURITY (32768 B) without their `SAM.LOG1`/
+  `SECURITY.LOG1` (65536 B each) gives **`BAD_SYSTEM_CONFIG_INFO` (0x74)** at
+  the same ~+1282 s point (run2). Copying the LOG1 files too (run3) avoids the
+  BSOD but boot hangs at 8 processes (System/Registry/smss/csrss/wininit/
+  winlogon/services; **no LSASS**, no userinit/explorer) for 32+ min. Also
+  copying win25-v2's LSA boot key (`ControlSet001\Control\Lsa\JD`,
+  `Skew1`, `GBG`, `Data`; 274-byte diff) into base SYSTEM still hangs at the
+  same 8-process point (run4). The borrowed SAM/SECURITY need more matching
+  SYSTEM/SOFTWARE state (or a real specialize run).
+- **win25-v2 run14 (step 3 attempt):** default Shell/Userinit; Administrator
+  already has XAML.CBS + AugLoop.CBS. Lock screen +613 s, Welcome +663 s, but
+  Welcome hung until ~+1595 s, then black desktop+cursor; `Ctrl+Shift+Esc`
+  launched `Taskmgr.exe` PID 1804, but the screen never painted Task Manager
+  or a dialog (no ShellHost); blind `Alt+F`/`Enter` and `Win+R` + typed
+  PowerShell attempts launched no `powershell.exe`/`cmd.exe`. No Client.Core/
+  Client.CBS/ShellExperienceHost/StartMenuExperienceHost registration occurred.
+- **24H2 static check only:** `install24.wim` image 1 is Windows 11 Home 24H2;
+  its SAM hive is the same empty 8192-byte hive, so the fresh-disk OOBE/SAM
+  gate applies there too. 24H2 was **not booted** in Phase 4; no 24H2 boot
+  claim is made.
+
+Conclusion: A2's `SystemSetupInProgress=0` gate fix is boot-tested and
+necessary, but on a host-applied image the ChildCompletion setup.exe bypass
+also skips the specialize pass that creates SAM. **No user session with
+OOBE-created AppX packages was reached; no taskbar/Start/Win+R fix is
+claimed.** Next honest steps: let `setup.exe` specialize run on a fresh disk
+(without the setup.exe ChildCompletion bypass), build a fully matching
+SYSTEM+SOFTWARE+SAM+SECURITY config clone with OOBE re-enabled, or obtain a
+stable Administrator command vector to run the package registration script.
+
+Evidence: `results/2027-01-01-25h2-oobe-phase4-findings.md`,
+`results/2027-01-01-25h2-oobe-phase4.json`,
+`results/2027-01-01-25h2-oobe-fresh-sam-evidence.txt`,
+`results/2027-01-01-25h2-oobe-fresh-run{1,2,3,4}-*`,
+`results/2027-01-01-25h2-v2-run14-*`.

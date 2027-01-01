@@ -1,0 +1,52 @@
+# Fresh 25H2-over-LTSC disk OOBE: A2 fix boot-tested; SAM empty blocks OOBE
+
+Base host image: /home/agent/.t3/tmp/win24/ltsc-25h2.img (12 GiB bare NTFS; 25H2 nano11 applied over LTSC boot volume)
+Preload: --size 12288 --at-chunk 1 --name win25-oobe --port 4310; chunk0=/home/agent/.t3/tmp/win24/chunk0.bin
+
+SYSTEM hive edit (offline, hivex; read-back verified):
+  Setup\SystemSetupInProgress = 0 (REG_DWORD)
+  Setup\Status\ChildCompletion\setup.exe = 3 (REG_DWORD)  [key created]
+  Setup\Status\ChildCompletion\oobe.exe  = 3 (REG_DWORD)
+  kept: OOBEInProgress=1, SetupType=1, SetupPhase=4, CmdLine=oobe\windeploy.exe
+  sha256 SYSTEM: 43a02396483aed3ad129f06da27affdca07f3b300b2fbb01e0a1130bf6029051
+
+Run1 (win25-oobe, 2027-01-01T01:03:01Z–01:30:58Z):
+  +476s boot logo+spinner; +1082s black+spinner; +1281s BSOD
+  Stop code: 0xC00002E3 (STATUS_SAM_INIT_FAILURE)
+  Reset via port 0xcf9 value=0x6 at 01:24:35.353Z; second boot BSOD again at ~01:29:27Z.
+  Disk after run1:
+    SAM      8192 bytes, mtime 2024-04-01, root has no subkeys/values (empty)
+    SAM.LOG1 8192 bytes (base image size)
+    SAM/SECURITY unchanged from base image; no user profile dirs created (/Users only Default/Public)
+    Panther only setup.etl (no setupact.log/msoobe log)
+    StateRepository-Machine.srd not created yet
+  Original install.esd and install24.wim SAM hives are also 8192 bytes, root empty.
+  win25-v2 SAM is 65536 bytes with SAM\Domains\Account\Users (Administrator/Guest/DefaultAccount/WDAGUtilityAccount/wm).
+
+Run2 (win25-oobe2, 2027-01-01T01:50:20Z–02:13:17Z):
+  Built from ltsc-25h2.img + win25-v2 SAM (65536) and SECURITY (32768) copied via ntfs-3g,
+  but win25-v2 SAM.LOG1/SECURITY.LOG1 (65536 each) were NOT copied (base logs remained).
+  +1282s BSOD Stop code: BAD_SYSTEM_CONFIG_INFO (0x74) at ~02:11:37Z; reset via 0xcf9.
+  Follow-up image ltsc-25h2-sam.img now also has win25-v2 SAM.LOG1/SECURITY.LOG1 (65536 each)
+  and is preloaded as win25-oobe3 (run3) to test OOBE with consistent SAM+logs.
+
+Run3 (win25-oobe3, 2027-01-01T02:30:29Z–03:03:26Z):
+  ltsc-25h2-sam.img with win25-v2 SAM(65536)/SECURITY(32768)/SAM.LOG1(65536)/SECURITY.LOG1(65536)
+  copied via ntfs-3g; base SYSTEM (empty LSA JD/Skew1/GBG/Data) + A2 OOBE edit.
+  Boot passed the +1281s point without BSOD, but stuck on black+spinner; at +32 min only 8 live
+  processes (System/Registry/smss/csrss/wininit/winlogon/services) and LSASS absent; no userinit/explorer.
+Run4 (win25-oobe4, 2027-01-01T03:22:49Z–03:46:46Z):
+  Same image with win25-v2 LSA boot key copied into base SYSTEM:
+    ControlSet001\Control\Lsa\{JD\Lookup, Skew1\SkewMatrix, GBG\GrafBlumGroup, Data\Pattern}
+    (274-byte diff; sha256 SYSTEM 6455ea7d180b9c5625f70943100515d5514150610f1cb1c834c84e7c857705cf).
+  Same hang: at +1390s only 8 live processes, LSASS absent, no BSOD, black+spinner.
+  Conclusion: borrowing win25-v2 SAM/SECURITY requires more than the LSA boot key (likely full
+  matching SYSTEM/SOFTWARE config or a real setup.exe specialize); the fresh A2-only OOBE path
+  is blocked by the empty SAM hive.
+
+win25-v2 run14 (2027-01-01T03:46:54Z–04:19:53Z, step 3 attempt):
+  Booted win25-v2 (default Shell/Userinit; XAML.CBS+AugLoop.CBS already registered for Administrator).
+  Lock screen +613s, Welcome +663s; Welcome hung until +1595s (userinit/explorer start), then black
+  desktop+cursor (lit 786379 colours 2). Ctrl+Shift+Esc launched Taskmgr.exe 1804, but the screen
+  never painted Task Manager or a dialog (no ShellHost process); Alt+F/Enter Run-new-task and Win+R
+  typed PowerShell attempts launched no powershell/cmd. No package registration performed.
