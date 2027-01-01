@@ -1,0 +1,26 @@
+{
+  "date": "2027-01-01",
+  "phase": "nano11-oobe-phase6",
+  "failures_12": {
+    "classification": "all 12 are Windows\\SystemApps packages, absent from Program Files\\WindowsApps; complete payloads present in Windows\\SystemApps on both 24H2 WIM/disk and nano11 disk",
+    "frameworks": "VCLibs/UI.Xaml.2.8/.NET Native are WindowsApps packages and pre-register later; not missing first",
+    "behavior": "fail fast once (633 Options=0x10000000 -> 635 HResult=0x80070002 in ~0.1-1s); not retried; identical on non-stripped 24H2",
+    "root": "pre-register expects staged package under Program Files\\WindowsApps (no appxalluserstore staged key for SystemApps); benign SystemApps mismatch, not the blocker"
+  },
+  "stall": {
+    "behavior": "not permanently stuck; successful packages ~2-7 min each",
+    "evidence": "24H2 DCOM 10010 CapabilityProvisioning timeouts align with each successful package (~2-3 min before success); SCM StateRepository 7009/7000/7022, camsvc 7001, AppXSVC 7001; WER ServiceHang StateRepository",
+    "estimate": "25H2 64 pkgs (~52 slow) ~3-6 h; 24H2 102 pkgs (~90 slow) ~6-9 h"
+  },
+  "fix_tests": [
+    {
+      "name": "ServicesPipeTimeout=300000 on win25-fresh2",
+      "result": "did not eliminate StateRepository 7044/7022, camsvc 7001, AppXSVC 7001; stopped +5679s before pre-registration phase"
+    },
+    {
+      "name": "hybrid OOBE on win25-fresh2 (partial specialize -> skip pre-register -> OOBE)",
+      "result": "msoobe/Just a moment started; OOBE wizard created pages and reached End page but no UI appeared for 40+ min; SAM no defaultuser0/user; StateRepository 7022 persisted; no session/desktop/taskbar/Start"
+    }
+  ],
+  "conclusion": "No taskbar/Start fix boot-tested; real blockers StateRepository/camsvc service timeouts and OOBE UI not rendering; 12 0x80070002 benign SystemApps mismatch."
+}

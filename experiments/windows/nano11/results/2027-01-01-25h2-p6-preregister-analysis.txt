@@ -1,0 +1,77 @@
+# Phase 6 analysis: 12 0x80070002 pre-register failures and the AppX pre-register stall
+
+## 1. The 12 0x80070002 failures
+
+All 12 failing packages are Windows\SystemApps packages, not Program Files\WindowsApps packages:
+
+  Microsoft.Windows.CloudExperienceHost_10.0.26100.1_neutral_neutral_cw5n1h2txyewy
+  Microsoft.BioEnrollment_10.0.19587.1000_neutral__cw5n1h2txyewy
+  Microsoft.AAD.BrokerPlugin_1000.19580.1000.2_neutral_neutral_cw5n1h2txyewy
+  Microsoft.Windows.OOBENetworkConnectionFlow_10.0.21302.1000_neutral__cw5n1h2txyewy
+  Microsoft.Windows.OOBENetworkCaptivePortal_10.0.26100.1000_neutral__cw5n1h2txyewy
+  MicrosoftWindows.UndockedDevKit_10.0.26100.1_neutral_neutral_cw5n1h2txyewy
+  Microsoft.UI.Xaml.CBS_9.2311.10002.0_x64__8wekyb3d8bbwe        (25H2: 9.2504.3002.0)
+  MicrosoftWindows.Client.Core_1000.26100.19.0_x64__cw5n1h2txyewy (25H2: ...78.0)
+  MicrosoftWindows.Client.CBS_1000.26100.18.0_x64__cw5n1h2txyewy  (25H2: ...234.0)
+  Microsoft.Windows.StartMenuExperienceHost_10.0.26100.1301_neutral_neutral_cw5n1h2txyewy
+  Microsoft.Windows.ShellExperienceHost_10.0.26100.1301_neutral_neutral_cw5n1h2txyewy
+  windows.immersivecontrolpanel_10.0.8.1000_neutral_neutral_cw5n1h2txyewy
+
+On win24-fresh (24H2):
+  - `idb-ntfs --find` for these 12 families under `/Program Files/WindowsApps/.../AppxManifest.xml`
+    returns NOTHING; they are absent from WindowsApps.
+  - Their payloads/manifests DO exist under `/Windows/SystemApps/...` (complete package dirs with
+    AppxManifest.xml, AppxBlockMap.xml, AppxSignature.p7x, resources.pri, DLLs/EXEs; e.g.
+    Microsoft.UI.Xaml.CBS_8wekyb3d8bbwe has AppxBlockMap.xml 29321 B, AppxSignature.p7x 12205 B,
+    AppxManifest.xml 22501 B, resources.pri 2124600 B, Microsoft.UI.Xaml.dll 6089760 B).
+    ShellExperienceHost's directory is `ShellExperienceHost_cw5n1h2txyewy` (manifest package name
+    Microsoft.Windows.ShellExperienceHost); Windows.ImmersiveControlPanel has its own SystemApps dir.
+  - install24.wim image 1 contains these SystemApps package trees (wimlib dir shows complete
+    payloads; e.g. Microsoft.UI.Xaml.CBS, ShellExperienceHost, Client.Core, Client.CBS,
+    StartMenuExperienceHost all have manifests/blockmaps/signatures/DLLs).
+  - win25-fresh (nano11) also has manifests for 11 of the 12 families under Windows\SystemApps
+    (ShellExperienceHost dir naming as above; immersivecontrolpanel separate dir); the previously
+    identified stripped package is MicrosoftWindows.Client.AIX (not in this 12-package list).
+  - The 12 fail fast: AppXDeploymentServer Operational shows event 633 (Options=0x10000000) then
+    event 635 Flags=0 HResult=0x80070002 within ~0.1-1 s; no 607/854/400/613, no retry. setupact.log
+    lists each failure exactly once (25H2 06:21:24-31Z; 24H2 09:23:39-51Z).
+  - Frameworks are NOT missing first: VCLibs.140.00 / UWPDesktop / UI.Xaml.2.8 / .NET Native are
+    WindowsApps packages and pre-register successfully later (25H2 06:35-06:47Z; 24H2 09:34-09:46Z).
+    The same 12 SystemApps fail identically on non-stripped 24H2, so this is not nano11 debloat and
+    not a framework-order failure. The missing path is the staged package location under
+    Program Files\WindowsApps (no appxalluserstore staged key for SystemApps); SystemApps are
+    expected to register per-user at OOBE/first logon from Windows\SystemApps.
+
+## 2. Why pre-registration is slow
+
+- Successful package timings on 24H2:
+    09:34:02 VCLibs.140.00.UWPDesktop
+    09:37:21 UI.Xaml.2.8
+    09:40:20 .NET Native Runtime
+    09:43:29 .NET Native Framework
+    09:46:33 VCLibs.140.00
+    09:51:48 Clipchamp
+    09:56:13 ApplicationCompatibilityEnhancements
+- System.evtx DCOM 10010 events for `Windows.Internal.CapabilityAccess.Management.CapabilityProvisioning`
+  occur at 09:33:29, 09:36:47, 09:39:55, 09:42:53, 09:46:08, 09:51:06, 09:54:51 — one per
+  successful package, ~2-3 min before its success timestamp. DCOM 10010 is a COM activation
+  timeout; CapabilityAccessManager.dll hosts this class (camsvc: svchost -k osprivacy -p).
+- State Repository Service timed out/hung: 24H2 SCM 7009 30 s at 08:51:09Z, 7000 at 08:51:11Z,
+  7022 at 09:07:58Z, AppXSVC 7001 dependency failure 09:08:13Z; AppXDeployment Operational event
+  302 appxsvc 0x800705b4 (timeout) at 09:14:46Z. 25H2 had SCM 7009 45 s at 05:38:54Z, 7000,
+  camsvc 7001 dependency failure at 05:39:01Z, 7022 at 05:58:39Z, AppXSVC 7001 at 05:58:54Z,
+  7044 at 06:05:13Z. camsvc in 25H2 is Start=2 and depends on staterepository + CoreMessagingRegistrar;
+  in 24H2 camsvc is Start=3 (demand).
+- Therefore the stall is not a permanent deadlock: setup continues to pre-register one package every
+  ~2.5-5 min, with a DCOM activation timeout for CapabilityProvisioning per package. Estimate:
+  25H2 has 64 packages (12 fail fast -> ~52 slow; 4 succeeded in ~43 min = ~10.8 min/package
+  including start; more typical ~3-6 min/package) -> roughly 3-6 h. 24H2 has 102 packages
+  (12 fail fast -> ~90 slow; 7 in ~37 min) -> roughly 6-9 h. The 12 failures are not retried.
+
+## 3. Fix test prepared
+
+Hypothesis: raising SYSTEM\ControlSet001\Control\ServicesPipeTimeout from default 30 s to
+300000 ms lets StateRepository/camsvc start without SCM killing them, removing the per-package
+CapabilityProvisioning COM timeout. Fresh disk `win25-fresh2` was preloaded from ltsc-25h2.img and
+its SYSTEM hive patched offline (9175040 B unchanged; sha256 a...; verified) with
+ServicesPipeTimeout=300000; boot test in progress.

@@ -1,0 +1,4 @@
+﻿2027-01-01 12:27:58, Error                        [msoobe.exe] Failed to wait for service netprofm to enter state SERVICE_RUNNING [0x8007041D]
+2027-01-01 12:27:59, Error                        [msoobe.exe] TASK: End failed running task WaitForService with hr=0x8007041D.
+2027-01-01 12:30:17, Error                        [msoobe.exe] Failed to wait for service Schedule to enter state SERVICE_RUNNING [0x8007041D]
+2027-01-01 12:31:00, Error                        [msoobe.exe] Failed to wait for service Schedule to enter state SERVICE_RUNNING [0x8007041D]
