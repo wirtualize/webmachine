@@ -1,0 +1,47 @@
+# Phase 7 speedup investigation (offline; long run on win25-long left undisturbed)
+
+## Chain confirmed from Phase 5/6 evidence
+
+- 0x80070002 pre-register failures = SystemApps packages absent from Program Files\WindowsApps;
+  payloads complete under Windows\SystemApps; same on non-stripped 24H2; fail fast once; benign.
+- Slow packages: each success follows DCOM 10010
+  `Windows.Internal.CapabilityAccess.Management.CapabilityProvisioning` by ~25-40 s
+  (24H2 09:33:29→09:34:02, 09:36:47→09:37:21, ... 09:54:51→09:56:13).
+- Registry: SOFTWARE WinRT activatable class CapabilityProvisioning has Server=camsvc;
+  `CapabilityAccessManager.dll` is the camsvc ServiceDll (`svchost -k osprivacy -p`).
+- 25H2 camsvc: Start=2, DependOnService=['rpcss','staterepository','CoreMessagingRegistrar'].
+  24H2 camsvc: Start=3, no DependOnService recorded, yet DCOM 10010 still occurs.
+- StateRepository service: `svchost -k appmodel -p`, ServiceDll windows.staterepository.dll,
+  Start=2, DependOnService=['rpcss'], FailureActions restart. 25H2 svchost group appmodel =
+  StateRepository + WalletService; 24H2 group = EntAppSvc + StateRepository + WalletService.
+- SCM event 7044 means "service taking more than param2 minutes to start and may have stopped
+  responding": run17 logged 7044 State Repository Service param2=3 at 11:39:12Z, then 7022
+  "hung on starting" at 11:40:12Z, camsvc 7001 at 11:40:12Z, AppXSVC 7001 at 11:40:24Z.
+  Phase 5 run1: 25H2 7009 45 s 05:38:54Z, camsvc 7001 05:39:01Z, 7022 05:58:39Z, AppXSVC 7001
+  05:58:54Z, 7044 06:05:13Z. 24H2: 7009 30 s 08:51:09Z, 7022 09:07:58Z, AppXSVC 7001 09:08:13Z,
+  AppXDeployment event 302 appxsvc 0x800705b4 09:14:46Z, WER ServiceHang StateRepository.
+- ServicesPipeTimeout=300000 (win25-fresh2 run17) did NOT prevent StateRepository 7044/7022 or
+  camsvc/AppXSVC 7001 (still 11:39:12/11:40:12/11:40:24Z), so a longer generic SCM timeout alone
+  does not fix it.
+
+## Candidate speedups to test next (on a fresh disk, not the long-run disk)
+
+1. **Decouple camsvc from StateRepository**: remove `staterepository` from
+   `HKLM\SYSTEM\ControlSet001\Services\camsvc\DependOnService` (keep rpcss and
+   CoreMessagingRegistrar) and/or set Start=2. Then CapabilityProvisioning COM activation may
+   start camsvc immediately even while StateRepository is hung, removing the per-package
+   2-3 min DCOM 10010 timeout. Test on a fresh 25H2 disk (win25-long untouched).
+2. **Fail fast instead of timeout**: set camsvc Start=4 (disabled) or otherwise make COM
+   activation fail immediately; if AppX pre-register tolerates the failure as it does after the
+   timeout, per-package time could drop from minutes to seconds. Risk: capability provisioning
+   may be required for some packages; test on a copy/new disk.
+3. **Fix StateRepository startup**: it hangs >4 min in svchost -k appmodel -p despite
+   ServicesPipeTimeout; possible causes: SQLite/AppRepository DB init under emulation, or
+   svchost group member issue (WalletService/EntAppSvc). Candidate tests: pre-seed a valid
+   StateRepository-Machine.srd from a booted disk, pre-start the service earlier, or test group
+   composition. No root cause proven yet.
+4. **Time-only**: pre-register rate is ~2-7 min/pkg; 25H2 64 packages (~52 slow) ~3-6 h; 24H2
+   102 packages (~90 slow) ~6-9 h. The long run on win25-long (fresh pristine 25H2, --minutes 540)
+   tests whether pure time finishes pre-register + OOBE. More vCPUs were not tested for Windows
+   (2 vCPU+smpJit is the proven config; DCOM/SCM timeouts are wall-clock, so extra vCPUs are
+   unlikely to remove them).

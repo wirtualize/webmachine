@@ -1,0 +1,40 @@
+# Phase 7 long run (launched 2027-01-01T13:21:01Z, still running at handback)
+
+Disk: win25-long — fresh pristine 25H2 preload from /home/agent/.t3/tmp/win24/ltsc-25h2.img
+  at chunk 1 (--size 12288 --at-chunk 1, 10373 chunks stored, verified), chunk 0 patched with
+  /home/agent/.t3/tmp/win24/chunk0.bin. No SYSTEM/SOFTWARE edits (WIM fresh state:
+  SystemSetupInProgress=1, OOBEInProgress=1, SetupType=1, CmdLine=oobe\windeploy.exe,
+  no ChildCompletion/Skip keys, SAM 8192 empty root).
+Note: win25-fresh had been modified during Phase 6 (ServicesPipeTimeout=300000 and an
+  interrupted-setup boot that showed the "restarted unexpectedly" dialog), and win25-fresh2 has
+  the partial-specialize/hybrid edits. A pristine fresh disk name win25-long was therefore used
+  so the 540-min run starts cleanly; existing disks win25-v2, win25-oobe, win25-fresh,
+  win25-fresh2, win24-fresh were left intact.
+
+Command (detached, setsid nohup):
+  node experiments/windows/nano11/run-fat.mjs --no-media --bios --machine q35 --cpus 2
+    --mem 2048 --disk 12289 --diskname win25-long --port 4310 --minutes 540 --interval 30
+    --parallel --bare-metal --no-hpet --cdp 9333 --out /tmp/opencode/nano11-long-run
+  plus /tmp/opencode/long-watcher.mjs (mouse-delta keep-alive every 90 s, no Space injection),
+  /tmp/opencode/vga-monitor.mjs 9333, /tmp/opencode/monitor.sh .../nano11-long-run 120.
+
+Recorded processes (at 13:22:42Z):
+  run-fat PID 3571650 (Sl, elapsed 01:48)
+  long-watcher PID 3571839
+  vga-monitor PID 3571840
+  monitor.sh PID 3571841
+  out dir: /tmp/opencode/nano11-long-run
+  log: /tmp/opencode/nano11-long-run/log.txt (stdout: stdout.log; watcher: watcher.log;
+       lit: lit.log; vga: vga.jsonl; screenshots: canvas-*.png)
+
+First monitor samples:
+  13:21:25Z [+31s] state=running canvas=1024x768 lit=9240 colours=131 instr=1204560763
+  13:21:55Z [+61s] state=running lit=9404 colours=147
+  13:22:25Z [+91s] state=running lit=9335 colours=144
+  lit.log: up=89 lit=9335 colours=80; up=102 lit=9356 colours=80 (boot logo+spinner)
+  watcher.log: keepalive mouse up=5, up=98 (keep-alive working)
+Expected timeline: boot logo ~+600 s, black+spinner ~+1200 s, windeploy/setup ~+1700 s,
+Starting services ~+2900-3100 s, Getting devices ready ~+3500-3700 s, Getting ready ~+4700-4800 s,
+then AppxSysprepSpecializeOnline pre-registration (~2-7 min/package, 64 packages; ~3-6 h) and
+hopefully OOBE/desktop/taskbar/Start. Do not disturb this disk/port/profile until the run ends
+or the parent stops it (stop file: /tmp/opencode/nano11-long-run/stop).
