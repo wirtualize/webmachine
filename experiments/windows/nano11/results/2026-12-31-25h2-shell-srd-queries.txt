@@ -1,0 +1,29 @@
+# StateRepository-Machine.srd PackageUser queries (host UTC times)
+
+## after run3 / p3-srd
+User rows: [(1, '010100000000000512000000'), (2, '010500000000000515000000EB0BDB73E48C84858C526A63F4010000')]
+PackageUser per user: [(1, 75)]
+  user2: (none)
+
+## after run6
+User rows: [(1, '010100000000000512000000'), (2, '010500000000000515000000EB0BDB73E48C84858C526A63F4010000')]
+PackageUser per user: [(1, 75), (2, 1)]
+  user2: Microsoft.UI.Xaml.CBS_9.2504.3002.0_x64__8wekyb3d8bbwe state=2 installTimeHostUTC=2026-12-31T22:37:44Z
+
+## after run7
+User rows: [(1, '010100000000000512000000'), (2, '010500000000000515000000EB0BDB73E48C84858C526A63F4010000')]
+PackageUser per user: [(1, 76), (2, 2)]
+  user2: Microsoft.Windows.AugLoop.CBS_1.1126.2131.0_x64__8wekyb3d8bbwe state=2 installTimeHostUTC=2026-12-31T23:28:44Z
+  user2: Microsoft.UI.Xaml.CBS_9.2504.3002.0_x64__8wekyb3d8bbwe state=2 installTimeHostUTC=2026-12-31T23:28:44Z
+
+## after run8
+User rows: [(1, '010100000000000512000000'), (2, '010500000000000515000000EB0BDB73E48C84858C526A63F4010000')]
+PackageUser per user: [(1, 75), (2, 2)]
+  user2: Microsoft.Windows.AugLoop.CBS_1.1126.2131.0_x64__8wekyb3d8bbwe state=2 installTimeHostUTC=2026-12-31T23:28:44Z
+  user2: Microsoft.UI.Xaml.CBS_9.2504.3002.0_x64__8wekyb3d8bbwe state=2 installTimeHostUTC=2026-12-31T23:28:44Z
+
+## after run9
+User rows: [(1, '010100000000000512000000'), (2, '010500000000000515000000EB0BDB73E48C84858C526A63F4010000')]
+PackageUser per user: [(1, 75), (2, 2)]
+  user2: Microsoft.Windows.AugLoop.CBS_1.1126.2131.0_x64__8wekyb3d8bbwe state=2 installTimeHostUTC=2026-12-31T23:28:44Z
+  user2: Microsoft.UI.Xaml.CBS_9.2504.3002.0_x64__8wekyb3d8bbwe state=2 installTimeHostUTC=2026-12-31T23:28:44Z

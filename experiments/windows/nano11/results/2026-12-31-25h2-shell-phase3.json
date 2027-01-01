@@ -1,0 +1,102 @@
+{
+  "date": "2026-12-31",
+  "phase": "nano11-25h2-shell-phase3",
+  "runs": [
+    {
+      "run": 4,
+      "start": "2026-12-31T21:37:32Z",
+      "stop": "2026-12-31T22:06:06Z",
+      "result": "desktop+Task Manager visible; ShellHost error dialog; no per-user AppX fix"
+    },
+    {
+      "run": 5,
+      "start": "2026-12-31T22:14:38Z",
+      "stop": "2026-12-31T22:39:43Z",
+      "result": "AutoAdminLogon=wm ineffective; Taskmgr triggered Microsoft.UI.Xaml.CBS registration for Administrator (400 at 22:37:59.195Z; 613 overall 244140 ms, Check approval 187235 ms)"
+    },
+    {
+      "run": 6,
+      "start": "2026-12-31T22:41:00Z",
+      "stop": "2026-12-31T23:00:04Z",
+      "result": "long Userinit injection ineffective; StateRepository Service hang 7022 22:56:54Z; WER ServiceHang 22:57:12Z"
+    },
+    {
+      "run": 7,
+      "start": "2026-12-31T23:02:58Z",
+      "stop": "2026-12-31T23:29:03Z",
+      "result": "short Userinit injection ineffective; Explorer c0000409 offset 0xd7384 at 23:26:07Z; user2 has XAML.CBS+AugLoop.CBS"
+    },
+    {
+      "run": 8,
+      "start": "2026-12-31T23:30:13Z",
+      "stop": "2026-12-31T23:54:18Z",
+      "result": "Winlogon Shell override ineffective; black screen+cursor"
+    },
+    {
+      "run": 9,
+      "start": "2026-12-31T23:56:06Z",
+      "stop": "2027-01-01T00:36:44Z",
+      "result": "default Shell/Userinit; dialog then bugcheck 0xEF CRITICAL_PROCESS_DIED, reset via 0xcf9 00:17:04.898Z; second logon stuck at Welcome after svchost UserManager crash"
+    }
+  ],
+  "state_repository": {
+    "after_run3": {
+      "PackageUser": {
+        "1": 75,
+        "2": 0
+      }
+    },
+    "after_run6": {
+      "PackageUser": {
+        "1": 75,
+        "2": 1
+      },
+      "user2": [
+        "Microsoft.UI.Xaml.CBS_9.2504.3002.0_x64__8wekyb3d8bbwe"
+      ]
+    },
+    "after_run7": {
+      "PackageUser": {
+        "1": 76,
+        "2": 2
+      },
+      "user2": [
+        "Microsoft.UI.Xaml.CBS_9.2504.3002.0_x64__8wekyb3d8bbwe",
+        "Microsoft.Windows.AugLoop.CBS_1.1126.2131.0_x64__8wekyb3d8bbwe"
+      ]
+    },
+    "after_run8": {
+      "PackageUser": {
+        "1": 75,
+        "2": 2
+      }
+    },
+    "after_run9": {
+      "PackageUser": {
+        "1": 75,
+        "2": 2
+      }
+    }
+  },
+  "crashes": {
+    "ShellHost": {
+      "exception": "c0000409",
+      "module": "ControlCenter.dll",
+      "offset": "0x123066",
+      "exception_data": "0x7"
+    },
+    "Explorer": {
+      "exception": "c0000409",
+      "module": "Explorer.EXE",
+      "offset": "0xd7384",
+      "exception_data": "0x7"
+    },
+    "run9_bugcheck": {
+      "code": "0x000000ef",
+      "name": "CRITICAL_PROCESS_DIED",
+      "minidump": "C:\\Windows\\Minidump\\010127-225843-01.dmp",
+      "reset": "0xcf9 value 0x6 at 2027-01-01T00:17:04.898Z"
+    }
+  },
+  "conclusion": "Root cause narrowed to missing per-user AppX registrations for Administrator (SYSTEM has 75, Administrator 0 at baseline); Microsoft.UI.Xaml.CBS registration was triggered via Task Manager and is very slow (244140 ms); taskbar packages (Client.Core/Client.CBS/ShellExperienceHost/StartMenuExperienceHost) not registered; no working taskbar/Start/Win+R boot-tested. Non-stripped 25H2 media remains the honest fallback."
+}

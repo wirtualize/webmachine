@@ -1,0 +1,167 @@
+# AppXDeploymentServer Operational selected events (host UTC; guest clock is host UTC + 8 h)
+## Run5/run6 log file (run6-logs; includes run5 events up to 22:39:16Z)
+2026-12-31T22:25:42.096Z Microsoft-Windows-AppXDeployment-Server id=865 lvl=3 PackageName:Microsoft.SecHealthUI_1000.26100.5074.0_x64__8wekyb3d8bbwe
+2026-12-31T22:32:52.609Z Microsoft-Windows-AppXDeployment-Server id=865 lvl=3 PackageName:Microsoft.SecHealthUI_1000.26100.5074.0_x64__8wekyb3d8bbwe
+2026-12-31T22:33:16.543Z Microsoft-Windows-AppXDeployment-Server id=856 lvl=5 UserSid:S-1-5-21-1943735275-2240056548-1667912332-500 | PackageFamilyName:Microsoft.Windows.CloudExperienceHost_cw5n1h2txyewy
+2026-12-31T22:33:16.574Z Microsoft-Windows-AppXDeployment-Server id=857 lvl=5 Error:0x00000000 | PackageFamilyName:Microsoft.Windows.CloudExperienceHost_cw5n1h2txyewy | FoundState:False | ErrorCode:0x00000000
+2026-12-31T22:33:30.709Z Microsoft-Windows-AppXDeployment-Server id=856 lvl=5 UserSid:S-1-5-21-1943735275-2240056548-1667912332-500 | PackageFamilyName:Microsoft.BioEnrollment_cw5n1h2txyewy
+2026-12-31T22:33:30.728Z Microsoft-Windows-AppXDeployment-Server id=857 lvl=5 Error:0x00000000 | PackageFamilyName:Microsoft.BioEnrollment_cw5n1h2txyewy | FoundState:False | ErrorCode:0x00000000
+2026-12-31T22:33:32.108Z Microsoft-Windows-AppXDeployment-Server id=856 lvl=5 UserSid:S-1-5-21-1943735275-2240056548-1667912332-500 | PackageFamilyName:Microsoft.AAD.BrokerPlugin_cw5n1h2txyewy
+2026-12-31T22:33:32.155Z Microsoft-Windows-AppXDeployment-Server id=857 lvl=5 Error:0x00000000 | PackageFamilyName:Microsoft.AAD.BrokerPlugin_cw5n1h2txyewy | FoundState:False | ErrorCode:0x00000000
+2026-12-31T22:33:33.572Z Microsoft-Windows-AppXDeployment-Server id=856 lvl=5 UserSid:S-1-5-21-1943735275-2240056548-1667912332-500 | PackageFamilyName:Microsoft.Windows.OOBENetworkConnectionFlow_cw5n1h2txyewy
+2026-12-31T22:33:33.589Z Microsoft-Windows-AppXDeployment-Server id=857 lvl=5 Error:0x00000000 | PackageFamilyName:Microsoft.Windows.OOBENetworkConnectionFlow_cw5n1h2txyewy | FoundState:False | ErrorCode:0x00000000
+2026-12-31T22:33:35.512Z Microsoft-Windows-AppXDeployment-Server id=856 lvl=5 UserSid:S-1-5-21-1943735275-2240056548-1667912332-500 | PackageFamilyName:Microsoft.Windows.OOBENetworkCaptivePortal_cw5n1h2txyewy
+2026-12-31T22:33:35.568Z Microsoft-Windows-AppXDeployment-Server id=857 lvl=5 Error:0x00000000 | PackageFamilyName:Microsoft.Windows.OOBENetworkCaptivePortal_cw5n1h2txyewy | FoundState:False | ErrorCode:0x00000000
+2026-12-31T22:33:37.444Z Microsoft-Windows-AppXDeployment-Server id=856 lvl=5 UserSid:S-1-5-21-1943735275-2240056548-1667912332-500 | PackageFamilyName:MicrosoftWindows.UndockedDevKit_cw5n1h2txyewy
+2026-12-31T22:33:37.447Z Microsoft-Windows-AppXDeployment-Server id=857 lvl=5 Error:0x00000000 | PackageFamilyName:MicrosoftWindows.UndockedDevKit_cw5n1h2txyewy | FoundState:False | ErrorCode:0x00000000
+2026-12-31T22:33:39.030Z Microsoft-Windows-AppXDeployment-Server id=856 lvl=5 UserSid:S-1-5-21-1943735275-2240056548-1667912332-500 | PackageFamilyName:Microsoft.UI.Xaml.CBS_8wekyb3d8bbwe
+2026-12-31T22:33:39.034Z Microsoft-Windows-AppXDeployment-Server id=857 lvl=5 Error:0x00000000 | PackageFamilyName:Microsoft.UI.Xaml.CBS_8wekyb3d8bbwe | FoundState:False | ErrorCode:0x00000000
+2026-12-31T22:33:40.879Z Microsoft-Windows-AppXDeployment-Server id=856 lvl=5 UserSid:S-1-5-21-1943735275-2240056548-1667912332-500 | PackageFamilyName:MicrosoftWindows.Client.Core_cw5n1h2txyewy
+2026-12-31T22:33:40.944Z Microsoft-Windows-AppXDeployment-Server id=857 lvl=5 Error:0x00000000 | PackageFamilyName:MicrosoftWindows.Client.Core_cw5n1h2txyewy | FoundState:False | ErrorCode:0x00000000
+2026-12-31T22:33:42.413Z Microsoft-Windows-AppXDeployment-Server id=856 lvl=5 UserSid:S-1-5-21-1943735275-2240056548-1667912332-500 | PackageFamilyName:MicrosoftWindows.Client.CBS_cw5n1h2txyewy
+2026-12-31T22:33:42.438Z Microsoft-Windows-AppXDeployment-Server id=857 lvl=5 Error:0x00000000 | PackageFamilyName:MicrosoftWindows.Client.CBS_cw5n1h2txyewy | FoundState:False | ErrorCode:0x00000000
+2026-12-31T22:33:43.788Z Microsoft-Windows-AppXDeployment-Server id=856 lvl=5 UserSid:S-1-5-21-1943735275-2240056548-1667912332-500 | PackageFamilyName:Microsoft.Windows.StartMenuExperienceHost_cw5n1h2txyewy
+2026-12-31T22:33:43.829Z Microsoft-Windows-AppXDeployment-Server id=857 lvl=5 Error:0x00000000 | PackageFamilyName:Microsoft.Windows.StartMenuExperienceHost_cw5n1h2txyewy | FoundState:False | ErrorCode:0x00000000
+2026-12-31T22:33:45.435Z Microsoft-Windows-AppXDeployment-Server id=856 lvl=5 UserSid:S-1-5-21-1943735275-2240056548-1667912332-500 | PackageFamilyName:Microsoft.Windows.ShellExperienceHost_cw5n1h2txyewy
+2026-12-31T22:33:45.438Z Microsoft-Windows-AppXDeployment-Server id=857 lvl=5 Error:0x00000000 | PackageFamilyName:Microsoft.Windows.ShellExperienceHost_cw5n1h2txyewy | FoundState:False | ErrorCode:0x00000000
+2026-12-31T22:33:46.722Z Microsoft-Windows-AppXDeployment-Server id=856 lvl=5 UserSid:S-1-5-21-1943735275-2240056548-1667912332-500 | PackageFamilyName:windows.immersivecontrolpanel_cw5n1h2txyewy
+2026-12-31T22:33:46.750Z Microsoft-Windows-AppXDeployment-Server id=857 lvl=5 Error:0x00000000 | PackageFamilyName:windows.immersivecontrolpanel_cw5n1h2txyewy | FoundState:False | ErrorCode:0x00000000
+2026-12-31T22:33:47.554Z Microsoft-Windows-AppXDeployment-Server id=856 lvl=5 UserSid:S-1-5-21-1943735275-2240056548-1667912332-500 | PackageFamilyName:1527c705-839a-4832-9118-54d4Bd6a0c89_cw5n1h2txyewy
+2026-12-31T22:33:47.577Z Microsoft-Windows-AppXDeployment-Server id=857 lvl=5 Error:0x00000000 | PackageFamilyName:1527c705-839a-4832-9118-54d4Bd6a0c89_cw5n1h2txyewy | FoundState:False | ErrorCode:0x00000000
+2026-12-31T22:33:48.421Z Microsoft-Windows-AppXDeployment-Server id=856 lvl=5 UserSid:S-1-5-21-1943735275-2240056548-1667912332-500 | PackageFamilyName:c5e2524a-ea46-4f67-841f-6a9465d9d515_cw5n1h2txyewy
+2026-12-31T22:33:48.448Z Microsoft-Windows-AppXDeployment-Server id=857 lvl=5 Error:0x00000000 | PackageFamilyName:c5e2524a-ea46-4f67-841f-6a9465d9d515_cw5n1h2txyewy | FoundState:False | ErrorCode:0x00000000
+2026-12-31T22:33:49.285Z Microsoft-Windows-AppXDeployment-Server id=856 lvl=5 UserSid:S-1-5-21-1943735275-2240056548-1667912332-500 | PackageFamilyName:E2A4F912-2574-4A75-9BB0-0D023378592B_cw5n1h2txyewy
+2026-12-31T22:33:49.303Z Microsoft-Windows-AppXDeployment-Server id=857 lvl=5 Error:0x00000000 | PackageFamilyName:E2A4F912-2574-4A75-9BB0-0D023378592B_cw5n1h2txyewy | FoundState:False | ErrorCode:0x00000000
+2026-12-31T22:33:50.073Z Microsoft-Windows-AppXDeployment-Server id=856 lvl=5 UserSid:S-1-5-21-1943735275-2240056548-1667912332-500 | PackageFamilyName:F46D4000-FD22-4DB4-AC8E-4E1DDDE828FE_cw5n1h2txyewy
+2026-12-31T22:33:50.098Z Microsoft-Windows-AppXDeployment-Server id=857 lvl=5 Error:0x00000000 | PackageFamilyName:F46D4000-FD22-4DB4-AC8E-4E1DDDE828FE_cw5n1h2txyewy | FoundState:False | ErrorCode:0x00000000
+2026-12-31T22:33:51.005Z Microsoft-Windows-AppXDeployment-Server id=856 lvl=5 UserSid:S-1-5-21-1943735275-2240056548-1667912332-500 | PackageFamilyName:Microsoft.AccountsControl_cw5n1h2txyewy
+2026-12-31T22:33:51.055Z Microsoft-Windows-AppXDeployment-Server id=857 lvl=5 Error:0x00000000 | PackageFamilyName:Microsoft.AccountsControl_cw5n1h2txyewy | FoundState:False | ErrorCode:0x00000000
+2026-12-31T22:33:51.386Z Microsoft-Windows-AppXDeployment-Server id=856 lvl=5 UserSid:S-1-5-21-1943735275-2240056548-1667912332-500 | PackageFamilyName:Microsoft.AsyncTextService_8wekyb3d8bbwe
+2026-12-31T22:33:51.395Z Microsoft-Windows-AppXDeployment-Server id=857 lvl=5 Error:0x00000000 | PackageFamilyName:Microsoft.AsyncTextService_8wekyb3d8bbwe | FoundState:False | ErrorCode:0x00000000
+2026-12-31T22:33:51.623Z Microsoft-Windows-AppXDeployment-Server id=856 lvl=5 UserSid:S-1-5-21-1943735275-2240056548-1667912332-500 | PackageFamilyName:Microsoft.CredDialogHost_cw5n1h2txyewy
+2026-12-31T22:33:51.630Z Microsoft-Windows-AppXDeployment-Server id=857 lvl=5 Error:0x00000000 | PackageFamilyName:Microsoft.CredDialogHost_cw5n1h2txyewy | FoundState:False | ErrorCode:0x00000000
+2026-12-31T22:33:51.830Z Microsoft-Windows-AppXDeployment-Server id=856 lvl=5 UserSid:S-1-5-21-1943735275-2240056548-1667912332-500 | PackageFamilyName:Microsoft.ECApp_8wekyb3d8bbwe
+2026-12-31T22:33:51.833Z Microsoft-Windows-AppXDeployment-Server id=857 lvl=5 Error:0x00000000 | PackageFamilyName:Microsoft.ECApp_8wekyb3d8bbwe | FoundState:False | ErrorCode:0x00000000
+2026-12-31T22:33:52.014Z Microsoft-Windows-AppXDeployment-Server id=856 lvl=5 UserSid:S-1-5-21-1943735275-2240056548-1667912332-500 | PackageFamilyName:Microsoft.LockApp_cw5n1h2txyewy
+2026-12-31T22:33:52.026Z Microsoft-Windows-AppXDeployment-Server id=857 lvl=5 Error:0x00000000 | PackageFamilyName:Microsoft.LockApp_cw5n1h2txyewy | FoundState:False | ErrorCode:0x00000000
+2026-12-31T22:33:52.272Z Microsoft-Windows-AppXDeployment-Server id=856 lvl=5 UserSid:S-1-5-21-1943735275-2240056548-1667912332-500 | PackageFamilyName:Microsoft.MicrosoftEdgeDevToolsClient_8wekyb3d8bbwe
+2026-12-31T22:33:52.275Z Microsoft-Windows-AppXDeployment-Server id=857 lvl=5 Error:0x00000000 | PackageFamilyName:Microsoft.MicrosoftEdgeDevToolsClient_8wekyb3d8bbwe | FoundState:False | ErrorCode:0x00000000
+2026-12-31T22:33:52.625Z Microsoft-Windows-AppXDeployment-Server id=856 lvl=5 UserSid:S-1-5-21-1943735275-2240056548-1667912332-500 | PackageFamilyName:Microsoft.Win32WebViewHost_cw5n1h2txyewy
+2026-12-31T22:33:52.630Z Microsoft-Windows-AppXDeployment-Server id=857 lvl=5 Error:0x00000000 | PackageFamilyName:Microsoft.Win32WebViewHost_cw5n1h2txyewy | FoundState:False | ErrorCode:0x00000000
+2026-12-31T22:33:53.510Z Microsoft-Windows-AppXDeployment-Server id=856 lvl=5 UserSid:S-1-5-21-1943735275-2240056548-1667912332-500 | PackageFamilyName:Microsoft.Windows.AppRep.ChxApp_cw5n1h2txyewy
+2026-12-31T22:33:53.522Z Microsoft-Windows-AppXDeployment-Server id=857 lvl=5 Error:0x00000000 | PackageFamilyName:Microsoft.Windows.AppRep.ChxApp_cw5n1h2txyewy | FoundState:False | ErrorCode:0x00000000
+2026-12-31T22:33:54.270Z Microsoft-Windows-AppXDeployment-Server id=856 lvl=5 UserSid:S-1-5-21-1943735275-2240056548-1667912332-500 | PackageFamilyName:Microsoft.Windows.AssignedAccessLockApp_cw5n1h2txyewy
+2026-12-31T22:33:54.302Z Microsoft-Windows-AppXDeployment-Server id=857 lvl=5 Error:0x00000000 | PackageFamilyName:Microsoft.Windows.AssignedAccessLockApp_cw5n1h2txyewy | FoundState:False | ErrorCode:0x00000000
+2026-12-31T22:33:56.729Z Microsoft-Windows-AppXDeployment-Server id=856 lvl=5 UserSid:S-1-5-21-1943735275-2240056548-1667912332-500 | PackageFamilyName:Microsoft.Windows.AugLoop.CBS_8wekyb3d8bbwe
+2026-12-31T22:33:56.754Z Microsoft-Windows-AppXDeployment-Server id=857 lvl=5 Error:0x00000000 | PackageFamilyName:Microsoft.Windows.AugLoop.CBS_8wekyb3d8bbwe | FoundState:False | ErrorCode:0x00000000
+2026-12-31T22:33:58.265Z Microsoft-Windows-AppXDeployment-Server id=856 lvl=5 UserSid:S-1-5-21-1943735275-2240056548-1667912332-500 | PackageFamilyName:Microsoft.Windows.CapturePicker_cw5n1h2txyewy
+2026-12-31T22:33:58.268Z Microsoft-Windows-AppXDeployment-Server id=857 lvl=5 Error:0x00000000 | PackageFamilyName:Microsoft.Windows.CapturePicker_cw5n1h2txyewy | FoundState:False | ErrorCode:0x00000000
+2026-12-31T22:34:02.532Z Microsoft-Windows-AppXDeployment-Server id=856 lvl=5 UserSid:S-1-5-21-1943735275-2240056548-1667912332-500 | PackageFamilyName:Microsoft.Windows.ContentDeliveryManager_cw5n1h2txyewy
+2026-12-31T22:34:02.537Z Microsoft-Windows-AppXDeployment-Server id=857 lvl=5 Error:0x00000000 | PackageFamilyName:Microsoft.Windows.ContentDeliveryManager_cw5n1h2txyewy | FoundState:False | ErrorCode:0x00000000
+2026-12-31T22:34:06.613Z Microsoft-Windows-AppXDeployment-Server id=856 lvl=5 UserSid:S-1-5-21-1943735275-2240056548-1667912332-500 | PackageFamilyName:Microsoft.Windows.ParentalControls_cw5n1h2txyewy
+2026-12-31T22:34:06.641Z Microsoft-Windows-AppXDeployment-Server id=857 lvl=5 Error:0x00000000 | PackageFamilyName:Microsoft.Windows.ParentalControls_cw5n1h2txyewy | FoundState:False | ErrorCode:0x00000000
+2026-12-31T22:34:08.804Z Microsoft-Windows-AppXDeployment-Server id=856 lvl=5 UserSid:S-1-5-21-1943735275-2240056548-1667912332-500 | PackageFamilyName:Microsoft.Windows.PeopleExperienceHost_cw5n1h2txyewy
+2026-12-31T22:34:08.809Z Microsoft-Windows-AppXDeployment-Server id=857 lvl=5 Error:0x00000000 | PackageFamilyName:Microsoft.Windows.PeopleExperienceHost_cw5n1h2txyewy | FoundState:False | ErrorCode:0x00000000
+2026-12-31T22:34:10.772Z Microsoft-Windows-AppXDeployment-Server id=856 lvl=5 UserSid:S-1-5-21-1943735275-2240056548-1667912332-500 | PackageFamilyName:Microsoft.Windows.PinningConfirmationDialog_cw5n1h2txyewy
+2026-12-31T22:34:10.791Z Microsoft-Windows-AppXDeployment-Server id=857 lvl=5 Error:0x00000000 | PackageFamilyName:Microsoft.Windows.PinningConfirmationDialog_cw5n1h2txyewy | FoundState:False | ErrorCode:0x00000000
+2026-12-31T22:34:12.501Z Microsoft-Windows-AppXDeployment-Server id=856 lvl=5 UserSid:S-1-5-21-1943735275-2240056548-1667912332-500 | PackageFamilyName:Microsoft.Windows.PrintQueueActionCenter_cw5n1h2txyewy
+2026-12-31T22:34:12.503Z Microsoft-Windows-AppXDeployment-Server id=857 lvl=5 Error:0x00000000 | PackageFamilyName:Microsoft.Windows.PrintQueueActionCenter_cw5n1h2txyewy | FoundState:False | ErrorCode:0x00000000
+2026-12-31T22:34:13.864Z Microsoft-Windows-AppXDeployment-Server id=856 lvl=5 UserSid:S-1-5-21-1943735275-2240056548-1667912332-500 | PackageFamilyName:Microsoft.Windows.SecureAssessmentBrowser_cw5n1h2txyewy
+2026-12-31T22:34:13.866Z Microsoft-Windows-AppXDeployment-Server id=857 lvl=5 Error:0x00000000 | PackageFamilyName:Microsoft.Windows.SecureAssessmentBrowser_cw5n1h2txyewy | FoundState:False | ErrorCode:0x00000000
+2026-12-31T22:34:15.344Z Microsoft-Windows-AppXDeployment-Server id=856 lvl=5 UserSid:S-1-5-21-1943735275-2240056548-1667912332-500 | PackageFamilyName:Microsoft.Windows.XGpuEjectDialog_cw5n1h2txyewy
+2026-12-31T22:34:15.372Z Microsoft-Windows-AppXDeployment-Server id=857 lvl=5 Error:0x00000000 | PackageFamilyName:Microsoft.Windows.XGpuEjectDialog_cw5n1h2txyewy | FoundState:False | ErrorCode:0x00000000
+2026-12-31T22:34:16.092Z Microsoft-Windows-AppXDeployment-Server id=856 lvl=5 UserSid:S-1-5-21-1943735275-2240056548-1667912332-500 | PackageFamilyName:Microsoft.WindowsAppRuntime.CBS.1.6_8wekyb3d8bbwe
+2026-12-31T22:34:16.110Z Microsoft-Windows-AppXDeployment-Server id=857 lvl=5 Error:0x00000000 | PackageFamilyName:Microsoft.WindowsAppRuntime.CBS.1.6_8wekyb3d8bbwe | FoundState:False | ErrorCode:0x00000000
+2026-12-31T22:34:17.361Z Microsoft-Windows-AppXDeployment-Server id=856 lvl=5 UserSid:S-1-5-21-1943735275-2240056548-1667912332-500 | PackageFamilyName:Microsoft.WindowsAppRuntime.CBS_8wekyb3d8bbwe
+2026-12-31T22:34:17.381Z Microsoft-Windows-AppXDeployment-Server id=857 lvl=5 Error:0x00000000 | PackageFamilyName:Microsoft.WindowsAppRuntime.CBS_8wekyb3d8bbwe | FoundState:False | ErrorCode:0x00000000
+2026-12-31T22:34:18.621Z Microsoft-Windows-AppXDeployment-Server id=856 lvl=5 UserSid:S-1-5-21-1943735275-2240056548-1667912332-500 | PackageFamilyName:Microsoft.XboxGameCallableUI_cw5n1h2txyewy
+2026-12-31T22:34:18.624Z Microsoft-Windows-AppXDeployment-Server id=857 lvl=5 Error:0x00000000 | PackageFamilyName:Microsoft.XboxGameCallableUI_cw5n1h2txyewy | FoundState:False | ErrorCode:0x00000000
+2026-12-31T22:34:19.791Z Microsoft-Windows-AppXDeployment-Server id=856 lvl=5 UserSid:S-1-5-21-1943735275-2240056548-1667912332-500 | PackageFamilyName:MicrosoftWindows.54792954.Filons_cw5n1h2txyewy
+2026-12-31T22:34:19.815Z Microsoft-Windows-AppXDeployment-Server id=857 lvl=5 Error:0x00000000 | PackageFamilyName:MicrosoftWindows.54792954.Filons_cw5n1h2txyewy | FoundState:False | ErrorCode:0x00000000
+2026-12-31T22:34:20.962Z Microsoft-Windows-AppXDeployment-Server id=856 lvl=5 UserSid:S-1-5-21-1943735275-2240056548-1667912332-500 | PackageFamilyName:MicrosoftWindows.Client.CoreAI_cw5n1h2txyewy
+2026-12-31T22:34:20.998Z Microsoft-Windows-AppXDeployment-Server id=857 lvl=5 Error:0x00000000 | PackageFamilyName:MicrosoftWindows.Client.CoreAI_cw5n1h2txyewy | FoundState:False | ErrorCode:0x00000000
+2026-12-31T22:34:22.066Z Microsoft-Windows-AppXDeployment-Server id=856 lvl=5 UserSid:S-1-5-21-1943735275-2240056548-1667912332-500 | PackageFamilyName:MicrosoftWindows.Client.FileExp_cw5n1h2txyewy
+2026-12-31T22:34:22.111Z Microsoft-Windows-AppXDeployment-Server id=857 lvl=5 Error:0x00000000 | PackageFamilyName:MicrosoftWindows.Client.FileExp_cw5n1h2txyewy | FoundState:False | ErrorCode:0x00000000
+2026-12-31T22:34:22.927Z Microsoft-Windows-AppXDeployment-Server id=856 lvl=5 UserSid:S-1-5-21-1943735275-2240056548-1667912332-500 | PackageFamilyName:MicrosoftWindows.Client.OOBE_cw5n1h2txyewy
+2026-12-31T22:34:23.026Z Microsoft-Windows-AppXDeployment-Server id=857 lvl=5 Error:0x00000000 | PackageFamilyName:MicrosoftWindows.Client.OOBE_cw5n1h2txyewy | FoundState:False | ErrorCode:0x00000000
+2026-12-31T22:34:23.699Z Microsoft-Windows-AppXDeployment-Server id=856 lvl=5 UserSid:S-1-5-21-1943735275-2240056548-1667912332-500 | PackageFamilyName:MicrosoftWindows.Client.Photon_cw5n1h2txyewy
+2026-12-31T22:34:23.716Z Microsoft-Windows-AppXDeployment-Server id=857 lvl=5 Error:0x00000000 | PackageFamilyName:MicrosoftWindows.Client.Photon_cw5n1h2txyewy | FoundState:False | ErrorCode:0x00000000
+2026-12-31T22:34:24.132Z Microsoft-Windows-AppXDeployment-Server id=856 lvl=5 UserSid:S-1-5-21-1943735275-2240056548-1667912332-500 | PackageFamilyName:Windows.CBSPreview_cw5n1h2txyewy
+2026-12-31T22:34:24.134Z Microsoft-Windows-AppXDeployment-Server id=857 lvl=5 Error:0x00000000 | PackageFamilyName:Windows.CBSPreview_cw5n1h2txyewy | FoundState:False | ErrorCode:0x00000000
+2026-12-31T22:34:24.644Z Microsoft-Windows-AppXDeployment-Server id=854 lvl=4 Path: C:\Windows\SystemApps\Microsoft.UI.Xaml.CBS_8wekyb3d8bbwe\AppxManifest.xml
+2026-12-31T22:34:24.901Z Microsoft-Windows-AppXDeployment-Server id=856 lvl=5 UserSid:S-1-5-21-1943735275-2240056548-1667912332-500 | PackageFamilyName:Windows.PrintDialog_cw5n1h2txyewy
+2026-12-31T22:34:24.917Z Microsoft-Windows-AppXDeployment-Server id=857 lvl=5 Error:0x00000000 | PackageFamilyName:Windows.PrintDialog_cw5n1h2txyewy | FoundState:False | ErrorCode:0x00000000
+2026-12-31T22:37:59.123Z Microsoft-Windows-AppXDeployment-Server id=617 lvl=5 ErrorCode:0x00000000 | PackageFullName:Microsoft.UI.Xaml.CBS_9.2504.3002.0_x64__8wekyb3d8bbwe | userSid:S-1-5-18 | StatusToClear:0x10000c00 | StatusToSet:0x00000000 | CallOrigin:0
+2026-12-31T22:37:59.146Z Microsoft-Windows-AppXDeployment-Server id=617 lvl=5 ErrorCode:0x00000000 | PackageFullName:Microsoft.UI.Xaml.CBS_9.2504.3002.0_x64__8wekyb3d8bbwe | userSid:S-1-5-18 | StatusToClear:0x00000c20 | StatusToSet:0x00000000 | CallOrigin:0
+2026-12-31T22:37:59.155Z Microsoft-Windows-AppXDeployment-Server id=617 lvl=5 ErrorCode:0x00000000 | PackageFullName:Microsoft.UI.Xaml.CBS_9.2504.3002.0_x64__8wekyb3d8bbwe | userSid:S-1-5-21-1943735275-2240056548-1667912332-500 | StatusToClear:0x00000c20 | StatusToSet:0x00000000 | CallOrigin:0
+2026-12-31T22:37:59.169Z Microsoft-Windows-AppXDeployment-Server id=617 lvl=5 ErrorCode:0x00000000 | PackageFullName:Microsoft.UI.Xaml.CBS_9.2504.3002.0_x64__8wekyb3d8bbwe | userSid:S-1-5-18 | StatusToClear:0x00000300 | StatusToSet:0x00000000 | CallOrigin:0
+2026-12-31T22:37:59.195Z Microsoft-Windows-AppXDeployment-Server id=400 lvl=4 DeploymentOperation:6 | PackageFullName:Microsoft.UI.Xaml.CBS_9.2504.3002.0_x64__8wekyb3d8bbwe | Path: (AppxManifest.xml)  | MountPoint:C: | TargetPlatform:0x00000000 | SystemVolume:True | StorageId:\\?\Volume{f14acc31-0000-0000-0000-100000000000} | IsCentennial:False | PackageType:0x00000002 | IsPackageEncrypted:False | DeploymentOptions:0x0000000010000200 | IsStreamingPackage:False | IsInRelatedSet:False | IsPackageUsingBDC:False | MainPackageFamilyName:NULL | CallingProcess:Taskmgr.exe | IsOptional:False | PackageFlags:0x00000008 | PackageFlags2:0x00001800 | HasWin32alacarte:False | HasFullTrust:False | PackageDisplayName:Microsoft.UI.Xaml.CBS
+2026-12-31T22:38:02.571Z Microsoft-Windows-AppXDeployment-Server id=613 lvl=4 DeploymentOperation:6 | PackageFullName:Microsoft.UI.Xaml.CBS_9.2504.3002.0_x64__8wekyb3d8bbwe | Summary: Overall time: 244140 ms Gap: 3453 ms Enqueue cost: 21125 ms Dequeue delay: 1297 ms Gap: 343 ms Bundle processing cost: 16 ms Indexing cost: 2250 ms Resolve dependency cost: 531 ms Gap: 78 ms Check approval cost: 187235 ms Gap: 281 ms Evalu
+2026-12-31T22:39:16.714Z Microsoft-Windows-AppXDeployment-Server id=854 lvl=4 Path: C:\Windows\SystemApps\Microsoft.XboxGameCallableUI_cw5n1h2txyewy\AppxManifest.xml
+
+## Run7 log file (run7-disk)
+2026-12-31T23:20:24.442Z Microsoft-Windows-AppXDeployment-Server id=865 lvl=3 PackageName:Microsoft.SecHealthUI_1000.26100.5074.0_x64__8wekyb3d8bbwe
+2026-12-31T23:20:31.166Z Microsoft-Windows-AppXDeployment-Server id=856 lvl=5 UserSid:S-1-5-21-1943735275-2240056548-1667912332-500 | PackageFamilyName:Microsoft.Windows.CloudExperienceHost_cw5n1h2txyewy
+2026-12-31T23:20:31.181Z Microsoft-Windows-AppXDeployment-Server id=857 lvl=5 Error:0x00000000 | PackageFamilyName:Microsoft.Windows.CloudExperienceHost_cw5n1h2txyewy | FoundState:False | ErrorCode:0x00000000
+2026-12-31T23:20:31.902Z Microsoft-Windows-AppXDeployment-Server id=856 lvl=5 UserSid:S-1-5-21-1943735275-2240056548-1667912332-500 | PackageFamilyName:Microsoft.BioEnrollment_cw5n1h2txyewy
+2026-12-31T23:20:31.918Z Microsoft-Windows-AppXDeployment-Server id=857 lvl=5 Error:0x00000000 | PackageFamilyName:Microsoft.BioEnrollment_cw5n1h2txyewy | FoundState:False | ErrorCode:0x00000000
+2026-12-31T23:20:32.503Z Microsoft-Windows-AppXDeployment-Server id=856 lvl=5 UserSid:S-1-5-21-1943735275-2240056548-1667912332-500 | PackageFamilyName:Microsoft.AAD.BrokerPlugin_cw5n1h2txyewy
+2026-12-31T23:20:32.514Z Microsoft-Windows-AppXDeployment-Server id=857 lvl=5 Error:0x00000000 | PackageFamilyName:Microsoft.AAD.BrokerPlugin_cw5n1h2txyewy | FoundState:False | ErrorCode:0x00000000
+2026-12-31T23:20:33.548Z Microsoft-Windows-AppXDeployment-Server id=856 lvl=5 UserSid:S-1-5-21-1943735275-2240056548-1667912332-500 | PackageFamilyName:Microsoft.Windows.OOBENetworkConnectionFlow_cw5n1h2txyewy
+2026-12-31T23:20:33.548Z Microsoft-Windows-AppXDeployment-Server id=857 lvl=5 Error:0x00000000 | PackageFamilyName:Microsoft.Windows.OOBENetworkConnectionFlow_cw5n1h2txyewy | FoundState:False | ErrorCode:0x00000000
+2026-12-31T23:20:34.225Z Microsoft-Windows-AppXDeployment-Server id=856 lvl=5 UserSid:S-1-5-21-1943735275-2240056548-1667912332-500 | PackageFamilyName:Microsoft.Windows.OOBENetworkCaptivePortal_cw5n1h2txyewy
+2026-12-31T23:20:34.269Z Microsoft-Windows-AppXDeployment-Server id=857 lvl=5 Error:0x00000000 | PackageFamilyName:Microsoft.Windows.OOBENetworkCaptivePortal_cw5n1h2txyewy | FoundState:False | ErrorCode:0x00000000
+2026-12-31T23:20:34.803Z Microsoft-Windows-AppXDeployment-Server id=856 lvl=5 UserSid:S-1-5-21-1943735275-2240056548-1667912332-500 | PackageFamilyName:MicrosoftWindows.UndockedDevKit_cw5n1h2txyewy
+2026-12-31T23:20:34.813Z Microsoft-Windows-AppXDeployment-Server id=857 lvl=5 Error:0x00000000 | PackageFamilyName:MicrosoftWindows.UndockedDevKit_cw5n1h2txyewy | FoundState:False | ErrorCode:0x00000000
+2026-12-31T23:20:35.823Z Microsoft-Windows-AppXDeployment-Server id=856 lvl=5 UserSid:S-1-5-21-1943735275-2240056548-1667912332-500 | PackageFamilyName:Microsoft.UI.Xaml.CBS_8wekyb3d8bbwe
+2026-12-31T23:20:35.832Z Microsoft-Windows-AppXDeployment-Server id=857 lvl=5 Error:0x00000000 | PackageFamilyName:Microsoft.UI.Xaml.CBS_8wekyb3d8bbwe | FoundState:False | ErrorCode:0x00000000
+2026-12-31T23:20:36.361Z Microsoft-Windows-AppXDeployment-Server id=856 lvl=5 UserSid:S-1-5-21-1943735275-2240056548-1667912332-500 | PackageFamilyName:MicrosoftWindows.Client.Core_cw5n1h2txyewy
+2026-12-31T23:20:36.375Z Microsoft-Windows-AppXDeployment-Server id=857 lvl=5 Error:0x00000000 | PackageFamilyName:MicrosoftWindows.Client.Core_cw5n1h2txyewy | FoundState:False | ErrorCode:0x00000000
+2026-12-31T23:20:36.572Z Microsoft-Windows-AppXDeployment-Server id=856 lvl=5 UserSid:S-1-5-21-1943735275-2240056548-1667912332-500 | PackageFamilyName:MicrosoftWindows.Client.CBS_cw5n1h2txyewy
+2026-12-31T23:20:36.574Z Microsoft-Windows-AppXDeployment-Server id=857 lvl=5 Error:0x00000000 | PackageFamilyName:MicrosoftWindows.Client.CBS_cw5n1h2txyewy | FoundState:False | ErrorCode:0x00000000
+2026-12-31T23:20:36.766Z Microsoft-Windows-AppXDeployment-Server id=856 lvl=5 UserSid:S-1-5-21-1943735275-2240056548-1667912332-500 | PackageFamilyName:Microsoft.Windows.StartMenuExperienceHost_cw5n1h2txyewy
+2026-12-31T23:20:36.769Z Microsoft-Windows-AppXDeployment-Server id=857 lvl=5 Error:0x00000000 | PackageFamilyName:Microsoft.Windows.StartMenuExperienceHost_cw5n1h2txyewy | FoundState:False | ErrorCode:0x00000000
+2026-12-31T23:20:37.140Z Microsoft-Windows-AppXDeployment-Server id=856 lvl=5 UserSid:S-1-5-21-1943735275-2240056548-1667912332-500 | PackageFamilyName:Microsoft.Windows.ShellExperienceHost_cw5n1h2txyewy
+2026-12-31T23:20:37.140Z Microsoft-Windows-AppXDeployment-Server id=857 lvl=5 Error:0x00000000 | PackageFamilyName:Microsoft.Windows.ShellExperienceHost_cw5n1h2txyewy | FoundState:False | ErrorCode:0x00000000
+2026-12-31T23:20:38.169Z Microsoft-Windows-AppXDeployment-Server id=856 lvl=5 UserSid:S-1-5-21-1943735275-2240056548-1667912332-500 | PackageFamilyName:windows.immersivecontrolpanel_cw5n1h2txyewy
+2026-12-31T23:20:38.171Z Microsoft-Windows-AppXDeployment-Server id=857 lvl=5 Error:0x00000000 | PackageFamilyName:windows.immersivecontrolpanel_cw5n1h2txyewy | FoundState:False | ErrorCode:0x00000000
+2026-12-31T23:20:38.584Z Microsoft-Windows-AppXDeployment-Server id=856 lvl=5 UserSid:S-1-5-21-1943735275-2240056548-1667912332-500 | PackageFamilyName:1527c705-839a-4832-9118-54d4Bd6a0c89_cw5n1h2txyewy
+2026-12-31T23:20:38.593Z Microsoft-Windows-AppXDeployment-Server id=857 lvl=5 Error:0x00000000 | PackageFamilyName:1527c705-839a-4832-9118-54d4Bd6a0c89_cw5n1h2txyewy | FoundState:False | ErrorCode:0x00000000
+2026-12-31T23:20:39.133Z Microsoft-Windows-AppXDeployment-Server id=856 lvl=5 UserSid:S-1-5-21-1943735275-2240056548-1667912332-500 | PackageFamilyName:c5e2524a-ea46-4f67-841f-6a9465d9d515_cw5n1h2txyewy
+2026-12-31T23:20:39.133Z Microsoft-Windows-AppXDeployment-Server id=857 lvl=5 Error:0x00000000 | PackageFamilyName:c5e2524a-ea46-4f67-841f-6a9465d9d515_cw5n1h2txyewy | FoundState:False | ErrorCode:0x00000000
+2026-12-31T23:20:39.501Z Microsoft-Windows-AppXDeployment-Server id=856 lvl=5 UserSid:S-1-5-21-1943735275-2240056548-1667912332-500 | PackageFamilyName:E2A4F912-2574-4A75-9BB0-0D023378592B_cw5n1h2txyewy
+2026-12-31T23:20:39.508Z Microsoft-Windows-AppXDeployment-Server id=857 lvl=5 Error:0x00000000 | PackageFamilyName:E2A4F912-2574-4A75-9BB0-0D023378592B_cw5n1h2txyewy | FoundState:False | ErrorCode:0x00000000
+
+# System.evtx selected events (StateRepository/SCM/DCOM, run6)
+2026-12-31T22:49:59.721Z Microsoft-Windows-DistributedCOM id=10010 lvl=2 param1:{4991D34B-80A1-4291-83B6-3328366B9097}
+2026-12-31T22:50:25.813Z Microsoft-Windows-Winlogon id=7001 lvl=4 TSId:1 | UserSid:S-1-5-21-1943735275-2240056548-1667912332-500
+2026-12-31T22:52:06.182Z Microsoft-Windows-DistributedCOM id=10010 lvl=2 param1:{4991D34B-80A1-4291-83B6-3328366B9097}
+2026-12-31T22:52:46.210Z Service Control Manager id=7000 lvl=2 param1:edgeupdate | param2:%%2
+2026-12-31T22:54:54.723Z Microsoft-Windows-DistributedCOM id=10010 lvl=2 param1:Windows.Internal.StateRepository.Application
+2026-12-31T22:56:54.312Z Service Control Manager id=7022 lvl=2 param1:State Repository Service
+2026-12-31T22:56:54.446Z Service Control Manager id=7001 lvl=2 param1:Capability Access Manager Service | param2:State Repository Service | param3:%%1070
+2026-12-31T22:56:55.436Z Microsoft-Windows-DistributedCOM id=10010 lvl=2 param1:Windows.Internal.StateRepository.AppExtension
+2026-12-31T22:57:12.574Z Service Control Manager id=7001 lvl=2 param1:AppX Deployment Service (AppXSVC) | param2:State Repository Service | param3:%%1070
+
+# Application.evtx selected events (run6)
+2026-12-31T22:47:47.959Z Microsoft-Windows-User Profiles Service id=1531 lvl=4 
+2026-12-31T22:57:12.329Z Windows Error Reporting id=1001 lvl=4 BucketType:0 | EventName:ServiceHang | Response:Not available | CabId:0 | P1:StateRepository | P2:windows.staterepository.dll | P3:10.0.26100.5074 | P4:20 | P5:2 | StorePath:NULL | Rechecking:0 | ReportId:20e84af7-ca2b-447f-bb4a-a421b7a819a9 | ReportStatus:1074003968 | CabGuid:0
+
+# Application.evtx selected events (run7)
+2026-12-31T23:26:07.032Z Application Error id=1000 lvl=2 AppName:Explorer.EXE | AppVersion:10.0.26100.5074 | AppTimeStamp:affdcb8f | ModuleName:Explorer.EXE | ModuleVersion:10.0.26100.5074 | ModuleTimeStamp:affdcb8f | ExceptionCode:c0000409 | FaultingOffset:00000000000d7384 | ProcessId:0x0000094c | ProcessCreationTime:0x01dd99bfb6f1e02a | AppPath:C:\Windows\Explorer.EXE | ModulePath:C:\Windows\Explorer.EXE | IntegratorReportId:b74cb08f-5629-45ef-ba4a-1ad464e73f7d
+
+# System.evtx / Application.evtx selected events (run9: bugcheck 0xEF, svchost crashes)
+2026-12-31T23:57:07.294Z Microsoft-Windows-Hyper-V-Hypervisor id=41 lvl=2 
+2026-12-31T23:57:07.311Z Microsoft-Windows-Kernel-Boot id=124 lvl=2 Phase:0 | Status:3225747456
+2026-12-31T23:58:20.781Z Microsoft-Windows-Kernel-Power id=41 lvl=1 BugcheckCode:0 | BugcheckParameter1:0x0000000000000000 | BugcheckParameter2:0x0000000000000000 | BugcheckParameter3:0x0000000000000000 | BugcheckParameter4:0x0000000000000000 | SleepInProgress:0 | PowerButtonTimestamp:0 | BootAppStatus:0 | Checkpoint:0 | ConnectedStandbyInProgress:False | SystemSleepTransitionsToOn:0 | CsEntryScenarioInstanceId:0 | BugcheckInfoFromEFI:False | CheckpointStatus:0 | CsEntryScenarioInstanceIdV2:0 | LongPowerButtonPressDetected:False | LidReliability:False | InputSuppressionState:0 | PowerButtonSuppressionState:0 | LidState:3 | WHEABootErrorCount:0
+2027-01-01T00:05:54.014Z Microsoft-Windows-Winlogon id=7001 lvl=4 TSId:1 | UserSid:S-1-5-21-1943735275-2240056548-1667912332-500
+2027-01-01T00:07:36.616Z Service Control Manager id=7000 lvl=2 param1:edgeupdate | param2:%%2
+2027-01-01T00:08:48.574Z Service Control Manager id=7024 lvl=2 param1:Background Intelligent Transfer Service | param2:%%2147549186
+2027-01-01T00:18:07.154Z Microsoft-Windows-Hyper-V-Hypervisor id=41 lvl=2 
+2027-01-01T00:18:07.169Z Microsoft-Windows-Kernel-Boot id=124 lvl=2 Phase:0 | Status:3225747456
+2027-01-01T00:19:17.017Z Microsoft-Windows-Kernel-Power id=41 lvl=1 BugcheckCode:239 | BugcheckParameter1:0xffff850df2cf6080 | BugcheckParameter2:0x0000000000000000 | BugcheckParameter3:0xffff850df2cf6080 | BugcheckParameter4:0x0000000000000000 | SleepInProgress:0 | PowerButtonTimestamp:0 | BootAppStatus:0 | Checkpoint:0 | ConnectedStandbyInProgress:False | SystemSleepTransitionsToOn:0 | CsEntryScenarioInstanceId:0 | BugcheckInfoFromEFI:False | CheckpointStatus:0 | CsEntryScenarioInstanceIdV2:0 | LongPowerButtonPressDetected:False | LidReliability:False | InputSuppressionState:0 | PowerButtonSuppressionState:0 | LidState:3 | WHEABootErrorCount:0
+2027-01-01T00:21:15.961Z Microsoft-Windows-WER-SystemErrorReporting id=1001 lvl=2 param1:0x000000ef (0xffff850df2cf6080, 0x0000000000000000, 0xffff850df2cf6080, 0x0000000000000000) | param2:C:\Windows\Minidump\010127-225843-01.dmp | param3:1382761b-60fd-4095-873b-a860fb6a04a6
+2027-01-01T00:03:11.938Z Microsoft-Windows-User Profiles Service id=1531 lvl=4 
+2027-01-01T00:11:11.360Z Application Error id=1000 lvl=2 AppName:svchost.exe_DPS | AppVersion:10.0.26100.5074 | AppTimeStamp:00e1a740 | ModuleName:ntdll.dll | ModuleVersion:10.0.26100.5074 | ModuleTimeStamp:0e967e89 | ExceptionCode:c0000005 | FaultingOffset:0000000000005ec3 | ProcessId:0x00000364 | ProcessCreationTime:0x01dd99c6566dae35 | AppPath:C:\Windows\system32\svchost.exe | ModulePath:C:\Windows\SYSTEM32\ntdll.dll | IntegratorReportId:41513af2-84f4-44c0-bcc3-931b9e8148e7
+2027-01-01T00:24:06.369Z Microsoft-Windows-User Profiles Service id=1531 lvl=4 
+2027-01-01T00:29:57.527Z Application Error id=1000 lvl=2 AppName:svchost.exe_UserManager | AppVersion:10.0.26100.5074 | AppTimeStamp:00e1a740 | ModuleName:usermgr.dll | ModuleVersion:10.0.26100.5074 | ModuleTimeStamp:6a70cc04 | ExceptionCode:c0000005 | FaultingOffset:0000000000039cac | ProcessId:0x00000444 | ProcessCreationTime:0x01dd99c948aa1ead | AppPath:C:\Windows\system32\svchost.exe | ModulePath:c:\windows\system32\usermgr.dll | IntegratorReportId:8d1d3a68-0b58-43a3-866b-0f1c329d32f4
