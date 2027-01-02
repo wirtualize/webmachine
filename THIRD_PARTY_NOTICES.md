@@ -109,7 +109,7 @@ MIT-licensed deliverables.
 
 ```
 Copyright (c) 2026 Pooya Parsa and other Unkernel contributors
-Copyright (c) 2026 Wirtualize contributors
+Copyright (c) 2026-2027 Wirtualize contributors
 Copyright (c) 2014-2026 xterm.js contributors
 
 Permission is hereby granted, free of charge, to any person obtaining a copy
